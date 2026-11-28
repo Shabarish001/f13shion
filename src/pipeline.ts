@@ -1,7 +1,7 @@
 // The one place where the stages meet: brief -> sketch -> spec. Owned by A (orchestrator).
 import { store } from "./store";
 import { generateSketch } from "./sketch/generate";
-import { generateSpec } from "./spec/generate";
+import { requestSpec } from "./spec/generate";
 
 export async function runDesign(brief: string) {
   const s = store();
@@ -14,8 +14,10 @@ export async function runDesign(brief: string) {
     store().setBusy("sketch", false);
 
     store().setBusy("spec", true);
-    const spec = await generateSpec(brief, sketch.parts); // Spec subchat
-    store().setSpec(spec);
+    // Spec subchat. On a warning the route fell back to defaults: keep the current design and say so.
+    const { spec, warning } = await requestSpec(brief, sketch.parts);
+    if (warning) store().setError(warning);
+    else store().setSpec(spec);
   } catch (e) {
     store().setError(e instanceof Error ? e.message : String(e));
   } finally {
