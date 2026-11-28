@@ -1,0 +1,442 @@
+// Places every pattern piece on the mannequin without physics: a table by piece id says where it goes and
+// how it bends. Each entry gives a map (x, y) in piece cm → 3D point. Body pieces wrap an elliptic garment
+// tube whose girth comes from the pattern itself, and fold over the shoulders along a meridian from the
+// shoulder seam. Sleeves and cuffs roll into tubes round the arms. Pieces sewn to a piece placed earlier are
+// then "snapped" to it: the seam gap is measured along the seam and spread into the piece with a falloff, so
+// seams close. Last, every point is pushed out of the mannequin by the fabric gap.
+import * as THREE from "three";
+import type { Piece, Seam, SeamSide } from "../contract";
+import { type Avatar, pushOut } from "./avatar";
+import { isSide, sidePoint, walkSide } from "./seams";
+
+export type Mapper = (x: number, y: number) => THREE.Vector3;
+
+export const SKIN_GAP = 0.8;       // cm between the mannequin and the fabric
+const POCKET_LIFT = 0.2;
+
+type Kind = "front" | "back" | "yoke" | "sleeve" | "cuff" | "stand" | "collar";
+interface Entry { kind: Kind; arm?: 1 | -1; snapR?: number; lift?: number }
+
+/** Where each piece goes. Pieces missing here fall back to their pattern name, a topstitch host, or are skipped. */
+export const WRAP_TABLE: Record<string, Entry> = {
+  front_left: { kind: "front", lift: 0.35 },          // buttoned left over right
+  front_right: { kind: "front" },
+  back: { kind: "back", snapR: 5 },
+  yoke: { kind: "yoke", snapR: 5 },
+  sleeve_left: { kind: "sleeve", arm: 1, snapR: 9 },
+  sleeve_right: { kind: "sleeve", arm: -1, snapR: 9 },
+  cuff_left: { kind: "cuff", arm: 1, snapR: 30 },
+  cuff_right: { kind: "cuff", arm: -1, snapR: 30 },
+  collar_stand: { kind: "stand", snapR: 30 },
+  collar: { kind: "collar", snapR: 30 },
+};
+const ORDER: Kind[] = ["front", "back", "yoke", "sleeve", "cuff", "stand", "collar"];
+
+const PATTERN_KIND: Record<string, Kind> = {
+  front: "front", back: "back", yoke: "yoke", sleeve: "sleeve", cuff: "cuff", collar_stand: "stand", collar: "collar",
+};
+
+function entryFor(p: Piece): Entry | null {
+  const e = WRAP_TABLE[p.id];
+  if (e) return e;
+  const kind = PATTERN_KIND[p.pattern];
+  if (!kind || !p.drape) return null;
+  const arm = p.side === "right" ? -1 : 1;
+  return { kind, arm, snapR: kind === "front" ? undefined : WRAP_TABLE[`${kind}`]?.snapR ?? 9 };
+}
+
+// ---------- garment frame from the pattern ----------
+
+interface ShoulderLine { x0: number; y0: number; slope: number }
+
+interface Frame {
+  quarter: number;          // front half girth (centre front to side seam), cm
+  arc: EllipseArc;          // garment tube cross-section
+  front: ShoulderLine;      // shoulder seam on the front pieces
+  yokeLine: ShoulderLine;   // shoulder seam on the yoke (and back, same frame)
+  back: { cx: number; half: number } | null;
+  ridgeZ: number;           // z of the shoulder seam on top of the shoulders
+  ridgeY0: number;          // height of the shoulder seam at the neck point
+}
+
+const smooth = (a: number, b: number, x: number) => {
+  const t = Math.max(0, Math.min(1, (x - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+};
+
+class EllipseArc {
+  a: number; b: number;
+  private th: Float64Array; private s: Float64Array;
+  constructor(a: number, b: number) {
+    this.a = a; this.b = b;
+    const N = 512;
+    this.th = new Float64Array(N + 1); this.s = new Float64Array(N + 1);
+    let acc = 0;
+    for (let i = 0; i <= N; i++) {
+      const t = (i / N) * Math.PI;
+      if (i > 0) {
+        const tm = t - Math.PI / N / 2;
+        acc += Math.hypot(a * Math.cos(tm), b * Math.sin(tm)) * (Math.PI / N);
+      }
+      this.th[i] = t; this.s[i] = acc;
+    }
+  }
+  /** Angle from the centre line for arc length |u|. */
+  theta(u: number): number {
+    const s = Math.abs(u), S = this.s, N = S.length - 1;
+    if (s >= S[N]) return Math.PI;
+    let lo = 0, hi = N;
+    while (hi - lo > 1) { const m = (lo + hi) >> 1; if (S[m] < s) lo = m; else hi = m; }
+    const t = (s - S[lo]) / (S[hi] - S[lo] || 1);
+    return this.th[lo] + (this.th[hi] - this.th[lo]) * t;
+  }
+  /** Point (x, depth) for arc u from the centre line; depth > 0 on the near side. */
+  at(u: number): [number, number] {
+    const t = this.theta(u);
+    return [Math.sign(u) * this.a * Math.sin(t), this.b * Math.cos(t)];
+  }
+}
+
+function ellipseForGirth(girth: number, ratio: number): EllipseArc {
+  const h = ((1 - ratio) / (1 + ratio)) ** 2;
+  const k = Math.PI * (1 + ratio) * (1 + (3 * h) / (10 + Math.sqrt(4 - 3 * h)));
+  const a = girth / k;
+  return new EllipseArc(a, a * ratio);
+}
+
+function shoulderLine(outline: [number, number][], side: SeamSide): ShoulderLine {
+  let p = outline[side.start], q = outline[side.end];
+  if (Math.abs(p[0]) > Math.abs(q[0])) [p, q] = [q, p];       // p: neck end
+  const ax = Math.abs(p[0]), bx = Math.abs(q[0]);
+  return { x0: ax, y0: p[1], slope: bx - ax > 1e-6 ? (q[1] - p[1]) / (bx - ax) : 0 };
+}
+
+const lineY = (l: ShoulderLine, ax: number) => l.y0 + l.slope * (Math.max(ax, l.x0) - l.x0);
+
+function buildFrame(pieces: Map<string, Piece>, seams: Seam[], av: Avatar): Frame {
+  const fl = pieces.get("front_left") ?? [...pieces.values()].find((p) => p.pattern === "front");
+  const yoke = pieces.get("yoke");
+  const back = pieces.get("back");
+  const quarter = fl ? Math.max(Math.abs(fl.bbox[0]), Math.abs(fl.bbox[2])) : 29;
+  let front: ShoulderLine = { x0: 7.2, y0: 2.5, slope: 0.285 };
+  let yokeLine: ShoulderLine = { x0: 7.2, y0: 0, slope: 0.285 };
+  if (fl && yoke) {
+    const s = seams.find((s) => s.b && isSide(s.a) &&
+      ((s.a.piece === fl.id && s.b.piece === yoke.id) || (s.a.piece === yoke.id && s.b.piece === fl.id)));
+    if (s && isSide(s.a) && s.b) {
+      const [fs, ys] = s.a.piece === fl.id ? [s.a, s.b] : [s.b, s.a];
+      front = shoulderLine(fl.outline, fs);
+      yokeLine = shoulderLine(yoke.outline, ys);
+    }
+  } else if (fl) {
+    front = { x0: 7.2, y0: fl.bbox[1], slope: 0.285 };
+  }
+  return {
+    quarter,
+    arc: ellipseForGirth(quarter * 4, 0.72),
+    front, yokeLine,
+    back: back ? { cx: (back.bbox[0] + back.bbox[2]) / 2, half: (back.bbox[2] - back.bbox[0]) / 2 } : null,
+    ridgeZ: -1.5,
+    ridgeY0: av.neckPointY,
+  };
+}
+
+// ---------- the meridian over the shoulder ----------
+
+/**
+ * Distance d down from the shoulder seam (at z0) → position on the meridian: a sloping top, a rounded
+ * corner, then straight down at depth z1. Returns z, the drop below the seam, and the lengths.
+ */
+function meridian(d: number, z0: number, z1: number, beta: number, rho0: number) {
+  const sg = z1 >= z0 ? 1 : -1;
+  const D = Math.abs(z1 - z0);
+  const sb = Math.sin(beta), cb = Math.cos(beta);
+  const rho = Math.max(0.01, Math.min(rho0, D / (1 - sb + 1e-6)));
+  const Lt = Math.max(0, (D - rho + rho * sb) / cb);
+  const Lc = rho * (Math.PI / 2 - beta);
+  let out: number, drop: number;
+  if (d <= Lt) { out = d * cb; drop = d * sb; }
+  else if (d <= Lt + Lc) {
+    const phi = beta + (d - Lt) / rho;
+    out = D - rho + rho * Math.sin(phi);
+    drop = Lt * sb + rho * cb - rho * Math.cos(phi);
+  } else { out = D; drop = Lt * sb + rho * cb + (d - Lt - Lc); }
+  return { z: z0 + sg * out, drop, Lt, Lc };
+}
+
+// ---------- analytic maps per kind ----------
+
+function torsoMap(fr: Frame, which: "front" | "back" | "yoke", piece: Piece, lift: number): Mapper {
+  const beta = which === "front" ? 0.45 : 0.22;
+  const rho0 = 6;
+  const line = which === "front" ? fr.front : fr.yokeLine;
+  const comp = which === "back" && fr.back ? fr.quarter / fr.back.half : 1;
+  const cx = which === "back" && fr.back ? fr.back.cx : 0;
+  void piece;
+  return (x, y) => {
+    const u = (x - cx) * comp;
+    const ax = Math.abs(which === "front" ? x : u);
+    const d = y - lineY(line, ax);
+    const [xe, ze0] = fr.arc.at(u);
+    const ze = which === "front" ? ze0 : -ze0;
+    const m = meridian(d, fr.ridgeZ, ze, beta, rho0);
+    const w = smooth(m.Lt * 0.4, m.Lt + m.Lc + 8, d);
+    const X = u + (xe - u) * w;
+    const ridgeY = fr.ridgeY0 - fr.front.slope * (Math.max(Math.abs(u), fr.front.x0) - fr.front.x0);
+    const p = new THREE.Vector3(X, ridgeY - m.drop, m.z);
+    if (lift) {
+      const r = Math.hypot(p.x, p.z) || 1;
+      p.x += (p.x / r) * lift; p.z += (p.z / r) * lift;
+    }
+    return p;
+  };
+}
+
+/** Horizontal slice of a polygon: [minX, maxX] of its crossings with the line y. */
+function sliceX(poly: [number, number][], y: number): [number, number] | null {
+  let lo = Infinity, hi = -Infinity;
+  for (let i = 0; i < poly.length; i++) {
+    const [ax, ay] = poly[i], [bx, by] = poly[(i + 1) % poly.length];
+    if ((ay - y) * (by - y) > 0 || ay === by) continue;
+    const x = ax + ((y - ay) / (by - ay)) * (bx - ax);
+    lo = Math.min(lo, x); hi = Math.max(hi, x);
+  }
+  return lo <= hi ? [lo, hi] : null;
+}
+
+interface SleeveFrame {
+  t: (y: number) => number;        // axis position for pattern y
+  theta: (x: number, y: number) => number;
+  radius: (y: number) => number;
+  frontSign: number;
+  tEnd: number;                    // axis position of the hem
+  k: number;
+}
+
+function sleeveFrame(p: Piece, seams: Seam[], av: Avatar, arm: 1 | -1, cuffHeight: number): SleeveFrame {
+  const poly = p.outline;
+  let iMin = 0;
+  poly.forEach((q, i) => { if (q[0] < poly[iMin][0]) iMin = i; });
+  const yU = poly[iMin][1];
+  const y0 = p.bbox[1], y1 = p.bbox[3];
+  const sl = (y: number) => sliceX(poly, Math.min(Math.max(y, yU + 1e-3), y1 - 1e-3)) ?? [p.bbox[0], p.bbox[2]];
+  const a = av.arms.find((q) => q.side === arm)!;
+  const k = Math.min(1, (a.length + 5) / (y1 - y0 + cuffHeight));
+  // Which half of the sleeve faces forward: the side sewn to a front piece.
+  let frontSign = 1;
+  const [l0, r0] = sl(yU);
+  const xcU = (l0 + r0) / 2;
+  for (const s of seams) {
+    if (!s.b || !isSide(s.a)) continue;
+    const pair = s.a.piece === p.id ? [s.a, s.b] : s.b.piece === p.id ? [s.b, s.a] : null;
+    if (!pair || !/front/.test(pair[1].piece)) continue;
+    const mid = poly[pair[0].start][0] + poly[pair[0].end][0];
+    frontSign = mid / 2 > xcU ? 1 : -1;
+    break;
+  }
+  return {
+    k,
+    t: (y) => (y - y0) * k,
+    theta: (x, y) => { const [l, r] = sl(y); return (2 * Math.PI * (x - (l + r) / 2)) / Math.max(1, r - l); },
+    radius: (y) => { const [l, r] = sl(y); return (r - l) / (2 * Math.PI); },
+    frontSign,
+    tEnd: (y1 - y0) * k,
+  };
+}
+
+function tubePoint(av: Avatar, arm: 1 | -1, t: number, theta: number, r: number, frontSign: number): THREE.Vector3 {
+  const a = av.arms.find((q) => q.side === arm)!;
+  const sag = Math.max(0, r - a.radius(Math.min(t, a.length)) - SKIN_GAP);
+  const c = new THREE.Vector3(...a.joint).addScaledVector(new THREE.Vector3(...a.dir), t).addScaledVector(new THREE.Vector3(...a.up), -sag);
+  const fwd = new THREE.Vector3(...a.fwd).multiplyScalar(frontSign);
+  return c.addScaledVector(new THREE.Vector3(...a.up), r * Math.cos(theta)).addScaledVector(fwd, r * Math.sin(theta));
+}
+
+/** Pattern y of the bottom (max y) and top (min y) edge at x, by vertical slicing. */
+function sliceY(poly: [number, number][], x: number): [number, number] | null {
+  let lo = Infinity, hi = -Infinity;
+  for (let i = 0; i < poly.length; i++) {
+    const [ax, ay] = poly[i], [bx, by] = poly[(i + 1) % poly.length];
+    if ((ax - x) * (bx - x) > 0 || ax === bx) continue;
+    const y = ay + ((x - ax) / (bx - ax)) * (by - ay);
+    lo = Math.min(lo, y); hi = Math.max(hi, y);
+  }
+  return lo <= hi ? [lo, hi] : null;
+}
+
+function neckRing(av: Avatar, piece: Piece, kind: "stand" | "collar", standHeight: number): Mapper {
+  const [x0, , x1] = piece.bbox;
+  const half = (x1 - x0) / 2, cx = (x0 + x1) / 2;
+  const R = av.neckRadius + SKIN_GAP + 0.1;
+  const [nx, ny, nz] = av.neckCenter;
+  const ycb = ny + 0.6, drop = 3.2;
+  const span = kind === "stand" ? Math.PI : Math.PI * 0.93;
+  return (x, y) => {
+    const xc = Math.max(x0 + 1e-3, Math.min(x1 - 1e-3, x));
+    const [, ybot] = sliceY(piece.outline, xc) ?? [piece.bbox[1], piece.bbox[3]];
+    const s = ybot - y;
+    const alpha = ((x - cx) / half) * span;
+    const ynl = ycb - (drop * (1 - Math.cos(alpha))) / 2;
+    let r: number, Y: number;
+    if (kind === "stand") { r = R; Y = ynl + s; }
+    else {
+      const sf = 0.8;
+      if (s <= sf) { r = R + 0.4 + s * 0.5; Y = ynl + standHeight + s; }
+      else {
+        const e = s - sf, front = smooth(1.8, 3, Math.abs(alpha));
+        r = R + 1.1 + e * (0.65 + 0.6 * front); Y = ynl + standHeight + sf - e * (0.85 - 0.15 * front);
+      }
+    }
+    return new THREE.Vector3(nx + r * Math.sin(alpha), Y, nz - r * Math.cos(alpha));
+  };
+}
+
+// ---------- snapping to already placed pieces ----------
+
+interface SnapPoint { x: number; y: number; d: THREE.Vector3 }
+
+function snapped(base: Mapper, pts: SnapPoint[], R: number): Mapper {
+  if (!pts.length) return base;
+  return (x, y) => {
+    const p = base(x, y);
+    let sw = 0, dmin = Infinity;
+    const acc = new THREE.Vector3();
+    for (const q of pts) {
+      const d2 = (q.x - x) ** 2 + (q.y - y) ** 2;
+      dmin = Math.min(dmin, d2);
+      const w = 1 / (d2 * d2 + 0.01);
+      sw += w; acc.addScaledVector(q.d, w);
+    }
+    const fall = Math.exp(-dmin / (R * R));
+    return p.addScaledVector(acc, fall / sw);
+  };
+}
+
+function snapPoints(piece: Piece, base: Mapper, seams: Seam[], placed: Map<string, Mapper>, pieces: Map<string, Piece>): SnapPoint[] {
+  const out: SnapPoint[] = [];
+  for (const s of seams) {
+    if (s.type !== "seam" || !s.b || !isSide(s.a)) continue;
+    let own: SeamSide, other: SeamSide;
+    if (s.a.piece === piece.id && s.b.piece !== piece.id) { own = s.a; other = s.b; }
+    else if (s.b.piece === piece.id && s.a.piece !== piece.id) { own = s.b; other = s.a; }
+    else continue;
+    const om = placed.get(other.piece), op = pieces.get(other.piece);
+    if (!om || !op) continue;
+    const wo = walkSide(piece.outline, own), wt = walkSide(op.outline, other);
+    const n = Math.max(4, Math.ceil(wo.total / 1.5));
+    for (let i = 0; i <= n; i++) {
+      const f = i / n;
+      const [x, y] = sidePoint(piece.outline, wo, f);
+      const [tx, ty] = sidePoint(op.outline, wt, f);
+      out.push({ x, y, d: om(tx, ty).sub(base(x, y)) });
+    }
+  }
+  return out;
+}
+
+function withPushOut(av: Avatar, m: Mapper): Mapper {
+  return (x, y) => { const p = m(x, y); pushOut(av, p, SKIN_GAP); return p; };
+}
+
+// ---------- the plan ----------
+
+export interface Placement {
+  maps: Map<string, Mapper>;
+  skipped: string[];
+}
+
+/** Builds the (x, y) → 3D map of every drape piece, in sewing-friendly order. */
+export function placePieces(pieceList: Piece[], seams: Seam[], av: Avatar): Placement {
+  const pieces = new Map(pieceList.map((p) => [p.id, p]));
+  const fr = buildFrame(pieces, seams, av);
+  const maps = new Map<string, Mapper>();
+  const skipped: string[] = [];
+  const cuffH = pieceList.find((p) => p.pattern === "cuff")?.bbox ?? [0, 0, 0, 0];
+  const cuffHeight = Math.min(cuffH[3] - cuffH[1], cuffH[2] - cuffH[0]);
+  const sleeveFrames = new Map<number, SleeveFrame>();
+  const standH = (() => { const s = pieces.get("collar_stand"); return s ? (s.bbox[3] - s.bbox[1]) * 0.85 : 3; })();
+
+  const withEntry = pieceList.map((p) => ({ p, e: entryFor(p) }));
+  withEntry.sort((a, b) => (a.e ? ORDER.indexOf(a.e.kind) : 99) - (b.e ? ORDER.indexOf(b.e.kind) : 99));
+
+  for (const { p, e } of withEntry) {
+    if (!p.drape) continue;
+    if (!e) { skipped.push(p.id); continue; }
+    let base: Mapper;
+    switch (e.kind) {
+      case "front": case "back": case "yoke":
+        base = torsoMap(fr, e.kind, p, e.lift ?? 0); break;
+      case "sleeve": {
+        const arm = e.arm ?? 1;
+        const sf = sleeveFrame(p, seams, av, arm, cuffHeight || 6);
+        sleeveFrames.set(arm, sf);
+        base = (x, y) => tubePoint(av, arm, sf.t(y), sf.theta(x, y), sf.radius(y), sf.frontSign);
+        break;
+      }
+      case "cuff": {
+        const arm = e.arm ?? 1;
+        const sf = sleeveFrames.get(arm);
+        const [x0, y0, x1, y1] = p.bbox;
+        const r = (x1 - x0) / (2 * Math.PI);
+        const t0 = sf ? sf.tEnd : av.arms.find((a) => a.side === arm)!.length - 6;
+        const k = sf?.k ?? 1;
+        // angle and orientation from the seam to the sleeve, when there is one
+        const seam = seams.find((s) => s.b && isSide(s.a) && (s.a.piece === p.id || s.b.piece === p.id));
+        let xa = x0, xb = x1, ths = -Math.PI, the = Math.PI, edgeY = y0;
+        if (seam && seam.b && isSide(seam.a)) {
+          const [own, other] = seam.a.piece === p.id ? [seam.a, seam.b] : [seam.b, seam.a];
+          const a = p.outline[own.start], b = p.outline[own.end];
+          xa = a[0]; xb = b[0]; edgeY = (a[1] + b[1]) / 2;
+          const sp = pieces.get(other.piece);
+          if (sf && sp) {
+            const ps = sp.outline[other.start], pe = sp.outline[other.end];
+            const mx = (ps[0] + pe[0]) / 2;
+            ths = Math.sign(ps[0] - mx) * Math.PI; the = Math.sign(pe[0] - mx) * Math.PI;
+          }
+        }
+        void y1;
+        base = (x, y) => {
+          const f = Math.abs(xb - xa) > 1e-6 ? (x - xa) / (xb - xa) : 0;
+          return tubePoint(av, arm, t0 + Math.abs(y - edgeY) * k, ths + f * (the - ths), r, sf?.frontSign ?? 1);
+        };
+        break;
+      }
+      case "stand": base = neckRing(av, p, "stand", standH); break;
+      case "collar": base = neckRing(av, p, "collar", standH); break;
+    }
+    const pts = e.snapR ? snapPoints(p, base, seams, maps, pieces) : [];
+    maps.set(p.id, withPushOut(av, snapped(base, pts, e.snapR ?? 1)));
+  }
+
+  // Topstitched pieces (the pocket): on the host's surface, lifted along its normal.
+  for (const s of seams) {
+    if (s.type !== "topstitch" || isSide(s.a)) continue;
+    const { piece: id, placeOn, at } = s.a;
+    const host = maps.get(placeOn), p = pieces.get(id);
+    if (!host || !p || maps.has(id)) continue;
+    maps.set(id, onHost(host, at, p.bbox, POCKET_LIFT));
+  }
+  for (const p of pieceList) if (p.drape && !maps.has(p.id) && !skipped.includes(p.id)) skipped.push(p.id);
+  return { maps, skipped };
+}
+
+/** A piece laid on its host: local (x, y) → host (at + (x, y) - bbox origin), lifted along the host normal. */
+function onHost(host: Mapper, at: [number, number], bbox: Piece["bbox"], lift: number): Mapper {
+  return (x, y) => {
+    const hx = at[0] + x - bbox[0], hy = at[1] + y - bbox[1];
+    const p = host(hx, hy);
+    const e = 0.5;
+    const du = host(hx + e, hy).sub(host(hx - e, hy));
+    const dv = host(hx, hy + e).sub(host(hx, hy - e));
+    const n = du.cross(dv).normalize();
+    if (n.x * p.x + n.z * p.z < 0) n.negate();     // outward, away from the body axis
+    return p.addScaledVector(n, lift);
+  };
+}
+
+/** Pieces drawn in 3D: drape pieces plus pattern-only pieces topstitched on a drape host (the pocket). */
+export function shownPieceIds(pieces: Piece[], seams: Seam[]): Set<string> {
+  const ids = new Set(pieces.filter((p) => p.drape).map((p) => p.id));
+  for (const s of seams) if (s.type === "topstitch" && !isSide(s.a) && ids.has(s.a.placeOn)) ids.add(s.a.piece);
+  return ids;
+}

@@ -13,7 +13,7 @@ import lineArt from "../sketch/samples/line-art-dress.svg?url";
 
 const LANGS: [string, string][] = [["en", "EN"], ["de", "DE"], ["es", "ES"]];
 
-const EDITS = [
+export const EDITS = [
   "make the sleeves red and size L",
   "Mach den Kragen schwarz",
   "put a bee on the chest",
@@ -23,7 +23,7 @@ const EDITS = [
   "Fabrikpaket auf Türkisch",
 ];
 
-const DESIGNS = [
+export const DESIGNS = [
   "Light blue oxford shirt, button-down collar, chest pocket",
   "Emerald silk wrap dress, V-neck, midi length, three-quarter sleeves",
   "High-waisted wide-leg trousers in camel wool",

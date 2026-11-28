@@ -1,0 +1,35 @@
+// React host for the 3D view: mounts ShirtView, keeps it synced with the store, click-to-select.
+import { useEffect, useRef } from "react";
+import { useStore } from "../store";
+import { ShirtView } from "./scene";
+import { attachSync } from "./sync";
+
+export function Shirt3D({ onView }: { onView?: (v: ShirtView | null) => void }) {
+  const host = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = host.current!;
+    const view = new ShirtView(el, useStore.getState().grading.M);
+    const detach = attachSync(view);
+    // click (not drag) selects
+    let down: [number, number] | null = null;
+    const onDown = (e: PointerEvent) => { down = [e.clientX, e.clientY]; };
+    const onUp = (e: PointerEvent) => {
+      if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 4) return;
+      down = null;
+      useStore.setState({ selectedPieceId: view.pick(e.clientX, e.clientY) });
+    };
+    const canvas = view.renderer.domElement;
+    canvas.addEventListener("pointerdown", onDown);
+    canvas.addEventListener("pointerup", onUp);
+    onView?.(view);
+    (window as unknown as { __shirt3d?: ShirtView }).__shirt3d = view;
+    return () => {
+      canvas.removeEventListener("pointerdown", onDown);
+      canvas.removeEventListener("pointerup", onUp);
+      detach();
+      onView?.(null);
+      view.dispose();
+    };
+  }, [onView]);
+  return <div ref={host} style={{ position: "absolute", inset: 0 }} />;
+}
