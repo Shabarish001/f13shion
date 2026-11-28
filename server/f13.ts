@@ -1,6 +1,6 @@
 // The one F13 Espresso client for the whole project. Every F13 call goes through draw().
-// - queue: at most 2 request starts per second (F13's limit is 2 rps per key)
-// - retries: 429 (waits Retry-After), 502, 504; at most 3 tries
+// - queue: starts spaced 550 ms (F13 allows 2 per second per key); after a 429, ~1 per second for 30 s
+// - retries: 429 waits Retry-After (up to 6 times); 502, 504 and network errors at most 3 tries
 // - 300 s timeout
 // - cache/<sha1 of the full request body>.json, served on a repeat; CACHE_ONLY=1 serves only from it
 // Owned by the Sketch subchat. Server-side only: F13 has no browser access and the key lives in .env.
@@ -14,8 +14,11 @@ import tls from "node:tls";
 export const F13_URL = "https://ls-espresso-openai-yezmxbhcwq-ew.a.run.app/v1/chat/completions";
 export const CACHE_DIR = path.resolve(import.meta.dirname, "../cache");
 
-const MIN_GAP_MS = 500;        // 2 starts per second
-const MAX_TRIES = 3;
+const MIN_GAP_MS = 550;        // under 2 starts in any 1 s window (500 ms let a third slip in at the edge)
+const MAX_TRIES = 3;           // for 502 / 504 / network errors
+const MAX_429 = 6;             // 429s only delay a request; they get their own, larger budget
+const SLOW_GAP_MS = 1100;      // after a 429: one start per ~second for a while
+const SLOW_FOR_MS = 30_000;
 const TIMEOUT_MS = 300_000;
 
 export interface DrawOptions {
@@ -67,18 +70,32 @@ async function writeCache(key: string, entry: CacheEntry) {
   await writeFile(cachePath(key), JSON.stringify(entry, null, 1));
 }
 
+/**
+ * A small JSON cache next to the F13 answers, for other slow steps that should replay offline
+ * (brief -> request rewrite, image -> description). Key: sha1 of `input`. File: cache/<dir>/<sha1>.json.
+ */
+export async function cachedJson<T>(dir: string, input: string, compute: () => Promise<T>): Promise<{ value: T; cached: boolean }> {
+  const file = path.join(CACHE_DIR, dir, `${createHash("sha1").update(input).digest("hex")}.json`);
+  try { return { value: JSON.parse(await readFile(file, "utf8")).value as T, cached: true }; } catch { /* miss */ }
+  const value = await compute();
+  await mkdir(path.dirname(file), { recursive: true });
+  await writeFile(file, JSON.stringify({ input: input.length > 400 ? `${input.slice(0, 400)}…` : input, value, savedAt: new Date().toISOString() }, null, 1));
+  return { value, cached: false };
+}
+
 // ---------- rate-limited queue ----------
 
 let nextSlot = 0;
 /** Resolves when this caller may start a request: starts are spaced MIN_GAP_MS apart. */
+let slowUntil = 0;
 function slot(): Promise<void> {
   const now = Date.now();
   const at = Math.max(now, nextSlot);
-  nextSlot = at + MIN_GAP_MS;
+  nextSlot = at + (now < slowUntil ? SLOW_GAP_MS : MIN_GAP_MS);
   return new Promise((r) => setTimeout(r, at - now));
 }
 /** After a 429, hold every queued start until the server says we may go again. */
-function holdUntil(t: number) { nextSlot = Math.max(nextSlot, t); }
+function holdUntil(t: number) { nextSlot = Math.max(nextSlot, t); slowUntil = Date.now() + SLOW_FOR_MS; }
 
 // ---------- HTTP (with HTTPS_PROXY tunnelling, since Node's fetch ignores it by default) ----------
 
@@ -168,7 +185,8 @@ async function drawUncached(bodyJson: string, key: string): Promise<DrawResult> 
   if (!apiKey) throw new F13Error("ESPRESSO_API_KEY is not set in .env", 500, "no_key");
 
   let last: F13Error | null = null;
-  for (let attempt = 1; attempt <= MAX_TRIES; attempt++) {
+  let rateLimited = 0;
+  for (let attempt = 1; attempt - rateLimited <= MAX_TRIES && rateLimited <= MAX_429; attempt++) {
     await slot();
     const started = Date.now();
     let r: RawResponse;
@@ -194,6 +212,7 @@ async function drawUncached(bodyJson: string, key: string): Promise<DrawResult> 
     last = errorOf(r);
     console.warn(`[f13] try ${attempt}: ${r.status} ${last.code ?? ""} ${last.message}`);
     if (r.status === 429) {
+      rateLimited++;
       const after = Number(r.headers["retry-after"]);
       holdUntil(Date.now() + (Number.isFinite(after) && after > 0 ? after * 1000 : 1000));
       continue;
