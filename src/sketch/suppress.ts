@@ -29,6 +29,10 @@ export function ruledOut(brief: string, request: string | undefined, spec: Pick<
 export function suppressedIds(sketch: Pick<Sketch, "svg" | "parts">, rules: Suppressed[], only?: "covered" | "removed"): string[] {
   if (only) rules = rules.filter((r) => COVERED.has(r) === (only === "covered"));
   const ids = new Set<string>();
+  // Groups markRuledOut already marked in the drawing.
+  for (const m of sketch.svg.matchAll(/<g\b[^>]*\bid="(component-\d+)"[^>]*\bdata-brief-out="(\w+)"/g)) {
+    if (rules.includes(m[2] as Suppressed)) ids.add(m[1]);
+  }
   for (const rule of rules) {
     if (rule === "buttons") {
       // Buttons only: the placket and the button-down collar tab stay. F13 sometimes names a button
@@ -70,5 +74,25 @@ export function dropRuledOut(parts: Sketch["parts"], brief: string, garment: Gar
     out[torso] = [...(out[torso] ?? []), ...ids];
     delete out[rule];
   }
+  return out;
+}
+
+/**
+ * Mark the buttons a brief rules out in the drawing itself: F13 draws a placket and buttons for "no buttons"
+ * whatever the wording. Each such group gets data-brief-out="buttons" and the name "ruled out", so the sketch
+ * (and every stage that reads it) has no buttons; the panel still paints them over by id.
+ */
+export function markRuledOut(svg: string, brief: string): string {
+  if (!negatedParts(brief).includes("buttons")) return svg;
+  const ids = new Set(suppressedIds({ svg, parts: {} }, ["buttons"]));
+  if (!ids.size) return svg;
+  const starts = [...svg.matchAll(/<g\b[^>]*\bid="(component-\d+)"/g)];
+  let out = svg.slice(0, starts[0]?.index ?? svg.length);
+  starts.forEach((m, i) => {
+    const frag = svg.slice(m.index!, i + 1 < starts.length ? starts[i + 1].index! : svg.length);
+    out += ids.has(m[1])
+      ? frag.replace(m[0], `${m[0]} data-brief-out="buttons"`).replace(/<!--[\s\S]*?-->/, "<!-- ruled out -->")
+      : frag;
+  });
   return out;
 }
