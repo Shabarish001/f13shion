@@ -1,0 +1,9 @@
+{
+ "input": "gemini-3.1-flash-lite\nv2-positive\nHellblaues Hemd ohne Knöpfe, kurze Ärmel, ohne Brusttasche",
+ "value": {
+  "garment": "shirt",
+  "description": "a light blue pullover shirt with a round neckline, short sleeves, and a clean plain chest",
+  "model": "gemini-3.1-flash-lite"
+ },
+ "savedAt": "2026-11-28T17:02:18.560Z"
+}

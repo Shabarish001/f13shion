@@ -1,0 +1,9 @@
+{
+ "input": "gemini-3.1-flash-lite\nv2-positive\nCamisa sin mangas y sin bolsillo",
+ "value": {
+  "garment": "shirt",
+  "description": "a sleeveless shirt with a collar and a button-down front",
+  "model": "gemini-3.1-flash-lite"
+ },
+ "savedAt": "2026-11-28T17:04:10.445Z"
+}

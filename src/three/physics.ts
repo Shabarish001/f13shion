@@ -5,18 +5,22 @@ import { Cloth, type ClothStatus } from "./cloth";
 import type { ShirtView } from "./scene";
 import { isSide } from "./seams";
 
-export const usePhysics = create<{ on: boolean; status: ClothStatus | "off"; info: string }>(() => ({
-  on: true, status: "off", info: "",
+export const usePhysics = create<{ on: boolean; status: ClothStatus | "off"; info: string; eased: number }>(() => ({
+  on: true, status: "off", info: "", eased: 0,
 }));
 
 export function setPhysics(on: boolean) { usePhysics.setState({ on }); }
+
+let current: Cloth | null = null;
+/** The cloth of the last drape (null before the first, or after a failure fell back to the wrapped shirt). */
+export const currentCloth = () => current;
 
 export function attachPhysics(view: ShirtView): () => void {
   let cloth: Cloth | null = null;
   let frames = 0, msSum = 0, t0 = 0;
 
   const start = () => {
-    cloth = null;
+    cloth = current = null;
     if (!usePhysics.getState().on) { view.showRest(); usePhysics.setState({ status: "off", info: "" }); return; }
     const objs = [...view.objects.values()];
     // the collar is interfaced: it keeps its folded shape (no sim) and stays sewn to the stand by the seam weld
@@ -30,10 +34,10 @@ export function attachPhysics(view: ShirtView): () => void {
       attached.push({ obj, host, at: s.a.at, bboxMin: [obj.piece.bbox[0], obj.piece.bbox[1]] as [number, number], lift: 0.2 });
     }
     try {
-      cloth = new Cloth(view.avatar, sim, view.seams, attached);
+      cloth = current = new Cloth(view.avatar, sim, view.seams, attached);
       frames = 0; msSum = 0; t0 = performance.now(); debt = 0;
       (window as unknown as { __cloth?: Cloth }).__cloth = cloth;
-      usePhysics.setState({ status: "running", info: `${cloth.n} particles` });
+      usePhysics.setState({ status: "running", info: `${cloth.n} particles`, eased: 0 });
     } catch (e) {
       console.warn("[3d] physics could not start, showing the drape without physics", e);
       view.showRest();
@@ -60,16 +64,17 @@ export function attachPhysics(view: ShirtView): () => void {
       console.warn(`[3d] cloth failed (${cloth.failure}): back to the drape without physics`);
       view.showRest();
       usePhysics.setState({ status: "failed", info: cloth.failure });
-      cloth = null;
+      cloth = current = null;
       return;
     }
     cloth.write((o, pos) => view.setPositions(o, pos));
     view.finishFrame();
     if (st === "settled") {
       const wall = (performance.now() - t0) / 1000;
-      const info = `settled in ${wall.toFixed(1)} s (${frames} cloth frames, ${(msSum / frames).toFixed(1)} ms each)`;
+      const eased = cloth.eased.length ? ` · ${cloth.eased.length} seam${cloth.eased.length > 1 ? "s" : ""} eased: ${cloth.eased.map((e) => e.reason === "mismatch" ? `${e.id} (${e.diffCm} cm longer side gathered)` : `${e.id} (softened)`).join(", ")}` : "";
+      const info = `settled in ${wall.toFixed(1)} s (${frames} cloth frames, ${(msSum / frames).toFixed(1)} ms each)${eased}`;
       console.info(`[3d] cloth ${info}`);
-      usePhysics.setState({ status: "settled", info });
+      usePhysics.setState({ status: "settled", info, eased: cloth.eased.length });
     }
   };
   const off = usePhysics.subscribe((s, prev) => { if (s.on !== prev.on) start(); });

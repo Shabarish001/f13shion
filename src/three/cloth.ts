@@ -3,12 +3,18 @@
 // simulation begins near its final shape. Constraints: edge distance at the flat (pattern) length, weak bending
 // towards the wrapped shape, seams (both sides sampled by arc length at the same count and pulled together
 // gradually to 0; softer where a seam has ease on purpose), collisions with the mannequin (+0.5 cm), gravity
-// 981 cm/s² and damping. It stops once the motion drops under a threshold. Safety: a NaN or an edge stretched
-// past 3× its rest length throws the drape away and reports failure (the view then shows the task-1 shirt).
+// 981 cm/s² and damping. It stops once the motion drops under a threshold.
+// Mismatched seams (two sides differing by more than their deliberate ease, e.g. after a hand edit) must not
+// break the drape: edges are strain-limited (never past MAX_STRETCH of their flat length), and such a seam is
+// sewn softly, so the longer side gathers instead of tearing the shorter one; it is reported in `eased`.
+// If an edge still overstretches, the seams around it are softened further, per seam, and the drape goes on;
+// no piece is ever dropped. Only a NaN (or overstretch that softening can't fix) throws the drape away and
+// reports failure (the view then shows the task-1 shirt).
 import type { Seam, SeamSide } from "../contract";
 import { type Avatar, makeCollider } from "./avatar";
 import type { PieceObject } from "./scene";
 import { isSide, walkSide, type Walk } from "./seams";
+import { DEFAULT_TOLERANCE, SEAM_TOLERANCE } from "../pattern/engine/seamCheck";
 
 const GRAVITY = -981;           // cm/s²
 const MARGIN = 0.5;             // cm off the mannequin
@@ -23,11 +29,18 @@ const SEAM_CLOSE_S = 0.5;       // seconds to pull seams shut
 const SETTLE_SPEED = 0.6;       // cm/s: below this (max particle speed) for SETTLE_FRAMES, the cloth is settled
 const SETTLE_FRAMES = 12;
 const MAX_TIME = 6;             // s of simulated time before stopping anyway
+const MAX_STRETCH = 1.3;        // strain limit: an edge never ends a substep longer than this × its flat length
+const EASED_K = 0.35;           // stiffness of a seam whose sides differ by more than their ease
+const OVERSTRETCH = 2.5;        // an edge past this × its length: soften the seams around it
+const MAX_RELAX = 3;            // softening rounds before giving up
 
 export type ClothStatus = "running" | "settled" | "failed";
 
 /** Two points, each a weighted sum of up to 3 particles (an edge point or a point inside a triangle). */
-interface SeamLink { i: number[]; w: number[]; d0: number; target: number; k: number; fixed: boolean }
+interface SeamLink { i: number[]; w: number[]; d0: number; target: number; k: number; fixed: boolean; seam: number }
+
+/** A seam sewn softly because its sides don't match. */
+export interface EasedSeam { id: string; diffCm: number; reason: "mismatch" | "overstretch" }
 
 interface Attached { obj: PieceObject; host: PieceObject; tri: Int32Array; bary: Float32Array; lift: number }
 
@@ -41,6 +54,10 @@ export class Cloth {
   private bendRest: Float32Array;
   private bendK: Float32Array;
   private seams: SeamLink[] = [];
+  private seamIds: string[] = [];
+  /** Seams sewn softly (mismatched lengths, or softened after an overstretch). */
+  eased: EasedSeam[] = [];
+  private relaxed = 0;
   private offsets = new Map<string, number>();
   private attached: Attached[] = [];
   t = 0;
@@ -99,6 +116,7 @@ export class Cloth {
       if (!A || !B) continue;
       const wa = walkSide(A.piece.outline, s.a), wb = walkSide(B.piece.outline, s.b);
       const count = Math.max(2, Math.round(Math.max(wa.total, wb.total) / 1.2));
+      const si = this.seamIds.push(s.id) - 1;
       if (s.type === "closure") {
         // Buttoned: each front edge lies on the other front at the same flat point (both fronts share the
         // centre-front frame), lifted by the overlap. Falls back to keeping today's distance.
@@ -112,8 +130,8 @@ export class Cloth {
             const y = f[2 * (pa[0] - off) + 1] * (1 - pa[2]) + f[2 * (pa[1] - off) + 1] * pa[2];
             const inQ = this.triangleAt(Q, x, y);
             const link: SeamLink = inQ
-              ? { i: [pa[0], pa[1], ...inQ.i], w: [1 - pa[2], pa[2], ...inQ.w.map((v) => -v)], d0: 0, target: 0.6, k: 0.8, fixed: true }
-              : { i: [pa[0], pa[1]], w: [1 - pa[2], pa[2]], d0: 0, target: 0, k: 0, fixed: true };
+              ? { i: [pa[0], pa[1], ...inQ.i], w: [1 - pa[2], pa[2], ...inQ.w.map((v) => -v)], d0: 0, target: 0.6, k: 0.8, fixed: true, seam: si }
+              : { i: [pa[0], pa[1]], w: [1 - pa[2], pa[2]], d0: 0, target: 0, k: 0, fixed: true, seam: si };
             if (!inQ) continue;
             link.d0 = this.linkLen(link);
             this.seams.push(link);
@@ -121,12 +139,15 @@ export class Cloth {
         }
         continue;
       }
-      const ease = Math.abs(wa.total - wb.total) > 1.5;
+      const diff = Math.abs(wa.total - wb.total);
+      const ease = diff > 1.5;
+      const mismatch = diff > (SEAM_TOLERANCE[s.id] ?? DEFAULT_TOLERANCE) + 0.5;
+      if (mismatch) this.eased.push({ id: s.id, diffCm: Math.round(diff * 10) / 10, reason: "mismatch" });
       for (let i = 0; i <= count; i++) {
         const f = i / count;
         const pa = this.boundaryAt(A, s.a, wa, f), pb = this.boundaryAt(B, s.b, wb, f);
         if (!pa || !pb) continue;
-        const link: SeamLink = { i: [pa[0], pa[1], pb[0], pb[1]], w: [1 - pa[2], pa[2], -(1 - pb[2]), -pb[2]], d0: 0, target: 0, k: ease ? 0.9 : 1, fixed: false };
+        const link: SeamLink = { i: [pa[0], pa[1], pb[0], pb[1]], w: [1 - pa[2], pa[2], -(1 - pb[2]), -pb[2]], d0: 0, target: 0, k: mismatch ? EASED_K : ease ? 0.9 : 1, fixed: false, seam: si };
         link.d0 = this.linkLen(link);
         this.seams.push(link);
       }
@@ -221,6 +242,7 @@ export class Cloth {
       this.solveBends();
       this.solveSeams(close);
       this.solveEdges();
+      this.limitStrain();
       this.collide();
     }
     let sumV = 0;
@@ -232,7 +254,9 @@ export class Cloth {
     }
     this.meanV = sumV / n;
     this.maxV = maxV;
-    const bad = this.check();
+    let bad = this.check();
+    // overstretch: soften the seams pulling on it (per seam), up to MAX_RELAX rounds, before giving up
+    if (bad.startsWith("edge") && this.relaxed < MAX_RELAX && this.relaxAround()) { this.relaxed++; bad = ""; }
     if (bad) { this.status = "failed"; this.failure = bad; this.settledAt = this.t; }
     else if (this.t > SEAM_CLOSE_S && this.meanV < SETTLE_SPEED) { if (++this.calm >= SETTLE_FRAMES) { this.status = "settled"; this.settledAt = this.t; } }
     else this.calm = 0;
@@ -253,6 +277,39 @@ export class Cloth {
       P[a] += dx * c; P[a + 1] += dy * c; P[a + 2] += dz * c;
       P[b] -= dx * c; P[b + 1] -= dy * c; P[b + 2] -= dz * c;
     }
+  }
+
+  /** Strain limiting: no edge ends a substep longer than MAX_STRETCH × its flat length. */
+  private limitStrain() {
+    const P = this.pos, E = this.edges, R = this.edgeRest;
+    for (let e = 0, m = R.length; e < m; e++) {
+      const a = 3 * E[2 * e], b = 3 * E[2 * e + 1];
+      const dx = P[b] - P[a], dy = P[b + 1] - P[a + 1], dz = P[b + 2] - P[a + 2];
+      const d = Math.sqrt(dx * dx + dy * dy + dz * dz), max = MAX_STRETCH * R[e];
+      if (d <= max || d < 1e-9) continue;
+      const c = (0.5 * (d - max)) / d;
+      P[a] += dx * c; P[a + 1] += dy * c; P[a + 2] += dz * c;
+      P[b] -= dx * c; P[b + 1] -= dy * c; P[b + 2] -= dz * c;
+    }
+  }
+
+  /** Softens every seam with a link on an overstretched edge's particles. False if there is none to soften. */
+  private relaxAround(): boolean {
+    const P = this.pos, E = this.edges, R = this.edgeRest;
+    const hot = new Set<number>();
+    for (let e = 0; e < R.length; e++) if (dist(P, E[2 * e], E[2 * e + 1]) > OVERSTRETCH * R[e]) { hot.add(E[2 * e]); hot.add(E[2 * e + 1]); }
+    const seams = new Set<number>();
+    for (const l of this.seams) if (l.i.some((i) => hot.has(i))) seams.add(l.seam);
+    if (!seams.size) return false;
+    for (const l of this.seams) if (seams.has(l.seam)) l.k *= 0.3;
+    for (const si of seams) {
+      const id = this.seamIds[si];
+      if (!this.eased.some((x) => x.id === id)) this.eased.push({ id, diffCm: 0, reason: "overstretch" });
+    }
+    // let the stretched edges come back: limit them now, and take the velocity out of their particles
+    this.limitStrain();
+    for (const i of hot) { const k = 3 * i; this.prev[k] = P[k]; this.prev[k + 1] = P[k + 1]; this.prev[k + 2] = P[k + 2]; }
+    return true;
   }
 
   private solveBends() {
@@ -309,9 +366,26 @@ export class Cloth {
     }
     const E = this.edges, R = this.edgeRest;
     for (let e = 0; e < R.length; e++) {
-      if (dist(P, E[2 * e], E[2 * e + 1]) > 3 * R[e] + 0.5) return `edge stretched past 3× its length (${R[e].toFixed(2)} cm)`;
+      if (dist(P, E[2 * e], E[2 * e + 1]) > OVERSTRETCH * R[e] + 0.5) return `edge stretched past ${OVERSTRETCH}× its length (${R[e].toFixed(2)} cm)`;
     }
     return "";
+  }
+
+  /** The simulated positions of one piece (a view into the particle array), or null if it isn't simulated. */
+  positionsOf(id: string): Float32Array | null {
+    const off = this.offsets.get(id);
+    const o = this.objs.find((x) => x.piece.id === id);
+    return off === undefined || !o ? null : this.pos.subarray(off * 3, off * 3 + o.rest.length);
+  }
+
+  /** Largest edge length over its flat (rest) length. */
+  maxStrain(): number {
+    let m = 0;
+    for (let e = 0; e < this.edgeRest.length; e++) {
+      const r = this.edgeRest[e];
+      if (r > 1e-6) m = Math.max(m, dist(this.pos, this.edges[2 * e], this.edges[2 * e + 1]) / r);
+    }
+    return m;
   }
 
   /** Copies the simulated positions into each piece's array (and places topstitched pieces on their host). */
