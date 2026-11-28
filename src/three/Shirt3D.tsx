@@ -32,7 +32,18 @@ export function Shirt3D({ onView }: { onView?: (v: ShirtView | null) => void }) 
       view.setGraphicMode(o.graphics);
       view.setFitMap(o.fitMap);
       view.setCompare(o.compare ? grading[o.compare] ?? null : null);
+      if (o.pose !== view.poseName) view.setPose(o.pose);
+      // runway: a new pose every 4.5 s while the view turns slowly
+      if (o.runway && !runway) {
+        runway = window.setInterval(() => {
+          const order = ["a", "down", "turn"] as const;
+          useView3D.setState({ pose: order[(order.indexOf(useView3D.getState().pose) + 1) % order.length] });
+        }, 4500);
+        view.controls.autoRotate = true;
+      }
+      if (!o.runway && runway) { clearInterval(runway); runway = 0; }
     };
+    let runway = 0;
     applyOptions();
     const offOptions = useView3D.subscribe(applyOptions);
     // click (not drag) selects
@@ -58,7 +69,7 @@ export function Shirt3D({ onView }: { onView?: (v: ShirtView | null) => void }) 
     return () => {
       canvas.removeEventListener("pointerdown", onDown);
       canvas.removeEventListener("pointerup", onUp);
-      offBody(); offGarment(); offOptions();
+      offBody(); offGarment(); offOptions(); clearInterval(runway);
       detachInteraction();
       detachPhysics();
       detach();

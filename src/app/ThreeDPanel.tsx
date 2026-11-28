@@ -11,6 +11,7 @@ import { bodyFor, useBody, type BodyChoice } from "../three/body";
 import { ArButton } from "../ar/ArButton";
 import { ViewControls } from "../ar/ViewControls";
 import { useView3D } from "../three/viewOptions";
+import { POSES, type PoseName } from "../three/scene";
 import { FIT_LOOSE } from "../three/fitmap";
 import type { Size } from "../contract";
 
@@ -69,6 +70,12 @@ export function ThreeDPanel({ onView, fill }: { onView?: (v: ShirtView | null) =
             <option value="">Compare size…</option>
             {(["XS", "S", "M", "L", "XL"] as Size[]).filter((z) => z !== size).map((z) => <option key={z} value={z}>{z} over {size}</option>)}
           </select>
+          <select aria-label="Pose" value={opts.pose} style={toolBtn}
+            onChange={(e) => useView3D.setState({ pose: e.target.value as PoseName, runway: false })}>
+            {(Object.keys(POSES) as PoseName[]).map((p) => <option key={p} value={p}>Pose: {POSES[p].label}</option>)}
+          </select>
+          <button aria-pressed={opts.runway} onClick={() => useView3D.setState({ runway: !opts.runway })}
+            style={{ ...toolBtn, ...(opts.runway ? toolOn : {}) }} title="Change pose every few seconds while the view turns">Runway</button>
           <select aria-label="How graphics are applied" value={opts.graphics} style={toolBtn}
             onChange={(e) => useView3D.setState({ graphics: e.target.value as "print" | "embroidery" })}>
             <option value="print">Graphics: print</option>

@@ -50,6 +50,13 @@ export function attachPhysics(view: ShirtView): () => void {
   view.onRebuilt = () => start();
   // the pieces are about to change (and blend to their new shape): the old cloth stops now
   view.onRebuildStart = () => { cloth = current = null; };
+  // a new pose: the cloth collides with the moved body and settles again
+  view.onAvatar = (av) => {
+    if (!cloth || cloth.status === "failed") return false;
+    cloth.setAvatar(av);
+    if (usePhysics.getState().status !== "running") usePhysics.setState({ status: "running" });
+    return true;
+  };
   // On a slow or throttled frame, run up to 4 cloth frames (within ~30 ms); on a fast display, skip frames.
   let debt = 0;
   view.onFrame = (dt) => {

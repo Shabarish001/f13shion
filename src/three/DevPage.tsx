@@ -43,6 +43,7 @@ function applyQuery(view: ShirtView) {
   if (Q.has("fit")) useView3D.setState({ fitMap: true });
   if (Q.get("compare")) useView3D.setState({ compare: Q.get("compare") as Size });
   if (Q.get("graphics") === "embroidery") useView3D.setState({ graphics: "embroidery" });
+  if (Q.get("pose") === "down" || Q.get("pose") === "turn") useView3D.setState({ pose: Q.get("pose") as "down" | "turn" });
   const v = Q.get("variant");
   if (v === "sleeveless") variant({ sleeve: "none", cuff: "none" });
   if (v === "three-quarter") variant({ sleeve: "three-quarter", cuff: "none" });
@@ -101,6 +102,8 @@ function demo(view: ShirtView, kind: string) {
   const go = () => {
     if (++tries > 120) return;
     view.finishMorph();
+    // a pose from the URL: moved frame by frame with the cloth following, as on screen
+    for (let f = 0; f < 200 && view.posing; f++) { view.advancePose(1 / 60); runFrames(view, 1); }
     const c = currentCloth();
     const ready = view.personReady && (Q.get("physics") === "0" || c);
     if (!ready || c === done) { setTimeout(go, 300); return; }

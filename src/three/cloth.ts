@@ -70,6 +70,8 @@ export class Cloth {
   /** Skirt panels collide with one envelope round both legs (skirtAvatar), so they fall loose from the hips. */
   private skirtCollider: (P: Float32Array, k: number) => boolean;
   private skirt: Uint8Array;
+  /** Mean height of each piece when the body last changed pose (the fall check measures from there). */
+  private baseY = new Map<string, number>();
   failure = "";
   stepMs = 0;
   /** Settled or failed: time it took (simulated s). */
@@ -451,6 +453,20 @@ export class Cloth {
     this.grab = null;
   }
 
+  /** The body moved (a new pose): collide with its new shapes from now on, and let the cloth follow. */
+  setAvatar(av: Avatar) {
+    this.av = av;
+    for (const o of this.objs) {
+      const off = this.offsets.get(o.piece.id)!, nv = o.rest.length / 3;
+      let y = 0;
+      for (let v = 0; v < nv; v++) y += this.pos[3 * (off + v) + 1];
+      this.baseY.set(o.piece.id, y / nv);
+    }
+    this.collider = makeCollider(av, MARGIN);
+    this.skirtCollider = makeCollider(skirtAvatar(av), MARGIN);
+    this.wake();
+  }
+
   /** Starts a settled cloth moving again (seams already sewn). */
   wake() {
     if (this.status === "failed") return;
@@ -536,6 +552,8 @@ export class Cloth {
       const off = this.offsets.get(o.piece.id)!, nv = o.rest.length / 3;
       let y = 0, y0 = 0;
       for (let v = 0; v < nv; v++) { y += P[3 * (off + v) + 1]; y0 += o.rest[3 * v + 1]; }
+      const base = this.baseY.get(o.piece.id);   // after a pose change: measured from where it hung then
+      if (base !== undefined) y0 = base * nv;
       if ((y0 - y) / nv > 25) return `piece ${o.piece.id} fell ${((y0 - y) / nv).toFixed(0)} cm`;
     }
     const E = this.edges, R = this.edgeRest;

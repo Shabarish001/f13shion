@@ -37,7 +37,7 @@ const M_CHEST = 104;
 export type Body = "man" | "woman";
 
 /** Builds the dress form: a man (size M, from grading.M) or a woman (bust, narrower waist and shoulders, hips). */
-export function makeAvatar(m: Omit<Measurements, "size">, body: Body = "man"): Avatar {
+export function makeAvatar(m: Omit<Measurements, "size">, body: Body = "man", armDeg = 45): Avatar {
   const k = m.chest / M_CHEST;          // width scale
   const kn = m.neck / 40;
   const np = 150;                       // neck point height (cm above the floor)
@@ -78,8 +78,8 @@ export function makeAvatar(m: Omit<Measurements, "size">, body: Body = "man"): A
     { kind: "capsule", name: "neck", a: [0, 147, -0.5], b: [0, 162, -1.2], ra: neckR, rb: neckR * 0.95 },
   ];
 
-  // Arms in an A pose, 45° out from the body.
-  const ang = (45 * Math.PI) / 180;
+  // Arms in an A pose, 45° out from the body (lower for the runway poses, encargo 10).
+  const ang = (armDeg * Math.PI) / 180;
   const upperLen = 31, foreLen = 31;
   const arms: Avatar["arms"] = [];
   for (const side of [1, -1] as const) {

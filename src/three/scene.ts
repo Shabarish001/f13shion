@@ -39,6 +39,14 @@ export interface UpdateInput {
 }
 
 const HIGHLIGHT = new THREE.Color(0xff9a1f);
+/** The poses of the runway (encargo 10): arms out (the A pose the garment is placed and sewn in), arms down, and
+ *  arms half down with the body turned three quarters. Tested in node: no cloth inside the body, all settle. */
+export type PoseName = "a" | "down" | "turn";
+export const POSES: Record<PoseName, { label: string; armDeg: number; turn: number }> = {
+  a: { label: "A pose", armDeg: 45, turn: 0 },
+  down: { label: "Arms down", armDeg: 16, turn: 0 },
+  turn: { label: "Three quarters", armDeg: 24, turn: -0.6 },
+};
 const HOVER = new THREE.Color(0xffffff);
 const BLACK = new THREE.Color(0);
 
@@ -61,6 +69,14 @@ export class ShirtView {
   private lastInput: UpdateInput | null = null;
   private measurementsM: Omit<Measurements, "size">;
   readonly garment = new THREE.Group();
+  /** Everything that turns with a pose: the person (or dress form), the garment, the size ghost. */
+  readonly stage = new THREE.Group();
+  /** Current pose (encargo 10): the arms' angle from the body and the body's turn. */
+  armDeg = 45;
+  poseName: PoseName = "a";
+  private poseAnim: { from: number; to: number; rotFrom: number; rotTo: number; t: number; bake: number } | null = null;
+  /** Called when the body's shapes move (a pose): the cloth collides with the new ones. */
+  onAvatar: ((av: Avatar) => boolean) | null = null;
   readonly objects = new Map<string, PieceObject>();
   maps = new Map<string, Mapper>();
   /** Pieces in the store that the 3D leaves out (no place yet, or distorted), for the debug line. */
@@ -171,10 +187,11 @@ export class ShirtView {
     this.scene.add(floor);
 
     this.measurementsM = measurementsM;
-    this.avatar = makeAvatar(measurementsM, this.body);
+    this.scene.add(this.stage);
+    this.avatar = makeAvatar(measurementsM, this.body, this.armDeg);
     this.avatarGroup = avatarMesh(this.avatar);
-    this.scene.add(this.avatarGroup);
-    this.scene.add(this.garment);
+    this.stage.add(this.avatarGroup);
+    this.stage.add(this.garment);
     queueMicrotask(() => this.refreshPerson());
 
     this.ro = new ResizeObserver(() => this.resize());
@@ -197,6 +214,7 @@ export class ShirtView {
     const now = performance.now();
     const dt = Math.min(0.05, (now - this.last) / 1000);
     this.last = now;
+    if (this.poseAnim) this.stepPose(dt);
     if (this.morph) this.stepMorph(dt);
     else this.onFrame?.(dt);
     this.controls.update();
@@ -278,7 +296,7 @@ export class ShirtView {
       if (this.disposed || this.body !== body || this.avatar !== av || this.pose !== pose || this.slimHands !== slimHands || !this.showPerson) return;
       this.dropPerson();
       this.person = personGroup(gltf, av, pose, { slimHands });
-      this.scene.add(this.person);
+      this.stage.add(this.person);
       this.avatarGroup.visible = false;
     }).catch((e) => console.warn("[3d] realistic person not loaded, showing the dress form:", e));
   }
@@ -298,10 +316,10 @@ export class ShirtView {
     this.body = body;
     this.avatarGroup.removeFromParent();
     this.avatarGroup.traverse((o) => { const m = o as THREE.Mesh; if (m.geometry) { m.geometry.dispose(); (m.material as THREE.Material).dispose(); } });
-    this.avatar = makeAvatar(this.measurementsM, body);
+    this.avatar = makeAvatar(this.measurementsM, body, this.armDeg);
     this.dropPerson();
     this.avatarGroup = avatarMesh(this.avatar);
-    this.scene.add(this.avatarGroup);
+    this.stage.add(this.avatarGroup);
     this.refreshPerson();
     if (this.lastInput) this.update({ ...this.lastInput, changed: [], texturesOnly: false });
   }
@@ -432,6 +450,45 @@ export class ShirtView {
     return rebuilt;
   }
 
+  /** Moves to a pose: the arms and the turn change over 1.2 s, the cloth follows with the physics. */
+  setPose(name: PoseName) {
+    const p = POSES[name];
+    if (!p) return;
+    this.poseName = name;
+    this.poseAnim = { from: this.armDeg, to: p.armDeg, rotFrom: this.stage.rotation.y, rotTo: p.turn, t: 0, bake: 0 };
+  }
+
+  private stepPose(dt: number) {
+    const a = this.poseAnim!;
+    a.t = Math.min(1, a.t + dt / 1.2);
+    const k = a.t * a.t * (3 - 2 * a.t);
+    this.armDeg = a.from + (a.to - a.from) * k;
+    this.stage.rotation.y = a.rotFrom + (a.rotTo - a.rotFrom) * k;
+    this.avatar = makeAvatar(this.measurementsM, this.body, this.armDeg);
+    const followed = this.onAvatar?.(this.avatar) ?? false;
+    // the person follows a few times a second (a bake costs some ms), and exactly at the end
+    a.bake += dt;
+    if (a.bake > 0.2 || a.t >= 1) { a.bake = 0; this.refreshPerson(); }
+    if (a.t >= 1) {
+      this.poseAnim = null;
+      // the garment is laid out again on the posed body (sleeves along the new arms): it blends there from where
+      // the cloth followed the moving arms, then the physics settles it again
+      void followed;
+      if (this.lastInput) this.update({ ...this.lastInput, changed: [], texturesOnly: false });
+      const vis = this.avatarGroup.visible;
+      this.avatarGroup.removeFromParent();
+      this.avatarGroup.traverse((o) => { const m = o as THREE.Mesh; if (m.geometry) { m.geometry.dispose(); (m.material as THREE.Material).dispose(); } });
+      this.avatarGroup = avatarMesh(this.avatar);
+      this.avatarGroup.visible = vis;
+      this.stage.add(this.avatarGroup);
+    }
+  }
+
+  /** True while a pose change is running. */
+  get posing() { return !!this.poseAnim; }
+  /** Advances a running pose change by dt (scripted screenshots step it with the cloth). */
+  advancePose(dt: number) { if (this.poseAnim) this.stepPose(dt); }
+
   /** Ends a running blend now (scripted screenshots: a headless GPU may draw no frame to advance it). */
   finishMorph() { if (this.morph) this.stepMorph(this.morphSeconds); }
 
@@ -500,7 +557,7 @@ export class ShirtView {
     const spec = this.lastInput?.spec;
     if (!this.compareM || !spec || !this.objects.size) return;
     this.ghost = sizeGhost(spec, this.compareM, this.avatar);
-    this.scene.add(this.ghost);
+    this.stage.add(this.ghost);
   }
 
   /** Fit map on or off (the legend lives in the panel). */

@@ -65,6 +65,7 @@ export function attachInteraction(view: ShirtView, host: HTMLElement): () => voi
       ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
       ray.setFromCamera(ndc, view.camera);
       if (!ray.ray.intersectPlane(drag.plane, target)) return;
+      view.garment.worldToLocal(target);   // the cloth lives in the garment's frame (turned by a pose)
       const d = target.distanceTo(drag.origin);
       if (d > MAX_PULL) target.sub(drag.origin).multiplyScalar(MAX_PULL / d).add(drag.origin);
       cloth.setGrab(drag.particle, target.x, target.y, target.z);
