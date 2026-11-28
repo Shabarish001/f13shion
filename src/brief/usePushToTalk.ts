@@ -6,6 +6,14 @@ import { store } from "../store";
 import { cancelRecording, level, MicError, startRecording, stopRecording } from "./recorder";
 import { transcribe } from "./transcribe";
 
+// Opens the server's connection to the speech model while the user is still talking (throttled).
+let lastWarm = 0;
+function warmUp() {
+  if (Date.now() - lastWarm < 20_000) return;
+  lastWarm = Date.now();
+  void fetch("/api/transcribe/warm", { method: "POST" }).catch(() => {});
+}
+
 export type MicState = "idle" | "starting" | "recording";
 
 export function usePushToTalk(onText: (text: string) => void, meter: React.RefObject<HTMLElement | null>) {
@@ -28,6 +36,7 @@ export function usePushToTalk(onText: (text: string) => void, meter: React.RefOb
     held.current = true;
     store().setError(null);
     setMic("starting");
+    warmUp();
     try {
       const started = await startRecording();
       if (started && held.current) setMic("recording");
