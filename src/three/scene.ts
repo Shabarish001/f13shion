@@ -137,6 +137,14 @@ export class ShirtView {
     this.renderer.render(this.scene, this.camera);
   };
 
+  /** Moves the camera (dev helper and screenshots). */
+  setView(pos: [number, number, number], target: [number, number, number]) {
+    this.userMoved = true;
+    this.camera.position.set(...pos);
+    this.controls.target.set(...target);
+    this.controls.update();
+  }
+
   /** Renders a frame now and returns it as a PNG data URL. */
   capture(): string {
     this.controls.update();

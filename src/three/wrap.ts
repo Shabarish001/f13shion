@@ -282,7 +282,10 @@ function neckRing(av: Avatar, piece: Piece, kind: "stand" | "collar", standHeigh
     else {
       const sf = 0.8;
       if (s <= sf) { r = R + 0.4 + s * 0.5; Y = ynl + standHeight + s; }
-      else { const e = s - sf; r = R + 1.3 + e * 0.5; Y = ynl + standHeight + sf - e * 0.9; }
+      else {
+        const e = s - sf, front = smooth(1.8, 3, Math.abs(alpha));
+        r = R + 1.1 + e * (0.65 + 0.6 * front); Y = ynl + standHeight + sf - e * (0.85 - 0.15 * front);
+      }
     }
     return new THREE.Vector3(nx + r * Math.sin(alpha), Y, nz - r * Math.cos(alpha));
   };
