@@ -2,8 +2,8 @@
 // garment until the presenter approves. Approving calls the app's own place_graphic: F13 draws the motif, the
 // pattern places it, the 3D shows it, and the live relay sends it to every phone.
 import { create } from "zustand";
-import { PATTERN_GARMENTS } from "../contract";
 import { useStore } from "../store";
+import { drapeSource } from "../three/sync";
 
 export const RELAY = `http://127.0.0.1:${import.meta.env.VITE_LIVE_UPLOAD_PORT ?? 8798}`;
 
@@ -16,8 +16,10 @@ export const useAudience = create<{
   latest: string | null;           // the last approved request that is on the garment
 }>(() => ({ waiting: [], drawing: null, problem: "", latest: null }));
 
-/** Which pattern piece each zone means (a pullover has a single "front"). */
-const PIECES: Record<AudienceRequest["zone"], string[]> = { chest: ["front_left", "front"], back: ["back"], sleeve: ["sleeve_left"] };
+/** Which pattern piece each zone means: the first of these the garment has (a pullover has a single "front"). */
+const PIECES: Record<AudienceRequest["zone"], string[]> = {
+  chest: ["front_left", "front", "bodice_front", "bodice_front_left"], back: ["back", "bodice_back", "bodice_back_left"], sleeve: ["sleeve_left"],
+};
 
 /** The graphic each piece got from the audience: the next one on that piece takes its place. */
 const theirs = new Map<string, string>();
@@ -45,10 +47,11 @@ export function skip(request: AudienceRequest) {
 
 export async function approve(request: AudienceRequest) {
   if (useAudience.getState().drawing) return;
-  const { spec, pieces } = useStore.getState();
-  if (!PATTERN_GARMENTS.includes(spec.garment ?? "shirt")) return useAudience.setState({ problem: "Only shirts take drawings for now. Switch to a shirt, then approve." });
+  const { spec, pieces, measurements } = useStore.getState();
+  // a drawing is seen only where the 3D wears the pattern's own pieces; elsewhere it would vanish
+  if (drapeSource(spec, pieces, measurements) !== "exact") return useAudience.setState({ problem: "Drawings show on shirts only for now. Switch to a shirt, then approve." });
   const piece = PIECES[request.zone].find((id) => pieces.some((p) => p.id === id));
-  if (!piece) return useAudience.setState({ problem: `This shirt has no ${request.zone}. Change the design or skip.` });
+  if (!piece) return useAudience.setState({ problem: `This garment has no ${request.zone}. Change the design or skip.` });
   const graphics = () => useStore.getState().pieces.find((p) => p.id === piece)?.graphics.map((g) => g.id) ?? [];
   const before = new Set(graphics());
   useAudience.setState({ drawing: request.id, problem: "" });
