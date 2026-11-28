@@ -87,7 +87,7 @@ async function gemini(image: string, prompt: string, timeout: number): Promise<s
         { type: "text", text: prompt },
         { type: "image", mime_type: m[1], data: m[2] },
       ],
-      response_format: { type: "image", aspect_ratio: "3:4", mime_type: "image/png" },
+      response_format: { type: "image", aspect_ratio: "3:4", mime_type: "image/jpeg" },   // the only one Gemini accepts
     }),
   });
   const j: unknown = await r.json().catch(() => ({}));
