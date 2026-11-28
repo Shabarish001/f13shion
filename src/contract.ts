@@ -4,6 +4,7 @@
 // v2: any garment (Garment, more PartNames, Spec.features, "none" options), Sketch.source/request,
 //     Commands.undo. All additions: a shirt spec from v1 is still a valid v2 spec.
 //     B and C: build patterns / drape only for garments in PATTERN_GARMENTS; show a "coming soon" state otherwise.
+// v2.1: Spec.assumed (optional): which values the spec inferred rather than read from the brief.
 
 export type Size = "XS" | "S" | "M" | "L" | "XL";
 export type Garment =
@@ -38,6 +39,9 @@ export interface Spec {
   /** Garment-specific design facts, lowercase keys and values, e.g. neckline: "v-neck", length: "midi",
    *  silhouette: "a-line", closure: "back zip", waist: "empire", rise: "high", leg: "wide". {} for a plain shirt. */
   features: Record<string, string>;
+  /** Values the brief did not state and the spec filled in, as paths: "fabric", "fit", "features.lining",
+   *  "colors.body", "collar"... The UI shows them as "assumed" so the user can correct them. Absent = unknown. */
+  assumed?: string[];
 }
 
 export interface Measurements {

@@ -1,62 +1,87 @@
-// POST /api/transcribe: multipart field "audio" (webm/opus from MediaRecorder) -> { text }.
-// Owned by the Brief subchat. The OpenAI key stays on the server.
+// POST /api/transcribe: multipart field "audio" (16 kHz mono WAV from the browser, or MP3) -> { text, model, ms }.
+// Owned by the Brief subchat. Gemini audio input through server/ai.ts; the key stays on the server.
+//
+// Model (measured 28 Nov 2026, 5-7 s clips in en/de/es, 3 runs each, see src/brief/check.ts):
+//   gemini-3.5-flash-lite  0.66-1.0 s, exact in all three languages, says <none> for noise and silence  <- chosen
+//   gemini-3.1-flash-lite  0.8-1.4 s, writes "3/4" for "three-quarter", invented a sentence from digital silence
+//   gemini-3.8-flash       1.9-6.3 s, same quality: too slow for the 1.5 s target
+// Gemini's OpenAI endpoint accepts only wav and mp3 audio, so the browser records PCM and sends WAV.
 import { Router } from "express";
 import multer from "multer";
-import OpenAI, { toFile } from "openai";
+import { ai, MODELS } from "../ai.ts";
 
-// gpt-transcribe was fastest in our timing (~0.5-1 s for 5 s of speech); mini is the fallback.
-const MODELS = (process.env.TRANSCRIBE_MODELS ?? "gpt-transcribe,gpt-4o-mini-transcribe").split(",");
-const PROMPT =
-  "A shirt design brief. Vocabulary: oxford, poplin, linen, chambray, twill, button-down collar, " +
-  "spread collar, mandarin collar, cutaway collar, French cuffs, barrel cuffs, placket, yoke, chest pocket, pleat.";
+const MODEL = process.env.AI_MODEL_TRANSCRIBE ?? "gemini-3.5-flash-lite";
+const FALLBACK = MODELS.audio;
+const TIMEOUT_MS = 10_000;
+const NO_SPEECH = "<none>";
 
-const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 25 * 1024 * 1024 } });
-let client: OpenAI | null = null;
-const openai = () => (client ??= new OpenAI());
+const INSTRUCTIONS =
+  "Transcribe the speech in this audio exactly as spoken, in the language spoken (never translate). " +
+  "Add punctuation and capitalisation only. Output only the transcript. " +
+  `If the audio has no intelligible speech (silence, noise, music, breathing), output exactly ${NO_SPEECH} and nothing else. ` +
+  "Never invent or complete words that were not clearly spoken. " +
+  "Spelling hints for fashion terms, use only if actually heard: oxford, poplin, chambray, button-down, " +
+  "mandarin collar, peak lapels, double-breasted, French cuffs, placket, yoke, kangaroo pocket, drawstring, " +
+  "wrap dress, A-line, midi, wide-leg, Kängurutasche, Kordelzug.";
 
-function extFor(mime: string): string {
-  if (mime.includes("webm")) return "webm";
-  if (mime.includes("ogg")) return "ogg";
-  if (mime.includes("mp4") || mime.includes("m4a") || mime.includes("aac")) return "mp4";
-  if (mime.includes("wav")) return "wav";
-  if (mime.includes("mpeg") || mime.includes("mp3")) return "mp3";
-  return "webm";
+const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 20 * 1024 * 1024 } });
+
+function formatOf(mime: string, name: string): "wav" | "mp3" | null {
+  if (/wav/.test(mime) || /\.wav$/i.test(name)) return "wav";
+  if (/mpeg|mp3/.test(mime) || /\.mp3$/i.test(name)) return "mp3";
+  return null;
+}
+
+async function transcribeWith(model: string, data: string, format: "wav" | "mp3"): Promise<string> {
+  const r = await ai().chat.completions.create(
+    {
+      model,
+      messages: [
+        { role: "system", content: INSTRUCTIONS },
+        { role: "user", content: [{ type: "input_audio", input_audio: { data, format } }] },
+      ],
+    },
+    { timeout: TIMEOUT_MS, maxRetries: 0 },
+  );
+  const text = (r.choices[0]?.message?.content ?? "").trim().replace(/^"(.*)"$/s, "$1");
+  return text === NO_SPEECH || text.includes(NO_SPEECH) ? "" : text;
 }
 
 const router = Router();
 
 router.post("/transcribe", upload.single("audio"), async (req, res) => {
   const file = req.file;
-  if (!file || file.size === 0) {
+  if (!file || file.size < 1000) {
     res.status(400).json({ error: "No audio received. Hold the mic button while you speak." });
     return;
   }
-  if (!process.env.OPENAI_API_KEY) {
-    res.status(500).json({ error: "Transcription is not configured (OPENAI_API_KEY missing on the server)." });
+  const format = formatOf(file.mimetype, file.originalname);
+  if (!format) {
+    res.status(415).json({ error: `Audio format ${file.mimetype} isn't supported. Send WAV or MP3.` });
     return;
   }
-  const mime = (file.mimetype || "audio/webm").split(";")[0];
+  const data = file.buffer.toString("base64");
   const started = Date.now();
   let lastError: unknown;
-  for (const model of MODELS) {
+  for (const model of MODEL === FALLBACK ? [MODEL] : [MODEL, FALLBACK]) {
     try {
-      const result = await openai().audio.transcriptions.create({
-        model,
-        file: await toFile(file.buffer, `speech.${extFor(mime)}`, { type: mime }),
-        prompt: PROMPT,
-      });
-      const text = result.text.trim();
-      console.log(`[transcribe] ${model} ${file.size}B in ${Date.now() - started} ms: ${JSON.stringify(text)}`);
-      res.json({ text, model, ms: Date.now() - started });
+      const text = await transcribeWith(model, data, format);
+      const ms = Date.now() - started;
+      console.log(`[transcribe] ${model} ${file.size} B in ${ms} ms: ${JSON.stringify(text)}`);
+      res.json({ text, model, ms });
       return;
     } catch (e) {
       lastError = e;
-      console.warn(`[transcribe] ${model} failed:`, e instanceof Error ? e.message : e);
+      console.warn(`[transcribe] ${model} failed after ${Date.now() - started} ms:`, e instanceof Error ? e.message : e);
     }
   }
-  const status = lastError instanceof OpenAI.APIError && lastError.status ? lastError.status : 502;
-  res.status(status >= 500 ? 502 : status).json({
-    error: `Transcription failed: ${lastError instanceof Error ? lastError.message : String(lastError)}`,
+  const msg = lastError instanceof Error ? lastError.message : String(lastError);
+  const timedOut = /timed? ?out/i.test(msg);
+  res.status(timedOut ? 504 : 502).json({
+    error: timedOut
+      ? "Transcription took too long. Try again, or type your design."
+      : "Transcription failed. Try again, or type your design.",
+    detail: msg.slice(0, 300),
   });
 });
 

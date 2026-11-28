@@ -24,6 +24,8 @@ export const MODELS = {
   audio: process.env.AI_MODEL_AUDIO ?? "gemini-3.1-flash-lite",
   /** Image in (sketch import, photo of a garment). */
   vision: process.env.AI_MODEL_VISION ?? "gemini-3.8-flash",
+  /** Strongest model ("Neon"), 3.5-6 s: one-off or already-slow steps only (import, factory pack, checks). */
+  best: process.env.AI_MODEL_BEST ?? "gemini-4-neon",
 } as const;
 
 let client: OpenAI | null = null;
