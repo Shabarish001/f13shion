@@ -1,4 +1,5 @@
-// The 3D panel's "Live to phones" switch, with what is happening to it.
+// The 3D panel's "Live to phones" switch, with what is happening to it. A page opened with ?live=1 starts live.
+import { useEffect } from "react";
 import { setLive, useLive, type LiveStatus } from "./live";
 
 const SAYS: Record<LiveStatus, string> = {
@@ -7,6 +8,7 @@ const SAYS: Record<LiveStatus, string> = {
 
 export function LiveSwitch() {
   const { on, status } = useLive();
+  useEffect(() => { if (new URLSearchParams(window.location.search).get("live") === "1") setLive(true); }, []);
   return (
     <label style={box} title="Phones on the QR page see the garment on the person, as it changes">
       <input type="checkbox" role="switch" checked={on} onChange={(e) => setLive(e.target.checked)} />
