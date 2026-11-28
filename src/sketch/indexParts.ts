@@ -13,7 +13,10 @@ export const ALIASES: Record<string, PartName | null> = {
   "shirt interior": "body", front: "body", back: "body", "front panel": "body", "back panel": "body", torso: "body",
   collar: "collar", "collar stand": "collar", "collar band": "collar", "collar point": "collar", "collar interior": "collar",
   "inner collar": "collar", "under collar": "collar", neckband: "collar", "neck band": "collar", "neck rib": "collar",
-  sleeve: "sleeve", "sleeve interior": "sleeve", "sleeve hem": "sleeve", "sleeve lining": "sleeve", armhole: "sleeve",
+  sleeve: "sleeve", "sleeve interior": "sleeve", "sleeve hem": "sleeve", "sleeve lining": "sleeve",
+  // Armhole trims on sleeveless garments are NOT sleeves (a tank top must not come back with "Sleeves").
+  armhole: "body", "armhole trim": "body", "armhole binding": "body", "armhole facing": "body", "armhole edge": "body",
+  "bias binding": "body", binding: "body", "arm opening": "body",
   cuff: "cuff", "sleeve cuff": "cuff", "ribbed cuff": "cuff", "leg cuff": "cuff", "trouser cuff": "cuff",
   pocket: "pocket", "chest pocket": "pocket", "pocket flap": "pocket", "pocket trim": "pocket", "kangaroo pocket": "pocket",
   "patch pocket": "pocket", "welt pocket": "pocket", "side pocket": "pocket", "back pocket": "pocket",
@@ -48,6 +51,7 @@ export const ALIASES: Record<string, PartName | null> = {
   solapa: "lapel", tirante: "strap", tirantes: "strap", cinturón: "belt", lazo: "belt", cinta: "belt",
   "canesú": "yoke", hombro: "yoke", "paneño de hombro": "yoke", "panel de hombro": "yoke",
   dobladillo: "hem", forro: "lining",
+  sisa: "body", ribete: "body", "ribete de sisa": "body", vivo: "body",
   "botón": null, botones: null, ojal: null, etiqueta: null,
   // German
   "körper": "body", rumpf: "body", vorderteil: "body", "rückenteil": "body", korpus: "body",
@@ -61,6 +65,7 @@ export const ALIASES: Record<string, PartName | null> = {
   kapuze: "hood", kordel: "hood", kordelzug: "hood",
   "träger": "strap", "gürtel": "belt", schleife: "belt", passe: "yoke", schulter: "yoke",
   saum: "hem", saumbündchen: "hem", futter: "lining",
+  armloch: "body", armausschnitt: "body", einfassung: "body", paspel: "body", schrägband: "body",
   knopf: null, "knöpfe": null, knopfloch: null, etikett: null,
 };
 
@@ -186,6 +191,25 @@ export function indexParts(svg: string, garment?: Garment | null): Sketch["parts
     const p = c.name ? partOf(c.name) : undefined;
     if (p) add(forGarment(p, garment, c.name ?? ""), c.id);
     else if (p === undefined) unnamed.push(c);   // null = ignored on purpose
+  }
+
+  // Guard: a "sleeve" that never leaves the body's outline is armhole trim, not a sleeve. Real sleeves stick
+  // out past the body's side by a good margin; trims hug its edge.
+  const boxOf = (ids: string[] = []) => {
+    const bs = ids.map((id) => all.find((c) => c.id === id)?.bbox).filter(Boolean) as NonNullable<Component["bbox"]>[];
+    return bs.length ? [Math.min(...bs.map((b) => b[0])), Math.min(...bs.map((b) => b[1])), Math.max(...bs.map((b) => b[2])), Math.max(...bs.map((b) => b[3]))] : null;
+  };
+  const torso = boxOf([...(parts.body ?? []), ...(parts.bodice ?? [])]);
+  if (torso && parts.sleeve?.length) {
+    const tw = torso[2] - torso[0];
+    const keep: string[] = [];
+    for (const id of parts.sleeve) {
+      const b = all.find((c) => c.id === id)?.bbox;
+      const sticksOut = b ? Math.max(torso[0] - b[0], b[2] - torso[2]) : 0;
+      if (b && sticksOut < tw * 0.06) add(garment === "dress" ? "bodice" : "body", id);
+      else keep.push(id);
+    }
+    if (keep.length) parts.sleeve = keep; else delete parts.sleeve;
   }
 
   // Fallback by position for groups without a (known) name, relative to the whole drawing's extent.

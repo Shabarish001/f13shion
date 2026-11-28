@@ -8,7 +8,7 @@ import { readFileSync } from "node:fs";
 import type { Garment, PartName } from "../contract.ts";
 import { ALIASES, components, indexParts, partOf } from "./indexParts.ts";
 import { detectGarment, negatedParts, positivePhrasing, withView } from "./request.ts";
-import { ruledOut, suppressedIds } from "./suppress.ts";
+import { dropRuledOut, ruledOut, suppressedIds } from "./suppress.ts";
 
 const API = process.env.API ?? `http://localhost:${process.env.PORT ?? 8787}`;
 let failures = 0;
@@ -100,6 +100,15 @@ async function main() {
       `${indexed.size}/${groups.length} groups indexed  ${Object.keys(parts).join(",")}` +
       `${j.garment !== garment ? `  garment=${j.garment}` : ""}${need.length ? `  MISSING ${need.join(",")}` : ""}`);
   })));
+  // Sleeveless garments must never come back with "sleeve" parts (armhole trims are not sleeves): the parts list
+  // feeds the spec, and a stray "sleeve" turned Luc's tank top into long sleeves in the pattern.
+  for (const brief of ["no sleve sleeve black shirt, men. no buttons", "Sleeveless black linen midi dress", "Ärmelloses weißes Top", "Camiseta sin mangas negra"]) {
+    const { status, j, ms } = await post({ brief });
+    if (status !== 200) { ok(false, `sleeveless "${brief}": ${status} ${j.error}`); continue; }
+    const parts = dropRuledOut(indexParts(j.svg, j.garment), brief, j.garment) as Record<string, string[]>;
+    ok(!parts.sleeve?.length, `sleeveless ${String(ms).padStart(5)} ms "${brief}" -> ${Object.keys(parts).join(",")}`);
+  }
+
   // The real case Luc hit: "no buttons" must yield a positive request and hide every button F13 still draws.
   {
     const brief = "Short sleeve black shirt, men. no buttons";
