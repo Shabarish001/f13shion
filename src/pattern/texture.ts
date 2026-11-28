@@ -26,10 +26,14 @@ export const partToPieces = (part: PartName, pieces: Piece[] = store().pieces): 
   pieces.filter((p) => partsOf(p).includes(part)).map((p) => p.id);
 
 export function pieceLook(piece: Piece, spec: Spec): { color: string; print?: Print } {
+  // The whole garment is cut from one fabric: a piece takes the look of its most specific part that the design gives
+  // a colour or a print, so a striped body stripes the sleeves, pocket, cuffs and collar too, while a contrast part
+  // (a white collar, a plain cuff colour) stays plain in its own colour.
   const parts = partsOf(piece);
-  const color = parts.map((part) => spec.colors?.[part]).find(Boolean) ?? FALLBACK;
-  // a print belongs to its own part: a striped body doesn't stripe the cuffs unless the cuff part has stripes too
-  return { color, print: spec.prints?.[parts[0]] ?? (parts[0] === "yoke" ? spec.prints?.body : undefined) };
+  const own = parts.find((part) => spec.colors?.[part] || spec.prints?.[part]);
+  if (!own) return { color: FALLBACK };
+  const color = spec.colors?.[own] ?? parts.slice(parts.indexOf(own) + 1).map((part) => spec.colors?.[part]).find(Boolean) ?? FALLBACK;
+  return { color, print: spec.prints?.[own] };
 }
 
 // ---- F13 graphics as images ----
