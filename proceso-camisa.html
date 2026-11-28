@@ -1,0 +1,340 @@
+<title>Camisa de 0 a 100</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: una regla métrica vertical (0–100 %) recorre el proceso; cada etapa es una fila
+   con texto a la izquierda y las láminas de Espresso a la derecha, montadas como papel de patrón. */
+:root {
+  --bg: #f3f4f6;
+  --surface: #ffffff;
+  --paper: #fbf5dc;          /* papel de patrón */
+  --ink: #16181d;
+  --muted: #5b6170;
+  --line: #d9dce3;
+  --chalk: #2457c5;          /* tiza de sastre */
+  --good: #1d7a46; --good-bg: #e3f3e9;
+  --mid: #9a6200;  --mid-bg: #fcf0d6;
+  --bad: #b3261e;  --bad-bg: #fbe4e2;
+  --f-display: "Bricolage Grotesque", "Helvetica Neue", Arial, sans-serif;
+  --f-body: "IBM Plex Sans", "Helvetica Neue", Arial, sans-serif;
+  --f-mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #12141a; --surface: #1b1e26; --paper: #2a2718; --ink: #eceef3; --muted: #a1a7b5; --line: #2e333f;
+  --chalk: #7fa4ff; --good: #6fd49a; --good-bg: #173324; --mid: #f0b75a; --mid-bg: #3a2c12; --bad: #ff8a80; --bad-bg: #3d1a18;
+  color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #12141a; --surface: #1b1e26; --paper: #2a2718; --ink: #eceef3; --muted: #a1a7b5; --line: #2e333f;
+  --chalk: #7fa4ff; --good: #6fd49a; --good-bg: #173324; --mid: #f0b75a; --mid-bg: #3a2c12; --bad: #ff8a80; --bad-bg: #3d1a18;
+  color-scheme: dark }
+
+body { background: var(--bg); color: var(--ink); font: 400 15px/1.6 var(--f-body); }
+.wrap { max-width: 1180px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 40px 64px; }
+h1, h2, h3 { font-family: var(--f-display); text-wrap: balance; margin: 0; line-height: 1.1; }
+h1 { font-size: clamp(2.2rem, 5vw, 3.6rem); font-weight: 700; letter-spacing: -0.02em; }
+h2 { font-size: clamp(1.5rem, 3vw, 2rem); font-weight: 700; }
+h3 { font-size: 1.25rem; font-weight: 700; }
+p { margin: 0; max-width: 65ch; }
+.eyebrow { font: 500 12px/1 var(--f-mono); letter-spacing: .08em; text-transform: uppercase; color: var(--chalk); }
+.lede { font-size: 1.1rem; color: var(--muted); }
+code, .mono { font-family: var(--f-mono); font-size: .9em; }
+a { color: var(--chalk); }
+a:focus-visible { outline: 2px solid var(--chalk); outline-offset: 2px; }
+
+header.top { display: grid; gap: 18px; padding-bottom: 28px; border-bottom: 1px solid var(--line); }
+.summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin-top: 8px; }
+.sum { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 14px 16px; display: grid; gap: 6px; min-width: 0; }
+.sum strong { font-family: var(--f-display); font-size: 1.05rem; }
+.sum p { color: var(--muted); font-size: .92rem; }
+
+.chip { display: inline-flex; align-items: center; gap: 6px; font: 500 12px/1 var(--f-mono); padding: 5px 8px; border-radius: 999px; white-space: nowrap; justify-self: start; width: fit-content; }
+.chip::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.ok { color: var(--good); background: var(--good-bg); }
+.half { color: var(--mid); background: var(--mid-bg); }
+.no { color: var(--bad); background: var(--bad-bg); }
+.own { color: var(--chalk); background: color-mix(in srgb, var(--chalk) 14%, transparent); }
+
+/* Etapas sobre la regla */
+.stages { margin-top: 36px; display: grid; gap: 0; }
+.stage { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 0 20px; }
+.rule { position: relative; border-right: 2px solid var(--ink); }
+.rule .pct { position: sticky; top: calc(env(safe-area-inset-top, 0px) + 12px); display: block; text-align: right; padding-right: 24px; font: 500 13px/1 var(--f-mono); font-variant-numeric: tabular-nums; }
+.rule::before { content: ""; position: absolute; right: -2px; top: 0; width: 18px; border-top: 2px solid var(--ink); }
+.body { padding: 0 0 44px; display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 24px; }
+.txt { display: grid; gap: 12px; align-content: start; }
+.txt ul { margin: 0; padding-left: 18px; color: var(--muted); }
+.txt li { margin: 2px 0; }
+.who { font-size: .85rem; color: var(--muted); }
+.who b { color: var(--ink); font-weight: 600; }
+.verdict { border-left: 3px solid var(--line); padding-left: 12px; display: grid; gap: 6px; }
+.verdict p { font-size: .93rem; }
+
+.plates { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-content: start; }
+.plates.one { grid-template-columns: minmax(0, 1fr); }
+figure { margin: 0; background: var(--surface); border: 1px solid var(--line); border-radius: 6px; overflow: hidden; display: grid; grid-template-rows: auto auto; min-width: 0; }
+figure .img { background: #fff; aspect-ratio: 4 / 3; display: grid; place-items: center; padding: 6px; }
+figure.tall .img { aspect-ratio: 3 / 4; }
+figure.wide .img { aspect-ratio: auto; }
+figure img { width: 100%; height: 100%; object-fit: contain; }
+figure.wide img { height: auto; }
+figcaption { padding: 10px 12px; display: grid; gap: 6px; font-size: .84rem; color: var(--muted); }
+figcaption q { color: var(--ink); font-family: var(--f-mono); font-size: .8rem; quotes: "“" "”"; }
+figcaption .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+
+section.block { margin-top: 56px; display: grid; gap: 18px; }
+.paper { background: var(--paper); border: 1px solid var(--line); border-radius: 6px; padding: 18px; display: grid; gap: 14px; }
+.scroll { overflow-x: auto; background: #fff; border: 1px solid var(--line); border-radius: 6px; }
+.scroll img { display: block; max-width: none; width: 1100px; }
+.grid3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
+table { border-collapse: collapse; width: 100%; font-size: .9rem; }
+th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font: 500 12px/1.2 var(--f-mono); text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+td.num { font-family: var(--f-mono); font-variant-numeric: tabular-nums; }
+.tablewrap { overflow-x: auto; background: var(--surface); border: 1px solid var(--line); border-radius: 6px; }
+.pipeline { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; counter-reset: p; }
+.pipeline div { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 14px; display: grid; gap: 6px; counter-increment: p; }
+.pipeline div::before { content: "Paso " counter(p); font: 500 11px/1 var(--f-mono); letter-spacing: .08em; text-transform: uppercase; color: var(--chalk); }
+.pipeline p { font-size: .9rem; color: var(--muted); }
+footer { margin-top: 56px; color: var(--muted); font-size: .85rem; border-top: 1px solid var(--line); padding-top: 16px; }
+
+@media (max-width: 860px) {
+  .body { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 520px) {
+  .stage { grid-template-columns: 44px minmax(0, 1fr); gap: 0 12px; }
+  .plates { grid-template-columns: minmax(0, 1fr); }
+}
+</style>
+
+<div class="wrap">
+<header class="top">
+  <span class="eyebrow">F13 Big Berlin Hack · prueba de la API Espresso</span>
+  <h1>Cómo se hace una camisa, de 0 a 100</h1>
+  <p class="lede">Cada etapa del diseño de una camisa: qué se hace, con qué herramienta, y qué puede aportar Espresso (texto → una imagen SVG). Todas las láminas son peticiones reales enviadas a la API el 28 nov 2026; se muestran también las que fallaron.</p>
+  <div class="summary">
+    <div class="sum"><span class="chip ok">Lo hace bien</span><strong>Comunicar el diseño</strong><p>Bocetos con piezas nombradas en 55 idiomas, mapas mentales, diagramas de flujo, Gantt, gráficos de tallas y costes, mapas de proveedores, y una foto realista de la prenda.</p></div>
+    <div class="sum"><span class="chip no">No sirve</span><strong>Los patrones</strong><p>Siempre dibuja la camisa montada, nunca las piezas planas con medidas. La marcada de corte devolvió un arma. No acepta imágenes ni recuerda nada entre peticiones.</p></div>
+    <div class="sum"><span class="chip own">Solución</span><strong>Patronaje paramétrico propio</strong><p>Un script en Python que, con las medidas, genera las 9 piezas a escala 1:1, el escalado XS–XL y la marcada sobre tela de 150 cm.</p></div>
+  </div>
+</header>
+
+<div class="stages">
+
+<!-- 1 -->
+<article class="stage">
+  <div class="rule"><span class="pct">0 %</span></div>
+  <div class="body">
+    <div class="txt">
+      <span class="eyebrow">Etapa 1 · Brief e investigación</span>
+      <h3>Investigación y moodboard</h3>
+      <p>Se define para quién es la camisa, la temporada, el precio y la idea. Se reúnen referencias de tejidos, colores, cuellos y patrones de ajuste.</p>
+      <p class="who"><b>Herramientas habituales:</b> Pinterest, WGSN, Miro, muestrarios de tejidos.</p>
+      <div class="verdict"><span class="chip ok">Lo hace bien</span><p>Convierte una lista de ideas en un mapa mental limpio al momento. El mapa de países de producción también salió correcto.</p></div>
+    </div>
+    <div class="plates">
+      <figure><div class="img"><img src="mocks/svg/01-moodboard.svg" alt="Mapa mental de una colección de camisas de primavera" loading="lazy"></div><figcaption><q>mind map of a spring shirt collection: fabrics…, colours…, collars…</q><div class="row"><span class="chip ok">3 s</span></div></figcaption></figure>
+      <figure><div class="img"><img src="mocks/svg/17-sourcing.svg" alt="Mapa del mundo con Portugal, Turquía, India, Bangladés y China resaltados" loading="lazy"></div><figcaption><q>world map with Portugal, Turkey, India, Bangladesh and China highlighted</q><div class="row"><span class="chip ok">8 s · 1 MB</span></div></figcaption></figure>
+    </div>
+  </div>
+</article>
+
+<!-- 2 -->
+<article class="stage">
+  <div class="rule"><span class="pct">10 %</span></div>
+  <div class="body">
+    <div class="txt">
+      <span class="eyebrow">Etapa 2 · Dibujo</span>
+      <h3>Boceto de moda</h3>
+      <p>El diseñador dibuja la idea: silueta, cuello, bolsillo, puño. Primero a mano o en Procreate y después se limpia.</p>
+      <p class="who"><b>Herramientas habituales:</b> lápiz, Procreate, Illustrator.</p>
+      <div class="verdict"><span class="chip ok">Lo hace bien</span><p>Con <code>labels: true</code> nombra cada pieza en el idioma que pidas: aquí en español (cuello, puente, pala, puño) y el puño en alemán. Útil para hablar con un taller en su idioma.</p><p><span class="chip half">Límite</span> No acepta tu dibujo como entrada, así que no puede limpiar ni variar un boceto tuyo. Cada petición sale distinta.</p></div>
+    </div>
+    <div class="plates">
+      <figure><div class="img"><img src="mocks/svg/02-sketch.svg" alt="Camisa oxford azul con las piezas nombradas en español" loading="lazy"></div><figcaption><q>a men's light blue oxford button-down shirt, front view, laid flat</q><div class="row"><span class="chip ok">labels · es</span></div></figcaption></figure>
+      <figure><div class="img"><img src="mocks/svg/18-cuff-de.svg" alt="Puño de camisa con las partes nombradas en alemán" loading="lazy"></div><figcaption><q>a shirt cuff with two buttons</q><div class="row"><span class="chip ok">labels · de</span></div></figcaption></figure>
+    </div>
+  </div>
+</article>
+
+<!-- 3 -->
+<article class="stage">
+  <div class="rule"><span class="pct">20 %</span></div>
+  <div class="body">
+    <div class="txt">
+      <span class="eyebrow">Etapa 3 · Plano técnico y ficha técnica</span>
+      <h3>Plano técnico y ficha técnica (tech pack)</h3>
+      <p>El plano técnico es el dibujo plano en líneas, delante y espalda, con costuras y pespuntes. La ficha técnica añade la tabla de medidas, los tejidos, las fornituras, los costes y las instrucciones para la fábrica.</p>
+      <p class="who"><b>Herramientas habituales:</b> Illustrator, Techpacker, Backbone.</p>
+      <div class="verdict"><span class="chip half">A medias</span><p>La espalda sale bien con canesú y piezas nombradas, pero en color y no en línea técnica. El árbol de decisión de tejidos y el gráfico de costes son útiles para la ficha técnica.</p><p><span class="chip no">Falla</span> Pidiendo cinco tipos de cuello dibujó uno solo. En la figura de medidas no hay ni líneas ni nombres, tampoco al reintentarlo.</p></div>
+    </div>
+    <div class="plates">
+      <figure><div class="img"><img src="mocks/svg/03-flat-back.svg" alt="Espalda de camisa con piezas nombradas" loading="lazy"></div><figcaption><q>technical flat drawing of a men's dress shirt seen from the back…</q><div class="row"><span class="chip half">color, no línea</span></div></figcaption></figure>
+      <figure><div class="img"><img src="mocks/svg/12-fabric-tree.svg" alt="Árbol de decisión para elegir tejido" loading="lazy"></div><figcaption><q>decision tree for choosing a shirt fabric…</q><div class="row"><span class="chip ok">correcto</span></div></figcaption></figure>
+      <figure><div class="img"><img src="mocks/svg/16-cost.svg" alt="Gráfico de anillo con el coste de una camisa" loading="lazy"></div><figcaption><q>donut chart of the cost of making one shirt: fabric 42%…</q><div class="row"><span class="chip ok">correcto</span></div></figcaption></figure>
+      <figure><div class="img"><img src="mocks/svg/04-collars.svg" alt="Un solo cuello, sin nombres" loading="lazy"></div><figcaption><q>labelled diagram of shirt collar types: button-down, spread, cutaway, mandarin, wing</q><div class="row"><span class="chip no">1 de 5 cuellos</span></div></figcaption></figure>
+      <figure><div class="img"><img src="mocks/svg/05-measurements.svg" alt="Figura humana sin líneas de medida" loading="lazy"></div><figcaption><q>labelled diagram of the body measurements for making a shirt…</q><div class="row"><span class="chip no">sin medidas</span></div></figcaption></figure>
+      <figure><div class="img"><img src="mocks/svg/22-collar-retry.svg" alt="Cuello con algunas partes nombradas" loading="lazy"></div><figcaption><q>a white shirt collar with collar stand, laid flat</q><div class="row"><span class="chip half">reintento: nombres parciales</span></div></figcaption></figure>
+    </div>
+  </div>
+</article>
+
+<!-- 4 -->
+<article class="stage">
+  <div class="rule"><span class="pct">30 %</span></div>
+  <div class="body">
+    <div class="txt">
+      <span class="eyebrow">Etapa 4 · Patronaje</span>
+      <h3>Los patrones (sewing patterns)</h3>
+      <p>A partir de las medidas se traza un patrón base y se transforma según el diseño. Una camisa lleva 9 piezas: delantero, espalda, canesú, manga, cuello, pie de cuello, puño, tapeta de manga y bolsillo. Cada pieza lleva margen de costura, línea de hilo, piquetes y la indicación de cuántas cortar.</p>
+      <p class="who"><b>Herramientas habituales:</b> papel y regla de sastre, Gerber AccuMark, Lectra Modaris, Seamly2D (libre).</p>
+      <div class="verdict"><span class="chip no">No sirve</span><p>Lo probé de tres maneras y siempre dibuja la camisa montada. Espresso hace dibujos que se parecen a la cosa, sin geometría con medidas reales. Para esta etapa hace falta otra herramienta (ver «Patrones generados» más abajo).</p></div>
+    </div>
+    <div class="plates">
+      <figure><div class="img"><img src="mocks/svg/06-pattern-pieces.svg" alt="Camisa montada en lugar de piezas planas" loading="lazy"></div><figcaption><q>labelled diagram of the sewing pattern pieces of a men's shirt laid out flat…</q><div class="row"><span class="chip no">dibuja la camisa</span></div></figcaption></figure>
+      <figure><div class="img"><img src="mocks/svg/19-pattern-retry.svg" alt="Otra vez la camisa montada" loading="lazy"></div><figcaption><q>textbook diagram of flat paper sewing pattern pieces… separate flat outlines, not assembled</q><div class="row"><span class="chip no">reintento, igual</span></div></figcaption></figure>
+      <figure><div class="img"><img src="mocks/svg/07-sleeve-pattern.svg" alt="Forma de manga deformada sin nombres" loading="lazy"></div><figcaption><q>labelled diagram of a shirt sleeve sewing pattern piece…</q><div class="row"><span class="chip no">forma inventada</span></div></figcaption></figure>
+      <figure><div class="img"><img src="patterns/out/shirt_M.svg" alt="Piezas de patrón generadas por código, talla M" loading="lazy"></div><figcaption>Lo que hace falta de verdad, generado por el script propio con las medidas de la talla M.<div class="row"><span class="chip own">patronaje paramétrico</span></div></figcaption></figure>
+    </div>
+  </div>
+</article>
+
+<!-- 5 -->
+<article class="stage">
+  <div class="rule"><span class="pct">45 %</span></div>
+  <div class="body">
+    <div class="txt">
+      <span class="eyebrow">Etapa 5 · 3D</span>
+      <h3>Muestra virtual en 3D</h3>
+      <p>Las piezas del patrón se importan en un programa 3D, se «cosen» sobre un avatar con las medidas de la talla y se simula el tejido. Así se revisan el ajuste, las tensiones y la caída sin cortar tela. Ahorra 2–3 muestras físicas.</p>
+      <p class="who"><b>Herramientas habituales:</b> CLO3D / Marvelous Designer, Browzwear VStitcher.</p>
+      <div class="verdict"><span class="chip half">A medias</span><p>Con <code>photo: true</code> devuelve una foto realista de la camisa encajada sobre su propio dibujo. Sirve para presentar la idea, un lookbook o un catálogo.</p><p>No es una simulación: no sale de los patrones ni del tejido, así que no sirve para revisar el ajuste. Para eso sigue haciendo falta CLO3D con los SVG/DXF del patrón.</p></div>
+    </div>
+    <div class="plates">
+      <figure class="tall"><div class="img"><img src="mocks/svg/11-3d-photo.png" alt="Foto realista de una camisa oxford azul" loading="lazy"></div><figcaption><q>a men's light blue oxford button-down shirt on an invisible mannequin</q><div class="row"><span class="chip ok">photo: true · 17 s</span></div></figcaption></figure>
+      <figure class="tall"><div class="img"><img src="mocks/svg/11-3d-photo.svg" alt="Dibujo vectorial de la misma camisa" loading="lazy"></div><figcaption>El SVG que vino en la misma respuesta. La foto se encaja exactamente encima.<div class="row"><span class="chip ok">mismo encuadre</span></div></figcaption></figure>
+    </div>
+  </div>
+</article>
+
+<!-- 6 -->
+<article class="stage">
+  <div class="rule"><span class="pct">55 %</span></div>
+  <div class="body">
+    <div class="txt">
+      <span class="eyebrow">Etapa 6 · Prueba</span>
+      <h3>Toile y prueba de ajuste</h3>
+      <p>Se cose una primera muestra en loneta o en el tejido final y se prueba sobre un modelo de talla base. Se corrige el patrón y se repite hasta aprobar el ajuste. Este bucle es el que más tiempo consume.</p>
+      <p class="who"><b>Herramientas habituales:</b> taller de muestras, maniquí, fotos de la prueba.</p>
+      <div class="verdict"><span class="chip ok">Lo hace bien</span><p>El diagrama de flujo de todo el proceso, con el bucle «¿ajuste aprobado? → no → volver a patronaje», salió correcto a la primera y en 2,5 s.</p></div>
+    </div>
+    <div class="plates one">
+      <figure class="tall"><div class="img"><img src="mocks/svg/14-process.svg" alt="Diagrama de flujo del proceso de diseño y producción de una camisa" loading="lazy"></div><figcaption><q>flowchart of how a shirt is designed and made: … fit approved? if no back to pattern making…</q><div class="row"><span class="chip ok">bucle correcto</span></div></figcaption></figure>
+    </div>
+  </div>
+</article>
+
+<!-- 7 -->
+<article class="stage">
+  <div class="rule"><span class="pct">65 %</span></div>
+  <div class="body">
+    <div class="txt">
+      <span class="eyebrow">Etapa 7 · Tallas</span>
+      <h3>Escalado de tallas (grading)</h3>
+      <p>Con el patrón base aprobado (normalmente la M) se generan las demás tallas moviendo cada punto según una tabla de incrementos: +6 cm de pecho por talla, +2 cm de largo, etc.</p>
+      <p class="who"><b>Herramientas habituales:</b> AccuMark, Modaris, tablas de escalado.</p>
+      <div class="verdict"><span class="chip ok">Gráficos bien</span><p>Las tablas de tallas como gráfico salen exactas y en menos de 2 s.</p><p><span class="chip no">Patrones no</span> El escalado de las piezas lo hace el script propio, a la derecha.</p></div>
+    </div>
+    <div class="plates">
+      <figure><div class="img"><img src="mocks/svg/08-grading.svg" alt="Gráfico de líneas con pecho, cintura y largo por talla" loading="lazy"></div><figcaption><q>line chart of shirt grading… chest 92, 98, 104, 110, 116…</q><div class="row"><span class="chip ok">1,7 s</span></div></figcaption></figure>
+      <figure><div class="img"><img src="mocks/svg/09-size-chart.svg" alt="Gráfico de barras de cuello y manga por talla" loading="lazy"></div><figcaption><q>grouped bar chart of shirt size chart in cm…</q><div class="row"><span class="chip ok">1,5 s</span></div></figcaption></figure>
+      <figure class="tall"><div class="img"><img src="patterns/out/grading_front.svg" alt="Delantero escalado XS a XL superpuesto" loading="lazy"></div><figcaption>Delantero XS–XL superpuesto, generado por el script propio con la misma tabla de medidas.<div class="row"><span class="chip own">script propio</span></div></figcaption></figure>
+    </div>
+  </div>
+</article>
+
+<!-- 8 -->
+<article class="stage">
+  <div class="rule"><span class="pct">75 %</span></div>
+  <div class="body">
+    <div class="txt">
+      <span class="eyebrow">Etapa 8 · Corte</span>
+      <h3>Marcada (tizada) y corte</h3>
+      <p>Se colocan todas las piezas sobre el ancho de la tela, respetando el hilo, para desperdiciar lo menos posible. Ese plano se llama marcada y guía la máquina de corte o el corte a mano.</p>
+      <p class="who"><b>Herramientas habituales:</b> Gerber AccuNest, Lectra Diamino (75–85 % de aprovechamiento).</p>
+      <div class="verdict"><span class="chip no">No sirve</span><p>La primera petición devolvió un arma; la segunda, un rectángulo gris vacío. El script propio sí lo hace: 1,5 m de tela de 150 cm para una M, con un 55 % de aprovechamiento. Es una colocación simple, por debajo de un programa profesional.</p></div>
+    </div>
+    <div class="plates">
+      <figure><div class="img"><img src="mocks/svg/10-marker.svg" alt="Error: dibujo de un arma" loading="lazy"></div><figcaption><q>diagram of a cutting marker: shirt pattern pieces… nested on a 150 cm wide fabric</q><div class="row"><span class="chip no">devolvió un arma</span></div></figcaption></figure>
+      <figure><div class="img"><img src="mocks/svg/21-marker-retry.svg" alt="Rectángulo gris vacío" loading="lazy"></div><figcaption><q>diagram of a rectangle of fabric seen from above with flat shirt pattern shapes…</q><div class="row"><span class="chip no">rectángulo vacío</span></div></figcaption></figure>
+      <figure><div class="img"><img src="patterns/out/marker_M.svg" alt="Marcada de la talla M sobre tela de 150 cm" loading="lazy"></div><figcaption>Marcada M: tela de 150 × 150 cm, 55 % de aprovechamiento (script propio).<div class="row"><span class="chip own">script propio</span></div></figcaption></figure>
+    </div>
+  </div>
+</article>
+
+<!-- 9 -->
+<article class="stage">
+  <div class="rule"><span class="pct">85 %</span></div>
+  <div class="body">
+    <div class="txt">
+      <span class="eyebrow">Etapa 9 · Producción</span>
+      <h3>Confección, control de calidad y entrega</h3>
+      <p>La fábrica cose siguiendo un orden de operaciones, revisa medidas y acabados y envía. Antes se aprueba una muestra de producción (PP sample).</p>
+      <p class="who"><b>Herramientas habituales:</b> fichas de operaciones, PLM (Centric, Backbone), calendario de producción.</p>
+      <div class="verdict"><span class="chip ok">Lo hace bien</span><p>El orden de costura y el calendario de 10 semanas salen limpios en 2–3 s. Son buenos para la ficha de operaciones del taller.</p></div>
+    </div>
+    <div class="plates">
+      <figure><div class="img"><img src="mocks/svg/13-sewing-order.svg" alt="Diagrama de flujo del orden de costura" loading="lazy"></div><figcaption><q>flowchart of the sewing order of a shirt…</q><div class="row"><span class="chip ok">2,6 s</span></div></figcaption></figure>
+      <figure><div class="img"><img src="mocks/svg/15-gantt.svg" alt="Diagrama de Gantt de 10 semanas" loading="lazy"></div><figcaption><q>Gantt chart of developing one shirt over 10 weeks…</q><div class="row"><span class="chip ok">2 s</span></div></figcaption></figure>
+    </div>
+  </div>
+</article>
+
+<article class="stage">
+  <div class="rule"><span class="pct">100 %</span></div>
+  <div class="body"><div class="txt"><p class="lede">Camisa en tienda.</p></div></div>
+</article>
+</div>
+
+<section class="block" id="patrones">
+  <span class="eyebrow">Patrones generados · <span class="mono">patterns/shirt_pattern.py</span></span>
+  <h2>Los patrones que Espresso no puede hacer</h2>
+  <p>Un patrón es geometría con medidas exactas, así que lo genera un script a partir de la tabla de tallas. Cada SVG se exporta en centímetros reales y se imprime a escala 1:1 (comprueba el cuadro de 10 cm). Línea continua = corte, discontinua = costura, punto amarillo = piquete, flecha = hilo. Es un bloque básico didáctico: hay que validarlo con una toile antes de cortar tela buena.</p>
+  <div class="paper">
+    <strong>Talla M · pecho 104 · cuello 40 · largo espalda 78 · hombros 46 · manga 64 · muñeca 17,5 cm</strong>
+    <div class="scroll"><img src="patterns/out/shirt_M.svg" alt="Hoja de patrones a escala de la talla M con 9 piezas"></div>
+  </div>
+  <div class="tablewrap">
+    <table>
+      <thead><tr><th>Talla</th><th>Pecho</th><th>Cuello</th><th>Largo espalda</th><th>Manga</th><th>Tela (150 cm de ancho)</th><th>Aprovechamiento</th><th>Archivos</th></tr></thead>
+      <tbody>
+        <tr><td>XS</td><td class="num">92</td><td class="num">37</td><td class="num">74</td><td class="num">61</td><td class="num">138 cm</td><td class="num">52 %</td><td><a href="patterns/out/shirt_XS.svg">patrón</a> · <a href="patterns/out/marker_XS.svg">marcada</a></td></tr>
+        <tr><td>S</td><td class="num">98</td><td class="num">38</td><td class="num">76</td><td class="num">62</td><td class="num">146 cm</td><td class="num">53 %</td><td><a href="patterns/out/shirt_S.svg">patrón</a> · <a href="patterns/out/marker_S.svg">marcada</a></td></tr>
+        <tr><td>M</td><td class="num">104</td><td class="num">40</td><td class="num">78</td><td class="num">64</td><td class="num">150 cm</td><td class="num">55 %</td><td><a href="patterns/out/shirt_M.svg">patrón</a> · <a href="patterns/out/marker_M.svg">marcada</a></td></tr>
+        <tr><td>L</td><td class="num">110</td><td class="num">42</td><td class="num">80</td><td class="num">66</td><td class="num">154 cm</td><td class="num">58 %</td><td><a href="patterns/out/shirt_L.svg">patrón</a> · <a href="patterns/out/marker_L.svg">marcada</a></td></tr>
+        <tr><td>XL</td><td class="num">116</td><td class="num">44</td><td class="num">82</td><td class="num">67</td><td class="num">157 cm</td><td class="num">61 %</td><td><a href="patterns/out/shirt_XL.svg">patrón</a> · <a href="patterns/out/marker_XL.svg">marcada</a></td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="block">
+  <span class="eyebrow">Propuesta</span>
+  <h2>Cómo encaja Espresso en un producto</h2>
+  <p>Espresso sirve como la capa que explica el diseño: todo lo que se dibuja para que alguien lo entienda. La geometría la pone el código de patronaje. Juntos dan un flujo de texto a ficha técnica:</p>
+  <div class="pipeline">
+    <div><strong>Brief en texto</strong><p>«Camisa oxford azul, cuello button-down, bolsillo, tallas XS–XL, fábrica en Portugal.»</p></div>
+    <div><strong>Espresso: lo visual</strong><p>Boceto con piezas nombradas en portugués, foto realista, mapa mental, mapa de proveedores.</p></div>
+    <div><strong>Código: los patrones</strong><p>Medidas → 9 piezas a escala 1:1 → escalado → marcada y metros de tela.</p></div>
+    <div><strong>Espresso: la ficha</strong><p>Tabla de tallas, coste, orden de costura y calendario como gráficos a partir de los números del paso 3.</p></div>
+    <div><strong>3D y fábrica</strong><p>Los SVG del patrón se pasan a DXF para CLO3D y la ficha técnica se envía al taller.</p></div>
+  </div>
+  <div class="grid3">
+    <div class="sum"><strong>A tener en cuenta</strong><p>No acepta imágenes de entrada y no recuerda nada: para cambiar un dibujo hay que repetir la petición completa, y sale otro distinto. Máximo 2 peticiones por segundo; los dibujos tardan 10–30 s, los gráficos 2 s.</p></div>
+    <div class="sum"><strong>Cómo pedirle</strong><p>Nombra el tipo de imagen («flowchart of…», «bar chart of…») y mete los datos en la frase. Para un objeto, uno solo por petición, con color y vista. Sale mejor en inglés; usa <code>language</code> para los nombres de las piezas.</p></div>
+    <div class="sum"><strong>Vocabulario ES → EN</strong><p>patrón = <i>sewing pattern</i> · patronaje = <i>pattern making</i> · escalado = <i>grading</i> · marcada/tizada = <i>marker</i> · ficha técnica = <i>tech pack</i> · plano técnico = <i>technical flat</i> · toile = <i>muslin</i> · canesú = <i>yoke</i> · piquete = <i>notch</i></p></div>
+  </div>
+</section>
+
+<footer>22 peticiones a la API Espresso (modelo <span class="mono">espresso</span>), 28 nov 2026: 18 a la primera y 4 reintentos. Peticiones en <span class="mono">mocks/prompts.json</span>, resultados en <span class="mono">mocks/results.json</span>. Patrones en <span class="mono">patterns/shirt_pattern.py</span>.</footer>
+</div>

@@ -1,0 +1,119 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 400" width="640" height="400" role="img" aria-labelledby="dv524b24-t dv524b24-d" font-family="Saans, 'Helvetica Neue', Helvetica, Arial, sans-serif" style="font-variant-numeric:tabular-nums">
+<title id="dv524b24-t">Shirt grading by size</title>
+<desc id="dv524b24-d">Line chart: Shirt grading by size. 5 categories, XS to XL. 3 series: Chest, Waist, Back length. Highest XL (Chest) at 116 cm; lowest XS (Back length) at 74 cm. Chest rose from 92 cm in XS to 116 cm in XL. Waist rose from 84 cm in XS to 108 cm in XL. Back length rose from 74 cm in XS to 82 cm in XL.</desc>
+<rect width="640" height="400" fill="#ffffff" data-role="background"/>
+<!--Title--><g data-part="title" data-role="title"><title>Title</title>
+<text x="320" y="31.4" font-size="15" font-weight="500" fill="#000000" text-anchor="middle" data-role="title">Shirt grading by size</text>
+</g>
+<!--Subtitle--><g data-part="subtitle" data-role="caption"><title>Subtitle</title>
+<text x="320" y="47.36" font-size="11" fill="#5c5c5c" text-anchor="middle" data-role="caption">Measurements, cm</text>
+</g>
+<!--Gridlines--><g data-part="gridlines" data-role="grid"><title>Gridlines</title>
+<line x1="66.96" y1="301.31" x2="518.49" y2="301.31" stroke="#9a9a9a" stroke-width="0.75" stroke-dasharray="0.1 3.5" stroke-linecap="round"/>
+<line x1="66.96" y1="242.98" x2="518.49" y2="242.98" stroke="#9a9a9a" stroke-width="0.75" stroke-dasharray="0.1 3.5" stroke-linecap="round"/>
+<line x1="66.96" y1="184.66" x2="518.49" y2="184.66" stroke="#9a9a9a" stroke-width="0.75" stroke-dasharray="0.1 3.5" stroke-linecap="round"/>
+<line x1="66.96" y1="126.33" x2="518.49" y2="126.33" stroke="#9a9a9a" stroke-width="0.75" stroke-dasharray="0.1 3.5" stroke-linecap="round"/>
+<line x1="66.96" y1="68" x2="518.49" y2="68" stroke="#9a9a9a" stroke-width="0.75" stroke-dasharray="0.1 3.5" stroke-linecap="round"/>
+</g>
+<!--X axis--><g data-part="x-axis" data-role="axis"><title>X axis</title>
+<line x1="66.96" y1="359.64" x2="518.49" y2="359.64" stroke="#000000" stroke-width="1"/>
+</g>
+<!--Y axis--><g data-part="y-axis" data-role="axis"><title>Y axis</title>
+<line x1="66.96" y1="68" x2="66.96" y2="359.64" stroke="#000000" stroke-width="1"/>
+<line x1="62.96" y1="359.64" x2="66.96" y2="359.64" stroke="#000000" stroke-width="1"/>
+<text x="58.96" y="363.61" font-size="11" fill="#000000" text-anchor="end" data-role="tick">70 cm</text>
+<line x1="62.96" y1="301.31" x2="66.96" y2="301.31" stroke="#000000" stroke-width="1"/>
+<text x="58.96" y="305.28" font-size="11" fill="#000000" text-anchor="end" data-role="tick">80 cm</text>
+<line x1="62.96" y1="242.98" x2="66.96" y2="242.98" stroke="#000000" stroke-width="1"/>
+<text x="58.96" y="246.95" font-size="11" fill="#000000" text-anchor="end" data-role="tick">90 cm</text>
+<line x1="62.96" y1="184.66" x2="66.96" y2="184.66" stroke="#000000" stroke-width="1"/>
+<text x="58.96" y="188.62" font-size="11" fill="#000000" text-anchor="end" data-role="tick">100 cm</text>
+<line x1="62.96" y1="126.33" x2="66.96" y2="126.33" stroke="#000000" stroke-width="1"/>
+<text x="58.96" y="130.29" font-size="11" fill="#000000" text-anchor="end" data-role="tick">110 cm</text>
+<line x1="62.96" y1="68" x2="66.96" y2="68" stroke="#000000" stroke-width="1"/>
+<text x="58.96" y="71.97" font-size="11" fill="#000000" text-anchor="end" data-role="tick">120 cm</text>
+</g>
+<!--Back length--><g data-part="series-back-length" data-role="series"><title>Back length</title>
+<path d="M72.96 336.31L182.84 324.64L292.73 312.98L402.61 301.31L512.49 289.65" fill="none" stroke="#000000" stroke-width="1.5" stroke-dasharray="0.1 4" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="72.96" cy="336.31" r="3" fill="#ffffff" stroke="#000000" stroke-width="1" data-part="back-length.xs" data-role="point"/>
+<circle cx="182.84" cy="324.64" r="3" fill="#ffffff" stroke="#000000" stroke-width="1" data-part="back-length.s" data-role="point"/>
+<circle cx="292.73" cy="312.98" r="3" fill="#ffffff" stroke="#000000" stroke-width="1" data-part="back-length.m" data-role="point"/>
+<circle cx="402.61" cy="301.31" r="3" fill="#ffffff" stroke="#000000" stroke-width="1" data-part="back-length.l" data-role="point"/>
+<circle cx="512.49" cy="289.65" r="3" fill="#ffffff" stroke="#000000" stroke-width="1" data-part="back-length.xl" data-role="point"/>
+</g>
+<!--Waist--><g data-part="series-waist" data-role="series"><title>Waist</title>
+<path d="M72.96 277.98L182.84 242.98L292.73 207.99L402.61 172.99L512.49 137.99" fill="none" stroke="#000000" stroke-width="1.5" stroke-dasharray="6 3" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="72.96" cy="277.98" r="3" fill="#ffffff" stroke="#000000" stroke-width="1" data-part="waist.xs" data-role="point"/>
+<circle cx="182.84" cy="242.98" r="3" fill="#ffffff" stroke="#000000" stroke-width="1" data-part="waist.s" data-role="point"/>
+<circle cx="292.73" cy="207.99" r="3" fill="#ffffff" stroke="#000000" stroke-width="1" data-part="waist.m" data-role="point"/>
+<circle cx="402.61" cy="172.99" r="3" fill="#ffffff" stroke="#000000" stroke-width="1" data-part="waist.l" data-role="point"/>
+<circle cx="512.49" cy="137.99" r="3" fill="#ffffff" stroke="#000000" stroke-width="1" data-part="waist.xl" data-role="point"/>
+</g>
+<!--Chest--><g data-part="series-chest" data-role="series"><title>Chest</title>
+<path d="M72.96 231.32L182.84 196.32L292.73 161.32L402.61 126.33L512.49 91.33" fill="none" stroke="#ffcf22" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M72.96 231.32L182.84 196.32L292.73 161.32L402.61 126.33L512.49 91.33" fill="none" stroke="#000000" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="72.96" cy="231.32" r="3" fill="#ffcf22" stroke="#000000" stroke-width="1" data-part="chest.xs" data-role="point"/>
+<circle cx="182.84" cy="196.32" r="3" fill="#ffcf22" stroke="#000000" stroke-width="1" data-part="chest.s" data-role="point"/>
+<circle cx="292.73" cy="161.32" r="3" fill="#ffcf22" stroke="#000000" stroke-width="1" data-part="chest.m" data-role="point"/>
+<circle cx="402.61" cy="126.33" r="3" fill="#ffcf22" stroke="#000000" stroke-width="1" data-part="chest.l" data-role="point"/>
+<circle cx="512.49" cy="91.33" r="3" fill="#ffcf22" stroke="#000000" stroke-width="1" data-part="chest.xl" data-role="point"/>
+</g>
+<!--Chest--><g data-part="series-chest" data-role="value"><title>Chest</title>
+<text x="526.49" y="95.3" font-size="11" font-weight="500" fill="#000000" data-role="value">Chest 116 cm</text>
+</g>
+<!--Waist--><g data-part="series-waist" data-role="value"><title>Waist</title>
+<text x="526.49" y="141.96" font-size="11" fill="#000000" data-role="value">Waist 108 cm</text>
+</g>
+<!--Back length--><g data-part="series-back-length" data-role="value"><title>Back length</title>
+<text x="526.49" y="293.61" font-size="11" fill="#000000" data-role="value">Back length 82 cm</text>
+</g>
+<!--XS
+Chest: 92 cm
+Waist: 84 cm
+Back length: 74 cm--><rect x="66.96" y="68" width="60.94" height="291.64" fill="transparent" data-part="xs"><title>XS
+Chest: 92 cm
+Waist: 84 cm
+Back length: 74 cm</title></rect>
+<!--S
+Chest: 98 cm
+Waist: 90 cm
+Back length: 76 cm--><rect x="127.9" y="68" width="109.88" height="291.64" fill="transparent" data-part="s"><title>S
+Chest: 98 cm
+Waist: 90 cm
+Back length: 76 cm</title></rect>
+<!--M
+Chest: 104 cm
+Waist: 96 cm
+Back length: 78 cm--><rect x="237.78" y="68" width="109.88" height="291.64" fill="transparent" data-part="m"><title>M
+Chest: 104 cm
+Waist: 96 cm
+Back length: 78 cm</title></rect>
+<!--L
+Chest: 110 cm
+Waist: 102 cm
+Back length: 80 cm--><rect x="347.67" y="68" width="109.88" height="291.64" fill="transparent" data-part="l"><title>L
+Chest: 110 cm
+Waist: 102 cm
+Back length: 80 cm</title></rect>
+<!--XL
+Chest: 116 cm
+Waist: 108 cm
+Back length: 82 cm--><rect x="457.55" y="68" width="60.94" height="291.64" fill="transparent" data-part="xl"><title>XL
+Chest: 116 cm
+Waist: 108 cm
+Back length: 82 cm</title></rect>
+<!--X axis--><g data-part="x-axis" data-role="axis"><title>X axis</title>
+<line x1="72.96" y1="359.64" x2="72.96" y2="363.64" stroke="#000000" stroke-width="1"/>
+<line x1="182.84" y1="359.64" x2="182.84" y2="363.64" stroke="#000000" stroke-width="1"/>
+<line x1="292.73" y1="359.64" x2="292.73" y2="363.64" stroke="#000000" stroke-width="1"/>
+<line x1="402.61" y1="359.64" x2="402.61" y2="363.64" stroke="#000000" stroke-width="1"/>
+<line x1="512.49" y1="359.64" x2="512.49" y2="363.64" stroke="#000000" stroke-width="1"/>
+</g>
+<!--X axis--><g data-part="x-axis" data-role="tick"><title>X axis</title>
+<text x="72.96" y="376" font-size="11" fill="#000000" text-anchor="middle" data-role="tick">XS</text>
+<text x="182.84" y="376" font-size="11" fill="#000000" text-anchor="middle" data-role="tick">S</text>
+<text x="292.73" y="376" font-size="11" fill="#000000" text-anchor="middle" data-role="tick">M</text>
+<text x="402.61" y="376" font-size="11" fill="#000000" text-anchor="middle" data-role="tick">L</text>
+<text x="512.49" y="376" font-size="11" fill="#000000" text-anchor="middle" data-role="tick">XL</text>
+</g>
+</svg>

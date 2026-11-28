@@ -1,0 +1,131 @@
+[
+ {
+  "id": "01-moodboard",
+  "step": "Investigación",
+  "request": "mind map of a spring shirt collection: fabrics (oxford, poplin, linen, chambray), colours (sky blue, white, sand, sage), collars (button-down, spread, mandarin), fits (slim, regular, oversized), details (chest pocket, contrast buttons, curved hem)"
+ },
+ {
+  "id": "02-sketch",
+  "step": "Boceto",
+  "request": "a men's light blue oxford button-down shirt, front view, laid flat",
+  "opts": {
+   "labels": true,
+   "language": "es"
+  }
+ },
+ {
+  "id": "03-flat-back",
+  "step": "Plano técnico",
+  "request": "technical flat drawing of a men's dress shirt seen from the back, black line art, showing yoke, box pleat and curved hem",
+  "opts": {
+   "labels": true,
+   "language": "es"
+  }
+ },
+ {
+  "id": "04-collars",
+  "step": "Plano técnico",
+  "request": "labelled diagram of shirt collar types: button-down, spread, cutaway, mandarin, wing"
+ },
+ {
+  "id": "05-measurements",
+  "step": "Ficha técnica",
+  "request": "labelled diagram of the body measurements for making a shirt: neck, chest, waist, shoulder width, arm length, back length, bicep, wrist"
+ },
+ {
+  "id": "06-pattern-pieces",
+  "step": "Patronaje",
+  "request": "labelled diagram of the sewing pattern pieces of a men's shirt laid out flat: front, back, yoke, sleeve, collar, collar stand, cuff, sleeve placket, pocket, with grainline arrows and notches"
+ },
+ {
+  "id": "07-sleeve-pattern",
+  "step": "Patronaje",
+  "request": "labelled diagram of a shirt sleeve sewing pattern piece: sleeve cap, bicep line, elbow line, grainline, front and back notches, seam allowance, placket slit, cuff pleats"
+ },
+ {
+  "id": "08-grading",
+  "step": "Escalado",
+  "request": "line chart of shirt grading, measurements in cm by size XS, S, M, L, XL: chest 92, 98, 104, 110, 116; waist 84, 90, 96, 102, 108; back length 74, 76, 78, 80, 82"
+ },
+ {
+  "id": "09-size-chart",
+  "step": "Escalado",
+  "request": "grouped bar chart of shirt size chart in cm: neck S 38, M 40, L 42, XL 44; sleeve S 62, M 64, L 66, XL 67"
+ },
+ {
+  "id": "10-marker",
+  "step": "Marcada",
+  "request": "diagram of a cutting marker: shirt pattern pieces (two fronts, back, yoke, two sleeves, collar, collar stand, two cuffs) nested on a 150 cm wide fabric with the grainline along the selvage"
+ },
+ {
+  "id": "11-3d-photo",
+  "step": "3D / muestra virtual",
+  "request": "a men's light blue oxford button-down shirt on an invisible mannequin, three-quarter view",
+  "opts": {
+   "photo": true
+  }
+ },
+ {
+  "id": "12-fabric-tree",
+  "step": "Desarrollo",
+  "request": "decision tree for choosing a shirt fabric: is it for summer? yes: linen or seersucker; no: is it formal? yes: poplin or twill; no: oxford or flannel"
+ },
+ {
+  "id": "13-sewing-order",
+  "step": "Confección",
+  "request": "flowchart of the sewing order of a shirt: sew pocket to front, attach yoke to back, join shoulders, make collar and stand, attach collar, set sleeves, sew side and underarm seams, make plackets, attach cuffs, hem, buttonholes and buttons, press"
+ },
+ {
+  "id": "14-process",
+  "step": "Proceso completo",
+  "request": "flowchart of how a shirt is designed and made: research and moodboard, sketch, technical flat, tech pack, pattern making, 3D virtual sample, fit approved? if no back to pattern making, if yes grading, marker making, cutting, sewing, quality control, shipping"
+ },
+ {
+  "id": "15-gantt",
+  "step": "Planificación",
+  "request": "Gantt chart of developing one shirt over 10 weeks: research weeks 1 to 2, sketching weeks 2 to 3, tech pack week 3 to 4, pattern making weeks 4 to 5, 3D sample weeks 5 to 6, toile fitting weeks 6 to 7, grading week 7 to 8, production sample weeks 8 to 9, production weeks 9 to 10"
+ },
+ {
+  "id": "16-cost",
+  "step": "Costes",
+  "request": "donut chart of the cost of making one shirt: fabric 42%, sewing labour 28%, buttons and trims 8%, cutting 7%, packaging 5%, shipping 10%"
+ },
+ {
+  "id": "17-sourcing",
+  "step": "Producción",
+  "request": "world map with Portugal, Turkey, India, Bangladesh and China highlighted"
+ },
+ {
+  "id": "18-cuff-de",
+  "step": "Boceto (otro idioma)",
+  "request": "a shirt cuff with two buttons",
+  "opts": {
+   "labels": true,
+   "language": "de"
+  }
+ },
+ {
+  "id": "19-pattern-retry",
+  "step": "Patronaje (reintento)",
+  "request": "textbook diagram of flat paper sewing pattern pieces for a shirt, drawn as separate flat outlines side by side, not assembled: front panel, back panel, yoke, sleeve, collar band, cuff, each labelled with a grainline arrow"
+ },
+ {
+  "id": "20-measure-retry",
+  "step": "Ficha técnica (reintento)",
+  "request": "textbook diagram of how to take body measurements for a shirt on a man's figure, with labelled measurement lines for neck, chest, waist, shoulder width and sleeve length"
+ },
+ {
+  "id": "21-marker-retry",
+  "step": "Marcada (reintento)",
+  "request": "diagram of a rectangle of fabric seen from above with flat shirt pattern shapes arranged inside it to minimise waste, labelled front, back, sleeve, yoke, collar, cuff"
+ },
+ {
+  "id": "22-collar-retry",
+  "step": "Plano técnico (reintento)",
+  "request": "a white shirt collar with collar stand, laid flat",
+  "opts": {
+   "labels": true,
+   "language": "es"
+  }
+ }
+]

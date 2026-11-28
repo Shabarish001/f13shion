@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 881" width="640" height="881" role="img" aria-labelledby="dv88d47f-t dv88d47f-d" font-family="Saans, 'Helvetica Neue', Helvetica, Arial, sans-serif" style="font-variant-numeric:tabular-nums">
+<title id="dv88d47f-t">Shirt design and production process</title>
+<desc id="dv88d47f-d">Flowchart: Shirt design and production process. 13 steps, 1 decision, 1 loop back. Research and moodboard → Sketch; Sketch → Technical flat; Technical flat → Tech pack; Tech pack → Pattern making; Pattern making → 3D virtual sample; 3D virtual sample → Fit approved?; Fit approved? → Yes: Grading, No: Pattern making; Grading → Marker making; Marker making → Cutting; Cutting → Sewing; Sewing → Quality control; Quality control → Shipping.</desc>
+<rect width="640" height="881" fill="#ffffff" data-role="background"/>
+<!--Title--><g data-part="title" data-role="title"><title>Title</title>
+<text x="320" y="31.4" font-size="15" font-weight="500" fill="#000000" text-anchor="middle" data-role="title">Shirt design and production process</text>
+</g>
+<g transform="translate(231.5 49.4)"><g stroke-linejoin="miter"><!--Research and moodboard → Sketch--><g data-part="research-and-moodboard.sketch"><title>Research and moodboard → Sketch</title>
+<path d="M100.5 32L100.5 57.8" fill="none" stroke="#000000" stroke-width="1.5"/>
+</g><!--Sketch → Technical flat--><g data-part="sketch.technical-flat"><title>Sketch → Technical flat</title>
+<path d="M100.5 94L100.5 119.8" fill="none" stroke="#000000" stroke-width="1.5"/>
+</g><!--Technical flat → Tech pack--><g data-part="technical-flat.tech-pack"><title>Technical flat → Tech pack</title>
+<path d="M100.5 156L100.5 181.8" fill="none" stroke="#000000" stroke-width="1.5"/>
+</g><!--Tech pack → Pattern making--><g data-part="tech-pack.pattern-making"><title>Tech pack → Pattern making</title>
+<path d="M100.5 218L100.5 243.8" fill="none" stroke="#000000" stroke-width="1.5"/>
+</g><!--Pattern making → 3D virtual sample--><g data-part="pattern-making.3d-virtual-sample"><title>Pattern making → 3D virtual sample</title>
+<path d="M100.5 280L100.5 305.8" fill="none" stroke="#000000" stroke-width="1.5"/>
+</g><!--3D virtual sample → Fit approved?--><g data-part="3d-virtual-sample.fit-approved"><title>3D virtual sample → Fit approved?</title>
+<path d="M100.5 342L100.5 367.8" fill="none" stroke="#000000" stroke-width="1.5"/>
+</g><!--Fit approved? → Grading (Yes)--><g data-part="fit-approved.grading"><title>Fit approved? → Grading (Yes)</title>
+<path d="M100.5 429.2L100.5 465" fill="none" stroke="#000000" stroke-width="1.5"/>
+</g><!--Fit approved? → Pattern making (No)--><g data-part="fit-approved.pattern-making"><title>Fit approved? → Pattern making (No)</title>
+<path d="M48.5 400.6L0 400.6L0 264L19.8 264" fill="none" stroke="#000000" stroke-width="1.5"/>
+</g><!--Grading → Marker making--><g data-part="grading.marker-making"><title>Grading → Marker making</title>
+<path d="M100.5 501.2L100.5 527" fill="none" stroke="#000000" stroke-width="1.5"/>
+</g><!--Marker making → Cutting--><g data-part="marker-making.cutting"><title>Marker making → Cutting</title>
+<path d="M100.5 563.2L100.5 589" fill="none" stroke="#000000" stroke-width="1.5"/>
+</g><!--Cutting → Sewing--><g data-part="cutting.sewing"><title>Cutting → Sewing</title>
+<path d="M100.5 625.2L100.5 651" fill="none" stroke="#000000" stroke-width="1.5"/>
+</g><!--Sewing → Quality control--><g data-part="sewing.quality-control"><title>Sewing → Quality control</title>
+<path d="M100.5 687.2L100.5 713" fill="none" stroke="#000000" stroke-width="1.5"/>
+</g><!--Quality control → Shipping--><g data-part="quality-control.shipping"><title>Quality control → Shipping</title>
+<path d="M100.5 749.2L100.5 775" fill="none" stroke="#000000" stroke-width="1.5"/>
+</g></g><!--Research and moodboard--><g data-part="research-and-moodboard"><title>Research and moodboard</title><rect x="24" y="0" width="153" height="32" fill="#ffffff" stroke="#000000" stroke-width="1.5"/><text x="100.5" y="19.97" font-size="11" fill="#000000" text-anchor="middle" data-role="label">Research and moodboard</text></g><!--Sketch--><g data-part="sketch"><title>Sketch</title><rect x="24" y="62" width="153" height="32" fill="#ffffff" stroke="#000000" stroke-width="1.5"/><text x="100.5" y="81.97" font-size="11" fill="#000000" text-anchor="middle" data-role="label">Sketch</text></g><!--Technical flat--><g data-part="technical-flat"><title>Technical flat</title><rect x="24" y="124" width="153" height="32" fill="#ffffff" stroke="#000000" stroke-width="1.5"/><text x="100.5" y="143.97" font-size="11" fill="#000000" text-anchor="middle" data-role="label">Technical flat</text></g><!--Tech pack--><g data-part="tech-pack"><title>Tech pack</title><rect x="24" y="186" width="153" height="32" fill="#ffffff" stroke="#000000" stroke-width="1.5"/><text x="100.5" y="205.97" font-size="11" fill="#000000" text-anchor="middle" data-role="label">Tech pack</text></g><!--Pattern making--><g data-part="pattern-making"><title>Pattern making</title><rect x="24" y="248" width="153" height="32" fill="#ffffff" stroke="#000000" stroke-width="1.5"/><text x="100.5" y="267.97" font-size="11" fill="#000000" text-anchor="middle" data-role="label">Pattern making</text></g><!--3D virtual sample--><g data-part="3d-virtual-sample"><title>3D virtual sample</title><rect x="24" y="310" width="153" height="32" fill="#ffffff" stroke="#000000" stroke-width="1.5"/><text x="100.5" y="329.97" font-size="11" fill="#000000" text-anchor="middle" data-role="label">3D virtual sample</text></g><!--Fit approved?--><g data-part="fit-approved"><title>Fit approved?</title><path d="M100.5 372L152.5 400.6L100.5 429.2L48.5 400.6Z" fill="#ffffff" stroke="#000000" stroke-width="1.5"/><text x="100.5" y="404.57" font-size="11" fill="#000000" text-anchor="middle" data-role="label">Fit approved?</text></g><!--Grading--><g data-part="grading"><title>Grading</title><rect x="24" y="469.2" width="153" height="32" fill="#ffffff" stroke="#000000" stroke-width="1.5"/><text x="100.5" y="489.17" font-size="11" fill="#000000" text-anchor="middle" data-role="label">Grading</text></g><!--Marker making--><g data-part="marker-making"><title>Marker making</title><rect x="24" y="531.2" width="153" height="32" fill="#ffffff" stroke="#000000" stroke-width="1.5"/><text x="100.5" y="551.17" font-size="11" fill="#000000" text-anchor="middle" data-role="label">Marker making</text></g><!--Cutting--><g data-part="cutting"><title>Cutting</title><rect x="24" y="593.2" width="153" height="32" fill="#ffffff" stroke="#000000" stroke-width="1.5"/><text x="100.5" y="613.17" font-size="11" fill="#000000" text-anchor="middle" data-role="label">Cutting</text></g><!--Sewing--><g data-part="sewing"><title>Sewing</title><rect x="24" y="655.2" width="153" height="32" fill="#ffffff" stroke="#000000" stroke-width="1.5"/><text x="100.5" y="675.17" font-size="11" fill="#000000" text-anchor="middle" data-role="label">Sewing</text></g><!--Quality control--><g data-part="quality-control"><title>Quality control</title><rect x="24" y="717.2" width="153" height="32" fill="#ffffff" stroke="#000000" stroke-width="1.5"/><text x="100.5" y="737.17" font-size="11" fill="#000000" text-anchor="middle" data-role="label">Quality control</text></g><!--Shipping--><g data-part="shipping"><title>Shipping</title><rect x="24" y="779.2" width="153" height="32" fill="#ffffff" stroke="#000000" stroke-width="1.5"/><text x="100.5" y="799.17" font-size="11" fill="#000000" text-anchor="middle" data-role="label">Shipping</text></g><!--Research and moodboard → Sketch--><g data-part="research-and-moodboard.sketch"><title>Research and moodboard → Sketch</title>
+<path d="M100.5 62L97.75 55L103.25 55Z" fill="#000000"/>
+</g><!--Sketch → Technical flat--><g data-part="sketch.technical-flat"><title>Sketch → Technical flat</title>
+<path d="M100.5 124L97.75 117L103.25 117Z" fill="#000000"/>
+</g><!--Technical flat → Tech pack--><g data-part="technical-flat.tech-pack"><title>Technical flat → Tech pack</title>
+<path d="M100.5 186L97.75 179L103.25 179Z" fill="#000000"/>
+</g><!--Tech pack → Pattern making--><g data-part="tech-pack.pattern-making"><title>Tech pack → Pattern making</title>
+<path d="M100.5 248L97.75 241L103.25 241Z" fill="#000000"/>
+</g><!--Pattern making → 3D virtual sample--><g data-part="pattern-making.3d-virtual-sample"><title>Pattern making → 3D virtual sample</title>
+<path d="M100.5 310L97.75 303L103.25 303Z" fill="#000000"/>
+</g><!--3D virtual sample → Fit approved?--><g data-part="3d-virtual-sample.fit-approved"><title>3D virtual sample → Fit approved?</title>
+<path d="M100.5 372L97.75 365L103.25 365Z" fill="#000000"/>
+</g><!--Fit approved? → Grading (Yes)--><g data-part="fit-approved.grading"><title>Fit approved? → Grading (Yes)</title>
+<path d="M100.5 469.2L97.75 462.2L103.25 462.2Z" fill="#000000"/>
+</g><!--Fit approved? → Pattern making (No)--><g data-part="fit-approved.pattern-making"><title>Fit approved? → Pattern making (No)</title>
+<path d="M24 264L17 266.75L17 261.25Z" fill="#000000"/>
+</g><!--Grading → Marker making--><g data-part="grading.marker-making"><title>Grading → Marker making</title>
+<path d="M100.5 531.2L97.75 524.2L103.25 524.2Z" fill="#000000"/>
+</g><!--Marker making → Cutting--><g data-part="marker-making.cutting"><title>Marker making → Cutting</title>
+<path d="M100.5 593.2L97.75 586.2L103.25 586.2Z" fill="#000000"/>
+</g><!--Cutting → Sewing--><g data-part="cutting.sewing"><title>Cutting → Sewing</title>
+<path d="M100.5 655.2L97.75 648.2L103.25 648.2Z" fill="#000000"/>
+</g><!--Sewing → Quality control--><g data-part="sewing.quality-control"><title>Sewing → Quality control</title>
+<path d="M100.5 717.2L97.75 710.2L103.25 710.2Z" fill="#000000"/>
+</g><!--Quality control → Shipping--><g data-part="quality-control.shipping"><title>Quality control → Shipping</title>
+<path d="M100.5 779.2L97.75 772.2L103.25 772.2Z" fill="#000000"/>
+</g><!--Fit approved? → Grading (Yes)--><g data-part="fit-approved.grading" data-role="label"><title>Fit approved? → Grading (Yes)</title>
+<text x="106.5" y="443.17" font-size="11" fill="#000000" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke" data-role="label">Yes</text>
+</g><!--Fit approved? → Pattern making (No)--><g data-part="fit-approved.pattern-making" data-role="label"><title>Fit approved? → Pattern making (No)</title>
+<text x="27.35" y="394.57" font-size="11" fill="#000000" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke" data-role="label">No</text>
+</g></g>
+</svg>

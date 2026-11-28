@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 400" width="640" height="400" role="img" aria-labelledby="dv026aa6-t dv026aa6-d" font-family="Saans, 'Helvetica Neue', Helvetica, Arial, sans-serif" style="font-variant-numeric:tabular-nums">
+<title id="dv026aa6-t">Shirt size chart</title>
+<desc id="dv026aa6-d">Bar chart: Shirt size chart. 4 categories, S to XL. 2 series: Neck, Sleeve. Highest XL (Sleeve) at 67 cm; lowest S (Neck) at 38 cm.</desc>
+<rect width="640" height="400" fill="#ffffff" data-role="background"/>
+<!--Title--><g data-part="title" data-role="title"><title>Title</title>
+<text x="320" y="31.4" font-size="15" font-weight="500" fill="#000000" text-anchor="middle" data-role="title">Shirt size chart</text>
+</g>
+<!--Subtitle--><g data-part="subtitle" data-role="caption"><title>Subtitle</title>
+<text x="320" y="47.36" font-size="11" fill="#5c5c5c" text-anchor="middle" data-role="caption">Neck and sleeve measurements, cm</text>
+</g>
+<!--Legend--><g data-part="legend" data-role="legend"><title>Legend</title>
+<!--Legend: Neck--><g data-part="series-neck" data-role="legend"><title>Legend: Neck</title>
+<rect x="269.67" y="64.5" width="9" height="9" fill="#ffcf22" stroke="#000000" stroke-width="1"/>
+<text x="284.17" y="72.96" font-size="11" fill="#000000" data-role="legend">Neck</text>
+</g>
+<!--Legend: Sleeve--><g data-part="series-sleeve" data-role="legend"><title>Legend: Sleeve</title>
+<rect x="324.01" y="64.5" width="9" height="9" fill="#ffffff" stroke="#000000" stroke-width="1"/>
+<text x="338.51" y="72.96" font-size="11" fill="#000000" data-role="legend">Sleeve</text>
+</g>
+</g>
+<!--Gridlines--><g data-part="gridlines" data-role="grid"><title>Gridlines</title>
+<line x1="59.99" y1="291.73" x2="620" y2="291.73" stroke="#9a9a9a" stroke-width="0.75" stroke-dasharray="0.1 3.5" stroke-linecap="round"/>
+<line x1="59.99" y1="223.82" x2="620" y2="223.82" stroke="#9a9a9a" stroke-width="0.75" stroke-dasharray="0.1 3.5" stroke-linecap="round"/>
+<line x1="59.99" y1="155.91" x2="620" y2="155.91" stroke="#9a9a9a" stroke-width="0.75" stroke-dasharray="0.1 3.5" stroke-linecap="round"/>
+<line x1="59.99" y1="88" x2="620" y2="88" stroke="#9a9a9a" stroke-width="0.75" stroke-dasharray="0.1 3.5" stroke-linecap="round"/>
+</g>
+<!--X axis--><g data-part="x-axis" data-role="axis"><title>X axis</title>
+<line x1="59.99" y1="359.64" x2="620" y2="359.64" stroke="#000000" stroke-width="1"/>
+</g>
+<!--Y axis--><g data-part="y-axis" data-role="axis"><title>Y axis</title>
+<line x1="59.99" y1="88" x2="59.99" y2="359.64" stroke="#000000" stroke-width="1"/>
+<line x1="55.99" y1="359.64" x2="59.99" y2="359.64" stroke="#000000" stroke-width="1"/>
+<text x="51.99" y="363.61" font-size="11" fill="#000000" text-anchor="end" data-role="tick">0</text>
+<line x1="55.99" y1="291.73" x2="59.99" y2="291.73" stroke="#000000" stroke-width="1"/>
+<text x="51.99" y="295.7" font-size="11" fill="#000000" text-anchor="end" data-role="tick">20 cm</text>
+<line x1="55.99" y1="223.82" x2="59.99" y2="223.82" stroke="#000000" stroke-width="1"/>
+<text x="51.99" y="227.79" font-size="11" fill="#000000" text-anchor="end" data-role="tick">40 cm</text>
+<line x1="55.99" y1="155.91" x2="59.99" y2="155.91" stroke="#000000" stroke-width="1"/>
+<text x="51.99" y="159.88" font-size="11" fill="#000000" text-anchor="end" data-role="tick">60 cm</text>
+<line x1="55.99" y1="88" x2="59.99" y2="88" stroke="#000000" stroke-width="1"/>
+<text x="51.99" y="91.97" font-size="11" fill="#000000" text-anchor="end" data-role="tick">80 cm</text>
+</g>
+<!--S · Neck: 38 cm--><rect x="107.11" y="230.61" width="28" height="129.03" fill="#ffcf22" stroke="#000000" stroke-width="1" data-part="neck.s" data-role="series"><title>S · Neck: 38 cm</title></rect>
+<!--S · Sleeve: 62 cm--><rect x="135.11" y="149.12" width="28" height="210.52" fill="#ffffff" stroke="#000000" stroke-width="1" data-part="sleeve.s" data-role="series"><title>S · Sleeve: 62 cm</title></rect>
+<!--M · Neck: 40 cm--><rect x="243.7" y="223.82" width="28" height="135.82" fill="#ffcf22" stroke="#000000" stroke-width="1" data-part="neck.m" data-role="series"><title>M · Neck: 40 cm</title></rect>
+<!--M · Sleeve: 64 cm--><rect x="271.7" y="142.33" width="28" height="217.31" fill="#ffffff" stroke="#000000" stroke-width="1" data-part="sleeve.m" data-role="series"><title>M · Sleeve: 64 cm</title></rect>
+<!--L · Neck: 42 cm--><rect x="380.29" y="217.03" width="28" height="142.61" fill="#ffcf22" stroke="#000000" stroke-width="1" data-part="neck.l" data-role="series"><title>L · Neck: 42 cm</title></rect>
+<!--L · Sleeve: 66 cm--><rect x="408.29" y="135.54" width="28" height="224.1" fill="#ffffff" stroke="#000000" stroke-width="1" data-part="sleeve.l" data-role="series"><title>L · Sleeve: 66 cm</title></rect>
+<!--XL · Neck: 44 cm--><rect x="516.88" y="210.24" width="28" height="149.4" fill="#ffcf22" stroke="#000000" stroke-width="1" data-part="neck.xl" data-role="series"><title>XL · Neck: 44 cm</title></rect>
+<!--XL · Sleeve: 67 cm--><rect x="544.88" y="132.14" width="28" height="227.5" fill="#ffffff" stroke="#000000" stroke-width="1" data-part="sleeve.xl" data-role="series"><title>XL · Sleeve: 67 cm</title></rect>
+<!--X axis--><g data-part="x-axis" data-role="tick"><title>X axis</title>
+<text x="135.11" y="374" font-size="11" fill="#000000" text-anchor="middle" data-role="tick">S</text>
+<text x="271.7" y="374" font-size="11" fill="#000000" text-anchor="middle" data-role="tick">M</text>
+<text x="408.29" y="374" font-size="11" fill="#000000" text-anchor="middle" data-role="tick">L</text>
+<text x="544.88" y="374" font-size="11" fill="#000000" text-anchor="middle" data-role="tick">XL</text>
+</g>
+</svg>

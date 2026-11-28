@@ -1,0 +1,156 @@
+[
+ {
+  "id": "01-moodboard",
+  "ok": true,
+  "secs": 3.0,
+  "bytes": 11703,
+  "photo": false
+ },
+ {
+  "id": "02-sketch",
+  "ok": true,
+  "secs": 14.8,
+  "bytes": 12729,
+  "photo": false
+ },
+ {
+  "id": "03-flat-back",
+  "ok": true,
+  "secs": 32.5,
+  "bytes": 7271,
+  "photo": false
+ },
+ {
+  "id": "04-collars",
+  "ok": true,
+  "secs": 10.0,
+  "bytes": 17897,
+  "photo": false
+ },
+ {
+  "id": "05-measurements",
+  "ok": true,
+  "secs": 23.3,
+  "bytes": 8193,
+  "photo": false
+ },
+ {
+  "id": "06-pattern-pieces",
+  "ok": true,
+  "secs": 16.4,
+  "bytes": 14352,
+  "photo": false
+ },
+ {
+  "id": "07-sleeve-pattern",
+  "ok": true,
+  "secs": 15.3,
+  "bytes": 70512,
+  "photo": false
+ },
+ {
+  "id": "08-grading",
+  "ok": true,
+  "secs": 1.7,
+  "bytes": 9126,
+  "photo": false
+ },
+ {
+  "id": "09-size-chart",
+  "ok": true,
+  "secs": 1.5,
+  "bytes": 5670,
+  "photo": false
+ },
+ {
+  "id": "10-marker",
+  "ok": true,
+  "secs": 11.4,
+  "bytes": 19709,
+  "photo": false
+ },
+ {
+  "id": "11-3d-photo",
+  "ok": true,
+  "secs": 16.7,
+  "bytes": 10815,
+  "photo": true
+ },
+ {
+  "id": "12-fabric-tree",
+  "ok": true,
+  "secs": 8.3,
+  "bytes": 10282,
+  "photo": false
+ },
+ {
+  "id": "13-sewing-order",
+  "ok": true,
+  "secs": 2.6,
+  "bytes": 9516,
+  "photo": false
+ },
+ {
+  "id": "14-process",
+  "ok": true,
+  "secs": 2.5,
+  "bytes": 10589,
+  "photo": false
+ },
+ {
+  "id": "15-gantt",
+  "ok": true,
+  "secs": 2.0,
+  "bytes": 12251,
+  "photo": false
+ },
+ {
+  "id": "16-cost",
+  "ok": true,
+  "secs": 2.0,
+  "bytes": 5377,
+  "photo": false
+ },
+ {
+  "id": "17-sourcing",
+  "ok": true,
+  "secs": 7.8,
+  "bytes": 1019821,
+  "photo": false
+ },
+ {
+  "id": "18-cuff-de",
+  "ok": true,
+  "secs": 11.7,
+  "bytes": 9296,
+  "photo": false
+ },
+ {
+  "id": "19-pattern-retry",
+  "ok": true,
+  "secs": 14.5,
+  "bytes": 14598,
+  "photo": false
+ },
+ {
+  "id": "20-measure-retry",
+  "ok": true,
+  "secs": 11.9,
+  "bytes": 7422,
+  "photo": false
+ },
+ {
+  "id": "21-marker-retry",
+  "ok": true,
+  "secs": 9.7,
+  "bytes": 497,
+  "photo": false
+ },
+ {
+  "id": "22-collar-retry",
+  "ok": true,
+  "secs": 11.0,
+  "bytes": 4276,
+  "photo": false
+ }
+]

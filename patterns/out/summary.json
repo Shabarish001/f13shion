@@ -1,0 +1,22 @@
+{
+ "XS": {
+  "fabric_cm": 137.5,
+  "utilisation": 0.515
+ },
+ "S": {
+  "fabric_cm": 146.0,
+  "utilisation": 0.525
+ },
+ "M": {
+  "fabric_cm": 150.0,
+  "utilisation": 0.553
+ },
+ "L": {
+  "fabric_cm": 154.0,
+  "utilisation": 0.581
+ },
+ "XL": {
+  "fabric_cm": 157.0,
+  "utilisation": 0.61
+ }
+}

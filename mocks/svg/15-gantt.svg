@@ -1,0 +1,85 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 340" width="640" height="340" role="img" aria-labelledby="dv02860d-t dv02860d-d" font-family="Saans, 'Helvetica Neue', Helvetica, Arial, sans-serif" style="font-variant-numeric:tabular-nums">
+<title id="dv02860d-t">Shirt development schedule</title>
+<desc id="dv02860d-d">Gantt chart: Shirt development schedule. 9 rows: Research, Week 1–2; Sketching, Week 2–3; Tech pack, Week 3–4; Pattern making, Week 4–5; 3D sample, Week 5–6; Toile fitting, Week 6–7; Grading, Week 7–8; Production sample, Week 8–9; Production, Week 9–10.</desc>
+<rect width="640" height="340" fill="#ffffff" data-role="background"/>
+<!--Title--><g data-part="title" data-role="title"><title>Title</title>
+<text x="320" y="31.4" font-size="15" font-weight="500" fill="#000000" text-anchor="middle" data-role="title">Shirt development schedule</text>
+</g>
+<!--Subtitle--><g data-part="subtitle" data-role="caption"><title>Subtitle</title>
+<text x="320" y="47.36" font-size="11" fill="#5c5c5c" text-anchor="middle" data-role="caption">Weeks 1–10</text>
+</g>
+<g transform="translate(20 64)"><!--Gridlines--><g data-part="gridlines" data-role="grid"><title>Gridlines</title>
+<line x1="112.53" y1="18" x2="112.53" y2="256" stroke="#9a9a9a" stroke-width="0.75" stroke-dasharray="0.1 3.5" stroke-linecap="round"/>
+<line x1="160.28" y1="18" x2="160.28" y2="256" stroke="#9a9a9a" stroke-width="0.75" stroke-dasharray="0.1 3.5" stroke-linecap="round"/>
+<line x1="208.03" y1="18" x2="208.03" y2="256" stroke="#9a9a9a" stroke-width="0.75" stroke-dasharray="0.1 3.5" stroke-linecap="round"/>
+<line x1="255.77" y1="18" x2="255.77" y2="256" stroke="#9a9a9a" stroke-width="0.75" stroke-dasharray="0.1 3.5" stroke-linecap="round"/>
+<line x1="303.52" y1="18" x2="303.52" y2="256" stroke="#9a9a9a" stroke-width="0.75" stroke-dasharray="0.1 3.5" stroke-linecap="round"/>
+<line x1="351.27" y1="18" x2="351.27" y2="256" stroke="#9a9a9a" stroke-width="0.75" stroke-dasharray="0.1 3.5" stroke-linecap="round"/>
+<line x1="399.01" y1="18" x2="399.01" y2="256" stroke="#9a9a9a" stroke-width="0.75" stroke-dasharray="0.1 3.5" stroke-linecap="round"/>
+<line x1="446.76" y1="18" x2="446.76" y2="256" stroke="#9a9a9a" stroke-width="0.75" stroke-dasharray="0.1 3.5" stroke-linecap="round"/>
+<line x1="494.51" y1="18" x2="494.51" y2="256" stroke="#9a9a9a" stroke-width="0.75" stroke-dasharray="0.1 3.5" stroke-linecap="round"/>
+<line x1="542.25" y1="18" x2="542.25" y2="256" stroke="#9a9a9a" stroke-width="0.75" stroke-dasharray="0.1 3.5" stroke-linecap="round"/>
+<line x1="590" y1="18" x2="590" y2="256" stroke="#9a9a9a" stroke-width="0.75" stroke-dasharray="0.1 3.5" stroke-linecap="round"/>
+</g><!--Time axis--><g data-part="x-axis" data-role="axis"><title>Time axis</title>
+<line x1="102.53" y1="18" x2="600" y2="18" stroke="#000000" stroke-width="1"/>
+<line x1="112.53" y1="14" x2="112.53" y2="18" stroke="#000000" stroke-width="1"/>
+<line x1="160.28" y1="14" x2="160.28" y2="18" stroke="#000000" stroke-width="1"/>
+<line x1="208.03" y1="14" x2="208.03" y2="18" stroke="#000000" stroke-width="1"/>
+<line x1="255.77" y1="14" x2="255.77" y2="18" stroke="#000000" stroke-width="1"/>
+<line x1="303.52" y1="14" x2="303.52" y2="18" stroke="#000000" stroke-width="1"/>
+<line x1="351.27" y1="14" x2="351.27" y2="18" stroke="#000000" stroke-width="1"/>
+<line x1="399.01" y1="14" x2="399.01" y2="18" stroke="#000000" stroke-width="1"/>
+<line x1="446.76" y1="14" x2="446.76" y2="18" stroke="#000000" stroke-width="1"/>
+<line x1="494.51" y1="14" x2="494.51" y2="18" stroke="#000000" stroke-width="1"/>
+<line x1="542.25" y1="14" x2="542.25" y2="18" stroke="#000000" stroke-width="1"/>
+<line x1="590" y1="14" x2="590" y2="18" stroke="#000000" stroke-width="1"/>
+</g><!--Research: Week 1–2--><rect x="112.53" y="27.5" width="95.49" height="15" fill="#ffcf22" stroke="#000000" stroke-width="1" data-part="research" data-role="series"><title>Research: Week 1–2</title></rect><!--Sketching: Week 2–3--><rect x="160.28" y="53.5" width="95.49" height="15" fill="#ffcf22" stroke="#000000" stroke-width="1" data-part="sketching" data-role="series"><title>Sketching: Week 2–3</title></rect><!--Tech pack: Week 3–4--><rect x="208.03" y="79.5" width="95.49" height="15" fill="#ffcf22" stroke="#000000" stroke-width="1" data-part="tech-pack" data-role="series"><title>Tech pack: Week 3–4</title></rect><!--Pattern making: Week 4–5--><rect x="255.77" y="105.5" width="95.49" height="15" fill="#ffcf22" stroke="#000000" stroke-width="1" data-part="pattern-making" data-role="series"><title>Pattern making: Week 4–5</title></rect><!--3D sample: Week 5–6--><rect x="303.52" y="131.5" width="95.49" height="15" fill="#ffcf22" stroke="#000000" stroke-width="1" data-part="3d-sample" data-role="series"><title>3D sample: Week 5–6</title></rect><!--Toile fitting: Week 6–7--><rect x="351.27" y="157.5" width="95.49" height="15" fill="#ffcf22" stroke="#000000" stroke-width="1" data-part="toile-fitting" data-role="series"><title>Toile fitting: Week 6–7</title></rect><!--Grading: Week 7–8--><rect x="399.01" y="183.5" width="95.49" height="15" fill="#ffcf22" stroke="#000000" stroke-width="1" data-part="grading" data-role="series"><title>Grading: Week 7–8</title></rect><!--Production sample: Week 8–9--><rect x="446.76" y="209.5" width="95.49" height="15" fill="#ffcf22" stroke="#000000" stroke-width="1" data-part="production-sample" data-role="series"><title>Production sample: Week 8–9</title></rect><!--Production: Week 9–10--><rect x="494.51" y="235.5" width="95.49" height="15" fill="#ffcf22" stroke="#000000" stroke-width="1" data-part="production" data-role="series"><title>Production: Week 9–10</title></rect><!--Time axis--><g data-part="x-axis"><title>Time axis</title>
+<text x="92.53" y="8.36" font-size="11" fill="#000000" text-anchor="end" data-role="axis-title">Week</text>
+<text x="136.41" y="8.36" font-size="11" fill="#000000" text-anchor="middle" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke" data-role="tick">1</text>
+<text x="184.15" y="8.36" font-size="11" fill="#000000" text-anchor="middle" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke" data-role="tick">2</text>
+<text x="231.9" y="8.36" font-size="11" fill="#000000" text-anchor="middle" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke" data-role="tick">3</text>
+<text x="279.65" y="8.36" font-size="11" fill="#000000" text-anchor="middle" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke" data-role="tick">4</text>
+<text x="327.39" y="8.36" font-size="11" fill="#000000" text-anchor="middle" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke" data-role="tick">5</text>
+<text x="375.14" y="8.36" font-size="11" fill="#000000" text-anchor="middle" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke" data-role="tick">6</text>
+<text x="422.89" y="8.36" font-size="11" fill="#000000" text-anchor="middle" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke" data-role="tick">7</text>
+<text x="470.63" y="8.36" font-size="11" fill="#000000" text-anchor="middle" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke" data-role="tick">8</text>
+<text x="518.38" y="8.36" font-size="11" fill="#000000" text-anchor="middle" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke" data-role="tick">9</text>
+<text x="566.13" y="8.36" font-size="11" fill="#000000" text-anchor="middle" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke" data-role="tick">10</text>
+</g><!--Research: Week 1–2--><g data-part="research" data-role="tick"><title>Research: Week 1–2</title>
+<text x="92.53" y="38.97" font-size="11" fill="#000000" text-anchor="end" data-role="tick">Research</text>
+</g><!--Sketching: Week 2–3--><g data-part="sketching" data-role="tick"><title>Sketching: Week 2–3</title>
+<text x="92.53" y="64.97" font-size="11" fill="#000000" text-anchor="end" data-role="tick">Sketching</text>
+</g><!--Tech pack: Week 3–4--><g data-part="tech-pack" data-role="tick"><title>Tech pack: Week 3–4</title>
+<text x="92.53" y="90.97" font-size="11" fill="#000000" text-anchor="end" data-role="tick">Tech pack</text>
+</g><!--Pattern making: Week 4–5--><g data-part="pattern-making" data-role="tick"><title>Pattern making: Week 4–5</title>
+<text x="92.53" y="116.97" font-size="11" fill="#000000" text-anchor="end" data-role="tick">Pattern making</text>
+</g><!--3D sample: Week 5–6--><g data-part="3d-sample" data-role="tick"><title>3D sample: Week 5–6</title>
+<text x="92.53" y="142.97" font-size="11" fill="#000000" text-anchor="end" data-role="tick">3D sample</text>
+</g><!--Toile fitting: Week 6–7--><g data-part="toile-fitting" data-role="tick"><title>Toile fitting: Week 6–7</title>
+<text x="92.53" y="168.97" font-size="11" fill="#000000" text-anchor="end" data-role="tick">Toile fitting</text>
+</g><!--Grading: Week 7–8--><g data-part="grading" data-role="tick"><title>Grading: Week 7–8</title>
+<text x="92.53" y="194.97" font-size="11" fill="#000000" text-anchor="end" data-role="tick">Grading</text>
+</g><!--Production sample: Week 8–9--><g data-part="production-sample" data-role="tick"><title>Production sample: Week 8–9</title>
+<text x="92.53" y="220.97" font-size="11" fill="#000000" text-anchor="end" data-role="tick">Production sample</text>
+</g><!--Production: Week 9–10--><g data-part="production" data-role="tick"><title>Production: Week 9–10</title>
+<text x="92.53" y="246.97" font-size="11" fill="#000000" text-anchor="end" data-role="tick">Production</text>
+</g><!--Research: Week 1–2--><g data-part="research" data-role="value"><title>Research: Week 1–2</title>
+<text x="117.53" y="38.97" font-size="11" fill="#000000" stroke="#ffcf22" stroke-width="3" stroke-linejoin="round" paint-order="stroke" data-role="value">Week 1–2</text>
+</g><!--Sketching: Week 2–3--><g data-part="sketching" data-role="value"><title>Sketching: Week 2–3</title>
+<text x="165.28" y="64.97" font-size="11" fill="#000000" stroke="#ffcf22" stroke-width="3" stroke-linejoin="round" paint-order="stroke" data-role="value">Week 2–3</text>
+</g><!--Tech pack: Week 3–4--><g data-part="tech-pack" data-role="value"><title>Tech pack: Week 3–4</title>
+<text x="213.03" y="90.97" font-size="11" fill="#000000" stroke="#ffcf22" stroke-width="3" stroke-linejoin="round" paint-order="stroke" data-role="value">Week 3–4</text>
+</g><!--Pattern making: Week 4–5--><g data-part="pattern-making" data-role="value"><title>Pattern making: Week 4–5</title>
+<text x="260.77" y="116.97" font-size="11" fill="#000000" stroke="#ffcf22" stroke-width="3" stroke-linejoin="round" paint-order="stroke" data-role="value">Week 4–5</text>
+</g><!--3D sample: Week 5–6--><g data-part="3d-sample" data-role="value"><title>3D sample: Week 5–6</title>
+<text x="308.52" y="142.97" font-size="11" fill="#000000" stroke="#ffcf22" stroke-width="3" stroke-linejoin="round" paint-order="stroke" data-role="value">Week 5–6</text>
+</g><!--Toile fitting: Week 6–7--><g data-part="toile-fitting" data-role="value"><title>Toile fitting: Week 6–7</title>
+<text x="356.27" y="168.97" font-size="11" fill="#000000" stroke="#ffcf22" stroke-width="3" stroke-linejoin="round" paint-order="stroke" data-role="value">Week 6–7</text>
+</g><!--Grading: Week 7–8--><g data-part="grading" data-role="value"><title>Grading: Week 7–8</title>
+<text x="404.01" y="194.97" font-size="11" fill="#000000" stroke="#ffcf22" stroke-width="3" stroke-linejoin="round" paint-order="stroke" data-role="value">Week 7–8</text>
+</g><!--Production sample: Week 8–9--><g data-part="production-sample" data-role="value"><title>Production sample: Week 8–9</title>
+<text x="451.76" y="220.97" font-size="11" fill="#000000" stroke="#ffcf22" stroke-width="3" stroke-linejoin="round" paint-order="stroke" data-role="value">Week 8–9</text>
+</g><!--Production: Week 9–10--><g data-part="production" data-role="value"><title>Production: Week 9–10</title>
+<text x="499.51" y="246.97" font-size="11" fill="#000000" stroke="#ffcf22" stroke-width="3" stroke-linejoin="round" paint-order="stroke" data-role="value">Week 9–10</text>
+</g></g>
+</svg>
