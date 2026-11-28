@@ -1,0 +1,33 @@
+{
+ "input": "gemini-3.1-flash-lite\nRed cotton A-line dress, round neckline, short puff sleeves, midi length, three-button center front bodice closure, waist seam, horizontal topstitched seam across the skirt\nbodice,cuff,skirt,sleeve",
+ "value": {
+  "brief": "Red cotton A-line dress, round neckline, short puff sleeves, midi length, three-button center front bodice closure, waist seam, horizontal topstitched seam across the skirt",
+  "garment": "dress",
+  "collar": "none",
+  "pocket": "none",
+  "cuff": "none",
+  "sleeve": "short",
+  "fit": "regular",
+  "fabric": "cotton",
+  "colors": {
+   "sleeve": "#b3262e",
+   "cuff": "#b3262e",
+   "bodice": "#b3262e",
+   "skirt": "#b3262e"
+  },
+  "prints": {},
+  "features": {
+   "detail": "topstitching",
+   "neckline": "crew",
+   "length": "midi",
+   "silhouette": "a-line",
+   "closure": "buttons",
+   "sleeve_style": "puff"
+  },
+  "assumed": [
+   "features.neckline",
+   "fit"
+  ]
+ },
+ "savedAt": "2026-11-28T15:53:01.676Z"
+}
