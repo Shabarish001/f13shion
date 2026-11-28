@@ -1,0 +1,28 @@
+{
+ "input": "gemini-3.1-flash-lite\nno sleve sleeve black shirt, men. no buttons\nbody,collar,sleeve",
+ "value": {
+  "brief": "no sleve sleeve black shirt, men. no buttons",
+  "garment": "shirt",
+  "collar": "spread",
+  "pocket": "none",
+  "cuff": "none",
+  "sleeve": "none",
+  "fit": "regular",
+  "fabric": "oxford",
+  "colors": {
+   "body": "#1c1c1c",
+   "collar": "#1c1c1c",
+   "placket": "#1c1c1c"
+  },
+  "prints": {},
+  "features": {
+   "closure": "pullover"
+  },
+  "assumed": [
+   "collar",
+   "fabric",
+   "fit"
+  ]
+ },
+ "savedAt": "2026-11-28T16:35:22.973Z"
+}

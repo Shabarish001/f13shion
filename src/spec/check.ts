@@ -5,7 +5,7 @@
 //   VERBOSE=1 ...                                             # print every spec and its summary
 // (npm run dev already sets NODE_USE_ENV_PROXY=1; set it yourself here when behind the cloud proxy.)
 import { generateSpecServer, parseModelAnswer } from "../../server/routes/spec.ts";
-import { negations } from "./schema";
+import { negations, specConflicts } from "./schema";
 import type { Garment, PartName, Sketch, Spec } from "../contract";
 import { colorName } from "./colors";
 import { describeSpec, describeSpecParts } from "./describe";
@@ -169,6 +169,10 @@ const CASES: Case[] = [
     checks: [feat("closure", "pullover"), (s) => s.collar !== "button-down" || "button-down collar with no buttons", states("features.closure"), fabric("linen")] },
   { name: "neg: pullover shirt", lang: "en", brief: "Navy linen pullover shirt with a band collar", parts: SHIRT, garment: "shirt",
     checks: [feat("closure", "pullover"), is("collar", "mandarin"), states("features.closure")] },
+  { name: "neg: no sleve sleeve (no drawing)", lang: "en", brief: "no sleve sleeve black shirt, men. no buttons", parts: NONE, garment: "shirt",
+    checks: [is("sleeve", "none"), is("cuff", "none"), feat("closure", "pullover"), (s) => s.collar !== "button-down" || "button-down", states("sleeve", "features.closure"), named("black")] },
+  { name: "neg: no sleve sleeve vs drawn sleeve", lang: "en", brief: "no sleve sleeve black shirt, men. no buttons", parts: P("body", "collar", "sleeve"), garment: "shirt",
+    checks: [is("sleeve", "none"), noColor("sleeve"), feat("closure", "pullover"), (s) => s.collar !== "button-down" || "button-down", states("sleeve")] },
   { name: "neg: no pocket beats the sketch", lang: "en", brief: "White poplin shirt, no pocket", parts: SHIRT_POCKET, garment: "shirt",
     checks: [is("pocket", "none"), noColor("pocket"), states("pocket")] },
   // vague briefs
@@ -316,6 +320,26 @@ function offline() {
     const s = parseModelAnswer("Grauer Hoodie ohne Kapuze", JSON.stringify({ ...base, garment: "hoodie", features: ["hood:drawstring"] }), P("body", "sleeve", "hood"));
     return !("hood" in s.features) && !("hood" in s.colors);
   });
+  // the brief beats the parts, and disagreements are reported
+  t("'no sleve sleeve … no buttons' + parts {body, collar, sleeve}: sleeveless, no button-down, conflict reported", () => {
+    const brief = "no sleve sleeve black shirt, men. no buttons";
+    const parts = P("body", "collar", "sleeve");
+    const s = parseModelAnswer(brief, JSON.stringify({ ...base, collar: "button-down", sleeve: "long", cuff: "barrel-2", main_color: "#1c1c1c" }), parts);
+    const c = specConflicts(brief, s, parts);
+    return s.sleeve === "none" && s.cuff === "none" && !("sleeve" in s.colors) && s.collar !== "button-down" && s.features.closure === "pullover"
+      && c.length === 1 && c[0].path === "sleeve" && c[0].sketch === "drawn" && !(s.assumed ?? []).includes("sleeve");
+  });
+  t("typos negate too: 'no sleve', 'sleevless', 'no pockt', 'colarless'", () =>
+    negations("no sleve shirt").has("sleeves") && negations("sleevless top").has("sleeves") && negations("no pockt").has("pocket") && negations("colarless shirt").has("collar"));
+  t("conflict: pocket asked but not drawn -> reported, spec follows the drawing", () => {
+    const brief = "Light blue oxford shirt, chest pocket";
+    const s = parseModelAnswer(brief, JSON.stringify({ ...base, pocket: "chest" }), SHIRT);
+    const c = specConflicts(brief, s, SHIRT);
+    return s.pocket === "none" && c.length === 1 && c[0].path === "pocket" && c[0].sketch === "not drawn";
+  });
+  t("no conflicts when brief and drawing agree, or with no drawing", () =>
+    specConflicts("Light blue oxford shirt, chest pocket", parse({ ...base, pocket: "chest" }, SHIRT_POCKET), SHIRT_POCKET).length === 0
+    && specConflicts("no sleeves", parse({ ...base, sleeve: "none" }, NONE), NONE).length === 0);
   t("absent shirt parts are not 'assumed'", () => !(parse({ ...base, garment: "dress", collar: "none", pocket: "none", assumed: ["collar", "pocket", "fit"] }, NONE).assumed ?? []).includes("collar"));
   t("pleats on a skirt imply a pleated silhouette", () => parse({ ...base, garment: "skirt", features: ["pleats:knife"] }, NONE).features.silhouette === "pleated");
   t("describeSpecParts tags assumed segments", () => {

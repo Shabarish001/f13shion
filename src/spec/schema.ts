@@ -294,21 +294,56 @@ export function toSpec(brief: string, m: ModelSpec, parts: Sketch["parts"]): Spe
   };
 }
 
+/** Part words in en/de/es, typo-tolerant ("sleve", "pockt", "colar"), and the stems that take -less / -los. */
+const TERMS: Record<string, [nouns: string, stems: string]> = {
+  buttons: ["but+ons?|knopfe?n?|botone?s?", "but+on|knopf"],
+  pocket: ["(?:chest |breast )?poc?ke?ts?|(?:brust)?taschen?|bolsillos?", "poc?ke?t|taschen"],
+  collar: ["coll?ars?|coll?ers?|kragen|cuellos?", "coll?ar|kragen"],
+  sleeves: ["sle{1,2}ve?s?|armeln?|mangas?", "sle{1,2}ve?|armel"],
+  cuffs: ["cuf+s?|manschetten?|punos?", "cuf+"],
+  hood: ["hoods?|kapuzen?|capuchas?", "hood|kapuzen"],
+  lining: ["linings?|futter|forros?", "lining"],
+  zip: ["zips?|zippers?|reissverschluss|reißverschluss|cremalleras?", "zip"],
+};
+const NEG = "(?:no|not|without|w/o|sans|ohne|kein|keine|keinen|keiner|sin|ni)";
+
+/** Parts the brief asks for by name, and does not negate ("short sleeves", "chest pocket", "mit Kapuze"). */
+export function mentionsPart(brief: string): Set<string> {
+  const t = fold(brief), neg = negations(brief), out = new Set<string>();
+  for (const [key, [nouns]] of Object.entries(TERMS)) {
+    if (key === "buttons" || key === "zip" || neg.has(key)) continue;
+    if (new RegExp(`(?:^|[^\\p{L}])(?:${nouns})(?:$|[^\\p{L}])`, "u").test(t)) out.add(key);
+  }
+  return out;
+}
+
+export interface SpecConflict { path: string; brief: string; sketch: string; message: string }
+
+/** Where the brief and the drawing disagree, for the UI ("the drawing shows sleeves but you said sleeveless").
+ *  Derived from brief + parts + the final spec, so it also works on a cached answer. */
+export function specConflicts(brief: string, spec: Spec, parts: Sketch["parts"]): SpecConflict[] {
+  const has = (p: PartName) => Boolean(parts?.[p]?.length);
+  const known = Object.values(parts ?? {}).some((ids) => ids && ids.length > 0);
+  if (!known) return [];
+  const neg = negations(brief), asked = mentionsPart(brief);
+  const out: SpecConflict[] = [];
+  const rows: [key: string, part: PartName, path: string, noun: string][] = [
+    ["sleeves", "sleeve", "sleeve", "sleeves"], ["pocket", "pocket", "pocket", "a pocket"], ["collar", "collar", "collar", "a collar"],
+    ["cuffs", "cuff", "cuff", "cuffs"], ["hood", "hood", "features.hood", "a hood"], ["lining", "lining", "features.lining", "a lining"],
+  ];
+  for (const [key, part, path, noun] of rows) {
+    if (neg.has(key) && has(part)) out.push({ path, brief: "none", sketch: "drawn", message: `The drawing shows ${noun}, but the brief says no ${key}; the spec follows the brief.` });
+    else if (asked.has(key) && !has(part) && GARMENT_RULES[spec.garment].optional.includes(part)) {
+      out.push({ path, brief: "asked", sketch: "not drawn", message: `The brief asks for ${noun}, but the drawing has none; the spec follows the drawing.` });
+    }
+  }
+  return out;
+}
+
 /** What a brief explicitly rules out, in en/de/es: "no buttons", "without a chest pocket", "buttonless",
  *  "ohne Knöpfe", "kein Kragen", "kragenlos", "ärmellos", "sin botones", "sin bolsillo", "unlined". */
 export function negations(brief: string): Set<string> {
   const t = fold(brief);
-  const TERMS: Record<string, [nouns: string, stems: string]> = {
-    buttons: ["buttons?|knopfe?n?|botone?s?", "button|knopf"],
-    pocket: ["(?:chest |breast )?pockets?|(?:brust)?taschen?|bolsillos?", "pocket|taschen"],
-    collar: ["collars?|kragen|cuellos?", "collar|kragen"],
-    sleeves: ["sleeves?|armeln?|mangas?", "sleeve|armel"],
-    cuffs: ["cuffs?|manschetten?|punos?", "cuff"],
-    hood: ["hoods?|kapuzen?|capuchas?", "hood|kapuzen"],
-    lining: ["linings?|futter|forros?", "lining"],
-    zip: ["zips?|zippers?|reissverschluss|reißverschluss|cremalleras?", "zip"],
-  };
-  const NEG = "(?:no|not|without|w/o|sans|ohne|kein|keine|keinen|keiner|sin|ni)";
   const out = new Set<string>();
   for (const [key, [nouns, stems]] of Object.entries(TERMS)) {
     const before = new RegExp(`(?:^|[^\\p{L}])${NEG}\\s+(?:[\\p{L}-]+\\s+){0,2}?(?:${nouns})(?:$|[^\\p{L}])`, "u");

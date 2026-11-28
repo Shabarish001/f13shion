@@ -9,7 +9,7 @@ import { Router } from "express";
 import { CACHE_DIR, cachedJson } from "../f13.ts";
 import { FAST, MODELS, ai } from "../ai.ts";
 import type { Sketch, Spec } from "../../src/contract.ts";
-import { ModelSpecSchema, PART_NAMES, SpecSchema, defaultSpec, modelJsonSchema, toSpec } from "../../src/spec/schema.ts";
+import { ModelSpecSchema, PART_NAMES, SpecSchema, defaultSpec, modelJsonSchema, specConflicts, toSpec } from "../../src/spec/schema.ts";
 import { FEATURES, GARMENT_RULES } from "../../src/spec/vocab.ts";
 
 /** Brief -> spec runs in the live loop, so it takes the best model that answers in under 2 s.
@@ -170,7 +170,13 @@ async function writeSpecCache(input: string, spec: Spec) {
   await writeFile(file, JSON.stringify({ input, value: spec, savedAt: new Date().toISOString() }, null, 1));
 }
 
+/** The /api/spec answer plus where the brief and the drawing disagree (response only, not the contract). */
 export async function specWithCache(brief: string, parts: Sketch["parts"]) {
+  const r = await specWithCacheInner(brief, parts);
+  return { ...r, conflicts: specConflicts(brief, r.spec, parts) };
+}
+
+async function specWithCacheInner(brief: string, parts: Sketch["parts"]) {
   const input = specCacheInput(brief, parts);
   if (process.env.CACHE_ONLY === "1") {
     const t0 = Date.now();
