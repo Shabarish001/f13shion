@@ -1,7 +1,7 @@
 // The safety net for negations F13 ignores: "no buttons" still comes back with six buttons. We work out
 // which drawn groups the brief or spec rules out and hide them in the panel and the downloaded SVG.
 // Pure (no DOM), so check.ts tests it on real drawings.
-import type { PartName, Sketch, Spec } from "../contract";
+import type { Garment, PartName, Sketch, Spec } from "../contract";
 import { components } from "./indexParts";
 import { negatedParts, type Suppressed } from "./request";
 
@@ -51,3 +51,21 @@ export function suppressedIds(sketch: Pick<Sketch, "svg" | "parts">, rules: Supp
 export const RULE_LABEL: Record<Suppressed, string> = {
   buttons: "buttons", pocket: "pockets", collar: "collar", sleeve: "sleeves", cuff: "cuffs", hood: "hood", belt: "belt",
 };
+
+/**
+ * The parts list feeds the spec ("parts win"), so a part the brief rules out must not be in it: a sleeveless
+ * brief whose drawing still shows sleeve-like groups would otherwise turn into long sleeves in the pattern.
+ * Those groups fold into the body.
+ */
+export function dropRuledOut(parts: Sketch["parts"], brief: string, garment: Garment | null | undefined): Sketch["parts"] {
+  const out = { ...parts };
+  const torso = garment === "dress" ? "bodice" : "body";
+  for (const rule of negatedParts(brief)) {
+    if (rule !== "sleeve" && rule !== "cuff" && rule !== "hood" && rule !== "collar") continue;
+    const ids = out[rule];
+    if (!ids?.length) continue;
+    out[torso] = [...(out[torso] ?? []), ...ids];
+    delete out[rule];
+  }
+  return out;
+}
