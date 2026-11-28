@@ -1,6 +1,7 @@
 // A's edit actions (the store's change_design, recolor, place_graphic call these). They never reject: a failure
 // goes to store.error (and the router's toast), so buttons and voice leave the app usable.
-import type { PartName, Spec } from "../contract";
+import type { PartName } from "../contract";
+import { mergeSpec, specFacts } from "./merge";
 import { store } from "../store";
 import { recolorPart } from "../sketch/actions";
 import { briefToRequest } from "../sketch/generate";
@@ -39,9 +40,9 @@ async function change_design(change: string): Promise<void> {
   const prevSpec = s.spec;
   try {
     s.setBusy("sketch", true);
-    const rev = await post<{ brief: string; request: string; keepColors: boolean }>(
+    const rev = await post<{ brief: string; request: string; changed: string[]; keepColors: boolean }>(
       "/api/command/revise",
-      { brief: s.brief || s.spec.brief, request: currentRequest(), change, garment: s.spec.garment },
+      { brief: s.brief || s.spec.brief, request: currentRequest(), change, garment: s.spec.garment, spec: specFacts(s.spec) },
       "the design change",
     );
     const { svg } = await post<{ svg: string }>("/api/draw", { request: rev.request }, "drawing");
@@ -52,7 +53,7 @@ async function change_design(change: string): Promise<void> {
     store().setBusy("spec", true);
     const { spec, warning } = await requestSpec(rev.brief, parts);
     if (warning) store().setError(warning);
-    else store().setSpec(rev.keepColors ? keepUserColors(spec, prevSpec, Object.keys(parts) as PartName[]) : spec);
+    else store().setSpec(mergeSpec(prevSpec, spec, rev.changed ?? [], rev.keepColors, Object.keys(parts) as PartName[]));
   } catch (e) {
     store().setError(message(e));
   } finally {
@@ -60,14 +61,6 @@ async function change_design(change: string): Promise<void> {
     store().setBusy("spec", false);
     store().endStep();
   }
-}
-
-/** A structural change ("mandarin collar") keeps the colours and prints the user chose for parts that still exist. */
-function keepUserColors(next: Spec, prev: Spec, parts: PartName[]): Spec {
-  const keep = new Set<PartName>([...parts, ...(Object.keys(next.colors) as PartName[]), "body"]);
-  const pick = <T,>(r: Partial<Record<PartName, T>>) =>
-    Object.fromEntries(Object.entries(r).filter(([p]) => keep.has(p as PartName))) as Partial<Record<PartName, T>>;
-  return { ...next, colors: { ...next.colors, ...pick(prev.colors) }, prints: { ...next.prints, ...pick(prev.prints) } };
 }
 
 function recolor(part: PartName, color: string): void {
