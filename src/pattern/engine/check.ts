@@ -6,6 +6,7 @@ import type { Measurements, Seam, SeamSide, Spec } from "../../contract";
 import { generatePattern, type Pattern } from "./index";
 import { signedArea, walk } from "./geometry";
 import { toleranceOf } from "./seamCheck";
+import { computeLayout, layoutProblems } from "./layout";
 
 const root = new URL("../../../", import.meta.url);
 const json = (p: string) => JSON.parse(readFileSync(new URL(p, root), "utf8"));
@@ -157,6 +158,7 @@ const GARMENTS: [Spec["garment"], Partial<Spec>[]][] = [
   ["jumpsuit", [{}, { sleeve: "none", features: { leg: "wide", neckline: "v-neck" } }, { sleeve: "short", collar: "spread", pocket: "chest" }]],
 ];
 let gn = 0;
+const tooWide: string[] = [];
 for (const [garment, opts] of GARMENTS)
   for (const size of Object.keys(grading))
     for (const o of opts)
@@ -168,8 +170,18 @@ for (const [garment, opts] of GARMENTS)
         valid(label, p);
         if (!p.pieces.length) fail(`${label}: no pieces`);
         for (const pc of p.pieces) if (crosses(pc.outline)) fail(`${label}: ${pc.id} outline crosses itself`);
+        // the cutting layout: every copy on the fabric, none overlapping (fabric metres feed the cost chart)
+        const mk = computeLayout(p.pieces, 150);
+        // a strip longer than the fabric is wide (an XL wrap skirt's waistband) hangs off: the 2D shows it in red;
+        // the 3D needs the band in one piece, so it is reported here, not split
+        const wide = new Set(p.pieces.filter((pc) => pc.bbox[2] - pc.bbox[0] + 2 * pc.seamAllowanceCm > 150).map((pc) => pc.id));
+        if (wide.size) tooWide.push(`${label}: ${[...wide].join(", ")}`);
+        const bad = [...layoutProblems(mk, p.pieces)].filter((k) => !wide.has(k.split("#")[0]));
+        if (bad.length) fail(`${label}: layout overlaps ${bad.join(", ")}`);
+        if (!(mk.lengthCm > 0) || mk.usage <= 0 || mk.usage > 1) fail(`${label}: layout ${mk.lengthCm} cm, usage ${mk.usage}`);
         gn++;
       }
+for (const w of tooWide) console.log(`  note: wider than 150 cm fabric: ${w}`);
 console.log(`garments: ${gn} patterns checked (${GARMENTS.map(([g]) => g).join(", ")})`);
 
 const t0 = performance.now();
