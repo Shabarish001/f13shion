@@ -1,0 +1,38 @@
+// The one AI client for the whole server (owned by A, orchestrator). Google Gemini through its
+// OpenAI-compatible endpoint, so routes use the `openai` SDK unchanged: ai().chat.completions.create(...).
+//
+// Verified on 28 Nov 2026 through this endpoint:
+//   works: chat, strict json_schema structured outputs, tool/function calling, image input (vision),
+//          audio input (content part { type: "input_audio", input_audio: { data: base64, format: "wav"|"mp3"|... } })
+//   NOT available here: image generation, text-to-speech, Live API. Those need Google's native API
+//          (x-goog-api-key header), which is not configured yet. Ask the orchestrator before using them.
+// Keys: in a Claude cloud session the network proxy injects the Gemini key (send any placeholder);
+// on a laptop put the real key in GEMINI_API_KEY. Model names: override with the env vars below.
+import OpenAI from "openai";
+
+export const GEMINI_OPENAI_BASE = "https://generativelanguage.googleapis.com/v1beta/openai/";
+
+export const MODELS = {
+  /** Fast structured output and tool calls (~0.8-1.1 s). Spec, command router. */
+  fast: process.env.AI_MODEL_FAST ?? "gemini-3.1-flash-lite",
+  /** Stronger reasoning when quality beats speed (~1.6 s). */
+  smart: process.env.AI_MODEL_SMART ?? "gemini-3.8-flash",
+  /** Audio in -> text (~1.4 s for 5 s of speech). */
+  audio: process.env.AI_MODEL_AUDIO ?? "gemini-3.1-flash-lite",
+  /** Image in (sketch import, photo of a garment). */
+  vision: process.env.AI_MODEL_VISION ?? "gemini-3.8-flash",
+} as const;
+
+let client: OpenAI | null = null;
+
+export function ai(): OpenAI {
+  return (client ??= new OpenAI({
+    apiKey: process.env.GEMINI_API_KEY || "proxy-injected",
+    baseURL: process.env.AI_BASE_URL ?? GEMINI_OPENAI_BASE,
+    timeout: 30_000,
+    maxRetries: 1,
+  }));
+}
+
+/** Gemini 3.x accepts reasoning_effort "none" for the fastest answers. */
+export const FAST = { reasoning_effort: "none" } as const;

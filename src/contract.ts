@@ -1,8 +1,22 @@
 // Shared data contract for f13shion. Person A owns this file: subchats and B/C ask A for changes.
-// Units are cm. See mocks/README.md. v1 (Phase 0): added brief, busy, error to StoreState.
+// Units are cm. See mocks/README.md.
+// v1 (Phase 0): added brief, busy, error to StoreState.
+// v2: any garment (Garment, more PartNames, Spec.features, "none" options), Sketch.source/request,
+//     Commands.undo. All additions: a shirt spec from v1 is still a valid v2 spec.
+//     B and C: build patterns / drape only for garments in PATTERN_GARMENTS; show a "coming soon" state otherwise.
 
 export type Size = "XS" | "S" | "M" | "L" | "XL";
-export type PartName = "body" | "collar" | "sleeve" | "cuff" | "pocket" | "placket";
+export type Garment =
+  | "shirt" | "blouse" | "t-shirt" | "dress" | "skirt" | "trousers" | "shorts"
+  | "jacket" | "coat" | "hoodie" | "jumpsuit";
+
+/** Garments B's pattern engine and C's drape support today. Everything else: sketch, spec and factory pack only. */
+export const PATTERN_GARMENTS: readonly Garment[] = ["shirt"];
+
+export type PartName =
+  | "body" | "collar" | "sleeve" | "cuff" | "pocket" | "placket"           // v1, shirts
+  | "bodice" | "skirt" | "waistband" | "leg" | "hood" | "lapel"             // v2, other garments
+  | "strap" | "belt" | "yoke" | "hem" | "lining";
 
 export interface Print {
   type: "stripes" | "check" | "dots";
@@ -12,15 +26,18 @@ export interface Print {
 
 export interface Spec {
   brief: string;
-  garment: "shirt";
-  collar: "button-down" | "spread" | "cutaway" | "mandarin";
+  garment: Garment;
+  collar: "button-down" | "spread" | "cutaway" | "mandarin" | "none";   // "none": neckline lives in features
   pocket: "none" | "chest" | "two-flap";
   cuff: "barrel-1" | "barrel-2" | "french" | "none";
-  sleeve: "long" | "short";
+  sleeve: "long" | "short" | "three-quarter" | "none";                  // "none" = sleeveless
   fit: "slim" | "regular" | "oversized";
   fabric: string;
   colors: Partial<Record<PartName, string>>;
   prints: Partial<Record<PartName, Print>>;
+  /** Garment-specific design facts, lowercase keys and values, e.g. neckline: "v-neck", length: "midi",
+   *  silhouette: "a-line", closure: "back zip", waist: "empire", rise: "high", leg: "wide". {} for a plain shirt. */
+  features: Record<string, string>;
 }
 
 export interface Measurements {
@@ -69,6 +86,8 @@ export interface Seam {
 export interface Sketch {
   svg: string;
   parts: Partial<Record<PartName, string[]>>;   // part -> component group ids in the SVG
+  source?: "f13" | "import";                    // drawn by F13, or imported by the user (SVG or image)
+  request?: string;                             // the F13 drawing request, so edits can resend it in full
 }
 
 export interface Layout { fabricWidthCm: number; lengthCm: number; usage: number }
@@ -103,4 +122,5 @@ export interface Commands {
   remove_piece(id: string): void;                             // B
   factory_pack(language: string): Promise<void>;              // A
   render(): Promise<void>;                                    // C
+  undo(): void;                                               // A: back to the previous sketch + spec
 }

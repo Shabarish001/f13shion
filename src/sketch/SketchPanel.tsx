@@ -12,6 +12,9 @@ const SHAPES = "path,circle,rect,polygon,ellipse";
 const RECOLOR_THRESHOLD = 40;
 const LABEL: Record<PartName, string> = {
   body: "Body", collar: "Collar", sleeve: "Sleeves", cuff: "Cuffs", pocket: "Pocket", placket: "Placket",
+  // v2 parts (orchestrator patch)
+  bodice: "Bodice", skirt: "Skirt", waistband: "Waistband", leg: "Legs", hood: "Hood", lapel: "Lapels",
+  strap: "Straps", belt: "Belt", yoke: "Yoke", hem: "Hem", lining: "Lining",
 };
 
 function sanitize(svg: string) {

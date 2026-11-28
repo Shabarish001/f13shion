@@ -6,12 +6,20 @@
 import { z } from "zod";
 import type { PartName, Sketch, Spec } from "../contract";
 
-export const PART_NAMES = ["body", "collar", "sleeve", "cuff", "pocket", "placket"] as const satisfies readonly PartName[];
+// ORCHESTRATOR v2 PATCH (minimal, to keep the build green): full PartName list, garment enum, "none" options,
+// features. The Spec subchat owns the real multi-garment logic.
+export const PART_NAMES = [
+  "body", "collar", "sleeve", "cuff", "pocket", "placket",
+  "bodice", "skirt", "waistband", "leg", "hood", "lapel", "strap", "belt", "yoke", "hem", "lining",
+] as const satisfies readonly PartName[];
+export const GARMENTS = [
+  "shirt", "blouse", "t-shirt", "dress", "skirt", "trousers", "shorts", "jacket", "coat", "hoodie", "jumpsuit",
+] as const;
 
-export const COLLARS = ["button-down", "spread", "cutaway", "mandarin"] as const;
+export const COLLARS = ["button-down", "spread", "cutaway", "mandarin", "none"] as const;
 export const POCKETS = ["none", "chest", "two-flap"] as const;
 export const CUFFS = ["barrel-1", "barrel-2", "french", "none"] as const;
-export const SLEEVES = ["long", "short"] as const;
+export const SLEEVES = ["long", "short", "three-quarter", "none"] as const;
 export const FITS = ["slim", "regular", "oversized"] as const;
 export const PRINT_TYPES = ["stripes", "check", "dots"] as const;
 
@@ -28,7 +36,7 @@ const partial = <T extends z.ZodType>(v: T) =>
 
 export const SpecSchema = z.object({
   brief: z.string(),
-  garment: z.literal("shirt"),
+  garment: z.enum(GARMENTS),
   collar: z.enum(COLLARS),
   pocket: z.enum(POCKETS),
   cuff: z.enum(CUFFS),
@@ -37,6 +45,7 @@ export const SpecSchema = z.object({
   fabric: z.string().min(1),
   colors: partial(hex),
   prints: partial(PrintSchema),
+  features: z.record(z.string(), z.string()),
 });
 
 // Compile-time proof that SpecSchema and Spec are the same type, both ways.
@@ -82,7 +91,7 @@ export const DEFAULTS = {
 
 export function defaultSpec(brief = ""): Spec {
   return {
-    brief, garment: "shirt", ...DEFAULTS,
+    brief, garment: "shirt", ...DEFAULTS, features: {},
     colors: { body: DEFAULT_COLOR, collar: DEFAULT_COLOR, sleeve: DEFAULT_COLOR, cuff: DEFAULT_COLOR, placket: DEFAULT_COLOR },
     prints: {},
   };
@@ -99,7 +108,7 @@ export function toSpec(brief: string, m: ModelSpec, parts: Sketch["parts"]): Spe
   const pocket = known && !parts.pocket ? "none" : m.pocket;
   const cuff = m.sleeve === "short" ? "none" : m.cuff;
 
-  const has: Record<PartName, boolean> = {
+  const has: Partial<Record<PartName, boolean>> = {
     body: true, collar: true, sleeve: true, placket: true, cuff: cuff !== "none", pocket: pocket !== "none",
   };
   const base = norm(m.colors.body) ?? DEFAULT_COLOR;
@@ -115,7 +124,7 @@ export function toSpec(brief: string, m: ModelSpec, parts: Sketch["parts"]): Spe
     brief, garment: "shirt",
     collar: m.collar, pocket, cuff, sleeve: m.sleeve, fit: m.fit,
     fabric: m.fabric.trim().toLowerCase() || DEFAULTS.fabric,
-    colors, prints,
+    colors, prints, features: {},
   };
 }
 

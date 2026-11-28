@@ -1,9 +1,10 @@
 // The one app store (zustand). Starts from the mock pack so every panel renders before the real stages land.
 // Owners: setters here are A's foundation. Command actions start as stubs; each owner replaces its own:
 //   A: change_design, recolor, place_graphic, factory_pack   B: set_size, set_measurement, add_piece, remove_piece
-//   C: render
+//   C: render   A (edit loop): undo
+// addGraphic is B's: a simple default (centre of the piece, 8 cm wide) so A's place_graphic works before B lands.
 import { create } from "zustand";
-import type { Busy, Commands, Measurements, PartName, Piece, Seam, Size, Sketch, Spec, StoreState } from "./contract";
+import type { Busy, Commands, Graphic, Measurements, PartName, Piece, Seam, Size, Sketch, Spec, StoreState } from "./contract";
 
 import mockSpec from "../mocks/spec.json";
 import mockSketchSvg from "../mocks/sketch.svg?raw";
@@ -51,6 +52,8 @@ export interface Setters {
   setSpec(spec: Spec): void;
   setBusy(key: keyof Busy, on: boolean): void;
   setError(error: string | null): void;
+  /** B owns this. Puts an F13 graphic on a pattern piece; returns the new graphic's id. */
+  addGraphic(pieceId: string, svg: string, place?: Partial<Omit<Graphic, "id" | "svg">>): string;
 }
 
 export type Store = StoreState & Setters & Commands;
@@ -59,7 +62,7 @@ const stub = (name: keyof Commands) => (...args: unknown[]) => {
   console.warn(`[store] ${name} is a stub, not wired yet`, args);
 };
 
-export const useStore = create<Store>()((set) => ({
+export const useStore = create<Store>()((set, get) => ({
   ...initialState,
 
   setBrief: (brief) => set({ brief }),
@@ -67,6 +70,21 @@ export const useStore = create<Store>()((set) => ({
   setSpec: (spec) => set({ spec }),
   setBusy: (key, on) => set((s) => ({ busy: { ...s.busy, [key]: on } })),
   setError: (error) => set({ error }),
+  addGraphic: (pieceId, svg, place = {}) => {
+    const piece = get().pieces.find((p) => p.id === pieceId);
+    if (!piece) throw new Error(`No piece "${pieceId}"`);
+    const [x0, y0, x1, y1] = piece.bbox;
+    const g: Graphic = {
+      id: `g${Date.now().toString(36)}`, svg,
+      x: (x0 + x1) / 2, y: (y0 + y1) / 3, widthCm: 8, rotateDeg: 0, ...place,
+    };
+    set((s) => ({
+      pieces: s.pieces.map((p) => (p.id === pieceId ? { ...p, graphics: [...p.graphics, g] } : p)),
+      version: s.version + 1,
+      changedPieceIds: [pieceId],
+    }));
+    return g.id;
+  },
 
   change_design: async (text: string) => stub("change_design")(text),
   recolor: (part: PartName, color: string) => stub("recolor")(part, color),
@@ -77,6 +95,7 @@ export const useStore = create<Store>()((set) => ({
   remove_piece: (id) => stub("remove_piece")(id),
   factory_pack: async (language: string) => stub("factory_pack")(language),
   render: async () => stub("render")(),
+  undo: () => stub("undo")(),
 }));
 
 /** Non-React access: `store().setBrief(...)`, always the current state. */

@@ -12,7 +12,7 @@ export function App() {
       <header className="app-header">
         <strong>f13shion</strong>
         <nav>
-          <a href="/dev/brief">brief</a> · <a href="/dev/sketch">sketch</a> · <a href="/dev/spec">spec</a>
+          <a href="/dev/brief">brief</a> · <a href="/dev/sketch">sketch</a> · <a href="/dev/spec">spec</a> · <a href="/dev/edit">edit</a> · <a href="/pack">pack</a>
         </nav>
       </header>
       <main className="panels">
