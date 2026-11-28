@@ -38,7 +38,7 @@ async function design(page: Page, chip: string) {
 
 async function pack(page: Page, lang: string) {
   await page.getByLabel("Factory language").first().selectOption(lang);
-  const [tab] = await Promise.all([page.context().waitForEvent("page"), page.getByRole("button", { name: "Factory pack" }).click()]);
+  const [tab] = await Promise.all([page.context().waitForEvent("page", { timeout: 60_000 }), page.getByRole("button", { name: "Factory pack" }).click()]);
   const errors: string[] = [];
   tab.on("console", (m: any) => { if (m.type() === "error") errors.push(m.text()); });
   await tab.waitForLoadState();
@@ -59,7 +59,7 @@ for (const [i, chip] of EXAMPLES.entries()) {
   console.log(`${i + 1}. ${chip}: design in ${(d.ms / 1000).toFixed(1)} s${d.error ? ` (banner: ${d.error})` : ""}`);
   for (const lang of langs.length ? langs : ["pt", "tr"]) {
     total++;
-    const r = await pack(page, lang);
+    const r = await pack(page, lang).catch((e: Error) => ({ ready: null, failed: [e.message.split("\n")[0]], errors: [], tasks: [] as string[] }));
     const pass = r.ready !== null && !r.failed.length && !r.errors.length;
     if (pass) ok++;
     console.log(`   ${pass ? "PASS" : "FAIL"} ${lang}: ready ${r.ready ?? "never"} ms  ·  ${r.tasks.join(" · ")}`);
