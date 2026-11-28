@@ -5,7 +5,7 @@ import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import type { Measurements, Piece, Seam, Spec } from "../contract";
 import { type Avatar, type Body, avatarMesh, makeAvatar } from "./avatar";
-import { loadPerson, type Pose, personGroup } from "./people";
+import { loadPerson, type Outfit, type Pose, personGroup } from "./people";
 import { fitMaterial, paintFit } from "./fitmap";
 import { disposeGhost, sizeGhost } from "./compare";
 import { Hems } from "./hem";
@@ -65,7 +65,7 @@ export class ShirtView {
   showPerson = true;
   pose: Pose = {};
   /** Long sleeves: the person's hands are slimmed at the wrist so the cuffs close over them. */
-  private slimHands = false;
+  private outfit: Outfit = { slimHands: false, fitLegs: false, base: "pants" };
   private lastInput: UpdateInput | null = null;
   private measurementsM: Omit<Measurements, "size">;
   readonly garment = new THREE.Group();
@@ -289,13 +289,13 @@ export class ShirtView {
 
   /** Rebuilds the realistic person for the current body and pose (async: the model loads once per body). */
   refreshPerson() {
-    const body = this.body, av = this.avatar, pose = this.pose, slimHands = this.slimHands;
+    const body = this.body, av = this.avatar, pose = this.pose, outfit = this.outfit;
     // the old person stays on screen until the new one is ready (no flash of the dress form)
     if (!this.showPerson) { this.dropPerson(); return; }
     loadPerson(body).then((gltf) => {
-      if (this.disposed || this.body !== body || this.avatar !== av || this.pose !== pose || this.slimHands !== slimHands || !this.showPerson) return;
+      if (this.disposed || this.body !== body || this.avatar !== av || this.pose !== pose || this.outfit !== outfit || !this.showPerson) return;
       this.dropPerson();
-      this.person = personGroup(gltf, av, pose, { slimHands });
+      this.person = personGroup(gltf, av, pose, outfit);
       this.stage.add(this.person);
       this.avatarGroup.visible = false;
     }).catch((e) => console.warn("[3d] realistic person not loaded, showing the dress form:", e));
@@ -327,8 +327,14 @@ export class ShirtView {
   update(input: UpdateInput): string[] {
     if (!input.texturesOnly) {
       this.lastInput = input;
-      const slim = input.spec.sleeve === "long";
-      if (slim !== this.slimHands) { this.slimHands = slim; this.refreshPerson(); }
+      // what the person wears under the garment (encargo 17), and how the skin is fitted
+      const g = input.spec.garment ?? "shirt";
+      const next: Outfit = {
+        slimHands: input.spec.sleeve === "long",
+        fitLegs: ["trousers", "shorts", "jumpsuit"].includes(g),
+        base: ["skirt", "trousers", "shorts"].includes(g) ? "tee" : ["dress", "jumpsuit"].includes(g) ? "none" : "pants",
+      };
+      if (JSON.stringify(next) !== JSON.stringify(this.outfit)) { this.outfit = next; this.refreshPerson(); }
     }
     const { pieces } = input;
     const { seams, spec, changed, texturesOnly } = input;

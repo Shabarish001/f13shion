@@ -36,7 +36,12 @@ export interface Pose {
 }
 
 /** Bakes the person, posed and fitted to the dress form `av`, as a group of static meshes in cm. */
-export function personGroup(gltf: GLTF, av: Avatar, pose: Pose = {}, opts: { slimHands?: boolean } = {}): THREE.Group {
+/** The base clothes worn under the garment (encargo 17): dark trousers and shoes under a top, a white T-shirt and
+ *  shoes under a bottom, shoes alone with a dress. fitLegs: the garment covers the legs (trousers), so the leg skin
+ *  is fitted inside the leg shapes; otherwise the legs keep the model's own shape. */
+export interface Outfit { slimHands?: boolean; fitLegs?: boolean; base?: "pants" | "tee" | "none" }
+
+export function personGroup(gltf: GLTF, av: Avatar, pose: Pose = {}, opts: Outfit = {}): THREE.Group {
   const root = gltf.scene;
   const bones = new Map<string, THREE.Bone>();
   root.traverse((o) => { if ((o as THREE.Bone).isBone) bones.set(o.name, o as THREE.Bone); });
@@ -87,13 +92,13 @@ export function personGroup(gltf: GLTF, av: Avatar, pose: Pose = {}, opts: { sli
   const meshes: THREE.SkinnedMesh[] = [];
   root.traverse((o) => { if ((o as THREE.SkinnedMesh).isSkinnedMesh) meshes.push(o as THREE.SkinnedMesh); });
   // free[i]: 0 = left as modelled, else the PART it is fitted into
-  const baked: { src: THREE.SkinnedMesh; pos: Float32Array; free: Uint8Array }[] = [];
+  const baked: { src: THREE.SkinnedMesh; pos: Float32Array; free: Uint8Array; zone: Uint8Array }[] = [];
   let zSum = 0, zN = 0;
   for (const m of meshes) {
     m.skeleton.update();
     const g = m.geometry, P = g.getAttribute("position"), n = P.count;
     const SI = g.getAttribute("skinIndex"), SW = g.getAttribute("skinWeight");
-    const pos = new Float32Array(n * 3), free = new Uint8Array(n);
+    const pos = new Float32Array(n * 3), free = new Uint8Array(n), zone = new Uint8Array(n);
     const v = new THREE.Vector3();
     for (let i = 0; i < n; i++) {
       v.fromBufferAttribute(P, i);
@@ -106,9 +111,12 @@ export function personGroup(gltf: GLTF, av: Avatar, pose: Pose = {}, opts: { sli
       const jn = m.skeleton.bones[bj]?.name ?? "";
       free[i] = !isBody(m) ? 0 : /^(hand|thumb|index|middle|ring|pinky)_/.test(jn) ? !opts.slimHands ? 0 : (/_l$/.test(jn) === (flip > 0) ? HAND_L : HAND_R)
         : FREE.test(jn) ? 0 : partOf(jn);
+      // where the skin is for the base clothes: its body part, or FOOT
+      zone[i] = /^(foot|ball)_/.test(jn) ? FOOT : FREE.test(jn) ? 0 : partOf(jn);
+      if (!opts.fitLegs && (free[i] === LEG_L || free[i] === LEG_R)) free[i] = 0;
       if (free[i] === TORSO && Math.abs(v.y - 127) < 6) { zSum += v.z; zN++; }
     }
-    baked.push({ src: m, pos, free });
+    baked.push({ src: m, pos, free, zone });
   }
   // the chest centred on the dress form's (z = 0)
   const dz = zN ? -zSum / zN : 0;
@@ -133,9 +141,31 @@ export function personGroup(gltf: GLTF, av: Avatar, pose: Pose = {}, opts: { sli
     if (woman && part === TORSO) f = Math.max(f, Math.min(y - (bustY - 7.5), bustY + 5.5 - y));
     return f;
   };
-  for (const { src, pos, free } of baked) {
+  // base clothes: one level set (positive inside) and its colour per vertex
+  const ankleY = W(`foot${sideName(1)}`).y * k, waistY = hipY + 9, neckY = av.neckCenter[1] - 2;
+  const PANTS = [0.07, 0.075, 0.09], TEE = [0.93, 0.93, 0.92], SHOES = [0.05, 0.045, 0.045];
+  const baseCover = (x: number, y: number, z: number, part: number): [number, number[]] => {
+    let f = -10, col = PANTS;
+    const take = (g: number, c: number[]) => { if (g > f) { f = g; col = c; } };
+    if (part === FOOT || part === LEG_L || part === LEG_R) take(ankleY + 3 - y, SHOES);
+    if (opts.base === "pants" && (part === TORSO || part === LEG_L || part === LEG_R)) take(Math.min(waistY - y, y - (ankleY + 3)), PANTS);
+    if (opts.base === "tee") {
+      if (part === TORSO) take(Math.min(y - (hipY + 1), neckY - y), TEE);
+      if (part === ARM_L || part === ARM_R) {
+        const arm = av.arms.find((a) => a.side === (part === ARM_L ? 1 : -1))!;
+        take(16 - Math.hypot(x - arm.joint[0], y - arm.joint[1], z - arm.joint[2]), TEE);   // short sleeves
+      }
+    }
+    return [f, col];
+  };
+  for (const { src, pos, free, zone } of baked) {
     const under = isBody(src) ? new Float32Array(free.length) : null;
-    if (under) for (let i = 0; i < free.length; i++) under[i] = underwear(pos[3 * i], pos[3 * i + 1], free[i]);
+    if (under) for (let i = 0; i < free.length; i++) under[i] = underwear(pos[3 * i], pos[3 * i + 1], zone[i]);
+    const cover = isBody(src) ? new Float32Array(free.length) : null, coverColor = cover ? new Float32Array(free.length * 3) : null;
+    if (cover && coverColor) for (let i = 0; i < free.length; i++) {
+      const [f, c] = baseCover(pos[3 * i], pos[3 * i + 1], pos[3 * i + 2], zone[i]);
+      cover[i] = f; coverColor.set(c, 3 * i);
+    }
     for (let i = 0; i < free.length; i++) {
       pos[3 * i + 2] += dz;
       if (!free[i]) continue;
@@ -148,6 +178,10 @@ export function personGroup(gltf: GLTF, av: Avatar, pose: Pose = {}, opts: { sli
     const uv = src.geometry.getAttribute("uv");
     if (uv) g.setAttribute("uv", uv);
     g.setIndex(src.geometry.getIndex());
+    if (cover && coverColor) {
+      g.setAttribute("cover", new THREE.BufferAttribute(cover, 1));
+      g.setAttribute("coverColor", new THREE.BufferAttribute(coverColor, 3));
+    }
     if (under) {
       g.setAttribute("under", new THREE.BufferAttribute(under, 1));
       if (woman) smoothBra(pos, under, src.geometry.getIndex()!, hipY + 20);
@@ -165,7 +199,7 @@ export function personGroup(gltf: GLTF, av: Avatar, pose: Pose = {}, opts: { sli
 
 // ---------- fitting the skin inside the collision shapes ----------
 
-const TORSO = 1, ARM_L = 2, ARM_R = 3, LEG_L = 4, LEG_R = 5, HAND_L = 6, HAND_R = 7;
+const TORSO = 1, ARM_L = 2, ARM_R = 3, LEG_L = 4, LEG_R = 5, HAND_L = 6, HAND_R = 7, FOOT = 8;
 type Part = typeof TORSO | typeof ARM_L | typeof ARM_R | typeof LEG_L | typeof LEG_R;
 
 /** The part a joint's skin belongs to (model sides: _l is the wearer's left). */
@@ -261,14 +295,15 @@ function personMaterial(sm: THREE.MeshStandardMaterial): THREE.Material {
     // the underwear: dark jersey wherever the "under" level set is positive, a crisp antialiased edge
     m.onBeforeCompile = (sh) => {
       sh.vertexShader = sh.vertexShader
-        .replace("#include <common>", "#include <common>\nattribute float under;\nvarying float vUnder;")
-        .replace("#include <begin_vertex>", "#include <begin_vertex>\nvUnder = under;");
+        .replace("#include <common>", "#include <common>\nattribute float under;\nvarying float vUnder;\nattribute float cover;\nattribute vec3 coverColor;\nvarying float vCover;\nvarying vec3 vCoverColor;")
+        .replace("#include <begin_vertex>", "#include <begin_vertex>\nvUnder = under;\nvCover = cover;\nvCoverColor = coverColor;");
       sh.fragmentShader = sh.fragmentShader
-        .replace("#include <common>", "#include <common>\nvarying float vUnder;")
+        .replace("#include <common>", "#include <common>\nvarying float vUnder;\nvarying float vCover;\nvarying vec3 vCoverColor;")
         .replace("#include <map_fragment>", "#include <map_fragment>\nfloat uw = smoothstep(-0.12, 0.12, vUnder);\n" +
-          "diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.055, 0.055, 0.06) * (vUnder < 1.0 ? 0.75 : 1.0), uw);")
-        .replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.85, smoothstep(-0.12, 0.12, vUnder));")
-        .replace("#include <lights_physical_fragment>", "#include <lights_physical_fragment>\nmaterial.sheenColor *= 1.0 - smoothstep(-0.12, 0.12, vUnder);");
+          "diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.055, 0.055, 0.06) * (vUnder < 1.0 ? 0.75 : 1.0), uw);\n" +
+          "float cw = smoothstep(-0.12, 0.12, vCover);\ndiffuseColor.rgb = mix(diffuseColor.rgb, vCoverColor * (vCover < 0.8 ? 0.8 : 1.0), cw);")
+        .replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.85, max(smoothstep(-0.12, 0.12, vUnder), smoothstep(-0.12, 0.12, vCover)));")
+        .replace("#include <lights_physical_fragment>", "#include <lights_physical_fragment>\nmaterial.sheenColor *= 1.0 - max(smoothstep(-0.12, 0.12, vUnder), smoothstep(-0.12, 0.12, vCover));");
     };
     return m;
   }
