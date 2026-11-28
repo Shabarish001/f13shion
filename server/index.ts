@@ -38,7 +38,8 @@ app.use("/api", pack);       // POST /api/pack        Factory pack subchat
 app.use("/api", render);     // POST /api/render      Person C (3D)
 
 const port = Number(process.env.PORT ?? 8787);
-const server = app.listen(port, () => {
+const server = app.listen(port, (err?: Error) => {
+  if (err) return; // Express 5 also calls back on errors; server.on("error") below explains them
   console.log(`[server] http://localhost:${port}`);
   const proxied = Boolean(process.env.HTTPS_PROXY || process.env.https_proxy);
   if (!geminiConfigured()) console.warn(`[server] WARNING ${MISSING_KEY} Voice, recipe, edits and import need it.`);
