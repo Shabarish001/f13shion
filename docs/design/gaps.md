@@ -22,8 +22,6 @@ Source of truth: `src/glass/gaps.ts` (delete an entry when the feature lands). O
 
 | Missing | Owner | Today |
 |---|---|---|
-| Version strip V1 / V2 / V3 and compare | Edit loop | Undo steps exist, but there is no list of versions to jump between or compare side by side. |
-| Pinned comments on the drawing | Sketch | You can click a part to recolour it, but you cannot drop a numbered comment on it and have F13 act on it. |
 | Select / Comment / Recolour tool modes | Sketch | Clicking a part always opens the colour menu; there are no separate modes. |
 | Answer buttons under the assistant's questions | Voice assistant | The assistant can ask ("Should the back get a box pleat?") but its answers are plain text, not buttons. |
 

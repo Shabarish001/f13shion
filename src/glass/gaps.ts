@@ -10,8 +10,6 @@ export const GAPS: Gap[] = [
   { id: "account", screen: "all", what: "Account avatar / sign-in", owner: "A", note: "No users yet; the demo is single-user." },
   { id: "brief-lang", screen: "start", what: "Language picker on the brief", owner: "Brief", note: "Language is detected automatically from what you type or say; there is no manual picker." },
   { id: "front-back", screen: "start", what: "Draw front + back in one go", owner: "Sketch", note: "The back view is drawn only when you open it (Back button on the sketch)." },
-  { id: "versions", screen: "sketch", what: "Version strip V1 / V2 / V3 and compare", owner: "Edit loop", note: "Undo steps exist, but there is no list of versions to jump between or compare side by side." },
-  { id: "pins", screen: "sketch", what: "Pinned comments on the drawing", owner: "Sketch", note: "You can click a part to recolour it, but you cannot drop a numbered comment on it and have F13 act on it." },
   { id: "tool-modes", screen: "sketch", what: "Select / Comment / Recolour tool modes", owner: "Sketch", note: "Clicking a part always opens the colour menu; there are no separate modes." },
   { id: "reply-chips", screen: "sketch", what: "Answer buttons under the assistant's questions", owner: "Voice assistant", note: "The assistant can ask (\"Should the back get a box pleat?\") but its answers are plain text, not buttons." },
   { id: "piece-dims", screen: "pattern", what: "Per-piece dimensions (sleeve length, cap height, cuff width)", owner: "B", note: "The inspector edits body measurements (chest, sleeve, …), not the selected piece's own dimensions." },

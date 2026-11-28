@@ -30,7 +30,10 @@
 .vr-spin::before { content: ""; display: inline-block; width: 10px; height: 10px; margin-right: 8px; vertical-align: -1px; border: 2px solid var(--ln); border-top-color: var(--fg); border-radius: 50%; animation: vr-spin .8s linear infinite; }
 @keyframes vr-spin { to { transform: rotate(360deg); } }
 .vr-hint { position: absolute; left: 12px; bottom: 12px; padding: 5px 9px; background: var(--inv); color: var(--invfg); pointer-events: none; }
-.vr-parts { position: absolute; right: 12px; bottom: 12px; display: flex; flex-wrap: wrap; gap: 4px; justify-content: flex-end; max-width: 60%; }
+/* Keyboard path only: hidden until a chip has focus (the panel's own part row stays the visible one). */
+.vr-parts { position: absolute; right: 12px; top: 8px; display: flex; flex-wrap: wrap; gap: 4px; justify-content: flex-end; max-width: 60%;
+  clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+.vr-parts:focus-within { clip-path: none; width: auto; height: auto; overflow: visible; }
 .vr-parts .gl-chip { background: var(--solid); }
 
 .vr-strip { font-family: var(--mono); }
@@ -55,4 +58,4 @@
 .vr-fig-foot { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-top: 1px solid var(--ln); flex-wrap: wrap; }
 .vr-fig-foot .gl-label { flex: 1 1 auto; display: flex; align-items: center; gap: 8px; }
 .vr-fig-foot .gl-hsel { border: 1px solid var(--ln); height: 28px; }
-@media (max-width: 720px) { .vr-compare { flex-direction: column; } .vr-parts { max-width: 100%; left: 12px; } }
+@media (max-width: 720px) { .vr-compare { flex-direction: column; } .vr-parts:focus-within { max-width: 100%; left: 12px; } }
