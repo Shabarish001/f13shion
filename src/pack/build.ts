@@ -96,6 +96,7 @@ export function packModel(input: PackInput): PackModel {
   for (const [k, v] of Object.entries(UI)) w.add(k, v);
   const hasPattern = PATTERN_GARMENTS.includes(spec.garment) && input.pieces.length > 0 && input.seams.length > 0;
   const garmentKey = w.add("v:garment", cap(spec.garment));
+  w.add("v:style", (input.brief || spec.brief).trim());   // the designer's own words, for the cover and footer
 
   // Spec rows: shirt fields only where they mean something for this garment.
   const specRows: PackModel["specRows"] = [{ labelKey: "garment", valueKey: garmentKey }];

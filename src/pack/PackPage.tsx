@@ -128,7 +128,7 @@ export function PackPage() {
   useTicker(!allDone);
 
   const date = new Date(input.savedAt).toLocaleDateString(lang);
-  const style = input.brief || input.spec.brief;
+  const style = t("v:style");
   const sizeRange = `${SIZES[0]}–${SIZES.at(-1)}`;
 
   return (

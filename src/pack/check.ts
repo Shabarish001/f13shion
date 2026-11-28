@@ -43,8 +43,11 @@ async function run(page: Page, lang: string, label: string) {
   await page.goto(`${BASE}/pack?lang=${lang}`);
   let readyMs: number | null = null;
   try {
-    await page.waitForFunction(() => document.documentElement.dataset.packReady, null, { timeout: 240_000 });
-    readyMs = Number(await page.evaluate(() => document.documentElement.dataset.packReady));
+    // Stop at "ready" or at the first failed section, whichever comes first.
+    await page.waitForFunction(() => document.documentElement.dataset.packReady || document.querySelector(".task-error"),
+      null, { timeout: 240_000 });
+    const ready = await page.evaluate(() => document.documentElement.dataset.packReady);
+    readyMs = ready ? Number(ready) : null;
   } catch { /* reported below */ }
   const wall = Date.now() - t0;
   const failed = await page.$$eval(".task-error", (els: Element[]) => els.map((e) => e.textContent));

@@ -33,8 +33,20 @@ const languageOf = (v: unknown) => (typeof v === "string" && LANG.test(v) ? v : 
 
 const AI_CACHE = path.join(CACHE_DIR, "pack");
 
-async function cachedJson<T>(input: unknown, run: () => Promise<T>): Promise<{ value: T; cached: boolean; ms: number }> {
+const inflight = new Map<string, Promise<{ value: unknown; cached: boolean; ms: number }>>();
+
+/** The same input twice at once (React StrictMode, two tabs) makes one AI call, so the page and the cache
+ *  always hold the same answer, and requests built from it (flowchart, chart) hit the cache next time. */
+function cachedJson<T>(input: unknown, run: () => Promise<T>): Promise<{ value: T; cached: boolean; ms: number }> {
   const key = createHash("sha1").update(JSON.stringify(input)).digest("hex");
+  const running = inflight.get(key);
+  if (running) return running as Promise<{ value: T; cached: boolean; ms: number }>;
+  const p = cachedJsonOnce(key, input, run).finally(() => inflight.delete(key));
+  inflight.set(key, p);
+  return p;
+}
+
+async function cachedJsonOnce<T>(key: string, input: unknown, run: () => Promise<T>): Promise<{ value: T; cached: boolean; ms: number }> {
   const file = path.join(AI_CACHE, `${key}.json`);
   const t0 = Date.now();
   try {
@@ -153,10 +165,18 @@ router.post("/pack/text", async (req, res) => {
         `2) Rewrite every item of "steps" (sewing-order steps from the pattern's seam data) as one short imperative ` +
         `factory instruction (at most 9 words) in the target language, same order, same count. Don't add or merge steps.\n\n` +
         JSON.stringify({ strings, steps });
-      const j = await askJson<{ strings: string[]; steps: string[] }>(PACK_TEXT_MODEL, system, user, {
+      const schema = {
         type: "object", additionalProperties: false, required: ["strings", "steps"],
         properties: { strings: strArr, steps: strArr },
-      }, "pack_text");
+      };
+      const fits = (x: { strings?: string[]; steps?: string[] }) => x.strings?.length === strings.length && x.steps?.length === steps.length;
+      let j = await askJson<{ strings: string[]; steps: string[] }>(PACK_TEXT_MODEL, system, user, schema, "pack_text");
+      if (!fits(j)) {
+        console.warn(`[pack] ${lang}: translation came back with ${j.strings?.length}/${strings.length} strings, ${j.steps?.length}/${steps.length} steps; asking again`);
+        const again = await askJson<{ strings: string[]; steps: string[] }>(PACK_TEXT_MODEL, system,
+          `${user}\n\nReturn exactly ${strings.length} strings and ${steps.length} steps.`, schema, "pack_text");
+        if (fits(again) || !fits(j)) j = again;
+      }
       // Same count or the English source: a shifted translation would put labels on the wrong values.
       return {
         strings: j.strings?.length === strings.length ? j.strings : strings,
