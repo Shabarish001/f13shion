@@ -201,3 +201,31 @@ export function fixHomophones(text: string, calls: Call[]): Call[] {
     return { ...c, args: { ...c.args, prompt } };
   });
 }
+
+// ---- place_graphic: one canonical F13 request per motif, so a repeat always hits the F13 cache (CACHE_ONLY demos) ----
+const MOTIFS: [string, RegExp][] = [
+  ["bee", /\b(bees?|bumble ?bees?|biene|abejas?)\b/i],
+  ["heart", /\b(hearts?|herz|corazón|corazon)\b/i],
+  ["star", /\b(stars?|stern|estrellas?)\b/i],
+  ["flower", /\b(flowers?|blumen?|blüten?|flor(es)?|rose|daisy)\b/i],
+  ["anchor", /\b(anchors?|anker|ancla)\b/i],
+  ["logo", /\b(logo)\b/i],
+  ["smiley", /\b(smiley|smile|happy face)\b/i],
+  ["lightning bolt", /\b(lightning|bolt|blitz)\b/i],
+  ["skull", /\b(skull|totenkopf|calavera)\b/i],
+  ["sun", /\b(sun|sonne|sol)\b/i],
+  ["moon", /\b(moon|mond|luna)\b/i],
+  ["leaf", /\b(leaf|leaves|blatt|hoja)\b/i],
+];
+const FILLER = /\b(a|an|the|one|small|little|tiny|cute|embroidered|embroidery|patch|motif|graphic|icon|print(ed)?|on|of|the|chest|back|sleeve|pocket|front|left|right|please)\b/gi;
+
+/** The motif in canonical words: "a small embroidered Bee on the chest" -> "bee". */
+export function canonicalMotif(prompt: string): string {
+  for (const [name, re] of MOTIFS) if (re.test(prompt)) return name;
+  const core = prompt.toLowerCase().replace(/[^\p{L}\p{N}\s-]/gu, " ").replace(FILLER, " ").replace(/\s+/g, " ").trim();
+  return core || prompt.toLowerCase().trim();
+}
+
+/** The F13 drawing request for a graphic. Deterministic: same motif, same request, same cache key. */
+export const motifRequest = (prompt: string) =>
+  `a small embroidered ${canonicalMotif(prompt)}, flat vector, centred, plain background`;

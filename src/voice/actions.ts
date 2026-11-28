@@ -1,6 +1,7 @@
 // A's edit actions (the store's change_design, recolor, place_graphic call these). They never reject: a failure
 // goes to store.error (and the router's toast), so buttons and voice leave the app usable.
-import type { PartName } from "../contract";
+import { PATTERN_GARMENTS, type Garment, type PartName } from "../contract";
+import { canonicalMotif, motifRequest } from "./tools";
 import { mergeSpec, specFacts } from "./merge";
 import { store } from "../store";
 import { recolorPart } from "../sketch/actions";
@@ -67,15 +68,22 @@ function recolor(part: PartName, color: string): void {
   recolorPart(part, color);
 }
 
+const garmentPlural = (g: Garment) =>
+  ({ dress: "dress", skirt: "skirt", trousers: "trouser", shorts: "shorts", "t-shirt": "t-shirt", jumpsuit: "jumpsuit" } as Record<string, string>)[g] ?? g;
+
 /** place_graphic: F13 draws the motif alone, then B's addGraphic puts it on the piece. */
 async function place_graphic(prompt: string, pieceId: string): Promise<void> {
   const s = store();
+  if (!PATTERN_GARMENTS.includes(s.spec.garment)) {
+    s.setError(`Graphics go on pattern pieces, and ${garmentPlural(s.spec.garment)} patterns aren't ready yet. Try it on a shirt.`);
+    return;
+  }
   if (!s.pieces.some((p) => p.id === pieceId)) {
-    s.setError(`There is no pattern piece "${pieceId}" to put ${prompt} on.`);
+    s.setError(`Couldn't find where to put the ${canonicalMotif(prompt)}. Try "on the chest", "on the back" or "on the sleeve".`);
     return;
   }
   try {
-    const request = `${prompt}, a single isolated motif, centered, flat vector graphic, no garment, no background`;
+    const request = motifRequest(prompt);
     const { svg } = await post<{ svg: string }>("/api/draw", { request }, "drawing the graphic");
     store().beginStep(true);
     try {
