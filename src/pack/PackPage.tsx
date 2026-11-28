@@ -89,6 +89,10 @@ export function PackPage() {
       seamNotes: model.seamNotes, fabricWidthCm: input.layout?.fabricWidthCm,
     }), [lang]);
 
+  // Cover: C's render when there is one, else a Gemini flat lay (labelled as AI), else the sketch.
+  const [cover, retryCover] = useTask<{ image: string; model: string }>(
+    input.renderImage ? null : () => postJson("/api/pack/cover", { spec: input.spec, request: model.frontRequest }), []);
+
   // Words in the factory's language, falling back to English per string.
   const words = useMemo(() => {
     const out = new Map<string, string>();
@@ -111,6 +115,7 @@ export function PackPage() {
     ["Labelled front sketch (F13)", front, retryFront],
     ["Labelled back sketch (F13)", back, retryBack],
     ["Construction and care notes (Gemini)", notes, retryNotes],
+    ...(input.renderImage ? [] : [["Cover image (Gemini)", cover, retryCover]] as [string, Task<unknown> | null, () => void][]),
     ...(model.hasPattern ? [["Size chart (F13)", chart ?? waiting(text), retryChart], ["Sewing-order flowchart (F13)", flow ?? waiting(text), retryFlow]] as [string, Task<unknown> | null, () => void][] : []),
   ];
 
@@ -182,6 +187,8 @@ export function PackPage() {
             <figure className="cover-figure">
               {input.renderImage
                 ? <img src={input.renderImage} alt={t("coverRender")} />
+                : cover?.data ? <><img src={cover.data.image} alt={t("coverRender")} /><figcaption className="ai-note">{t("aiImage")}</figcaption></>
+                : cover?.state === "loading" ? <span className="cover-wait"><span className="spinner" aria-hidden />Gemini is making the cover (about 7 s)…</span>
                 : input.sketch ? <img src={svgUrl(input.sketch.svg)} alt={t("coverSketch")} />
                 : front?.data ? <img src={svgUrl(front.data.svg)} alt={t("coverSketch")} /> : <span className="spinner" aria-hidden />}
             </figure>

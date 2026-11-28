@@ -49,6 +49,9 @@
 .cover h1 { margin: 2px 0 0; font-size: 34px; line-height: 1.1; }
 .cover-style { margin: 6px 0 0; font-size: 16px; color: var(--muted); }
 .cover-figure { flex: 1; margin: 0; min-height: 110mm; display: grid; place-items: center; background: var(--soft); border-radius: 4px; }
+.cover-figure { position: relative; }
+.ai-note { position: absolute; right: 8px; bottom: 6px; font-size: 10.5px; color: var(--muted); background: rgb(255 255 255 / .85); padding: 1px 6px; border-radius: 3px; }
+.cover-wait { display: flex; gap: 8px; align-items: center; color: var(--muted); font-size: 13px; }
 .cover-figure img { max-width: 92%; max-height: 150mm; object-fit: contain; }
 .cover-facts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px 16px; margin: 0; }
 .cover-facts dt { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }

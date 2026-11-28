@@ -12,6 +12,7 @@ export const UI = {
   packTitle: "Factory pack", techPack: "Tech pack", style: "Style", garment: "Garment", baseSize: "Base size",
   sizeRange: "Size range", date: "Date", language: "Language", units: "All measurements in cm",
   cover: "Cover", coverRender: "Render", coverSketch: "Sketch",
+  aiImage: "AI image of the design (Gemini), not a photo of a sample",
   sketch: "Technical sketch", front: "Front", back: "Back",
   spec: "Design spec", field: "Field", value: "Value",
   fit: "Fit", fabric: "Fabric", collar: "Collar", cuff: "Cuff", sleeve: "Sleeve", pocket: "Pocket",

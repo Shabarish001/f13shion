@@ -11,7 +11,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { Router, type Response } from "express";
 import { draw, F13Error, CACHE_DIR } from "../f13.ts";
-import { ai } from "../ai.ts";
+import { ai, geminiFetch } from "../ai.ts";
 
 const router = Router();
 
@@ -239,6 +239,43 @@ router.post("/pack/notes", async (req, res) => {
     });
     res.json({ ...out.value, model: PACK_MODEL, cached: out.cached, ms: out.ms });
   } catch (e) { fail(res, e, "construction notes"); }
+});
+
+// ---------- Gemini image: cover when C's renderImage is missing ----------
+
+/** Native image model (about 7 s). Override with AI_MODEL_PACK_COVER. */
+export const PACK_COVER_MODEL = process.env.AI_MODEL_PACK_COVER ?? "gemini-3.1-flash-image";
+
+router.post("/pack/cover", async (req, res) => {
+  const { spec, request } = req.body ?? {};
+  if (typeof spec !== "object" || !spec || typeof spec.garment !== "string") {
+    res.status(400).json({ error: "Send { spec, request }." });
+    return;
+  }
+  const colours = Object.entries(spec.colors ?? {}).map(([part, hex]) => `${part} ${hex}`).join(", ");
+  const prints = Object.entries(spec.prints ?? {}).map(([part, p]) => `${part}: ${JSON.stringify(p)}`).join("; ");
+  const features = Object.entries(spec.features ?? {}).map(([k, v]) => `${k} ${v}`).join(", ");
+  const prompt =
+    `Photo-real studio flat lay of one garment, seen from directly above, centred, on a plain light grey background, ` +
+    `soft even daylight, crisp fabric texture, no people, no hanger, no text, no logos, no props. ` +
+    `The garment: ${String(spec.brief ?? "").slice(0, 400)}. Type: ${spec.garment}. Fabric: ${spec.fabric}. ` +
+    `Fit: ${spec.fit}. Collar: ${spec.collar}. Cuffs: ${spec.cuff}. Sleeves: ${spec.sleeve}. Pocket: ${spec.pocket}. ` +
+    (features ? `Details: ${features}. ` : "") + (colours ? `Exact colours: ${colours}. ` : "") +
+    (prints ? `Prints: ${prints}. ` : "") +
+    (typeof request === "string" ? `It must match this technical drawing: ${request.slice(0, 400)}.` : "");
+  const input = { v: 1, model: PACK_COVER_MODEL, prompt };
+  try {
+    const out = await cachedJson(input, async () => {
+      const j = await geminiFetch(`${PACK_COVER_MODEL}:generateContent`, {
+        contents: [{ role: "user", parts: [{ text: prompt }] }],
+        generationConfig: { responseModalities: ["IMAGE"] },
+      }, { timeout: 90_000 });
+      const part = (j?.candidates?.[0]?.content?.parts ?? []).find((p: { inlineData?: { data?: string } }) => p.inlineData?.data);
+      if (!part) throw new HttpError(502, "The image model answered without an image.");
+      return { image: `data:${part.inlineData.mimeType ?? "image/jpeg"};base64,${part.inlineData.data}` };
+    });
+    res.json({ ...out.value, model: PACK_COVER_MODEL, cached: out.cached, ms: out.ms });
+  } catch (e) { fail(res, e, "cover image"); }
 });
 
 router.post("/pack", (_req, res) => {
