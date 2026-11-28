@@ -125,6 +125,37 @@ export function makeAvatar(m: Omit<Measurements, "size">, body: Body = "man"): A
   };
 }
 
+/**
+ * The body a skirt sees: the two legs wrapped in one envelope (an elliptic section per height that holds both
+ * legs, continuing the hips down to the ankles). A skirt then falls loose from the hips like a real one, instead
+ * of wrapping each leg.
+ */
+export function skirtAvatar(av: Avatar): Avatar {
+  if (!av.legs.length) return av;
+  const above = av.torso.sections.filter((s) => s.y >= av.crotchY + 1);
+  const hip = sectionAt(av.torso, av.hipY);
+  const env: Section[] = [];
+  for (let y = av.crotchY; y >= 6; y -= 8) {
+    let a = 0, b = 0, zc = 0;
+    for (const l of av.legs) {
+      const [u, v] = y > l.knee[1] ? [l.hip, l.knee] : [l.knee, l.ankle];
+      const t = Math.max(0, Math.min(1, (y - u[1]) / (v[1] - u[1] || 1)));
+      const x = u[0] + (v[0] - u[0]) * t, z = u[2] + (v[2] - u[2]) * t;
+      const len = Math.hypot(...sub(l.knee, l.hip));
+      const r = l.radius(y > l.knee[1] ? t * len : len + t * Math.hypot(...sub(l.ankle, l.knee)));
+      a = Math.max(a, Math.abs(x) + r + 0.6); b = Math.max(b, r + 1); zc += z / av.legs.length;
+    }
+    // never narrower than the hips just above the thighs part
+    if (hip && y > av.crotchY - 12) { a = Math.max(a, hip.a * 0.92); b = Math.max(b, hip.b * 0.85); }
+    env.push({ y, a, b, zc });
+  }
+  return {
+    ...av,
+    torso: { kind: "loft", sections: [...env.reverse(), ...above] },
+    capsules: av.capsules.filter((c) => !/^(thigh|shin|foot)_/.test(c.name)),
+  };
+}
+
 // ---------- shape queries ----------
 
 /** Torso section at height y (Catmull-Rom between the sections), or null outside the torso. */

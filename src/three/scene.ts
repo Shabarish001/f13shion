@@ -426,6 +426,9 @@ export class ShirtView {
     return rebuilt;
   }
 
+  /** Ends a running blend now (scripted screenshots: a headless GPU may draw no frame to advance it). */
+  finishMorph() { if (this.morph) this.stepMorph(this.morphSeconds); }
+
   /** One frame of the blend to the new shape; at the end the physics (if on) drops the cloth from it. */
   private stepMorph(dt: number) {
     const m = this.morph!;

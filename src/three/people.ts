@@ -273,7 +273,7 @@ function personMaterial(sm: THREE.MeshStandardMaterial): THREE.Material {
 /** Under the bra the skin is smoothed a little (fabric over the bust, no nipples showing through). */
 function smoothBra(pos: Float32Array, under: Float32Array, index: THREE.BufferAttribute, minY: number) {
   const n = under.length, I = index.array;
-  const on = (i: number) => under[i] > -0.5 && pos[3 * i + 1] > minY;
+  const on = (i: number) => under[i] > 1.2 && pos[3 * i + 1] > minY;   // inside the band, clear of its edges
   const nb: number[][] = Array.from({ length: n }, () => []);
   for (let t = 0; t < I.length; t += 3)
     for (let k = 0; k < 3; k++) { const a = I[t + k], b = I[t + ((k + 1) % 3)]; if (on(a) || on(b)) { nb[a].push(b); nb[b].push(a); } }

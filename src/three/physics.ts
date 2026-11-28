@@ -96,6 +96,7 @@ export function runFrames(view: ShirtView, n: number) {
   c.write((o, pos) => view.setPositions(o, pos));
   followHosts(view);
   view.finishFrame();
+  if (c.status === "settled") usePhysics.setState({ status: "settled", info: `settled (${c.t.toFixed(1)} s of cloth time)`, eased: c.eased.length });
 }
 
 /** Pieces that keep their shape and ride on a host (interfaced collar on its stand, a hood down on the back). */

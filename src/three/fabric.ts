@@ -2,14 +2,15 @@
 // roughness per fabric, and a material whose inside face is a little darker than the outside.
 import * as THREE from "three";
 
-export type Weave = "oxford" | "poplin" | "linen" | "silk" | "denim" | "knit" | "wool";
+export type Weave = "oxford" | "poplin" | "linen" | "silk" | "satin" | "denim" | "knit" | "wool";
 
 /** The weave a fabric description most likely has. Anything unknown reads as poplin (plain shirting). */
 export function weaveOf(fabric: string | undefined): Weave {
   const f = (fabric ?? "").toLowerCase();
   if (/oxford|chambray/.test(f)) return "oxford";
   if (/linen|lino|leinen/.test(f)) return "linen";
-  if (/silk|seda|seide|satin|chiffon|crepe/.test(f)) return "silk";
+  if (/satin|charmeuse|duchess/.test(f)) return "satin";           // the only shiny one
+  if (/silk|seda|seide|chiffon|crepe|crêpe|georgette|viscose|rayon/.test(f)) return "silk";   // matte silk, crêpe
   if (/denim|twill|drill|chino/.test(f)) return "denim";
   if (/jersey|knit|punto|rib|fleece|sweat/.test(f)) return "knit";
   if (/wool|lana|tweed|flannel|cashmere/.test(f)) return "wool";
@@ -17,14 +18,16 @@ export function weaveOf(fabric: string | undefined): Weave {
 }
 
 /** Material look per weave. tileCm: real size of one normal-map tile. */
-const LOOK: Record<Weave, { tileCm: number; normal: number; roughness: number; sheen: number; sheenRoughness: number }> = {
-  oxford: { tileCm: 2.4, normal: 0.55, roughness: 0.9, sheen: 0.55, sheenRoughness: 0.75 },
-  poplin: { tileCm: 1.6, normal: 0.3, roughness: 0.78, sheen: 0.6, sheenRoughness: 0.6 },
-  linen: { tileCm: 3.2, normal: 0.75, roughness: 0.95, sheen: 0.35, sheenRoughness: 0.85 },
-  silk: { tileCm: 1.2, normal: 0.12, roughness: 0.42, sheen: 1.0, sheenRoughness: 0.32 },
-  denim: { tileCm: 2.0, normal: 0.7, roughness: 0.92, sheen: 0.3, sheenRoughness: 0.8 },
-  knit: { tileCm: 1.8, normal: 0.6, roughness: 0.93, sheen: 0.45, sheenRoughness: 0.8 },
-  wool: { tileCm: 2.6, normal: 0.65, roughness: 0.97, sheen: 0.7, sheenRoughness: 0.9 },
+/** spec: specular intensity (cloth scatters light: low, so it never reads as plastic; only satin keeps a gloss). */
+const LOOK: Record<Weave, { tileCm: number; normal: number; roughness: number; sheen: number; sheenRoughness: number; spec: number }> = {
+  oxford: { tileCm: 2.4, normal: 0.55, roughness: 0.9, sheen: 0.45, sheenRoughness: 0.75, spec: 0.25 },
+  poplin: { tileCm: 1.6, normal: 0.3, roughness: 0.82, sheen: 0.45, sheenRoughness: 0.65, spec: 0.3 },
+  linen: { tileCm: 3.2, normal: 0.75, roughness: 0.95, sheen: 0.3, sheenRoughness: 0.85, spec: 0.2 },
+  silk: { tileCm: 1.2, normal: 0.2, roughness: 0.8, sheen: 0.35, sheenRoughness: 0.6, spec: 0.25 },
+  satin: { tileCm: 1.2, normal: 0.12, roughness: 0.38, sheen: 1.0, sheenRoughness: 0.3, spec: 0.8 },
+  denim: { tileCm: 2.0, normal: 0.7, roughness: 0.94, sheen: 0.25, sheenRoughness: 0.8, spec: 0.15 },
+  knit: { tileCm: 1.8, normal: 0.6, roughness: 0.94, sheen: 0.4, sheenRoughness: 0.8, spec: 0.15 },
+  wool: { tileCm: 2.6, normal: 0.65, roughness: 0.97, sheen: 0.6, sheenRoughness: 0.9, spec: 0.1 },
 };
 export const lookOf = (w: Weave) => LOOK[w];
 
@@ -38,13 +41,14 @@ export const lookOf = (w: Weave) => LOOK[w];
 export interface FabricPhysics { bend: number; compress: number; stretch: number; maxStretch: number; damp: number; weight: number; cling: number }
 
 const PHYSICS: Record<Weave, FabricPhysics> = {
-  poplin: { bend: 0.14, compress: 0.25, stretch: 1, maxStretch: 1.3, damp: 0.992, weight: 1, cling: 60 },      // the default
-  oxford: { bend: 0.2, compress: 0.3, stretch: 1, maxStretch: 1.25, damp: 0.99, weight: 1.1, cling: 40 },
-  linen: { bend: 0.24, compress: 0.1, stretch: 1, maxStretch: 1.2, damp: 0.985, weight: 1.1, cling: 40 },      // creases
-  silk: { bend: 0.03, compress: 0.12, stretch: 1, maxStretch: 1.25, damp: 0.996, weight: 0.7, cling: 400 },     // falls loose, hugs
+  poplin: { bend: 0.14, compress: 0.25, stretch: 1, maxStretch: 1.3, damp: 0.992, weight: 1, cling: 0 },      // the default
+  oxford: { bend: 0.2, compress: 0.3, stretch: 1, maxStretch: 1.25, damp: 0.99, weight: 1.1, cling: 0 },
+  linen: { bend: 0.24, compress: 0.1, stretch: 1, maxStretch: 1.2, damp: 0.985, weight: 1.1, cling: 0 },      // creases
+  silk: { bend: 0.04, compress: 0.15, stretch: 1, maxStretch: 1.25, damp: 0.995, weight: 0.8, cling: 0 },     // falls loose
+  satin: { bend: 0.05, compress: 0.15, stretch: 1, maxStretch: 1.25, damp: 0.995, weight: 0.9, cling: 0 },
   denim: { bend: 0.6, compress: 0.55, stretch: 1, maxStretch: 1.15, damp: 0.98, weight: 1.6, cling: 0 },      // stiff, heavy
-  knit: { bend: 0.1, compress: 0.3, stretch: 0.92, maxStretch: 1.4, damp: 0.99, weight: 1, cling: 150 },     // stretches
-  wool: { bend: 0.45, compress: 0.45, stretch: 1, maxStretch: 1.2, damp: 0.98, weight: 1.4, cling: 10 },       // thick, stiff
+  knit: { bend: 0.1, compress: 0.3, stretch: 0.92, maxStretch: 1.4, damp: 0.99, weight: 1, cling: 60 },     // stretches, hugs
+  wool: { bend: 0.45, compress: 0.45, stretch: 1, maxStretch: 1.2, damp: 0.98, weight: 1.4, cling: 0 },       // thick, stiff
 };
 export const physicsOf = (fabric: string | undefined): FabricPhysics => PHYSICS[weaveOf(fabric)];
 export const DEFAULT_PHYSICS = PHYSICS.poplin;
@@ -114,7 +118,7 @@ function heightField(w: Weave): Float32Array {
           z = over ? Math.sin(fu * Math.PI) * 0.9 * cw[x] : Math.sin(fv * Math.PI) * 0.9 * rw[y];
           break;
         }
-        case "silk": {
+        case "silk": case "satin": {
           const n = 64;
           z = 0.3 * Math.abs(Math.sin(u * TAU * n)) + 0.2 * Math.abs(Math.sin(v * TAU * n)) + 0.4 * Math.sin(u * TAU * 2 + Math.sin(v * TAU) * 1.5);
           break;
@@ -166,5 +170,6 @@ export function applyWeave(m: THREE.MeshPhysicalMaterial, fabric: string | undef
   m.roughness = look.roughness;
   m.sheen = look.sheen;
   m.sheenRoughness = look.sheenRoughness;
+  m.specularIntensity = look.spec;
   m.needsUpdate = true;
 }

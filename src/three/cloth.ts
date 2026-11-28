@@ -11,7 +11,7 @@
 // no piece is ever dropped. Only a NaN (or overstretch that softening can't fix) throws the drape away and
 // reports failure (the view then shows the task-1 shirt).
 import type { Seam, SeamSide } from "../contract";
-import { type Avatar, makeCollider } from "./avatar";
+import { type Avatar, makeCollider, skirtAvatar } from "./avatar";
 import type { PieceObject } from "./scene";
 import { isSide, seamMatches, walkSide, type Walk } from "./seams";
 import { DEFAULT_TOLERANCE, SEAM_TOLERANCE } from "../pattern/engine/seamCheck";
@@ -67,6 +67,9 @@ export class Cloth {
   private calm = 0;
   status: ClothStatus = "running";
   private collider: (P: Float32Array, k: number) => boolean;
+  /** Skirt panels collide with one envelope round both legs (skirtAvatar), so they fall loose from the hips. */
+  private skirtCollider: (P: Float32Array, k: number) => boolean;
+  private skirt: Uint8Array;
   failure = "";
   stepMs = 0;
   /** Settled or failed: time it took (simulated s). */
@@ -80,9 +83,12 @@ export class Cloth {
 
   constructor(private av: Avatar, private objs: PieceObject[], seams: Seam[], attachedObjs: { obj: PieceObject; host: PieceObject; at: [number, number]; bboxMin: [number, number]; lift: number }[], pin: (o: PieceObject) => boolean | ((x: number, y: number) => boolean) = () => false, private phys: FabricPhysics = DEFAULT_PHYSICS) {
     this.collider = makeCollider(av, MARGIN);
+    this.skirtCollider = makeCollider(skirtAvatar(av), MARGIN);
     let n = 0;
     for (const o of objs) { this.offsets.set(o.piece.id, n); n += o.rest.length / 3; }
     this.n = n;
+    this.skirt = new Uint8Array(n);
+    for (const o of objs) if (/^skirt_/.test(o.piece.pattern)) this.skirt.fill(1, this.offsets.get(o.piece.id)!, this.offsets.get(o.piece.id)! + o.rest.length / 3);
     this.pos = new Float32Array(n * 3);
     this.prev = new Float32Array(n * 3);
     for (const o of objs) { const off = this.offsets.get(o.piece.id)! * 3; this.pos.set(o.rest, off); this.prev.set(o.rest, off); }
@@ -463,7 +469,7 @@ export class Cloth {
     const P = this.pos, hipY = this.av.hipY;
     for (let i = 0, n = this.n; i < n; i++) {
       const k = 3 * i, y = P[k + 1];
-      if (y >= hipY || this.w[i] === 0) continue;
+      if (y >= hipY || this.w[i] === 0 || this.skirt[i]) continue;
       const leg = this.av.legs.find((l) => l.side === (P[k] >= 0 ? 1 : -1)) ?? this.av.legs[0];
       const [u, v] = y > leg.knee[1] ? [leg.hip, leg.knee] : [leg.knee, leg.ankle];
       const t = Math.max(0, Math.min(1, (y - u[1]) / (v[1] - u[1] || 1)));
@@ -511,10 +517,10 @@ export class Cloth {
   }
 
   private collide() {
-    const P = this.pos, Q = this.prev, hit = this.collider;
+    const P = this.pos, Q = this.prev, S = this.skirt;
     for (let i = 0; i < this.n; i++) {
       const k = 3 * i;
-      if (hit(P, k)) {
+      if ((S[i] ? this.skirtCollider : this.collider)(P, k)) {
         // friction: a particle in contact loses most of its velocity
         Q[k] += (P[k] - Q[k]) * 0.6; Q[k + 1] += (P[k + 1] - Q[k + 1]) * 0.6; Q[k + 2] += (P[k + 2] - Q[k + 2]) * 0.6;
       }
