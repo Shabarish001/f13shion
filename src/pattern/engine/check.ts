@@ -1,0 +1,112 @@
+// Engine checks, run with `npm run check:pattern`. No browser, no server.
+// 1. Golden: the default spec at sizes M and L must match mocks/pieces_M.json and pieces_L.json (the Python output).
+// 2. Variants: every spec combination must give valid pieces and seams that C can drape.
+import { readFileSync } from "node:fs";
+import type { Measurements, Seam, SeamSide, Spec } from "../../contract";
+import { generatePattern, type Pattern } from "./index";
+import { signedArea, walk } from "./geometry";
+import { DEFAULT_TOLERANCE, SEAM_TOLERANCE } from "./seamCheck";
+
+const root = new URL("../../../", import.meta.url);
+const json = (p: string) => JSON.parse(readFileSync(new URL(p, root), "utf8"));
+const spec: Spec = json("mocks/spec.json");
+const grading: Record<string, Omit<Measurements, "size">> = json("mocks/grading.json").sizes;
+
+let failures = 0;
+const fail = (msg: string) => { failures++; console.error("  FAIL " + msg); };
+const near = (a: number, b: number, tol = 0.011) => Math.abs(a - b) <= tol;
+
+function golden(size: "M" | "L") {
+  const mock = json(`mocks/pieces_${size}.json`) as Pattern;
+  const out = generatePattern(spec, grading[size]);
+  console.log(`golden ${size}: ${out.pieces.length} pieces, ${out.seams.length} seams`);
+  if (out.pieces.length !== mock.pieces.length) fail(`${size} piece count ${out.pieces.length} != ${mock.pieces.length}`);
+  for (const mp of mock.pieces) {
+    const p = out.pieces.find((q) => q.id === mp.id);
+    if (!p) { fail(`${size} missing piece ${mp.id}`); continue; }
+    for (const k of ["name", "pattern", "side", "drape", "cutInFabric", "grain", "seamAllowanceCm"] as const) {
+      if (p[k] !== mp[k]) fail(`${size} ${mp.id}.${k}: ${p[k]} != ${mp[k]}`);
+    }
+    if (p.outline.length !== mp.outline.length) { fail(`${size} ${mp.id} outline ${p.outline.length} != ${mp.outline.length} points`); continue; }
+    const bad = p.outline.findIndex((pt, i) => !near(pt[0], mp.outline[i][0]) || !near(pt[1], mp.outline[i][1]));
+    if (bad >= 0) fail(`${size} ${mp.id} point ${bad}: ${p.outline[bad]} != ${mp.outline[bad]}`);
+    if (!near(p.areaCm2, mp.areaCm2, 0.11)) fail(`${size} ${mp.id} area ${p.areaCm2} != ${mp.areaCm2}`);
+    if (p.bbox.some((v, i) => !near(v, mp.bbox[i]))) fail(`${size} ${mp.id} bbox ${p.bbox} != ${mp.bbox}`);
+    if (p.notches.length !== mp.notches.length) fail(`${size} ${mp.id} notches`);
+  }
+  for (const ms of mock.seams) {
+    const s = out.seams.find((q) => q.id === ms.id);
+    if (!s) { fail(`${size} missing seam ${ms.id}`); continue; }
+    if (s.type !== ms.type || s.order !== ms.order) fail(`${size} seam ${ms.id} type/order`);
+    for (const key of ["a", "b"] as const) {
+      const x = s[key] as Record<string, unknown> | undefined, y = ms[key] as Record<string, unknown> | undefined;
+      if (!x || !y) { if (x !== y) fail(`${size} seam ${ms.id}.${key} presence`); continue; }
+      for (const f of ["piece", "start", "end", "dir", "placeOn"]) if (x[f] !== y[f]) fail(`${size} seam ${ms.id}.${key}.${f}: ${x[f]} != ${y[f]}`);
+      if (typeof y.lengthCm === "number" && !near(x.lengthCm as number, y.lengthCm)) fail(`${size} seam ${ms.id}.${key}.lengthCm ${x.lengthCm} != ${y.lengthCm}`);
+    }
+  }
+  if (out.seams.length !== mock.seams.length) fail(`${size} seam count ${out.seams.length} != ${mock.seams.length}`);
+}
+
+
+function valid(label: string, p: Pattern) {
+  const ids = new Set(p.pieces.map((x) => x.id));
+  if (ids.size !== p.pieces.length) fail(`${label}: duplicate piece ids`);
+  for (const pc of p.pieces) {
+    if (pc.outline.length < 3) fail(`${label}: ${pc.id} has < 3 points`);
+    if (signedArea(pc.outline) <= 0) fail(`${label}: ${pc.id} area not positive`);
+    if (pc.outline.some(([x, y]) => !Number.isFinite(x) || !Number.isFinite(y))) fail(`${label}: ${pc.id} non-finite point`);
+  }
+  const seamIds = new Set<string>();
+  for (const s of p.seams as Seam[]) {
+    if (seamIds.has(s.id)) fail(`${label}: duplicate seam ${s.id}`);
+    seamIds.add(s.id);
+    const sides = [s.a, s.b].filter((x): x is SeamSide => !!x && "start" in x);
+    for (const sd of sides) {
+      const pc = p.pieces.find((x) => x.id === sd.piece);
+      if (!pc) { fail(`${label}: seam ${s.id} names missing piece ${sd.piece}`); continue; }
+      const n = pc.outline.length;
+      if (sd.start < 0 || sd.start >= n || sd.end < 0 || sd.end >= n) fail(`${label}: seam ${s.id} index out of range on ${sd.piece}`);
+      else if (walk(n, sd.start, sd.end, sd.dir).length < 2) fail(`${label}: seam ${s.id} side on ${sd.piece} is empty`);
+    }
+    if ("placeOn" in s.a && !ids.has(s.a.placeOn)) fail(`${label}: seam ${s.id} placed on missing ${s.a.placeOn}`);
+    if ("placeOn" in s.a && !ids.has(s.a.piece)) fail(`${label}: seam ${s.id} places missing ${s.a.piece}`);
+    if (sides.length === 2 && s.type === "seam") {
+      const d = sides[0].lengthCm - sides[1].lengthCm;
+      const max = SEAM_TOLERANCE[s.id] ?? DEFAULT_TOLERANCE;
+      if (Math.abs(d) > max) fail(`${label}: seam ${s.id} sides differ by ${d.toFixed(2)} cm (max ${max})`);
+    }
+  }
+  // Every drape piece must be joined to something.
+  for (const pc of p.pieces.filter((x) => x.drape)) {
+    const used = p.seams.some((s) => [s.a, s.b].some((x) => x && "piece" in x && x.piece === pc.id && "start" in x));
+    if (!used) fail(`${label}: drape piece ${pc.id} has no seam`);
+  }
+}
+
+golden("M");
+golden("L");
+
+const variants: Partial<Spec>[] = [];
+const NECKS: Record<string, string>[] = [{}, { neckline: "v-neck" }, { neckline: "scoop" }, { neckline: "boat" }, { neckline: "square" }, { neckline: "crew neck" }];
+for (const collar of ["button-down", "spread", "cutaway", "mandarin", "none"] as const)
+  for (const features of collar === "none" ? NECKS : [{}])
+    for (const pocket of ["none", "chest", "two-flap"] as const)
+      for (const [sleeve, cuff] of [["long", "barrel-1"], ["long", "barrel-2"], ["long", "french"], ["long", "none"], ["short", "none"],
+        ["three-quarter", "none"], ["three-quarter", "barrel-1"], ["none", "none"]] as const)
+        for (const fit of ["slim", "regular", "oversized"] as const) variants.push({ collar, features, pocket, sleeve, cuff, fit });
+let n = 0;
+for (const size of Object.keys(grading))
+  for (const v of variants)
+    for (const extras of [{ loop: false, patch: false }, { loop: true, patch: true }]) {
+      valid(`${size} ${JSON.stringify(v)} ${JSON.stringify(extras)}`, generatePattern(v, grading[size], extras));
+      n++;
+    }
+console.log(`variants: ${n} patterns checked`);
+
+const t0 = performance.now();
+for (let i = 0; i < 200; i++) generatePattern(spec, grading.M);
+console.log(`speed: ${((performance.now() - t0) / 200).toFixed(2)} ms per pattern`);
+
+if (failures) { console.error(`${failures} failure(s)`); process.exit(1); }
+console.log("all pattern checks passed");

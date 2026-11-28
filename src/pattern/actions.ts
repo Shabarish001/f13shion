@@ -1,0 +1,195 @@
+// Person B's store actions: set_size, set_measurement, add_piece, remove_piece, plus graphics and selection.
+// installPatternSync() regenerates pieces, seams and layout whenever spec or measurements change, from any
+// source (A's change_design and recolor, a voice command, the dev page), so nobody has to call B directly.
+// Hand edits from the 2D editor (src/pattern/edits.ts) are applied on top of every run.
+import type { StoreApi, UseBoundStore } from "zustand";
+import { PATTERN_GARMENTS, type Commands, type Graphic, type Measurements, type Piece, type Size, type Spec, type StoreState } from "../contract";
+import type { Setters, Store } from "../store";
+import { draftOptions, generatePattern, type Extras, type Pattern } from "./engine";
+import { applyEdits, edits, editsKey, usePatternEdits } from "./edits";
+import { computeLayout } from "./engine/layout";
+
+export interface PatternActions {
+  updateGraphic(pieceId: string, graphicId: string, patch: Partial<Omit<Graphic, "id" | "svg">>): void;
+  removeGraphic(pieceId: string, graphicId: string): void;
+  /** Shared with C: a click in 2D or 3D selects a piece (null clears). */
+  selectPiece(id: string | null): void;
+  /** Rebuilds the pattern now from the current spec and measurements (the demo's "Make pattern"). */
+  makePattern(): void;
+}
+
+// addGraphic is declared in the store's Setters (A's file); B implements it here.
+type B = Pick<Commands, "set_size" | "set_measurement" | "add_piece" | "remove_piece"> & Pick<Setters, "addGraphic"> & PatternActions;
+type Set = StoreApi<Store>["setState"];
+type Get = StoreApi<Store>["getState"];
+
+// Extra pieces that aren't part of the spec (hanger loop, elbow patches). Kept here, not in the shared store.
+let extras: Extras = { loop: false, patch: false };
+let lastKey = "";
+let graphicSeq = 0;
+
+const geometryKey = (s: Pick<StoreState, "spec" | "measurements">) => {
+  const { size: _size, ...m } = s.measurements;
+  return JSON.stringify([patternGarment(s.spec), draftOptions(s.spec), m, extras]) + editsKey(edits());
+};
+
+/** True when B drafts this garment (contract: PATTERN_GARMENTS). A spec without a garment is a v1 shirt. */
+export const hasPattern = (spec: Partial<Spec>) => PATTERN_GARMENTS.includes(spec.garment ?? "shirt");
+const patternGarment = (spec: Partial<Spec>) => (hasPattern(spec) ? spec.garment ?? "shirt" : "none");
+
+/** The pattern for this spec and these measurements, with the current extra pieces and hand edits.
+ *  Empty for a garment B doesn't draft yet: never a shirt drawn for a dress. */
+export function generateEdited(spec: Partial<Spec>, measurements: Omit<Measurements, "size">): Pattern {
+  if (!hasPattern(spec)) return { pieces: [], seams: [] };
+  return applyEdits(generatePattern(spec, measurements, extras), edits());
+}
+
+/** Where a graphic goes when the caller doesn't say: on the chest of a front (above a pocket, clear of the
+ *  placket), high on the back, on the upper arm of a sleeve, else the middle of the piece. */
+function defaultPlace(p: Piece, seams: StoreState["seams"]): Omit<Graphic, "id" | "svg"> {
+  const [x0, y0, x1, y1] = p.bbox;
+  const w = x1 - x0, h = y1 - y0;
+  const widthCm = Math.round(Math.min(8, w * 0.6, h * 0.6) * 10) / 10;
+  let x = (x0 + x1) / 2, y = (y0 + y1) / 2;
+  if (p.pattern === "front") {
+    x = p.side === "left" ? (x0 + 3.5 + x1) / 2 : (x0 + x1 - 3.5) / 2;   // the 3.5 cm placket is on the centre-front side
+    y = y0 + h * 0.3;
+    const pocket = seams.find((s) => "placeOn" in s.a && s.a.placeOn === p.id);
+    if (pocket && "at" in pocket.a) y = Math.max(y0 + widthCm / 2 + 6, pocket.a.at[1] - widthCm / 2 - 2);
+  } else if (p.pattern === "back") y = y0 + h * 0.25;
+  else if (p.pattern === "sleeve") y = y0 + h * 0.35;
+  return { x: Math.round(x * 10) / 10, y: Math.round(y * 10) / 10, widthCm, rotateDeg: 0 };
+}
+
+const sameOutline = (a: Piece, b: Piece) => a.outline.length === b.outline.length &&
+  a.outline.every((p, i) => p[0] === b.outline[i][0] && p[1] === b.outline[i][1]);
+
+/** Rebuilds the pattern from spec + measurements. Keeps placed graphics; bumps version only if something changed. */
+function regenerate(s: Store): Partial<StoreState> {
+  const { pieces, seams } = generateEdited(s.spec, s.measurements);
+  if (!pieces.length) {   // a garment without a pattern yet: clear the shirt so nobody shows it for a dress
+    if (!s.pieces.length && !s.seams.length) return { layout: null };
+    return { pieces, seams, layout: null, version: s.version + 1, changedPieceIds: s.pieces.map((p) => p.id), selectedPieceId: null };
+  }
+  const old = new Map(s.pieces.map((p) => [p.id, p]));
+  const changed: string[] = [];
+  for (const p of pieces) {
+    const prev = old.get(p.id);
+    if (prev) {
+      const [x0, y0, x1, y1] = p.bbox;   // graphics stay put, clamped inside the new piece box
+      p.graphics = prev.graphics.map((g) => ({ ...g, x: Math.min(Math.max(g.x, x0), x1), y: Math.min(Math.max(g.y, y0), y1) }));
+    }
+    if (!prev || !sameOutline(prev, p)) changed.push(p.id);
+    old.delete(p.id);
+  }
+  changed.push(...old.keys());   // removed pieces
+  const seamsChanged = JSON.stringify(seams) !== JSON.stringify(s.seams);
+  const { fabricWidthCm, lengthCm, usage } = computeLayout(pieces, s.layout?.fabricWidthCm ?? 150, edits().moves);
+  const layout = { fabricWidthCm, lengthCm, usage };
+  if (!changed.length && !seamsChanged) return { layout };
+  return {
+    pieces, seams, layout, version: s.version + 1, changedPieceIds: changed,
+    selectedPieceId: s.selectedPieceId && pieces.some((p) => p.id === s.selectedPieceId) ? s.selectedPieceId : null,
+  };
+}
+
+function sync(set: Set, get: Get, force = false) {
+  const s = get();
+  const key = geometryKey(s);
+  if (!force && key === lastKey) return;
+  lastKey = key;
+  set(regenerate(s));
+}
+
+function updatePiece(set: Set, get: Get, pieceId: string, fn: (p: Piece) => Piece) {
+  const s = get();
+  if (!s.pieces.some((p) => p.id === pieceId)) return;
+  set({ pieces: s.pieces.map((p) => (p.id === pieceId ? fn(p) : p)), version: s.version + 1, changedPieceIds: [pieceId] });
+}
+
+// remove_piece on a piece that comes from the spec changes the spec; the sync then rebuilds the pattern.
+const PIECE_REMOVALS: [RegExp, (spec: Spec) => Partial<Spec> | null][] = [
+  [/^pocket_flap_/, () => ({ pocket: "chest" })],
+  [/^pocket/, () => ({ pocket: "none" })],
+  [/^collar$/, () => ({ collar: "mandarin" })],
+  [/^(cuff|sleeve_placket)_/, (spec) => (spec.sleeve === "short" ? null : { cuff: "none" })],
+];
+
+export function patternActions(set: Set, get: Get): B {
+  const setExtras = (next: Extras) => { extras = next; sync(set, get); };
+  return {
+    set_size: (size: Size) => {
+      const m = get().grading[size];
+      if (!m) return get().setError(`No measurements for size ${size}.`);
+      set({ measurements: { size, ...m } });
+    },
+
+    set_measurement: (name, cm) => {
+      const m = get().measurements;
+      if (!(name in m) || name === ("size" as string)) return get().setError(`Unknown measurement "${name}".`);
+      if (!Number.isFinite(cm) || cm <= 0) return get().setError(`${name} must be a positive number of cm.`);
+      const ref = (get().grading.M as Record<string, number>)[name] ?? cm;
+      if (cm < ref * 0.5 || cm > ref * 1.6) return get().setError(`${name} ${cm} cm is out of range for a shirt.`);
+      set({ measurements: { ...m, [name]: cm } as Measurements });
+    },
+
+    add_piece: (type) => {
+      const spec = get().spec;
+      if (type === "pocket") set({ spec: { ...spec, pocket: spec.pocket === "none" ? "chest" : "two-flap" } });
+      else if (type === "flap") set({ spec: { ...spec, pocket: "two-flap" } });
+      else if (type === "loop") setExtras({ ...extras, loop: true });
+      else if (type === "patch") {
+        if (spec.sleeve === "short") return get().setError("Elbow patches need long sleeves.");
+        setExtras({ ...extras, patch: true });
+      } else get().setError(`Can't add a "${type}".`);
+    },
+
+    remove_piece: (id) => {
+      const s = get();
+      if (id === "loop") return setExtras({ ...extras, loop: false });
+      if (id.startsWith("patch")) return setExtras({ ...extras, patch: false });
+      for (const [re, change] of PIECE_REMOVALS) {
+        if (!re.test(id)) continue;
+        const patch = change(s.spec);
+        if (patch) return set({ spec: { ...s.spec, ...patch } });
+      }
+      const name = s.pieces.find((p) => p.id === id)?.name ?? id;
+      s.setError(`Can't remove the ${name.toLowerCase()}: the shirt needs it.`);
+    },
+
+    addGraphic: (pieceId, svg, place = {}) => {
+      const p = get().pieces.find((x) => x.id === pieceId);
+      if (!p) {
+        const msg = get().pieces.length ? `No piece "${pieceId}" to place the graphic on.` : "There is no pattern to place the graphic on yet.";
+        get().setError(msg);
+        throw new Error(msg);
+      }
+      const g: Graphic = { id: `g${Date.now().toString(36)}${graphicSeq++}`, svg, ...defaultPlace(p, get().seams), ...place };
+      updatePiece(set, get, pieceId, (pc) => ({ ...pc, graphics: [...pc.graphics, g] }));
+      return g.id;
+    },
+
+    updateGraphic: (pieceId, graphicId, patch) =>
+      updatePiece(set, get, pieceId, (pc) => ({ ...pc, graphics: pc.graphics.map((g) => (g.id === graphicId ? { ...g, ...patch } : g)) })),
+
+    removeGraphic: (pieceId, graphicId) =>
+      updatePiece(set, get, pieceId, (pc) => ({ ...pc, graphics: pc.graphics.filter((g) => g.id !== graphicId) })),
+
+    selectPiece: (id) => set({ selectedPieceId: id }),
+
+    makePattern: () => sync(set, get, true),
+  };
+}
+
+/** Call once after the store is created. Swaps the mock pieces for the engine's and keeps them in sync. */
+export function installPatternSync(useStore: UseBoundStore<StoreApi<Store>>) {
+  const { setState: set, getState: get } = useStore;
+  sync(set, get, true);
+  useStore.subscribe((s, prev) => {
+    if (s.spec !== prev.spec || s.measurements !== prev.measurements) sync(set, get);
+  });
+  usePatternEdits.subscribe(() => sync(set, get));
+}
+
+/** Test hook: the extras the engine is using now. */
+export const currentExtras = () => extras;
