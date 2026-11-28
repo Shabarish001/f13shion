@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="600" height="800" viewBox="0 0 600 800"><rect width="600" height="800" fill="#fffdf6"/>
+<g fill="none" stroke="#222" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+<path d="M240 80 Q300 150 360 80"/><path d="M240 80 L200 100 L150 220 L190 240 L215 180 L220 330"/><path d="M360 80 L400 100 L450 220 L410 240 L385 180 L380 330"/>
+<path d="M220 330 Q300 350 380 330"/><path d="M220 330 L140 700 Q300 740 460 700 L380 330"/><path d="M300 125 L300 330"/>
+<circle cx="300" cy="170" r="4"/><circle cx="300" cy="220" r="4"/><circle cx="300" cy="270" r="4"/><path d="M190 500 Q300 520 410 500" stroke-dasharray="8 8"/></g>
+<text x="40" y="770" font-family="cursive" font-size="22" fill="#444">red cotton, puff sleeves?</text></svg>
