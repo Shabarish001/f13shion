@@ -51,7 +51,7 @@ export function App() {
             {packing ? "Opening…" : "Factory pack"}
           </button>
           <nav className="dev-links" aria-label="Dev pages">
-            <a href="/dev/brief">brief</a> · <a href="/dev/sketch">sketch</a> · <a href="/dev/spec">spec</a> · <a href="/dev/edit">edit</a> · <a href="/dev/pattern">pattern</a>
+            <a href="/flow">flow</a> · <a href="/dev/brief">brief</a> · <a href="/dev/sketch">sketch</a> · <a href="/dev/spec">spec</a> · <a href="/dev/edit">edit</a> · <a href="/dev/pattern">pattern</a> · <a href="/dev/3d">3d</a>
           </nav>
         </div>
       </header>
