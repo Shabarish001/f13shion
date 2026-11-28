@@ -6,7 +6,8 @@ import { Shirt3D } from "../three/Shirt3D";
 import { useRenderState, type RenderSource } from "../render/renderNow";
 import type { ShirtView } from "../three/scene";
 import { setPhysics, usePhysics } from "../three/physics";
-import { canDrape } from "../three/sync";
+import { drapeSource } from "../three/sync";
+import { bodyFor, useBody, type BodyChoice } from "../three/body";
 
 const SOURCE_LABEL: Record<RenderSource, string> = {
   astra: "Astra",
@@ -18,9 +19,11 @@ const SOURCE_LABEL: Record<RenderSource, string> = {
 export function ThreeDPanel({ onView, fill }: { onView?: (v: ShirtView | null) => void; fill?: boolean } = {}) {
   const renderImage = useStore((s) => s.renderImage);
   const garment = useStore((s) => s.spec.garment ?? "shirt");
-  const drapes = useStore((s) => canDrape(s.spec, s.pieces));
+  const drape = useStore((s) => drapeSource(s.spec, s.pieces, s.measurements));
+  const drapes = drape !== null;
   const { busy, source, startedAt } = useRenderState();
   const physics = usePhysics();
+  const choice = useBody((b) => b.choice);
   const [, tick] = useState(0);
   useEffect(() => {
     if (!busy) return;
@@ -37,8 +40,19 @@ export function ThreeDPanel({ onView, fill }: { onView?: (v: ShirtView | null) =
         </div>
       )}
       <button onClick={() => void useStore.getState().render()} disabled={busy || !drapes} style={makeReal}>Make it real</button>
+      {drape === "approximate" && <span style={approx}>Approximate 3D preview · exact pattern coming soon</span>}
+      <select
+        aria-label="Body shown in 3D"
+        value={choice}
+        onChange={(e) => useBody.setState({ choice: e.target.value as BodyChoice })}
+        style={bodySelect}
+      >
+        <option value="auto">Auto ({bodyFor("auto", garment)})</option>
+        <option value="woman">Woman</option>
+        <option value="man">Man</option>
+      </select>
       {drapes && <label style={physicsBox} title={physics.info}>
-        <input type="checkbox" checked={physics.on} onChange={(e) => setPhysics(e.target.checked)} /> Physics {physics.on ? (physics.status === "running" ? "· settling…" : physics.status === "failed" ? "· failed, showing the shirt without physics" : "") : "off"}
+        <input type="checkbox" checked={physics.on} onChange={(e) => setPhysics(e.target.checked)} /> Physics {physics.on ? (physics.status === "running" ? "· settling…" : physics.status === "failed" ? "· failed, showing the shirt without physics" : physics.status === "settled" && physics.eased ? `· ${physics.eased} seam${physics.eased > 1 ? "s" : ""} eased (lengths differ)` : "") : "off"}
       </label>}
       {busy && (
         <div role="status" aria-live="polite" style={veil}>
@@ -63,6 +77,8 @@ export function ThreeDPanel({ onView, fill }: { onView?: (v: ShirtView | null) =
 }
 
 const makeReal: React.CSSProperties = { position: "absolute", top: 8, left: 8, padding: "6px 12px" };
+const approx: React.CSSProperties = { position: "absolute", left: 8, bottom: 8, padding: "3px 8px", borderRadius: 4, background: "rgba(255,255,255,0.8)", color: "#555", fontSize: 12 };
+const bodySelect: React.CSSProperties = { position: "absolute", top: 8, right: 8, padding: "4px 6px", fontSize: 13, zIndex: 1 };
 const physicsBox: React.CSSProperties = { position: "absolute", top: 12, left: 120, fontSize: 13, color: "#444", background: "rgba(255,255,255,0.7)", padding: "2px 6px", borderRadius: 4 };
 const soon: React.CSSProperties = {
   position: "absolute", inset: 0, display: "flex", flexDirection: "column", gap: 6, alignItems: "center", justifyContent: "center",

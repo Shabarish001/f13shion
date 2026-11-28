@@ -5,10 +5,13 @@
 import * as THREE from "three";
 import type { Piece, Spec } from "../contract";
 import { mockPieceTexture } from "../../mocks/texture";
+import { store } from "../store";
+import type { PartName } from "../contract";
 
 type PieceTextureFn = (pieceId: string, pxPerCm?: number) => HTMLCanvasElement | OffscreenCanvas | ImageBitmap | HTMLImageElement;
+type DrawFn = (piece: Piece, spec: Spec, pxPerCm?: number) => HTMLCanvasElement;
 type OnChange = (cb: (pieceIds: string[]) => void) => () => void;
-const real = import.meta.glob("../pattern/texture.ts", { eager: true }) as Record<string, { pieceTexture?: PieceTextureFn; onTextureChange?: OnChange }>;
+const real = import.meta.glob("../pattern/texture.ts", { eager: true }) as Record<string, { pieceTexture?: PieceTextureFn; onTextureChange?: OnChange; drawPieceTexture?: DrawFn }>;
 const mod = Object.values(real)[0];
 const pieceTexture: PieceTextureFn | undefined = mod?.pieceTexture;
 
@@ -26,7 +29,12 @@ export function onTextureChange(cb: (pieceIds: string[]) => void): () => void {
 /** Canvas texture for a piece; `onUpdate` fires when late content (graphics) lands. */
 export function makePieceTexture(piece: Piece, spec: Spec, onUpdate?: () => void): THREE.Texture {
   let tex: THREE.Texture;
-  if (pieceTexture && !debug) {
+  const inStore = store().pieces.includes(piece);
+  if (!inStore && mod?.drawPieceTexture && !debug) {
+    // an approximate (3D-only) piece: B's drawing, with the colour and print of the piece's own part
+    tex = new THREE.CanvasTexture(mod.drawPieceTexture(piece, partSpec(piece, spec), PX_PER_CM));
+    tex.needsUpdate = true;
+  } else if (pieceTexture && !debug) {
     let src: ReturnType<PieceTextureFn>;
     try { src = pieceTexture(piece.id, PX_PER_CM); } catch (e) { console.warn(`[3d] pieceTexture(${piece.id})`, e); src = mockPieceTexture(piece, spec, PX_PER_CM); }
     tex = src instanceof HTMLCanvasElement ? new THREE.CanvasTexture(src) : new THREE.Texture(src as HTMLImageElement);
@@ -64,3 +72,22 @@ function drawGraphics(canvas: HTMLCanvasElement, piece: Piece, done: () => void)
     img.src = url;
   }
 }
+
+/** Parts an approximate piece shows, most specific first (dress bodice, skirt, trouser leg...). */
+const PROXY_PARTS: Record<string, PartName[]> = {
+  front: ["body", "bodice"], back: ["body", "bodice"], bodice_front: ["bodice", "body"], bodice_back: ["bodice", "body"],
+  sleeve: ["sleeve", "body", "bodice"], skirt_front: ["skirt", "body"], skirt_back: ["skirt", "body"],
+  leg_front: ["leg", "body"], leg_back: ["leg", "body"], waistband: ["waistband", "belt", "leg", "skirt", "body"],
+  neckband: ["body", "bodice"], hood: ["hood", "body"], collar: ["collar", "lapel", "body"], pocket: ["pocket", "body"],
+};
+
+/** The spec as B's drawing reads it for a piece's "body": that piece's part colour and print. */
+function partSpec(piece: Piece, spec: Spec): Spec {
+  const parts = PROXY_PARTS[piece.pattern] ?? ["body"];
+  const color = parts.map((p) => spec.colors?.[p]).find(Boolean) ?? Object.values(spec.colors ?? {}).find(Boolean) ?? "#e8e4dc";
+  const print = parts.map((p) => spec.prints?.[p]).find(Boolean);
+  const prints = { ...spec.prints };
+  if (print) prints.body = print; else delete prints.body;
+  return { ...spec, colors: { ...spec.colors, body: color, sleeve: spec.colors?.sleeve ?? color }, prints };
+}
+

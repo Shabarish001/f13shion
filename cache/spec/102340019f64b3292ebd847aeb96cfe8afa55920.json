@@ -1,0 +1,30 @@
+{
+ "input": "gemini-3.1-flash-lite\nHellblaues Hemd ohne Knöpfe, kurze Ärmel, ohne Brusttasche\nbody,collar,hem,sleeve",
+ "value": {
+  "brief": "Hellblaues Hemd ohne Knöpfe, kurze Ärmel, ohne Brusttasche",
+  "garment": "shirt",
+  "collar": "mandarin",
+  "pocket": "none",
+  "cuff": "none",
+  "sleeve": "short",
+  "fit": "regular",
+  "fabric": "oxford",
+  "colors": {
+   "body": "#9dbdeb",
+   "collar": "#9dbdeb",
+   "sleeve": "#9dbdeb",
+   "placket": "#9dbdeb",
+   "hem": "#9dbdeb"
+  },
+  "prints": {},
+  "features": {
+   "closure": "pullover"
+  },
+  "assumed": [
+   "collar",
+   "fabric",
+   "fit"
+  ]
+ },
+ "savedAt": "2026-11-28T17:02:54.622Z"
+}

@@ -1,0 +1,9 @@
+{
+ "input": "gemini-3.1-flash-lite\nv2-positive\nSleeveless white cotton shirt with a spread collar",
+ "value": {
+  "garment": "shirt",
+  "description": "a sleeveless white cotton shirt with a spread collar",
+  "model": "gemini-3.1-flash-lite"
+ },
+ "savedAt": "2026-11-28T16:57:45.513Z"
+}

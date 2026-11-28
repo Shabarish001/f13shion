@@ -4,14 +4,15 @@ import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import type { Measurements, Piece, Seam, Spec } from "../contract";
-import { type Avatar, avatarMesh, makeAvatar } from "./avatar";
+import { type Avatar, type Body, avatarMesh, makeAvatar } from "./avatar";
 import { buildFlatMesh, type FlatMesh } from "./mesh";
 import { makePieceTexture } from "./texture";
 import { applyWeave, makeFabricMaterial } from "./fabric";
 import { SeamWeld } from "./weld";
 import { Stitches } from "./stitch";
 import { Buttons } from "./buttons";
-import { type Mapper, placePieces, shownPieceIds } from "./wrap";
+import { type Mapper, onHost, placePieces, shownPieceIds } from "./wrap";
+import { isSide } from "./seams";
 
 export interface PieceObject {
   piece: Piece;
@@ -39,7 +40,11 @@ export class ShirtView {
   readonly scene = new THREE.Scene();
   readonly camera: THREE.PerspectiveCamera;
   readonly controls: OrbitControls;
-  readonly avatar: Avatar;
+  avatar: Avatar;
+  body: Body = "man";
+  private avatarGroup: THREE.Group;
+  private lastInput: UpdateInput | null = null;
+  private measurementsM: Omit<Measurements, "size">;
   readonly garment = new THREE.Group();
   readonly objects = new Map<string, PieceObject>();
   maps = new Map<string, Mapper>();
@@ -133,8 +138,10 @@ export class ShirtView {
     floor.receiveShadow = true;
     this.scene.add(floor);
 
-    this.avatar = makeAvatar(measurementsM);
-    this.scene.add(avatarMesh(this.avatar));
+    this.measurementsM = measurementsM;
+    this.avatar = makeAvatar(measurementsM, this.body);
+    this.avatarGroup = avatarMesh(this.avatar);
+    this.scene.add(this.avatarGroup);
     this.scene.add(this.garment);
 
     this.ro = new ResizeObserver(() => this.resize());
@@ -223,7 +230,22 @@ export class ShirtView {
   }
 
   /** Rebuilds what changed: flat meshes and textures of changed pieces, the wrap of all (it is cheap). */
-  update({ pieces, seams, spec, changed, texturesOnly }: UpdateInput): string[] {
+  /** Man or woman dress form: rebuilds the mannequin and drapes the garment again on it. */
+  setBody(body: Body) {
+    if (body === this.body) return;
+    this.body = body;
+    this.avatarGroup.removeFromParent();
+    this.avatarGroup.traverse((o) => { const m = o as THREE.Mesh; if (m.geometry) { m.geometry.dispose(); (m.material as THREE.Material).dispose(); } });
+    this.avatar = makeAvatar(this.measurementsM, body);
+    this.avatarGroup = avatarMesh(this.avatar);
+    this.scene.add(this.avatarGroup);
+    if (this.lastInput) this.update({ ...this.lastInput, changed: [], texturesOnly: false });
+  }
+
+  update(input: UpdateInput): string[] {
+    if (!input.texturesOnly) this.lastInput = input;
+    let { pieces } = input;
+    const { seams, spec, changed, texturesOnly } = input;
     const t0 = performance.now();
     this.seams = seams;
     const shown = shownPieceIds(pieces, seams);
@@ -250,9 +272,13 @@ export class ShirtView {
       return [];
     }
 
-    const placement = placePieces(pieces, seams, this.avatar);
+    const placement = placePieces(pieces, seams, this.avatar, { cuff: spec.cuff });
     this.maps = placement.maps;
     this.hidden = [...placement.skipped];
+    /** The map each piece ended up with (null = hidden), for pieces that ride on it. */
+    const accepted = new Map<string, Mapper | null>(placement.maps);
+    // hosts first, so a pocket sees whether its front was re-placed or hidden
+    pieces = [...pieces].sort((a, b) => Number(!!topstitchHost(seams, a.id)) - Number(!!topstitchHost(seams, b.id)));
     for (const id of placement.skipped) {
       const pc = pieces.find((q) => q.id === id);
       console.warn(`[3d] piece "${id}" (${pc?.pattern}) has no place on the mannequin yet: skipped`);
@@ -260,8 +286,25 @@ export class ShirtView {
 
     for (const p of pieces) {
       if (!shown.has(p.id)) continue;
-      const map = placement.maps.get(p.id);
-      if (!map) continue;
+      let map = placement.maps.get(p.id);
+      if (!map) {
+        // no place on the mannequin (skipped or hidden): never leave an old mesh of it on screen
+        const old = this.objects.get(p.id);
+        if (old) {
+          this.garment.remove(old.mesh);
+          old.mesh.geometry.dispose(); old.material.map?.dispose(); old.material.normalMap?.dispose(); old.material.dispose();
+          this.objects.delete(p.id);
+        }
+        continue;
+      }
+      // a piece topstitched on a host rides on the host's accepted map (snapped or not) and hides with it
+      const host = topstitchHost(seams, p.id);
+      if (host) {
+        const hm = accepted.get(host.placeOn);
+        if (hm === null) { map = undefined; }
+        else if (hm) map = onHost(hm, host.at, p.bbox, 0.2);
+      }
+      if (!map) { const o = this.objects.get(p.id); if (o) o.mesh.visible = false; this.hidden.push(p.id); continue; }
       let o = this.objects.get(p.id);
       const geomChanged = all || changed.includes(p.id) || !o || o.piece !== p;
       if (!o || geomChanged) {
@@ -298,26 +341,30 @@ export class ShirtView {
       // A piece that comes out torn or spiky (edges stretched past 2.2x or crushed under 0.3x): place it again
       // without seam snapping; if it is still distorted, hide it with a warning rather than show a spike.
       o.mesh.visible = true;
-      if (distorted(o.flat, pos)) {
+      // trouser legs fold round the crotch: a few more squeezed edges there are normal
+      const limit = /^leg_/.test(p.pattern) ? 0.04 : 0.02;
+      if (distorted(o.flat, pos, limit)) {
         const alt = placement.plain.get(p.id);
+        if (alt) accepted.set(p.id, alt);
         if (alt) for (let i = 0; i < f.length / 2; i++) {
           const v = alt(f[2 * i], f[2 * i + 1]);
           pos[3 * i] = v.x; pos[3 * i + 1] = v.y; pos[3 * i + 2] = v.z;
         }
         // the collar is folded on purpose (its leaf is squeezed into a smaller angle): never hidden for that
-        if (distorted(o.flat, pos) && p.pattern !== "collar") {
+        if (distorted(o.flat, pos, limit) && p.pattern !== "collar") {
           console.warn(`[3d] piece "${p.id}" (${p.pattern}) cannot be draped cleanly: hidden`);
           this.hidden.push(p.id);
           o.mesh.visible = false;
+          accepted.set(p.id, null);
         } else console.info(`[3d] piece "${p.id}" placed without seam snapping (its seams do not match)`);
       }
       if (rebuilt.includes(p.id)) this.orient(o);
       this.setPositions(o, pos);
     }
-    this.weld = new SeamWeld(this.objects, seams);
+    this.weld = new SeamWeld(this.objects, seams);   // visible pieces only
     this.finishFrame();
     this.stitches?.dispose();
-    this.stitches = new Stitches([...this.objects.values()], seams);
+    this.stitches = new Stitches([...this.objects.values()].filter((o) => o.mesh.visible), seams);
     this.garment.add(this.stitches.lines);
     this.buttons?.dispose();
     this.buttons = new Buttons(this.objects, pieces, seams, spec);
@@ -410,7 +457,7 @@ export class ShirtView {
       const on = id === this.selectedId;
       o.material.emissive.copy(on ? HIGHLIGHT : new THREE.Color(0));
       o.material.emissiveIntensity = on ? 0.3 : 0;
-      if (on) {
+      if (on && o.mesh.visible) {
         // contour: the piece's own boundary loop, sharing its position buffer (so it follows the cloth)
         const g = new THREE.BufferGeometry();
         g.setAttribute("position", o.mesh.geometry.getAttribute("position"));
@@ -429,12 +476,14 @@ export class ShirtView {
     const ndc = new THREE.Vector2(((clientX - r.left) / r.width) * 2 - 1, -((clientY - r.top) / r.height) * 2 + 1);
     const ray = new THREE.Raycaster();
     ray.setFromCamera(ndc, this.camera);
-    const hit = ray.intersectObjects(this.garment.children.filter((c) => (c as THREE.Mesh).isMesh), false)[0];
+    const hit = ray.intersectObjects(this.garment.children.filter((c) => (c as THREE.Mesh).isMesh && c.visible), false)[0];
     return (hit?.object.userData.pieceId as string | undefined) ?? null;
   }
 
   dispose() {
     this.disposed = true;
+    this.buttons?.dispose();
+    this.stitches?.dispose();
     cancelAnimationFrame(this.raf);
     this.ro.disconnect();
     this.controls.dispose();
@@ -454,7 +503,7 @@ export class ShirtView {
 }
 
 /** True when a placed piece is torn or spiky: more than 2 % of its edges stretched past 2.2x or crushed under 0.3x. */
-export function distorted(flat: FlatMesh, pos: Float32Array): boolean {
+export function distorted(flat: FlatMesh, pos: Float32Array, limit = 0.02): boolean {
   const f = flat.flat, T = flat.tris;
   let bad = 0, n = 0;
   for (let i = 0; i < T.length; i += 3)
@@ -467,6 +516,11 @@ export function distorted(flat: FlatMesh, pos: Float32Array): boolean {
       n++;
       if (!(r < 2.2 && r > 0.3)) bad++;
     }
-  return n > 0 && bad / n > 0.02;
+  return n > 0 && bad / n > limit;
 }
 
+/** The topstitch seam that lays this piece on a host, if any. */
+function topstitchHost(seams: Seam[], id: string): { placeOn: string; at: [number, number] } | null {
+  for (const s of seams) if (s.type === "topstitch" && !isSide(s.a) && s.a.piece === id) return { placeOn: s.a.placeOn, at: s.a.at };
+  return null;
+}

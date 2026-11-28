@@ -7,7 +7,7 @@
 import * as THREE from "three";
 import type { Piece, Seam, SeamSide } from "../contract";
 import { type Avatar, pullIn, pushOut } from "./avatar";
-import { isSide, sidePoint, walkSide } from "./seams";
+import { isSide, seamMatches, sidePoint, walkSide } from "./seams";
 
 export type Mapper = (x: number, y: number) => THREE.Vector3;
 
@@ -15,7 +15,7 @@ export const SKIN_GAP = 0.8;       // cm between the mannequin and the fabric
 const MAX_GAP = 7;                 // cm: no point of the no-physics drape stands further off the body
 const POCKET_LIFT = 0.2;
 
-type Kind = "front" | "back" | "yoke" | "sleeve" | "cuff" | "stand" | "collar";
+type Kind = "front" | "back" | "yoke" | "sleeve" | "cuff" | "stand" | "collar" | "skirt" | "waistband" | "leg" | "hood";
 interface Entry { kind: Kind; snapR?: number; lift?: number; /** cm off the body (default SKIN_GAP) */ gap?: number }
 
 /**
@@ -34,12 +34,17 @@ export const WRAP_TABLE: Record<string, Entry | null> = {
   collar_stand: { kind: "stand", snapR: 30 },
   neckband: { kind: "stand", snapR: 30 },
   collar: { kind: "collar", snapR: 2.5 },
+  hood: { kind: "hood" },                            // a hood down, lying on the upper back
+  skirt_front: { kind: "skirt", snapR: 80 },
+  skirt_back: { kind: "skirt", snapR: 80 },
+  waistband: { kind: "waistband" },
+  leg_front: { kind: "leg", snapR: 6 },
+  leg_back: { kind: "leg", snapR: 6 },
   pocket: null,          // topstitched on a front
   facing: null,          // inside the garment: never visible
-  skirt_front: null, skirt_back: null, waistband: null, leg_front: null, leg_back: null,   // task 5, when B drafts them
 };
 const LIFT_LEFT_FRONT = 0.35;   // buttoned left over right
-const ORDER: Kind[] = ["front", "back", "yoke", "sleeve", "cuff", "stand", "collar"];
+const ORDER: Kind[] = ["front", "back", "yoke", "sleeve", "cuff", "stand", "collar", "hood", "skirt", "waistband", "leg"];
 
 function entryFor(p: Piece): Entry | null {
   const e = WRAP_TABLE[p.pattern];
@@ -117,10 +122,11 @@ function shoulderLine(outline: [number, number][], side: SeamSide): ShoulderLine
 const lineY = (l: ShoulderLine, ax: number) => l.y0 + l.slope * (Math.max(ax, l.x0) - l.x0);
 
 function buildFrame(pieces: Map<string, Piece>, seams: Seam[], av: Avatar): Frame {
-  const fl = pieces.get("front_left") ?? [...pieces.values()].find((p) => p.pattern === "front");
+  const all = [...pieces.values()];
+  const fl = pieces.get("front_left") ?? all.find((p) => /^(bodice_)?front$/.test(p.pattern) && p.side !== "right") ?? all.find((p) => /^(bodice_)?front$/.test(p.pattern));
   const yoke = pieces.get("yoke");
-  const back = pieces.get("back");
-  const quarter = fl ? Math.max(Math.abs(fl.bbox[0]), Math.abs(fl.bbox[2])) : 29;
+  const back = pieces.get("back") ?? all.find((p) => /^(bodice_)?back$/.test(p.pattern));
+  const quarter = fl ? Math.max(...fl.outline.filter(([, y]) => y < fl.bbox[3] - 6).map(([x]) => Math.abs(x))) : 29;
   let front: ShoulderLine = { x0: 7.2, y0: 2.5, slope: 0.285 };
   let yokeLine: ShoulderLine = { x0: 7.2, y0: 0, slope: 0.285 };
   if (fl && yoke) {
@@ -131,6 +137,15 @@ function buildFrame(pieces: Map<string, Piece>, seams: Seam[], av: Avatar): Fram
       front = shoulderLine(fl.outline, fs);
       yokeLine = shoulderLine(yoke.outline, ys);
     }
+  } else if (fl && back) {
+    // no yoke: the shoulder seam joins front and back directly; the back's own shoulder line is its frame
+    const s = seams.find((s) => s.b && isSide(s.a) &&
+      ((s.a.piece === fl.id && s.b.piece === back.id) || (s.a.piece === back.id && s.b.piece === fl.id)) && /shoulder/.test(s.id));
+    if (s && isSide(s.a) && s.b) {
+      const [fs, bs] = s.a.piece === fl.id ? [s.a, s.b] : [s.b, s.a];
+      front = shoulderLine(fl.outline, fs);
+      yokeLine = shoulderLine(back.outline, bs);
+    } else front = { x0: 7.2, y0: fl.bbox[1], slope: 0.285 };
   } else if (fl) {
     front = { x0: 7.2, y0: fl.bbox[1], slope: 0.285 };
   }
@@ -377,6 +392,100 @@ function neckRing(av: Avatar, piece: Piece, kind: "stand" | "collar", standHeigh
   };
 }
 
+// ---------- skirts, waistbands and trouser legs (approximate patterns, task 9) ----------
+
+/** A hood, down: from the back of the neck it lies over the upper back and opens over the shoulders. */
+function hoodMap(av: Avatar, p: Piece): Mapper {
+  const [x0, y0, x1] = p.bbox;
+  const half = (x1 - x0) / 2, cx = (x0 + x1) / 2;
+  const [nx, ny, nz] = av.neckCenter;
+  const R = av.neckRadius + SKIN_GAP + 0.6;
+  return (x, y) => {
+    const e = y - y0;
+    const a = Math.PI - ((x - cx) / half) * (Math.PI * 0.6);   // the back of the neck, out to the sides
+    const r = R + 1.5 + e * 0.55;
+    return new THREE.Vector3(nx + Math.sin(a) * r, ny + 1 - e * 0.8, nz - Math.cos(a) * r);
+  };
+}
+
+/** Lowest y where the piece still has its full width (the hem's corners), so a curved hem keeps its girth. */
+function sideHemY(p: Piece): number {
+  const maxX = Math.max(...p.outline.map(([x]) => Math.abs(x - (p.bbox[0] + p.bbox[2]) / 2)));
+  const side = p.outline.filter(([x]) => Math.abs(x - (p.bbox[0] + p.bbox[2]) / 2) > maxX * 0.75);
+  return side.length ? Math.max(...side.map(([, y]) => y)) : p.bbox[3];
+}
+
+/** A skirt panel hangs from the waist: x round the body (front or back half), y down, girth from the panel. */
+function skirtMap(av: Avatar, p: Piece): Mapper {
+  const back = /back/.test(p.pattern);
+  const y0 = p.bbox[1];
+  const yw = av.waistY;
+  const ySide = sideHemY(p);
+  return (x, y) => {
+    const [l, r] = sliceX(p.outline, Math.min(ySide - 1e-3, Math.max(y0 + 1e-3, y))) ?? [p.bbox[0], p.bbox[2]];
+    const half = Math.max(1, (r - l) / 2), cx = (l + r) / 2;
+    const u = Math.max(-1, Math.min(1, (x - cx) / half));
+    const th = back ? Math.PI - u * (Math.PI / 2) : u * (Math.PI / 2);
+    const rad = (4 * half) / (2 * Math.PI);
+    return new THREE.Vector3(rad * 1.1 * Math.sin(th), yw - (y - y0) * 0.98, rad * 0.9 * Math.cos(th));
+  };
+}
+
+/** A waistband: a ring at the waist, centre front in the middle of the strip, centre back at its ends. */
+function waistbandMap(av: Avatar, p: Piece): Mapper {
+  const [x0, y0, x1, y1] = p.bbox;
+  const half = (x1 - x0) / 2, cx = (x0 + x1) / 2, rad = (x1 - x0) / (2 * Math.PI);
+  return (x, y) => {
+    const th = ((x - cx) / half) * Math.PI;      // centre front in the middle of the strip, centre back at its ends
+    return new THREE.Vector3(rad * 1.1 * Math.sin(th), av.waistY + (y1 - y0) - (y - y0), rad * 0.9 * Math.cos(th));
+  };
+}
+
+/** A trouser leg (front or back half): round the hips above the crotch, a tube round the leg below it. */
+function legMap(av: Avatar, p: Piece): Mapper {
+  // the right leg is the left leg's mirror image (its piece is mirrored in x): map it as a left leg, mirror back
+  if (p.side === "right") {
+    const left = legMap(av, { ...p, side: "left", outline: p.outline.map(([x, y]) => [-x, y] as [number, number]), bbox: [-p.bbox[2], p.bbox[1], -p.bbox[0], p.bbox[3]] });
+    return (x, y) => { const v = left(-x, y); v.x = -v.x; return v; };
+  }
+  const s = 1 as 1 | -1, back = /back/.test(p.pattern);
+  const leg = av.legs.find((q) => q.side === s)!;
+  // crotch: the outline point furthest inside (towards the other leg)
+  let rise = p.bbox[1] + 26;
+  { let best = Infinity; for (const [x, y] of p.outline) { if (s * x < best && y > p.bbox[1] + 10) { best = s * x; rise = y; } } }
+  const y0 = p.bbox[1], y1 = p.bbox[3] - 0.5;   // a trouser hem is straight
+  const yw = av.waistY;
+  const H = new THREE.Vector3(...leg.hip), K = new THREE.Vector3(...leg.knee), A = new THREE.Vector3(...leg.ankle);
+  const axisAt = (Y: number) => {        // point on the leg axis at height Y
+    if (Y >= K.y) return H.clone().lerp(K, Math.max(0, Math.min(1, (H.y - Y) / (H.y - K.y))));
+    return K.clone().lerp(A, Math.max(0, Math.min(1, (K.y - Y) / (K.y - A.y))));
+  };
+  return (x, y) => {
+    const [l, r] = sliceX(p.outline, Math.min(y1 - 1e-3, Math.max(y0 + 1e-3, y))) ?? [p.bbox[0], p.bbox[2]];
+    const W = Math.max(1, r - l);
+    const u = Math.max(0, Math.min(1, s > 0 ? (x - l) / W : (r - x) / W));   // 0 inside (centre / inseam), 1 side
+    const Y = yw - (y - y0);
+    // round the hips
+    const thH = s * (back ? Math.PI - u * (Math.PI / 2) : u * (Math.PI / 2));
+    // round the hips the girth is the hip line's (the crotch extension below it is not girth)
+    const [hl, hr] = sliceX(p.outline, Math.min(y, rise - 8)) ?? [l, r];
+    const uH = Math.max(0, Math.min(1, s > 0 ? (x - hl) / Math.max(1, hr - hl) : (hr - x) / Math.max(1, hr - hl)));
+    const thH2 = s * (back ? Math.PI - uH * (Math.PI / 2) : uH * (Math.PI / 2));
+    const rH = (4 * Math.max(1, hr - hl)) / (2 * Math.PI);
+    void thH;
+    const hipP = new THREE.Vector3(rH * 1.1 * Math.sin(thH2), Y, rH * 0.9 * Math.cos(thH2));
+    // round the leg
+    const rL = (W / Math.PI) * 0.8;   // a little narrower than the flat girth: never into the gap between the thighs
+    const ph = -Math.PI / 2 + u * Math.PI;
+    const c = axisAt(Y);
+    const legP = c.clone().add(new THREE.Vector3(s * rL * Math.sin(ph), 0, (back ? -1 : 1) * rL * Math.cos(ph)));
+    // the crotch extension (inside the hip line) goes between the legs: it follows the leg tube
+    const ext = s > 0 ? hl - x : x - hr;
+    const w = Math.max(smooth(rise - 4, rise + 6, y), Math.max(0, Math.min(1, ext / 4)) * smooth(rise - 12, rise - 4, y));
+    return hipP.lerp(legP, w);
+  };
+}
+
 // ---------- snapping to already placed pieces ----------
 
 interface SnapPoint { x: number; y: number; d: THREE.Vector3 }
@@ -411,7 +520,7 @@ function snapPoints(piece: Piece, base: Mapper, seams: Seam[], placed: Map<strin
     const wo = walkSide(piece.outline, own), wt = walkSide(op.outline, other);
     // A seam whose sides differ far beyond normal ease (a hand edit, an unpicked join) is not pulled shut:
     // the piece keeps its own place instead of being dragged into a spike.
-    if (Math.abs(wo.total - wt.total) > Math.max(7, 0.25 * Math.max(wo.total, wt.total))) {
+    if (!seamMatches(wo.total, wt.total)) {
       console.info(`[3d] seam ${s.id}: sides ${wo.total.toFixed(1)} / ${wt.total.toFixed(1)} cm do not match, not snapped`);
       continue;
     }
@@ -461,7 +570,7 @@ export interface Placement {
 }
 
 /** Builds the (x, y) → 3D map of every drape piece, in sewing-friendly order. */
-export function placePieces(pieceList: Piece[], seams: Seam[], av: Avatar): Placement {
+export function placePieces(pieceList: Piece[], seams: Seam[], av: Avatar, opts: { cuff?: string } = {}): Placement {
   const pieces = new Map(pieceList.map((p) => [p.id, p]));
   const fr = buildFrame(pieces, seams, av);
   const maps = new Map<string, Mapper>();
@@ -517,7 +626,7 @@ export function placePieces(pieceList: Piece[], seams: Seam[], av: Avatar): Plac
           }
         }
         // A double-height cuff (French) folds back on itself at half height, the turned-back half outside.
-        const H = y1 - y0, folded = H > 10;
+        const H = y1 - y0, folded = opts.cuff ? opts.cuff === "french" : H > 10;
         base = (x, y) => {
           const f = Math.abs(xb - xa) > 1e-6 ? (x - xa) / (xb - xa) : 0;
           let u = Math.abs(y - edgeY), rr = r;
@@ -527,11 +636,32 @@ export function placePieces(pieceList: Piece[], seams: Seam[], av: Avatar): Plac
         break;
       }
       case "stand": base = neckRing(av, p, "stand", standH, seams, pieces); break;
+      case "skirt": base = skirtMap(av, p); break;
+      case "waistband": base = waistbandMap(av, p); break;
+      case "leg": base = legMap(av, p); break;
+      case "hood": {
+        // a hood, down: it lies over the upper back like a second, narrower back piece
+        const back = torsoMap(fr, "yoke", p, 1.6);
+        base = (x, y) => back(x * 0.8, (y - p.bbox[1]) * 0.85 + 1.5);
+        break;
+      }
       case "collar": base = neckRing(av, p, "collar", standH, seams, pieces); break;
     }
     const pts = e.snapR ? snapPoints(p, base, seams, maps, pieces) : [];
     maps.set(p.id, withPushOut(av, snapped(base, pts, e.snapR ?? 1), e.gap));
     plain.set(p.id, withPushOut(av, base, e.gap));
+  }
+
+  // A right trouser leg is the mirror image of its left twin: use the left leg's final placement, mirrored, so
+  // both legs are the same even where the push-out between the thighs would otherwise depend on order.
+  for (const p of pieceList) {
+    if (p.side !== "right" || !/^leg_/.test(p.pattern)) continue;
+    const twin = pieceList.find((q) => q.pattern === p.pattern && q.side === "left");
+    const lm = twin && maps.get(twin.id), lp = twin && plain.get(twin.id);
+    if (!lm || !lp) continue;
+    const mirror = (m: Mapper): Mapper => (x, y) => { const v = m(-x, y); v.x = -v.x; return v; };
+    maps.set(p.id, mirror(lm));
+    plain.set(p.id, mirror(lp));
   }
 
   // Topstitched pieces (the pocket): on the host's surface, lifted along its normal.
@@ -548,7 +678,7 @@ export function placePieces(pieceList: Piece[], seams: Seam[], av: Avatar): Plac
 }
 
 /** A piece laid on its host: local (x, y) → host (at + (x, y) - bbox origin), lifted along the host normal. */
-function onHost(host: Mapper, at: [number, number], bbox: Piece["bbox"], lift: number): Mapper {
+export function onHost(host: Mapper, at: [number, number], bbox: Piece["bbox"], lift: number): Mapper {
   return (x, y) => {
     const hx = at[0] + x - bbox[0], hy = at[1] + y - bbox[1];
     const p = host(hx, hy);
