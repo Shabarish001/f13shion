@@ -7,6 +7,7 @@ import { PATTERN_GARMENTS } from "../contract";
 import type { PartName, Piece, Spec } from "../contract";
 import { SketchPanel, PART_LABEL } from "../sketch/SketchPanel";
 import { CommandBar } from "../app/CommandBar";
+import { ThreeDPanel } from "../app/ThreeDPanel";
 import { describeSpecParts } from "../spec/describe";
 import { colorName } from "../spec/colors";
 import { newDesign, submitText, isBusy } from "../brief/submit";
@@ -151,18 +152,22 @@ export function FlowPage() {
           <details><summary>Raw recipe (JSON)</summary><pre>{JSON.stringify(s.spec, null, 2)}</pre></details>
         </Step>
 
-        <Step n={5} title="The sewing pattern" who="Person B" badge={<Badge real={false} />}
-          explain="Code turns the recipe into exact pattern pieces in centimetres for every size, with seams and sewing order. Below is B's sample shirt pattern (size M), coloured with your recipe. It is not built from your design yet.">
+        <Step n={5} title="The sewing pattern" who="Person B" badge={<Badge real={patternReal} />}
+          explain="Code turns the recipe into exact pattern pieces in centimetres, with seams and sewing order. They are rebuilt from your recipe on every change: try “size L”, “short sleeves” or “mandarin collar”.">
           {patternReal ? (
-            <div className="fl-pieces">{s.pieces.map((p) => <PieceSvg key={p.id} piece={p} spec={s.spec} />)}</div>
+            <>
+              <p className="fl-note-plain">Size {s.measurements.size} · {s.pieces.length} pieces · chest {s.measurements.chest} cm · neck {s.measurements.neck} cm · sleeve {s.measurements.sleeve} cm
+                {s.layout ? ` · ${(s.layout.lengthCm / 100).toFixed(2)} m of ${s.layout.fabricWidthCm} cm fabric` : ""}</p>
+              <div className="fl-pieces">{s.pieces.map((p) => <PieceSvg key={p.id} piece={p} spec={s.spec} />)}</div>
+            </>
           ) : (
             <p className="fl-empty">Patterns exist for shirts only so far. A {s.spec.garment} pattern is coming from B.</p>
           )}
         </Step>
 
-        <Step n={6} title="3D" who="Person C" badge={<Badge real={Boolean(s.renderImage)} />}
-          explain="The pattern pieces are sewn onto a body in 3D, so you can see the fit and drape.">
-          {s.renderImage ? <img className="fl-render" src={s.renderImage} alt="3D render" /> : <p className="fl-empty">Coming from C.</p>}
+        <Step n={6} title="3D" who="Person C" badge={<Badge real={patternReal} />}
+          explain="The pattern pieces are sewn onto a mannequin in 3D, so you can see the fit and drape. Drag to turn it.">
+          {patternReal ? <div className="fl-3d"><ThreeDPanel /></div> : <p className="fl-empty">3D follows the pattern: shirts only so far.</p>}
         </Step>
 
         <Step n={7} title="Factory pack" who="Factory pack"

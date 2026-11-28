@@ -61,3 +61,5 @@
   .fl-step:not(:last-child)::before { left: 13px; top: 28px; }
   .fl-body { padding: 12px; }
 }
+.fl-note-plain { margin: 0 0 10px; color: #555; font-size: 14px; }
+.fl-3d { height: 420px; }
