@@ -3,7 +3,7 @@
 //   applied (or answered); "new-design" = it reads as a brand-new garment, so the bar calls runDesign(text).
 //   dispatch(call): runs one command on the store. Buttons, voice and typed text all end up here.
 import type { Commands, PartName, Size } from "../contract";
-import { store } from "../store";
+import { isStub, store } from "../store";
 import { setPartPrint } from "../sketch/actions";
 import { describeCall, type Call, type CommandState } from "./tools";
 import { toast, useToasts } from "./toast";
@@ -31,9 +31,7 @@ const SLOW = new Set<Call["name"]>(["change_design", "place_graphic", "factory_p
 const ORDER = (c: Call) => (c.name === "undo" ? 0 : SLOW.has(c.name) ? 2 : 1);
 
 /** True while a store action is still the Phase-0 stub (B's and C's land later). */
-function isStub(name: keyof Commands): boolean {
-  return String(store()[name]).includes("stub(");
-}
+const stubbed = (name: keyof Commands) => isStub(store()[name]);
 
 export function summarize(): CommandState {
   const s = store();
@@ -76,12 +74,12 @@ export async function dispatch(c: Call): Promise<string | null> {
       return null;
     case "change_design": await s.change_design(c.args.change); return null;
     case "place_graphic": await s.place_graphic(c.args.prompt, c.args.pieceId); return null;
-    case "factory_pack": if (isStub("factory_pack")) return "Factory pack"; await s.factory_pack(c.args.language); return null;
-    case "set_size": if (isStub("set_size")) return "B"; s.set_size(c.args.size as Size); return null;
-    case "set_measurement": if (isStub("set_measurement")) return "B"; s.set_measurement(c.args.name, c.args.cm); return null;
-    case "add_piece": if (isStub("add_piece")) return "B"; s.add_piece(c.args.type); return null;
-    case "remove_piece": if (isStub("remove_piece")) return "B"; s.remove_piece(c.args.id); return null;
-    case "render": if (isStub("render")) return "C"; await s.render(); return null;
+    case "factory_pack": if (stubbed("factory_pack")) return "Factory pack"; await s.factory_pack(c.args.language); return null;
+    case "set_size": if (stubbed("set_size")) return "B"; s.set_size(c.args.size as Size); return null;
+    case "set_measurement": if (stubbed("set_measurement")) return "B"; s.set_measurement(c.args.name, c.args.cm); return null;
+    case "add_piece": if (stubbed("add_piece")) return "B"; s.add_piece(c.args.type); return null;
+    case "remove_piece": if (stubbed("remove_piece")) return "B"; s.remove_piece(c.args.id); return null;
+    case "render": if (stubbed("render")) return "C"; await s.render(); return null;
     case "new_design": case "reply": return null;
   }
 }

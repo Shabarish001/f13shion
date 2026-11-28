@@ -1,0 +1,68 @@
+{
+ "input": {
+  "v": 2,
+  "model": "gemini-4-argon",
+  "lang": "tr",
+  "design": {
+   "brief": "Emerald silk wrap dress, V-neck, midi length, three-quarter sleeves",
+   "garment": "dress",
+   "fit": "regular",
+   "fabric": "silk",
+   "collar": "none",
+   "cuff": "none",
+   "sleeve": "three-quarter",
+   "pocket": "none",
+   "colors": {
+    "bodice": "#0f7b5a",
+    "skirt": "#0f7b5a",
+    "sleeve": "#0f7b5a",
+    "belt": "#0f7b5a"
+   },
+   "prints": {},
+   "features": {
+    "neckline": "v-neck",
+    "length": "midi",
+    "silhouette": "wrap",
+    "closure": "wrap tie"
+   }
+  },
+  "pattern": null
+ },
+ "value": {
+  "construction": [
+   "Tüm dikişlerde 65/9 ince uçlu iğne ve %100 polyester kuka iplik (No: 120) kullanın; dikiş sıklığını 3 cm'de 14-16 batım olarak ayarlayın.",
+   "V-yaka kruvaze ön kenarlarına ve arka yaka pervazına 18 g/m² ince dokuma tela yapıştırın; V-yaka hattının esnememesi için 1 cm verev tela şerit uygulayın.",
+   "Omuz ve yan dikişleri Fransız dikişi (temiz bitim 0.5 cm, toplam 1 cm dikiş payı, ISO 301) ile birleştirin; sağ yan dikişte bel hizasında kuşak geçişi için 2.5 cm'lik temiz bitimli açıklık bırakın.",
+   "Kuşak bağcıklarını 1 cm dikiş payı ile (ISO 301) dikip çevirin, uçlarını köşeli kapatın ve kruvaze ön uçlara dikiş arasında kalacak şekilde sabitleyin.",
+   "Yaka ve kruvaze ön kenarları pervazla (1 cm dikiş payı) temizleyin, dikiş paylarını kademeli kesin ve pervaz tarafına 0.1 cm'den gizli çima (understitch) çekin.",
+   "Tristok (3/4) kolları kol evine yedirme paylarına dikkat ederek 1 cm dikiş payı ile (ISO 301) takın; kol evi dikiş payını aynı kumaştan verev biye ile (Hong Kong bitim) temizleyin.",
+   "Kol uçlarını ve midi boy etek ucunu 0.3 cm + 0.3 cm çift katlı dar kıvırma (bebek kenar, ISO 301) ile dikin.",
+   "Ara ve son ütüde parlama ve su lekesini önlemek için buharsız veya kuru buharla, düşük ısıda (max 110°C) ve ütü bezi kullanarak tersten ütüleyin."
+  ],
+  "care": [
+   "Soğuk suda elde ayrı yıkayınız, çitilemeyiniz",
+   "Ağartıcı kullanmayınız",
+   "Tamburlu kurutma yapmayınız, gölgede sererek kurutunuz",
+   "Düşük ısıda (maksimum 110°C) tersten ve buharsız ütüleyiniz",
+   "Tetrakloroetilen (Perkloretilen) ile hassas kuru temizleme yapılabilir"
+  ],
+  "quality": [
+   "İpek kumaş yüzeyinde iğne kesiği, kaçık, iplik çekmesi veya ütü parlaması olmamalıdır.",
+   "Kruvaze V-yaka hattında esneme, potluk veya dalgalanma bulunmamalı, yaka göğüse düzgün oturmalıdır.",
+   "Yan dikişteki kuşak geçiş açıklığı sağlamlaştırılmış (ponterizli) olmalı, kuşak dikişlerinde sökülme olmamalıdır.",
+   "Etek ucu ve 3/4 kol ağzı dar kıvırma dikişleri 0.3 cm genişliğinde eşit olmalı, burgu (dönme) yapmamalıdır.",
+   "İç Fransız dikişlerinde ve kol evi biye temizliğinde kumaş saçaklanması dışarı çıkmamalıdır.",
+   "Ölçü tablosuna göre göğüs, bel, kol boyu ve arka orta midi boy ölçülerinin toleranslar dahilinde olduğu doğrulanmalıdır."
+  ],
+  "careSymbols": [
+   "hand-wash",
+   "no-bleach",
+   "no-tumble",
+   "iron-low",
+   "dry-clean-p"
+  ],
+  "fibre": "%100 İpek"
+ },
+ "ms": 26039,
+ "savedAt": "2026-11-28T15:23:04.093Z"
+}

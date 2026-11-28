@@ -14,6 +14,7 @@ import mockSketchParts from "../mocks/sketch_parts.json";
 import mockPieces from "../mocks/pieces_M.json";
 import mockGrading from "../mocks/grading.json";
 import mockLayout from "../mocks/layout.json";
+import { openPack } from "./pack/snapshot";
 
 // mocks/sketch_parts.json uses F13's own part names; fold them into PartName for the starting sketch.
 const MOCK_ALIASES: Record<string, PartName | null> = {
@@ -70,9 +71,16 @@ const HISTORY_MAX = 50;
 
 export type Store = StoreState & Setters & Commands & History;
 
-const stub = (name: keyof Commands) => (...args: unknown[]) => {
-  console.warn(`[store] ${name} is a stub, not wired yet`, args);
+const STUB = Symbol("stub");
+const stub = <K extends keyof Commands>(name: K): Commands[K] => {
+  const fn = (...args: unknown[]) => {
+    console.warn(`[store] ${name} is a stub, not wired yet`, args);
+    return Promise.resolve();
+  };
+  return Object.assign(fn, { [STUB]: true }) as unknown as Commands[K];
 };
+/** True while an action is still a placeholder (e.g. B's set_size before B lands). Survives minification. */
+export const isStub = (fn: unknown): boolean => typeof fn === "function" && STUB in fn;
 
 export const useStore = create<Store>()((set, get) => ({
   ...initialState,
@@ -102,12 +110,12 @@ export const useStore = create<Store>()((set, get) => ({
   change_design: (text: string) => editActions.change_design(text),
   recolor: (part: PartName, color: string) => editActions.recolor(part, color),
   place_graphic: (prompt: string, pieceId: string) => editActions.place_graphic(prompt, pieceId),
-  set_size: (size: Size) => stub("set_size")(size),
-  set_measurement: (name, cm) => stub("set_measurement")(name, cm),
-  add_piece: (type) => stub("add_piece")(type),
-  remove_piece: (id) => stub("remove_piece")(id),
-  factory_pack: async (language: string) => stub("factory_pack")(language),
-  render: async () => stub("render")(),
+  set_size: stub("set_size"),
+  set_measurement: stub("set_measurement"),
+  add_piece: stub("add_piece"),
+  remove_piece: stub("remove_piece"),
+  factory_pack: (language: string) => openPack(get(), language),   // Factory pack subchat
+  render: stub("render"),
 
   history: [],
   beginStep: (withPieces = false) => {
