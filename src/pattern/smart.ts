@@ -281,11 +281,69 @@ export function followSeams(pieces: Piece[], seams: Seam[], primary: DeltaSet): 
   return out;
 }
 
+/** followSeams down the chain: a followed piece can change its other seams (the back follows the front's side seam,
+ *  which changes the back armhole), so the pieces sewn to it follow in turn, up to `depth` pieces away. Returns only
+ *  the followers' moves. */
+export function followChain(pieces: Piece[], seams: Seam[], primary: DeltaSet, depth = 3): DeltaSet {
+  // Each pass compares both sides of every seam with their lengths before the move: where one side changed more
+  // than the other (keeping any deliberate ease), the other piece's seam end slides by the difference. A follower
+  // can take several such slides (a sleeve follows the front armhole, then the back armhole); the dragged piece and
+  // its mirror never move.
+  const byId = new Map(pieces.map((p) => [p.id, p]));
+  const all: DeltaSet = new Map([...primary].map(([id, m]) => [id, new Map(m)]));
+  const out: DeltaSet = new Map();
+  const shapes = new Map<string, Shape>();
+  const shapeOf = (p: Piece) => { let s = shapes.get(p.id); if (!s) { s = analyse(p.outline, seamEnds(p.id, seams)); shapes.set(p.id, s); } return s; };
+  const change = (p: Piece, side: SeamSide) => sideLen(applyDeltas(p.outline, all.get(p.id) ?? new Map()), side) - sideLen(p.outline, side);
+  for (let pass = 0; pass < depth * 2; pass++) {
+    let moved = false;
+    for (const s of seams) {
+      if (s.type !== "seam" || !isSide(s.a) || !isSide(s.b)) continue;
+      const self = s.a.piece === s.b.piece;   // a sleeve's underarm: the dragged piece keeps its own seam matched too
+      for (const [side, other] of [[s.a, s.b], [s.b, s.a]] as const) {
+        const p = byId.get(side.piece), q = byId.get(other.piece);
+        if (!p || !q || !all.has(p.id) || (!self && primary.has(q.id))) continue;
+        const diff = change(p, side) - change(q, other);
+        if (Math.abs(diff) < 0.05) continue;
+        const pd = all.get(p.id)!;
+        const mv = (i: number) => { const v = pd.get(i); return v ? Math.hypot(v[0], v[1]) : 0; };
+        const ix = walk(q.outline.length, other.start, other.end, other.dir);
+        if (ix.length < 2) continue;
+        // slide the end facing the one that moved; if that end is a split point mid-curve another seam shares (the
+        // sleeve cap's top), slide the seam's other end instead
+        const slidable = (e: number) => !seams.some((t) => t !== s && t.type === "seam" && [t.a, t.b].some((x) => isSide(x) && x.piece === q.id && (x.start === e || x.end === e)))
+          || turnDeg(q.outline, e) >= CORNER_DEG;
+        const prefer = mv(side.start) >= mv(side.end);
+        const atStart = slidable(prefer ? other.start : other.end) ? prefer : slidable(prefer ? other.end : other.start) ? !prefer : null;
+        if (atStart === null) continue;
+        const e = atStart ? other.start : other.end;
+        if (self && mv(e) > 0.005 && primary.has(q.id)) continue;   // never undo the designer's own drag
+        // slide along the seam, measured on the other piece as it is now
+        const cur = applyDeltas(q.outline, all.get(q.id) ?? new Map());
+        const pe = cur[e], pi = cur[atStart ? ix[1] : ix[ix.length - 2]];
+        const L = dist(pe, pi) || 1e-9;
+        const shape = shapeOf(q);
+        let k = shape.keys.indexOf(e);
+        if (k < 0) k = nearest(shape.keys.map((i) => q.outline[i]), q.outline[e]);
+        const d = moveCorner(shape, k, [((pe[0] - pi[0]) / L) * diff, ((pe[1] - pi[1]) / L) * diff]);
+        const m = all.get(q.id) ?? new Map<number, Vec>();
+        for (const [i, w] of d) { const o = m.get(i) ?? [0, 0]; m.set(i, [o[0] + w[0], o[1] + w[1]]); }
+        all.set(q.id, m);
+        out.set(q.id, m);
+        moved = true;
+        break;
+      }
+    }
+    if (!moved) break;
+  }
+  return out;
+}
+
 /** Everything one smart move changes: the dragged piece, its mirror, and (optionally) the seams that follow. */
 export function fullMove(pieces: Piece[], seams: Seam[], pieceId: string, d: Deltas, symmetric: boolean, follow: boolean): DeltaSet {
   const primary = mirrorDeltas(pieces, pieceId, d, symmetric);
   if (!follow) return primary;
-  const extra = followSeams(pieces, seams, primary);
+  const extra = followChain(pieces, seams, primary);
   for (const [id, m] of extra) primary.set(id, m);
   return primary;
 }

@@ -80,7 +80,7 @@ export function PatternEditor() {
   const byId = useMemo(() => new Map(pieces.map((p) => [p.id, p])), [pieces]);
   const issues = useMemo(() => seamIssues(seams), [seams]);
   const issueOf = useMemo(() => new Map(issues.map((x) => [x.seamId, x])), [issues]);
-  const marks = useMemo(() => pieceMarks(pieces, seams, spec.collar, spec.features?.closure), [pieces, seams, spec.collar, spec.features?.closure]);
+  const marks = useMemo(() => pieceMarks(pieces, seams, spec.collar, spec.features?.closure, spec.cuff), [pieces, seams, spec.collar, spec.features?.closure, spec.cuff]);
 
   // Pieces board: packed once per set of pieces and size, so hand edits don't make pieces jump around.
   const boardKey = pieces.map((p) => p.id).join() + JSON.stringify(measurements) + spec.collar + spec.pocket + spec.sleeve + spec.cuff + spec.fit + spec.garment + JSON.stringify(spec.features);
@@ -276,7 +276,7 @@ export function PatternEditor() {
   };
   const onHandleUp = () => {
     if (pDrag && Math.hypot(pDrag.dx, pDrag.dy) >= 0.05) {
-      edits().dragPoint(pieces, pDrag.pieceId, pDrag.i, Math.round(pDrag.dx * 100) / 100, Math.round(pDrag.dy * 100) / 100, pDrag.single);
+      edits().dragPoint(pieces, pDrag.pieceId, pDrag.i, Math.round(pDrag.dx * 100) / 100, Math.round(pDrag.dy * 100) / 100, pDrag.single, seams);
     }
     setPDrag(null);
   };
@@ -422,6 +422,17 @@ export function PatternEditor() {
         {hasEdits(ed) && <button className="pe-ghost" onClick={() => ed.resetAll()}>Clear hand edits</button>}
         {userView && <button className="pe-ghost" onClick={() => setUserView(null)}>Fit</button>}
       </div>
+      {issues.length > 0 && hasEdits(ed) && (
+        <div className="pe-alert" role="alert">
+          <span>
+            Hand edits changed {issues.length === 1 ? "a seam" : `${issues.length} seams`} so the two sides no longer
+            match ({issues.map((x) => `${x.seamId.replace(/_/g, " ")} ${fmt(Math.abs(x.diffCm))} cm`).slice(0, 2).join(", ")}
+            {issues.length > 2 ? "…" : ""}). The 3D can't sew {issues.length === 1 ? "it" : "them"} cleanly.
+          </span>
+          {ed.past.length > 0 && <button className="pe-ghost" onClick={() => ed.undo()}>Undo last edit</button>}
+          <button className="pe-alert-btn" onClick={() => ed.resetAll()}>Undo hand edits</button>
+        </div>
+      )}
 
       <svg ref={svgRef} className={"pe-mat" + (join ? " is-joining" : "")} viewBox={`${view.x} ${view.y} ${view.w} ${view.h}`}
         preserveAspectRatio="xMidYMid meet" role="img" aria-label={`Sewing pattern, size ${size}`}>

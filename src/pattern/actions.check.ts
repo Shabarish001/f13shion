@@ -8,7 +8,7 @@ import { currentExtras, installPatternSync, newDesign, patternActions } from "./
 import { edits, hasEdits } from "./edits";
 import { generatePattern } from "./engine";
 import { isSide, seamIssues } from "./engine/seamCheck";
-import { pieceMarks } from "./marks";
+import { buttonCount, lapelRolls, pieceMarks } from "./marks";
 
 const root = new URL("../../", import.meta.url);
 const json = (p: string) => JSON.parse(readFileSync(new URL(p, root), "utf8"));
@@ -273,7 +273,9 @@ s().setSpec(json("mocks/spec.json"));
 const mk = pieceMarks(s().pieces, s().seams, "button-down");
 const kinds = (id: string) => (mk.get(id) ?? []).map((m) => m.kind).join(",");
 check((mk.get("front_left") ?? []).filter((m) => m.kind === "hole").length === 7, `left front: 7 buttonholes (${kinds("front_left")})`);
-check((mk.get("front_right") ?? []).filter((m) => m.kind === "button").length === 7, "right front: 7 buttons");
+check((mk.get("front_right") ?? []).filter((m) => m.kind === "button").length === 8, "right front: 7 buttons + 1 under the collar point");
+check(buttonCount(pieceMarks(s().pieces, s().seams, "button-down", undefined, "barrel-2")) === 16, "shirt: 16 buttons (7 front, 1 stand, 4 cuffs, 2 plackets, 2 collar points)");
+check(buttonCount(pieceMarks(s().pieces, s().seams, "spread", undefined, "french")) === 10, "spread collar, french cuffs: 10 buttons (no cuff buttons, no collar points)");
 check((mk.get("front_left") ?? []).some((m) => m.kind === "place"), "left front shows where the pocket goes");
 check((mk.get("collar") ?? []).length === 2, "button-down collar: 2 buttonholes");
 check(!pieceMarks(s().pieces, s().seams, "spread").has("collar"), "spread collar: none");
@@ -285,13 +287,13 @@ check(ids().includes("front") && !ids().includes("front_left") && !ids().include
 check(piece("front").cutInFabric === 1 && piece("front").side === "center", "pullover front: cut once on the fold, centre piece");
 check(!s().seams.some((x) => x.type === "closure") && seamIssues(s().seams).length === 0, "pullover: no closure seam, all seams match");
 const mkP = pieceMarks(s().pieces, s().seams, "button-down", "pullover");
-check(![...mkP.values()].flat().some((m) => m.kind === "button" || (m.kind === "hole" && m.vertical)), "pullover: no front buttons or buttonholes");
+check(![...mkP.values()].flat().some((m) => m.kind === "hole" && m.vertical) && (mkP.get("front") ?? []).filter((m) => m.kind === "button").length === 2, "pullover: no front closure buttons or buttonholes, only the 2 collar-point buttons");
 check((mkP.get("collar") ?? []).length === 2, "pullover keeps the button-down collar's 2 buttonholes");
 const gp = s().addGraphic("front_left", "<svg viewBox='0 0 10 10'/>");
 check(piece("front").graphics.some((g) => g.id === gp && g.x > 0), "pullover: a graphic for front_left lands on the left chest of the front");
 s().setSpec({ ...json("mocks/spec.json"), features: { closure: "front zip" } });
 const mkZ = pieceMarks(s().pieces, s().seams, "button-down", "front zip");
-check(ids().includes("front_left") && !!seam("closure") && !(mkZ.get("front_right") ?? []).some((m) => m.kind === "button"), "front zip: two fronts, closure seam, no buttons");
+check(ids().includes("front_left") && !!seam("closure") && (mkZ.get("front_right") ?? []).filter((m) => m.kind === "button").length === 1, "front zip: two fronts, closure seam, no buttons");
 s().setSpec(json("mocks/spec.json"));
 check(ids().includes("front_left") && !!seam("closure"), "buttons again: two fronts and the closure seam");
 
@@ -324,6 +326,54 @@ check(hasEdits(edits()) && currentExtras().loop, "undo back to the old design re
 edits().resetAll(); s().remove_piece("loop");
 s().setSpec(json("mocks/spec.json"));
 check(!hasEdits(edits()) && seamIssues(s().seams).length === 0, "clean again");
+
+console.log("hand edits keep seams matched:");
+s().setSpec(json("mocks/spec.json"));
+edits().resetAll();
+edits().setFollowSeams(true);
+{
+  const st = (seam("side_left")!.a as { start: number }).start;
+  edits().dragPoint(s().pieces, "front_left", st, 0, 3, true, s().seams);
+  const bad = seamIssues(s().seams).map((x) => x.seamId);
+  check(bad.length === 0, `a point drag 3 cm down the side seam: the back follows, every seam matches (${bad.join(", ") || "none"})`);
+  edits().undo();
+  check(seamIssues(s().seams).length === 0 && !hasEdits(edits()), "undo takes the drag and its followed seam back in one step");
+  edits().setFollowSeams(false);
+  edits().dragPoint(s().pieces, "front_left", st, 0, 3, true, s().seams);
+  check(seamIssues(s().seams).some((x) => x.seamId === "side_left"), "with 'Keep seams matched' off the mismatch shows (the editor warns, with 'Undo hand edits')");
+  edits().resetAll();
+  edits().setFollowSeams(true);
+  check(seamIssues(s().seams).length === 0, "'Undo hand edits' brings every seam back");
+}
+
+console.log("lapels for the 3D:");
+for (const garment of ["jacket", "coat"] as const) for (const closure of [undefined, "double-breasted"]) {
+  const p = generatePattern({ ...json("mocks/spec.json"), garment, collar: "none", features: closure ? { closure } : {} }, json("mocks/grading.json").sizes.M);
+  const r = lapelRolls(p.pieces, p.seams);
+  check(r.length === 2 && r.every((x) => x.gorge[1] < x.tip[1] && x.tip[1] < x.breakPt[1] && x.lapel.length > 3),
+    `${garment}${closure ? " " + closure : ""}: both fronts give a roll line, gorge above the lapel tip above the break`);
+}
+
+console.log("add 2 cm ease (the 3D's fit suggestion calls set_measurement('chest', chest + 2)):");
+for (const garment of ["shirt", "t-shirt", "blouse", "hoodie", "jacket", "coat", "dress", "skirt", "trousers", "shorts", "jumpsuit"] as const) {
+  for (const size of ["XS", "M", "XL"] as const) {
+    s().setSpec({ ...json("mocks/spec.json"), garment });
+    s().set_size(size);
+    const before = { ids: ids().join(","), version: s().version, layout: s().layout, chest: s().measurements.chest, e: errors.length };
+    // tops grow across the bodice; bottoms grow round the hip (the contract has no hip measurement: the engine takes
+    // waist and hip from the chest, so chest + 2 is hip + 2)
+    const width = () => s().pieces.filter((p) => /^(front|back|bodice_front|bodice_back|skirt_front|skirt_back|leg_front|leg_back)$/.test(p.pattern)).reduce((t, p) => t + p.bbox[2] - p.bbox[0], 0);
+    const w0 = width();
+    s().set_measurement("chest", s().measurements.chest + 2);
+    const label = `${garment} ${size}`;
+    const ok = errors.length === before.e && s().measurements.chest === before.chest + 2 && ids().join(",") === before.ids
+      && seamIssues(s().seams).length === 0 && !!s().layout && s().layout!.lengthCm > 0
+      && s().version > before.version && width() > w0;
+    check(ok, `${label}: chest ${before.chest} -> ${s().measurements.chest} re-drafts cleanly (pieces +${(width() - w0).toFixed(2)} cm wide, fabric ${before.layout?.lengthCm} -> ${s().layout?.lengthCm} cm)`);
+  }
+}
+s().setSpec(json("mocks/spec.json"));
+s().set_size("M");
 
 if (failures) { console.error(`${failures} failure(s)`); process.exit(1); }
 console.log("all action checks passed");

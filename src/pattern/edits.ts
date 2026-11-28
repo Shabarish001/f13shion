@@ -7,6 +7,7 @@ import type { Piece, Seam, SeamSide } from "../contract";
 import type { Pattern } from "./engine";
 import { area, bbox, dist, nearest, polyLength, r1, r2, walk, type Pt } from "./engine/geometry";
 import { isSide } from "./engine/seamCheck";
+import { followChain } from "./smart";   // used inside actions only, so the import cycle with smart.ts is safe
 
 export type Vec = [number, number];
 type Side = Omit<SeamSide, "lengthCm">;
@@ -136,8 +137,9 @@ export interface EditsActions {
   /** A smart move from smart.ts: point offsets for one or more pieces, already mirrored and followed. */
   applyMove(pieces: Piece[], move: Map<string, Map<number, Vec>>): void;
   setFollowSeams(on: boolean): void;
-  /** Drag point i of a piece by (dx, dy) cm. `single` moves only that point; otherwise neighbours follow smoothly. */
-  dragPoint(pieces: Piece[], pieceId: string, i: number, dx: number, dy: number, single?: boolean): void;
+  /** Drag point i of a piece by (dx, dy) cm. `single` moves only that point; otherwise neighbours follow smoothly.
+   *  With `seams` and "Keep seams matched" on, the other side of every seam the drag lengthens or shortens follows. */
+  dragPoint(pieces: Piece[], pieceId: string, i: number, dx: number, dy: number, single?: boolean, seams?: Seam[]): void;
   resetPiece(pieces: Piece[], pieceId: string): void;
   setSeamOrder(seamId: string, order: number): void;
   flipSeam(seamId: string): void;
@@ -193,14 +195,19 @@ export const usePatternEdits = create<EditsData & EditsActions>()((rawSet, get) 
   },
   setFollowSeams: (on) => rawSet({ followSeams: on }),
 
-  dragPoint: (pieces, pieceId, i, dx, dy, single = false) => {
+  dragPoint: (pieces, pieceId, i, dx, dy, single = false, seams) => {
     const piece = pieces.find((p) => p.id === pieceId);
     if (!piece || !(i >= 0 && i < piece.outline.length) || (dx === 0 && dy === 0)) return;
     const points = { ...get().points };
+    const primary = new Map<string, Map<number, Vec>>();   // this drag's moves, for the seams to follow
     const add = (p: Piece, k: number, d: Vec) => {
       const prev = points[p.id]?.n === p.outline.length ? points[p.id] : { n: p.outline.length, d: {} };
       const old = prev.d[k] ?? [0, 0];
       points[p.id] = { n: prev.n, d: { ...prev.d, [k]: [r2(old[0] + d[0]), r2(old[1] + d[1])] } };
+      const m = primary.get(p.id) ?? new Map<number, Vec>();
+      const o = m.get(k) ?? [0, 0];
+      m.set(k, [o[0] + d[0], o[1] + d[1]]);
+      primary.set(p.id, m);
     };
     const deltas = falloff(piece.outline, i, dx, dy, single ? 0 : 2.5);
     const pair = get().symmetric ? pairOf(piece, pieces) : null;
@@ -219,6 +226,12 @@ export const usePatternEdits = create<EditsData & EditsActions>()((rawSet, get) 
       for (const [k, d] of deltas) {
         add(piece, k, d);
         if (pair) { const j = mirrorIndex(piece, pair, k); if (j !== null) add(pair, j, [-d[0], d[1]]); }
+      }
+    }
+    if (seams && get().followSeams) {
+      for (const [id, m] of followChain(pieces, seams, primary)) {
+        const q = pieces.find((p) => p.id === id);
+        if (q) for (const [k, d] of m) add(q, k, d);
       }
     }
     set({ points });

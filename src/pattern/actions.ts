@@ -141,7 +141,7 @@ export function patternActions(set: Set, get: Get): B {
       if (!(name in m) || name === ("size" as string)) return get().setError(`Unknown measurement "${name}".`);
       if (!Number.isFinite(cm) || cm <= 0) return get().setError(`${name} must be a positive number of cm.`);
       const ref = (get().grading.M as Record<string, number>)[name] ?? cm;
-      if (cm < ref * 0.5 || cm > ref * 1.6) return get().setError(`${name} ${cm} cm is out of range for a shirt.`);
+      if (cm < ref * 0.5 || cm > ref * 1.6) return get().setError(`${name} ${cm} cm is out of range (${Math.round(ref * 0.5)} to ${Math.round(ref * 1.6)} cm).`);
       set({ measurements: { ...m, [name]: cm } as Measurements });
     },
 
