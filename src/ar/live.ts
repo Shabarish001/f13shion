@@ -5,8 +5,8 @@ import { useStore } from "../store";
 import { useBody } from "../three/body";
 import { usePhysics } from "../three/physics";
 import { onTextureChange } from "../three/texture";
+import { refreshRequests, RELAY, useAudience } from "./audience";
 
-const RELAY = `http://127.0.0.1:${import.meta.env.VITE_LIVE_UPLOAD_PORT ?? 8798}`;
 const EVERY_MS = 3000;           // at most one export in this time
 const CALM_MS = 400;             // lets a burst of changes arrive together
 const CHECK_MS = 5000;           // is the relay there, and does it still have our garment?
@@ -35,6 +35,7 @@ function start(): () => void {
   let dirty = true, busy = false, stopped = false, last = 0;
   let timer: number | undefined;
   let sent: string | null = null;       // the version we know the relay has
+  let sentDesign: string | null = null; // and the audience's request it was told about
   const status = (s: LiveStatus) => { if (!stopped) useLive.setState({ status: s }); };
 
   const schedule = () => {
@@ -58,11 +59,17 @@ function start(): () => void {
       const digest = await crypto.subtle.digest("SHA-1", glb);
       const version = Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("").slice(0, 16);
       if (stopped) return;
-      if (version !== sent) {
+      const design = useAudience.getState().latest;
+      if (version !== sent || design !== sentDesign) {
         status("sending");
-        const r = await fetch(`${RELAY}/live/garment`, { method: "POST", headers: { "Content-Type": "model/gltf-binary" }, body: glb, signal: AbortSignal.timeout(10_000) });
+        const headers: Record<string, string> = { "Content-Type": "model/gltf-binary" };
+        if (design) headers["X-Design"] = encodeURIComponent(design);
+        const post = (h: Record<string, string>) => fetch(`${RELAY}/live/garment`, { method: "POST", headers: h, body: glb, signal: AbortSignal.timeout(10_000) });
+        // a relay started before audience requests does not accept the extra header: send the garment without it
+        const r = await post(headers).catch((e) => { if (!design) throw e; return post({ "Content-Type": "model/gltf-binary" }); });
         if (!r.ok) throw new Error(`relay refused the garment: ${r.status} ${await r.text()}`);
         sent = version;
+        sentDesign = design;
       }
       status("on-air");
     } catch (e) {
@@ -84,6 +91,8 @@ function start(): () => void {
     }, () => { sent = null; dirty = true; status("no-relay"); });
   }, CHECK_MS);
 
+  const requests = window.setInterval(() => void refreshRequests().catch(() => {}), 2000);
+
   const offs = [
     useStore.subscribe((s, p) => {
       if (s.spec !== p.spec || s.pieces !== p.pieces || s.seams !== p.seams || s.version !== p.version || s.measurements !== p.measurements) changed();
@@ -91,12 +100,14 @@ function start(): () => void {
     usePhysics.subscribe(changed),           // settled again: after a rebuild, or after someone pulled the cloth
     useBody.subscribe(changed),
     onTextureChange(changed),                // a late drawing landed on a piece
+    useAudience.subscribe((s, p) => { if (s.latest !== p.latest) changed(); }),
   ];
   schedule();
   return () => {
     stopped = true;
     clearTimeout(timer);
     clearInterval(check);
+    clearInterval(requests);
     for (const off of offs) off();
   };
 }

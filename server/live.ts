@@ -1,8 +1,10 @@
 // f13shion live relay: the audience's phones see the garment on stage. This is NOT the app's API server: it holds
 // no key, calls no service, reads no file of the project and keeps one .glb in memory.
 //
-//   127.0.0.1:8799  the only thing the tunnel shows the world, read only: GET /live/version, GET /live/garment.glb
-//   127.0.0.1:8798  this laptop only, never tunnelled: POST /live/garment (the app sends the garment), GET /live/version
+//   127.0.0.1:8799  the only thing the tunnel shows the world: GET /live/version, GET /live/garment.glb, and
+//                   POST /live/suggest (the audience asks for a drawing; it only waits in a list in memory)
+//   127.0.0.1:8798  this laptop only, never tunnelled: POST /live/garment (the app sends the garment), GET /live/version,
+//                   GET /live/suggestions and POST /live/suggestions/done (the presenter approves or skips)
 //
 // Two ports on purpose: whatever arrives through the tunnel also comes from 127.0.0.1, so the way to be sure a
 // stranger cannot upload is to have no upload on the port the tunnel points at.
@@ -27,7 +29,7 @@ const MAX_BYTES = 15 * 1024 * 1024;
 const PAGES_ORIGIN = "https://shabarish001.github.io";
 const LOCAL_ORIGIN = /^http:\/\/(localhost|127\.0\.0\.1)(:\d{1,5})?$/;
 
-let garment: { version: string; bytes: Buffer; gzipped: Buffer; updatedAt: string } | null = null;
+let garment: { version: string; bytes: Buffer; gzipped: Buffer; updatedAt: string; design: string | null } | null = null;
 const zip = promisify(gzip);
 
 function answer(res: ServerResponse, status: number, body?: string | Buffer, headers: Record<string, string> = {}) {
@@ -36,20 +38,105 @@ function answer(res: ServerResponse, status: number, body?: string | Buffer, hea
 }
 const json = (res: ServerResponse, value: unknown) =>
   answer(res, 200, JSON.stringify(value), { "Content-Type": "application/json", "Cache-Control": "no-store" });
-const versionInfo = () => ({ version: garment?.version ?? null, bytes: garment?.bytes.length ?? 0, updatedAt: garment?.updatedAt ?? null });
+const versionInfo = () => ({
+  version: garment?.version ?? null, bytes: garment?.bytes.length ?? 0, updatedAt: garment?.updatedAt ?? null,
+  design: garment?.design ?? null,      // the latest request from the audience that is on the garment
+  suggest: true,                        // the page shows its request box
+});
 const pathOf = (req: IncomingMessage) => (req.url ?? "").split("?")[0];
+const mayRead = (origin: string) => origin === PAGES_ORIGIN || LOCAL_ORIGIN.test(origin);
+
+/** A small request body, or null when it is larger than the limit (the rest is read and dropped). */
+function readBody(req: IncomingMessage, limit: number): Promise<Buffer | null> {
+  return new Promise((resolve, reject) => {
+    const chunks: Buffer[] = [];
+    let size = 0;
+    if (Number(req.headers["content-length"] ?? 0) > limit) { req.resume(); return resolve(null); }
+    req.on("data", (chunk: Buffer) => {
+      size += chunk.length;
+      if (size > limit) { chunks.length = 0; resolve(null); } else chunks.push(chunk);
+    });
+    req.on("end", () => resolve(Buffer.concat(chunks)));
+    req.on("error", reject);
+  });
+}
+
+// ---------- the audience's requests: kept in memory until the presenter decides; no key, no call to anyone ----------
+
+const GAP_MS = Number(process.env.LIVE_SUGGEST_SECONDS ?? 30) * 1000;    // one request per sender in this time
+const QUEUE_MAX = 50;
+const TEXT_MAX = 60;
+const ZONES = ["chest", "back", "sleeve"];
+const waiting: { id: string; text: string; zone: string; at: string }[] = [];
+const lastFrom = new Map<string, number>();
+let asked = 0;
+
+// A first net only: nothing reaches the garment without the presenter's approval. English, German, Spanish.
+const BANNED_WORDS = new Set(("ass arse cock dick fag rape raped sex cum tit tits nazi nazis hitler kkk swastika retard twat " +
+  "ficken fick gefickt neger nutte hure huren kacke pimmel titten mongo " +
+  "culo polla coño verga zorra pene teta tetas violacion subnormal").split(" "));
+const BANNED_STEMS = ("fuck motherfuck shit bullshit bitch cunt nigg fagg whore slut porn dildo penis vagina blowjob handjob rapist asshole bastard wank jizz pussy " +
+  "arsch scheiss wichs fotze hurensohn schlampe schwuchtel hakenkreuz ficker " +
+  "mierda puta puto pendej cabron chinga maricon joder follar mamada gilipoll hijueput").split(" ");
+const LOOKALIKE: Record<string, string> = { "0": "o", "1": "i", "3": "e", "4": "a", "5": "s", "7": "t", "@": "a", $: "s" };
+
+function offensive(text: string): boolean {
+  const plain = text.toLowerCase().replace(/ñ/g, "\u0001").normalize("NFD").replace(/\p{M}/gu, "").replace(/\u0001/g, "ñ")
+    .replace(/ß/g, "ss").replace(/[013457@$]/g, (c) => LOOKALIKE[c]);
+  const words = plain.split(/[^a-zñ]+/).filter(Boolean);
+  // letters spelled apart ("f u c k") are read together, and stretched ones ("fuuuck") shortened
+  const spelled = plain.match(/(?<![a-zñ])(?:[a-zñ][^a-zñ]+){2,}[a-zñ](?![a-zñ])/g)?.map((m) => m.replace(/[^a-zñ]/g, "")) ?? [];
+  return [...words, ...spelled].some((w) => [w, w.replace(/(.)\1{2,}/g, "$1"), w.replace(/(.)\1{2,}/g, "$1$1")]
+    .some((v) => BANNED_WORDS.has(v) || BANNED_STEMS.some((stem) => v.startsWith(stem))));
+}
+
+/** One line of plain text: no control or invisible characters, single spaces. */
+const tidy = (text: string) => text.normalize("NFC").replace(/[\p{Cc}\p{Cf}]/gu, " ").replace(/\s+/g, " ").trim();
+
+async function suggest(req: IncomingMessage, res: ServerResponse) {
+  const origin = req.headers.origin;
+  if (origin && !mayRead(origin)) return answer(res, 403, "Not from this page");
+  if (req.method === "OPTIONS")
+    return answer(res, 204, undefined, { "Access-Control-Allow-Methods": "POST", "Access-Control-Allow-Headers": "Content-Type", "Access-Control-Max-Age": "600" });
+  const reply = (status: number, value: Record<string, unknown>, headers: Record<string, string> = {}) =>
+    answer(res, status, JSON.stringify(value), { "Content-Type": "application/json", "Cache-Control": "no-store", ...headers });
+  if (!String(req.headers["content-type"] ?? "").startsWith("application/json")) return reply(415, { error: "json" });
+  const body = await readBody(req, 1024);
+  if (!body) return reply(413, { error: "too long" });
+  let text = "", zone = "";
+  try {
+    const j = JSON.parse(body.toString("utf8")) as { text?: unknown; zone?: unknown };
+    if (typeof j.text === "string") text = tidy(j.text);
+    if (typeof j.zone === "string") zone = j.zone;
+  } catch { return reply(400, { error: "json" }); }
+  if (!text || [...text].length > TEXT_MAX || !ZONES.includes(zone)) return reply(400, { error: `send text (1-${TEXT_MAX} characters) and zone (${ZONES.join(", ")})` });
+  if (offensive(text)) return reply(422, { error: "words" });
+  // Cloudflare names the visitor; it overwrites whatever a visitor claims
+  const sender = String(req.headers["cf-connecting-ip"] ?? req.socket.remoteAddress ?? "?");
+  const now = Date.now(), wait = (lastFrom.get(sender) ?? 0) + GAP_MS - now;
+  if (wait > 0) return reply(429, { error: "wait", seconds: Math.ceil(wait / 1000) }, { "Retry-After": String(Math.ceil(wait / 1000)) });
+  if (waiting.length >= QUEUE_MAX) return reply(429, { error: "full" }, { "Retry-After": "60" });
+  if (lastFrom.size > 5000) lastFrom.clear();
+  lastFrom.set(sender, now);
+  waiting.push({ id: `r${now.toString(36)}-${++asked}`, text, zone, at: new Date(now).toISOString() });
+  console.log(`[live] audience asks: "${text}" on the ${zone} (${waiting.length} waiting)`);
+  reply(201, { ok: true, seconds: GAP_MS / 1000 });
+}
 
 // ---------- the public side: read only ----------
 
 function publicSide(req: IncomingMessage, res: ServerResponse) {
   const path = pathOf(req), method = req.method ?? "";
-  if ((path !== "/live/version" && path !== "/live/garment.glb") || !["GET", "HEAD", "OPTIONS"].includes(method)) return answer(res, 404, "Not found");
+  const asking = path === "/live/suggest" && (method === "POST" || method === "OPTIONS");
+  const reading = (path === "/live/version" || path === "/live/garment.glb") && ["GET", "HEAD", "OPTIONS"].includes(method);
+  if (!asking && !reading) return answer(res, 404, "Not found");
   const origin = req.headers.origin;
   res.setHeader("Vary", "Origin, Accept-Encoding");
-  if (origin && (origin === PAGES_ORIGIN || LOCAL_ORIGIN.test(origin))) {
+  if (origin && mayRead(origin)) {
     res.setHeader("Access-Control-Allow-Origin", origin);
     res.setHeader("Access-Control-Expose-Headers", "ETag");
   }
+  if (asking) return void suggest(req, res).catch((e) => { console.error("[live] request failed", e); if (!res.writableEnded) answer(res, 500, "Failed"); });
   if (method === "OPTIONS") return answer(res, 204, undefined, { "Access-Control-Allow-Methods": "GET, HEAD", "Access-Control-Allow-Headers": "If-None-Match" });
   if (path === "/live/version") return json(res, versionInfo());
   if (!garment) return answer(res, 404, "No garment yet", { "Cache-Control": "no-store" });
@@ -74,8 +161,19 @@ function uploadSide(req: IncomingMessage, res: ServerResponse) {
   if (!local) return answer(res, 403, "Only the app on this laptop");
   if (origin) res.setHeader("Access-Control-Allow-Origin", origin);
   const path = pathOf(req);
-  if (req.method === "OPTIONS") return answer(res, 204, undefined, { "Access-Control-Allow-Methods": "GET, POST", "Access-Control-Allow-Headers": "Content-Type" });
+  if (req.method === "OPTIONS") return answer(res, 204, undefined, { "Access-Control-Allow-Methods": "GET, POST", "Access-Control-Allow-Headers": "Content-Type, X-Design" });
   if (req.method === "GET" && path === "/live/version") return json(res, versionInfo());
+  if (req.method === "GET" && path === "/live/suggestions") return json(res, { waiting });
+  if (req.method === "POST" && path === "/live/suggestions/done") {
+    if (req.headers["content-type"] !== "application/json") return answer(res, 415, "Send JSON");
+    return void readBody(req, 1024).then((body) => {
+      let id = "";
+      try { id = String((JSON.parse(String(body)) as { id?: unknown }).id ?? ""); } catch { return answer(res, 400, "Send { id }"); }
+      const at = waiting.findIndex((r) => r.id === id);
+      if (at >= 0) waiting.splice(at, 1);
+      json(res, { waiting });
+    });
+  }
   if (req.method !== "POST" || path !== "/live/garment") return answer(res, 404, "Not found");
   // a type a web page cannot send without asking first (CORS preflight)
   if (req.headers["content-type"] !== "model/gltf-binary") return answer(res, 415, "Send a .glb as model/gltf-binary");
@@ -95,7 +193,9 @@ function uploadSide(req: IncomingMessage, res: ServerResponse) {
     if (bytes.length < 20 || bytes.toString("latin1", 0, 4) !== "glTF" || bytes.readUInt32LE(4) !== 2 || bytes.readUInt32LE(8) !== bytes.length)
       return answer(res, 400, "Not a .glb");
     const version = createHash("sha1").update(bytes).digest("hex").slice(0, 16);
-    garment = { version, bytes, gzipped: await zip(bytes), updatedAt: new Date().toISOString() };
+    let design: string | null = null;
+    try { design = tidy(decodeURIComponent(String(req.headers["x-design"] ?? ""))).slice(0, TEXT_MAX) || null; } catch { /* not encoded text */ }
+    garment = { version, bytes, gzipped: await zip(bytes), updatedAt: new Date().toISOString(), design };
     console.log(`[live] garment ${version}: ${(bytes.length / 1e6).toFixed(1)} MB (${(garment.gzipped.length / 1e6).toFixed(1)} MB to each phone)`);
     json(res, versionInfo());
   })().catch((e) => { console.error("[live] upload failed", e); if (!res.writableEnded) answer(res, 500, "Upload failed"); }));

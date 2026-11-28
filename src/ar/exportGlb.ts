@@ -31,6 +31,7 @@ const COMPACT_TEXTURE = 512;     // px, the body's textures when the file is sen
 const PERSON_WAIT_MS = 5000;
 const INSIDE_SHADE = 0.74;       // the same darkening fabric.ts gives the inside face
 const INSIDE_GAP = 0.02;         // cm between the two faces, so a viewer that draws both sides does not flicker
+const DRAWING_LIFT = 0.1;        // cm a drawing's patch stands off the cloth
 const SETTLE_TIMEOUT_MS = 30_000;
 
 let current: GarmentExport | null = null;
@@ -103,14 +104,14 @@ function buildExportScene(view: ShirtView, opts: ExportOptions): { scene: THREE.
   view.garment.traverseVisible((node) => {
     const mesh = node as THREE.Mesh;
     if (!mesh.isMesh) return;                       // lines (stitches, selection outline) are handled elsewhere
-    // the sharp graphic patches lie exactly on the cloth (they would flicker); the piece texture has the graphic too
-    if (!mesh.name.startsWith("graphic:")) shown.push(mesh);
+    shown.push(mesh);
   });
   // pieces first: what rides on them (the hem bands) then shares their exported picture instead of adding one
   shown.sort((a, b) => Number(pieces.has(b)) - Number(pieces.has(a)));
   for (const mesh of shown) {
     const piece = pieces.get(mesh);
-    if (piece) addPiece(root, view, piece, textures, owned);
+    if (mesh.name.startsWith("graphic:")) addDrawing(root, mesh, textures, owned);
+    else if (piece) addPiece(root, view, piece, textures, owned);
     else if ((mesh as THREE.InstancedMesh).isInstancedMesh) addInstances(root, mesh as THREE.InstancedMesh, textures, owned);
     else addPlain(root, mesh, textures, owned);
   }
@@ -173,6 +174,37 @@ function addPiece(root: THREE.Group, view: ShirtView, o: PieceObject, textures: 
     root.add(mesh);
     owned.push(g, m);
   }
+}
+
+/**
+ * A drawing's sharp patch (graphics.ts): only the corners it uses, lifted a millimetre off the cloth so phones
+ * never flicker between the two, cut out by its alpha.
+ */
+function addDrawing(root: THREE.Group, source: THREE.Mesh, textures: TextureCopies, owned: { dispose(): void }[]) {
+  const g = source.geometry, m = source.material as THREE.MeshPhysicalMaterial, index = g.index?.array;
+  if (!index?.length || !m.map?.image) return;
+  const P = g.getAttribute("position") as THREE.BufferAttribute, N = g.getAttribute("normal") as THREE.BufferAttribute, U = g.getAttribute("uv") as THREE.BufferAttribute;
+  const used = new Map<number, number>();
+  const corners = Array.from(index, (v) => { let k = used.get(v); if (k === undefined) { k = used.size; used.set(v, k); } return k; });
+  const position = new Float32Array(used.size * 3), normal = new Float32Array(used.size * 3), uv = new Float32Array(used.size * 2);
+  const p = new THREE.Vector3(), n = new THREE.Vector3(), nm = new THREE.Matrix3().getNormalMatrix(source.matrixWorld);
+  for (const [v, k] of used) {
+    n.fromBufferAttribute(N, v).applyMatrix3(nm).normalize();
+    p.fromBufferAttribute(P, v).applyMatrix4(source.matrixWorld).addScaledVector(n, DRAWING_LIFT).toArray(position, 3 * k);
+    n.toArray(normal, 3 * k);
+    uv[2 * k] = U.getX(v);
+    uv[2 * k + 1] = U.getY(v);
+  }
+  const out = geometry(new THREE.BufferAttribute(position, 3), new THREE.BufferAttribute(normal, 3), new THREE.BufferAttribute(uv, 2), corners);
+  const material = new THREE.MeshStandardMaterial({ name: "drawing", map: textures.copy(m.map, true), alphaTest: 0.35, roughness: m.roughness, metalness: 0 });
+  if (m.normalMap?.image) {            // embroidery: the stitches' relief
+    material.normalMap = textures.normalMap(m.normalMap);
+    material.normalScale.set(m.normalScale.x, -m.normalScale.y);
+  }
+  const mesh = new THREE.Mesh(out, material);
+  mesh.name = source.name;
+  root.add(mesh);
+  owned.push(out, material);
 }
 
 /** Buttons and their holes: one ordinary mesh per instanced mesh and material. */

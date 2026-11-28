@@ -51,6 +51,20 @@
     .stage model-viewer { position: absolute; inset: 0; height: 100%; min-height: 0; background: transparent; opacity: 0; pointer-events: none; transition: opacity .6s ease; }
     .stage model-viewer.on { opacity: 1; pointer-events: auto; }
     .live-actions { margin-top: 16px; }
+    #live .stage { height: min(58vh, 560px); height: min(58svh, 560px); min-height: 300px; }
+    .latest { margin: 12px 0 0; padding: 10px 12px; border-radius: 12px; background: var(--card); border: 1px solid var(--line); overflow-wrap: anywhere; }
+    .suggest h2 { margin: 14px 0 8px; font: 600 22px/1.25 Georgia, "Times New Roman", serif; }
+    .suggest input[type="text"] { width: 100%; min-height: 48px; padding: 0 14px; border: 1px solid #bdb8b0; border-radius: 12px; background: var(--card); color: var(--ink); font: inherit; }
+    .zones { display: flex; gap: 8px; margin: 10px 0; padding: 0; border: 0; }
+    .zones label { flex: 1; position: relative; }
+    .zones input { position: absolute; opacity: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
+    .zones span { display: flex; align-items: center; justify-content: center; min-height: 44px; border: 1px solid #bdb8b0; border-radius: 999px; background: var(--card); }
+    .zones input:checked + span { background: var(--ink); border-color: var(--ink); color: #fff; }
+    .zones input:focus-visible + span { outline: 3px solid #3a56d4; outline-offset: 2px; }
+    .send { width: 100%; min-height: 52px; border: 0; border-radius: 999px; background: var(--live); color: #fff; font: 600 17px/1 system-ui, sans-serif; cursor: pointer; }
+    .send:disabled { background: #8d8990; cursor: default; }
+    .sent { min-height: 1.5em; margin: 8px 0 0; text-align: center; }
+    .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
     .watch { position: fixed; left: 50%; bottom: max(16px, env(safe-area-inset-bottom)); transform: translateX(-50%); display: inline-flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 22px; border: 0; border-radius: 999px; background: var(--live); color: #fff; font: 600 17px/1 system-ui, sans-serif; white-space: nowrap; box-shadow: 0 6px 18px rgba(23, 22, 26, .3); cursor: pointer; }
     @media (prefers-reduced-motion: reduce) { .card, .stage model-viewer { transition: none; } .card:active { transform: none; } .badge i, .watch i { animation: none; } }
   </style>
@@ -85,8 +99,20 @@
           <button slot="ar-button" class="ar" type="button">See it in your room</button>
         </model-viewer>
       </div>
-      <h1>On stage now</h1>
-      <p class="hint">It changes here when it changes on stage. Drag to turn, pinch to zoom.</p>
+      <p class="latest" id="latest" hidden></p>
+      <form class="suggest" id="suggest" hidden>
+        <h2><label for="idea">Add your design to the garment</label></h2>
+        <input type="text" id="idea" name="idea" maxlength="60" required autocomplete="off" enterkeyhint="send" placeholder="a dragon, my company logo, sunflowers">
+        <fieldset class="zones">
+          <legend class="sr">Where on the garment</legend>
+          <label><input type="radio" name="zone" value="chest" checked><span>Chest</span></label>
+          <label><input type="radio" name="zone" value="back"><span>Back</span></label>
+          <label><input type="radio" name="zone" value="sleeve"><span>Sleeve</span></label>
+        </fieldset>
+        <button type="submit" class="send" id="send">Send</button>
+        <p class="sent" id="sent" role="status"></p>
+      </form>
+      <p class="hint">What you see changes when it changes on stage. Drag to turn, pinch to zoom.</p>
       <div class="live-actions"><button type="button" class="back" data-browse>Browse the collection</button></div>
     </section>
 
@@ -144,7 +170,9 @@
         failures: 0,
         badFiles: 0,
         inAR: false,
-        ready: false
+        ready: false,
+        canSuggest: false,  // the relay takes requests
+        design: null        // the audience's latest design on the garment
       };
 
       // ---------- gallery ----------
@@ -196,6 +224,10 @@
         $("live").hidden = !onStage;
         $("boot").hidden = !waiting;
         $("watch").hidden = live.wanted || !(live.url && live.latest);
+        $("suggest").hidden = !live.canSuggest;
+        $("latest").hidden = !live.design;
+        var said = live.design ? "Latest design by the audience: \u201c" + live.design + "\u201d" : "";
+        if ($("latest").textContent !== said) $("latest").textContent = said;
         if (onStage || waiting) {
           $("collection").hidden = $("piece").hidden = true;
           if (onStage) document.title = "LIVE · f13shion";
@@ -257,6 +289,8 @@
               live.url = url;
               live.failures = 0;
               live.latest = v.version;
+              live.canSuggest = !!v.suggest;
+              live.design = typeof v.design === "string" ? v.design : null;
               follow();
               return live.wanted ? 2000 : 5000;
             });
@@ -306,7 +340,8 @@
       function lose() {
         live.url = live.latest = live.shown = live.loading = null;
         live.failures = live.badFiles = live.front = 0;
-        live.ready = live.inAR = false;
+        live.ready = live.inAR = live.canSuggest = false;
+        live.design = null;
         slots.forEach(function (v) { v.removeAttribute("src"); v.classList.remove("on"); v.inert = false; });
       }
 
@@ -328,6 +363,47 @@
       });
 
       document.addEventListener("visibilitychange", function () { if (!document.hidden) tick(); });
+
+      // ---------- the audience asks for a drawing ----------
+
+      var next = 0, countdown = 0;
+      try { next = Number(localStorage.getItem("f13shion-next")) || 0; } catch (e) { /* private browsing */ }
+      function say(text) { $("sent").textContent = text; }
+      function cool(seconds) {
+        next = Date.now() + seconds * 1000;
+        try { localStorage.setItem("f13shion-next", String(next)); } catch (e) { /* private browsing */ }
+        tickDown();
+      }
+      function tickDown() {
+        clearTimeout(countdown);
+        var left = Math.ceil((next - Date.now()) / 1000);
+        $("send").disabled = left > 0;
+        $("send").textContent = left > 0 ? "Next one in " + left + " s" : "Send";
+        if (left > 0) countdown = setTimeout(tickDown, 500);
+      }
+      $("suggest").addEventListener("submit", function (e) {
+        e.preventDefault();
+        var text = $("idea").value.trim();
+        if (!text || !live.url || Date.now() < next) return;
+        var zone = $("suggest").elements.zone.value;
+        var give = new AbortController(), timer = setTimeout(function () { give.abort(); }, 6000);
+        $("send").disabled = true;
+        say("Sending\u2026");
+        fetch(live.url + "/live/suggest", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text: text, zone: zone }), signal: give.signal })
+          .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { return [r.status, j]; }); })
+          .then(function (answer) {
+            var status = answer[0], j = answer[1];
+            if (status === 201) { say("Sent! Watch the stage."); $("idea").value = ""; $("idea").blur(); cool(j.seconds || 30); return; }
+            if (status === 422) say("Let\u2019s keep it friendly. Try other words.");
+            else if (status === 429 && j.error === "full") { say("So many ideas right now! Try again in a minute."); cool(60); return; }
+            else if (status === 429) { say("Almost! Wait a moment, then send again."); cool(j.seconds || 30); return; }
+            else say("Could not send. Try again.");
+            tickDown();
+          })
+          .catch(function () { say("Could not send. Try again."); tickDown(); })
+          .finally(function () { clearTimeout(timer); });
+      });
+      tickDown();
 
       // ---------- start ----------
 

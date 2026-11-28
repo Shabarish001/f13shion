@@ -5,6 +5,7 @@ import { useStore } from "../store";
 import { closestModel, GALLERY_URL, modelUrl } from "./gallery";
 import { useLive } from "./live";
 import { LiveSwitch } from "./LiveSwitch";
+import { AudienceRequests } from "./AudienceRequests";
 import { qrSvg } from "./qr";
 
 export function ArButton() {
@@ -13,6 +14,7 @@ export function ArButton() {
     <>
       <button type="button" onClick={() => setOpen(true)} style={openButton}>View on your phone</button>
       <LiveSwitch />
+      <AudienceRequests />
       {open && <ArDialog onClose={() => setOpen(false)} />}
     </>
   );
