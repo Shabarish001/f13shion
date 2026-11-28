@@ -78,6 +78,8 @@ function onEntry(e: LogEntry) {
 }
 
 // ---- design runs ----
+let userActed = false;        // the user clicked or typed since the page loaded
+let silentRun = false;        // the current design run started before that (session restore)
 let pendingDesign = false;     // a new design is running (router said new_design, or busy started with a new brief)
 let lastEntryAt = 0;
 let busySince = 0;
@@ -89,6 +91,8 @@ let installed = false;
 export function installNarrator() {
   if (installed) return;
   installed = true;
+  const acted = () => { userActed = true; };
+  for (const ev of ["pointerdown", "keydown"]) window.addEventListener(ev, acted, { once: true, capture: true });
   briefAtIdle = store().brief;
 
   useEditLog.subscribe((s, prev) => {
@@ -102,6 +106,8 @@ export function installNarrator() {
     const was = prev.busy.sketch || prev.busy.spec;
     if (busy && !was && !busySince) {
       busySince = performance.now();
+      silentRun = !userActed;   // restoring the last session on page load: show it, don't announce it
+      if (silentRun) return;
       if (s.brief && s.brief !== briefAtIdle) {
         // runDesign sets the new brief before it starts: a brand-new design (typed, chip, or "new design" route).
         pendingDesign = true;
@@ -124,6 +130,7 @@ export function installNarrator() {
         busySince = 0;
         briefAtIdle = now.brief;
         clearTimeout(workingTimer);
+        if (silentRun) { silentRun = false; pendingDesign = false; return; }
         // A slow edit (change_design) logs its own entry right after it finishes: let onEntry speak for it.
         if (!pendingDesign && lastEntryAt >= started) return;
         setTimeout(() => {

@@ -47,7 +47,9 @@ const PIECE: Record<string, Tri> = {
   sleeve_left: ["sleeve", "Ärmel", "manga"],
 };
 const pieceWord = (id: string, lang: Lang) => {
-  const known = PIECE[id] ?? PIECE[id.replace(/_(left|right)$/, "")];
+  // B's ids vary by garment ("front_left", "bodice_front_left", "sleeve_right"): say where, not the id.
+  const where = /front/.test(id) ? "front_left" : /back/.test(id) ? "back" : /sleeve/.test(id) ? "sleeve_left" : /pocket/.test(id) ? "pocket" : id;
+  const known = PIECE[where] ?? PIECE[id.replace(/_(left|right)$/, "")];
   return known ? L(lang, known) : id.replace(/_/g, " ");
 };
 
@@ -86,9 +88,14 @@ export function phrase(a: Act, lang: Lang): string {
     case "set_print": {
       const part = String(args.part ?? "all");
       const type = String(args.type ?? "none");
-      const where = part === "all" ? L(lang, ["everything", "alles", "todo"]) : L(lang, (PARTS[part]?.w ?? [part, part, part]) as Tri);
-      if (type === "none") return L(lang, [`No print on the ${where}.`, `Kein Muster mehr: ${where}.`, `Sin estampado: ${where}.`]);
       const pr = L(lang, PRINT[type] ?? [type, type, type]);
+      if (part === "all") {
+        return type === "none"
+          ? L(lang, ["No print.", "Kein Muster mehr.", "Sin estampado."])
+          : L(lang, [`${cap(pr)} all over.`, `Alles mit ${pr}.`, `Todo con ${pr}.`]);
+      }
+      const where = L(lang, (PARTS[part]?.w ?? [part, part, part]) as Tri);
+      if (type === "none") return L(lang, [`No print on the ${where}.`, `Kein Muster mehr: ${where}.`, `Sin estampado: ${where}.`]);
       return L(lang, [`${cap(pr)} on the ${where}.`, `${cap(where)} mit ${pr}.`, `${cap(where)} con ${pr}.`]);
     }
     case "set_size": return L(lang, [`Size ${args.size}.`, `Größe ${args.size}.`, `Talla ${args.size}.`]);

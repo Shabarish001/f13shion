@@ -10,7 +10,7 @@ export function detectLang(text: string, fallback: Lang = "en"): Lang {
   let de = (t.match(DE) ?? []).length + (/[äöüß]/.test(t) ? 2 : 0);
   let es = (t.match(ES) ?? []).length + (/[ñ¿¡]|[áéíóú]/.test(t) ? 2 : 0);
   // English words that look like ours: "die" (dye), "die" is rare in commands; "es"/"de" appear in names.
-  const en = (t.match(/\b(the|make|it|and|is|what|which|please|sleeves?|collar|pocket|size|undo|put|on|add|remove|longer|shorter|stop|listening|show|me|how|color|colour|fabric|stripes|red|blue|green|black|white|navy|yes|no|thanks|hello|now)\b/g) ?? []).length;
+  const en = (t.match(/\b(the|make|it|and|is|what|which|please|sleeves?|collar|pocket|size|undo|put|on|add|remove|longer|shorter|stop|listening|show|me|how|color|colour|fabric|stripes|red|blue|green|black|white|navy|yes|no|thanks|hello|now|with|shirt|dress|trousers|pants|skirt|coat|jacket|hoodie|wool|linen|cotton|silk|denim|leather|lapels?|length|waisted|wide|leg|light|dark|striped|oxford|poplin|short|long|sleeveless|button|down|pleated|double|breasted|peak|wrap|neck|midi|maxi|mini|flowy|summer|wedding|for|something|add|bee|chest)\b/g) ?? []).length;
   if (de === 0 && es === 0) return en > 0 ? "en" : fallback;
   if (en > de && en > es) return "en";
   if (de === es) return fallback === "en" ? (de > en ? "de" : "en") : fallback;
