@@ -1,0 +1,81 @@
+{
+ "sketch.svg": {
+  "body": [
+   "component-1",
+   "component-2"
+  ],
+  "sleeve": [
+   "component-3",
+   "component-4"
+  ],
+  "cuff": [
+   "component-5",
+   "component-6"
+  ],
+  "collar": [
+   "component-7",
+   "component-9",
+   "component-10"
+  ],
+  "shirt interior": [
+   "component-8"
+  ],
+  "button-down tab": [
+   "component-11",
+   "component-18"
+  ],
+  "button": [
+   "component-12",
+   "component-13",
+   "component-14",
+   "component-15",
+   "component-16",
+   "component-17"
+  ]
+ },
+ "sketch_es.svg": {
+  "cuerpo de la camisa": [
+   "component-1",
+   "component-2",
+   "component-9"
+  ],
+  "manga": [
+   "component-3",
+   "component-4"
+  ],
+  "pala": [
+   "component-5",
+   "component-17",
+   "component-18",
+   "component-20",
+   "component-22"
+  ],
+  "bolsillo del pecho": [
+   "component-6",
+   "component-14"
+  ],
+  "puño": [
+   "component-7",
+   "component-8"
+  ],
+  "cuello": [
+   "component-10",
+   "component-11",
+   "component-12",
+   "component-13"
+  ],
+  "puente": [
+   "component-15",
+   "component-16"
+  ],
+  "botón": [
+   "component-19",
+   "component-21",
+   "component-24"
+  ],
+  "etiqueta": [
+   "component-23",
+   "component-25"
+  ]
+ }
+}

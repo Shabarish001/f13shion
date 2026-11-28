@@ -52,20 +52,24 @@ def draft(m):
     P = {}
     # canesú (medio, al doblez en centro espalda)
     P["Canesú"] = dict(poly=[(0, 2)] + quad((0, 2), (nw*0.7, 2), (nw, 0))[1:] + [(sx, sy), (sx-0.6, yoke_y+1), (0, yoke_y)],
-                       grain="v", fold=True, cut="Cortar 2 (exterior + interior) al doblez", notches=[(sx-0.6, yoke_y+1)])
+                       grain="v", fold=True, cut="Cortar 2 (exterior + interior) al doblez", notches=[(sx-0.6, yoke_y+1)],
+                       keys=dict(cb_neck=(0, 2), hnp=(nw, 0), sp=(sx, sy), arm_low=(sx-0.6, yoke_y+1), cb_low=(0, yoke_y)))
     # espalda (al doblez, +3 cm de pliegue)
     back_arm = cubic((sx-0.6, yoke_y+1), (sx-1.0, ad-4), (sx-1.2, ad+2), (q, ad+2))
     P["Espalda"] = dict(poly=[(-3, yoke_y), (sx-0.6, yoke_y+1)] + back_arm[1:] + [(q, L-7)] + quad((q, L-7), (q*0.6, L+0.5), (0, L+1))[1:] + [(-3, L+1)],
-                        grain="v", fold=True, cut="Cortar 1 al doblez (pliegue 3 cm)", notches=[back_arm[len(back_arm)//2]])
+                        grain="v", fold=True, cut="Cortar 1 al doblez (pliegue 3 cm)", notches=[back_arm[len(back_arm)//2]],
+                        keys=dict(cb_top=(-3, yoke_y), arm_top=(sx-0.6, yoke_y+1), underarm=(q, ad+2), side_low=(q, L-7), cb_hem=(-3, L+1)))
     # delantero (medio) con tapeta 3.5 cm
     fnd = m["neck"] / 6 + 2
     front_arm = cubic((sx, sy+2.5), (sx-1.5, ad-8), (sx-3.0, ad+2), (q, ad+2))
     P["Delantero"] = dict(poly=[(0, fnd+2)] + quad((0, fnd+2), (nw*0.9, fnd+1.5), (nw, 2.5))[1:] + [(sx, sy+2.5)] + front_arm[1:]
-                               + [(q, L-9)] + quad((q, L-9), (q*0.55, L-1.5), (0, L-1))[1:] + [(-3.5, L-1), (-3.5, fnd+2)],
+                               + [(q, L-7)] + quad((q, L-7), (q*0.55, L-1.5), (0, L-1))[1:] + [(-3.5, L-1), (-3.5, fnd+2)],
                           grain="v", cut="Cortar 2 (izq. y der.)", notches=[front_arm[len(front_arm)//2]],
-                          marks=[("rect", (q*0.35, ad-7, 12, 14), "bolsillo")] + [("dot", (-1.75, fnd+3.5+i*9.5), None) for i in range(7)])
+                          marks=[("rect", (q*0.35, ad-7, 12, 14), "bolsillo")] + [("dot", (-1.75, fnd+3.5+i*9.5), None) for i in range(7)],
+                          keys=dict(placket_neck=(-3.5, fnd+2), hnp=(nw, 2.5), sp=(sx, sy+2.5), underarm=(q, ad+2), side_low=(q, L-7),
+                                    placket_hem=(-3.5, L-1), pocket=(q*0.35, ad-7)))
     # manga: copa plana de camisa
-    AH = length(back_arm) + length(front_arm) + 2
+    AH = math.dist((sx, sy), (sx-0.6, yoke_y+1)) + length(back_arm) + length(front_arm) + 2  # canesú + espalda + delantero + 2 cm de embebido
     ch = 13
     hw = math.sqrt(max((AH/2)**2 - ch**2, 1))
     sl = m["sleeve"] - CUFF_H
@@ -73,15 +77,18 @@ def draft(m):
     cap = quad((-hw, ch), (-hw*0.45, 0.5), (0, 0)) + quad((0, 0), (hw*0.45, 0.5), (hw, ch))[1:]
     P["Manga"] = dict(poly=[(x+hw, y) for x, y in cap + [(hem/2, ch+sl), (-hem/2, ch+sl)]],
                       grain="v", cut="Cortar 2", notches=[(hw, 0), (hw*0.45, ch*0.35), (hw*1.55, ch*0.35)],
-                      marks=[("line", (hw-hem/4+0.5, ch+sl, hw-hem/4+0.5, ch+sl-13), "abertura")])
+                      marks=[("line", (hw-hem/4+0.5, ch+sl, hw-hem/4+0.5, ch+sl-13), "abertura")],
+                      keys=dict(back_under=(0, ch), top=(hw, 0), front_under=(2*hw, ch), hem_front=(hw+hem/2, ch+sl), hem_back=(hw-hem/2, ch+sl)))
     # pie de cuello y cuello (medios, al doblez CE)
     half = m["neck"] / 2
     P["Pie de cuello"] = dict(poly=quad((0, 3.5), (half*0.7, 3.6), (half+1.5, 2.0)) + [(half+1.5, 0.6)] + quad((half+1.5, 0.6), (half*0.7, 0.3), (0, 0))[1:],
-                              grain="h", fold=True, cut="Cortar 2 + entretela", notches=[(half*0.5, 3.5)])
+                              grain="h", fold=True, cut="Cortar 2 + entretela", notches=[(half*0.5, 3.5)],
+                              keys=dict(cb_bottom=(0, 3.5), end_bottom=(half+1.5, 2.0), end_top=(half+1.5, 0.6), cb_top=(0, 0), collar_end=(half+0.5, 0.45)))
     P["Cuello"] = dict(poly=quad((0, 4.5), (half*0.6, 4.6), (half+0.5, 4.0)) + [(half+2.5, -1.2), (half+0.3, -0.2)] + quad((half+0.3, -0.2), (half*0.6, 0), (0, 0))[1:],
-                       grain="h", fold=True, cut="Cortar 2 + entretela", notches=[])
+                       grain="h", fold=True, cut="Cortar 2 + entretela", notches=[],
+                       keys=dict(cb_bottom=(0, 4.5), end_bottom=(half+0.5, 4.0)))
     cw = m["wrist"] + 6
-    P["Puño"] = dict(poly=[(0, 0), (cw, 0), (cw, CUFF_H), (0, CUFF_H)], grain="h", cut="Cortar 4 + entretela", notches=[(cw/2, 0)])
+    P["Puño"] = dict(poly=[(0, 0), (cw, 0), (cw, CUFF_H), (0, CUFF_H)], grain="h", cut="Cortar 4 + entretela", notches=[(cw/2, 0)], keys=dict(top_a=(0, 0), top_b=(cw, 0)))
     P["Bolsillo"] = dict(poly=[(0, 0), (12, 0), (12, 12.5), (6, 14), (0, 12.5)], grain="v", cut="Cortar 1", notches=[])
     P["Tapeta manga"] = dict(poly=[(0, 0), (5, 0), (5, 14), (2.5, 16), (0, 14)], grain="v", cut="Cortar 2", notches=[])
     return P
