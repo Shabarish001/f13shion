@@ -6,6 +6,8 @@
 import { create } from "zustand";
 import type { Busy, Commands, Graphic, Measurements, PartName, Piece, Seam, Sketch, Spec, StoreState } from "./contract";
 
+import { editActions } from "./voice/actions";
+
 import mockSpec from "../mocks/spec.json";
 import mockSketchSvg from "../mocks/sketch.svg?raw";
 import mockSketchParts from "../mocks/sketch_parts.json";
@@ -58,7 +60,17 @@ export interface Setters {
   addGraphic(pieceId: string, svg: string, place?: Partial<Omit<Graphic, "id" | "svg">>): string;
 }
 
-export type Store = StoreState & Setters & Commands & PatternActions;
+/** Undo history (A, edit loop): snapshots of the design before each step. Not part of the contract. */
+export interface Snapshot { brief: string; sketch: Sketch | null; spec: Spec; pieces?: Piece[] }
+export interface History {
+  history: Snapshot[];
+  /** Group everything until endStep() into one undo step. `withPieces` also snapshots B's pieces (graphics). */
+  beginStep(withPieces?: boolean): void;
+  endStep(): void;
+}
+const HISTORY_MAX = 50;
+
+export type Store = StoreState & Setters & Commands & History & PatternActions;
 
 const STUB = Symbol("stub");
 const stub = <K extends keyof Commands>(name: K): Commands[K] => {
@@ -79,15 +91,83 @@ export const useStore = create<Store>()((set, get) => ({
   setSpec: (spec) => set({ spec }),
   setBusy: (key, on) => set((s) => ({ busy: { ...s.busy, [key]: on } })),
   setError: (error) => set({ error }),
-  change_design: stub("change_design"),
-  recolor: stub("recolor"),
-  place_graphic: stub("place_graphic"),
+  // A's actions (edit loop): src/voice/actions.ts
+  change_design: (text: string) => editActions.change_design(text),
+  recolor: (part: PartName, color: string) => editActions.recolor(part, color),
+  place_graphic: (prompt: string, pieceId: string) => editActions.place_graphic(prompt, pieceId),
   // B: set_size, set_measurement, add_piece, remove_piece, addGraphic, updateGraphic, removeGraphic, selectPiece, makePattern
   ...patternActions(set, get),
   factory_pack: (language: string) => openPack(get(), language),   // Factory pack subchat
   render: stub("render"),
-  undo: stub("undo"),
+
+  history: [],
+  beginStep: (withPieces = false) => {
+    if (hist.hold++ === 0) pushSnapshot(get(), withPieces);
+  },
+  endStep: () => {
+    if (hist.hold === 0 || --hist.hold > 0) return;
+    // A step that changed nothing (an error, a no-op) leaves no undo entry.
+    const last = get().history.at(-1);
+    const s = get();
+    if (last && last.sketch === s.sketch && last.spec === s.spec && (!last.pieces || last.pieces === s.pieces)) {
+      set({ history: s.history.slice(0, -1) });
+    }
+  },
+  undo: () => {
+    const s = get();
+    const last = s.history.at(-1);
+    if (!last) return;
+    hist.restoring = true;
+    set({
+      history: s.history.slice(0, -1),
+      brief: last.brief, sketch: last.sketch, spec: last.spec,
+      ...(last.pieces ? { pieces: last.pieces, version: s.version + 1, changedPieceIds: s.pieces.map((p) => p.id) } : {}),
+    });
+    hist.restoring = false;
+  },
 }));
+
+// ---- Undo history (A, edit loop) ----
+// Every change to the sketch or spec is recorded, wherever it comes from (voice, buttons, the sketch panel's
+// colour menu, a new design), so "undo that" always works. A whole design run (busy) is one step; a burst of
+// changes (dragging a colour picker) within COALESCE_MS is one step.
+const COALESCE_MS = 600;
+// stableBrief: the brief that goes with the current sketch + spec (runDesign sets the new brief before it starts).
+const hist = { hold: 0, restoring: false, busyStep: false, lastAuto: 0, stableBrief: initialState.brief };
+
+function pushSnapshot(s: StoreState, withPieces: boolean) {
+  const snap: Snapshot = { brief: s.brief, sketch: s.sketch, spec: s.spec, ...(withPieces ? { pieces: s.pieces } : {}) };
+  useStore.setState((cur) => ({ history: [...cur.history, snap].slice(-HISTORY_MAX) }));
+}
+
+useStore.subscribe((s, prev) => {
+  if (s.sketch !== prev.sketch || s.spec !== prev.spec) hist.stableBrief = s.brief;
+  if (hist.restoring) return;
+  const busy = s.busy.sketch || s.busy.spec;
+  const wasBusy = prev.busy.sketch || prev.busy.spec;
+  if (busy && !wasBusy) {
+    if (hist.busyStep) return; // the pipeline went idle for a moment (sketch done -> spec starts): same step
+    if (hist.hold > 0) return;
+    hist.busyStep = true;
+    hist.hold++;
+    pushSnapshot({ ...prev, brief: hist.stableBrief }, false);
+    return;
+  }
+  if (!busy && wasBusy && hist.busyStep) {
+    // runDesign turns busy.sketch off and busy.spec on in the same tick: close the step only if still idle after it.
+    queueMicrotask(() => {
+      const now = useStore.getState();
+      if (!hist.busyStep || now.busy.sketch || now.busy.spec) return;
+      hist.busyStep = false;
+      now.endStep();
+    });
+    return;
+  }
+  if (hist.hold > 0 || (s.sketch === prev.sketch && s.spec === prev.spec)) return;
+  const now = Date.now();
+  if (now - hist.lastAuto > COALESCE_MS) pushSnapshot(prev, false);
+  hist.lastAuto = now;
+});
 
 // B: swap the mock pieces for the pattern engine's, and rebuild them whenever spec or measurements change.
 installPatternSync(useStore);

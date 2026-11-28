@@ -1,0 +1,77 @@
+{
+ "input": {
+  "v": 2,
+  "model": "gemini-4-argon",
+  "lang": "pt",
+  "design": {
+   "brief": "Light blue oxford shirt, button-down collar, one chest pocket, barrel cuffs with two buttons, regular fit.",
+   "garment": "shirt",
+   "fit": "regular",
+   "fabric": "oxford",
+   "collar": "button-down",
+   "cuff": "barrel-2",
+   "sleeve": "long",
+   "pocket": "chest",
+   "colors": {
+    "body": "#9dbdeb",
+    "collar": "#9dbdeb",
+    "sleeve": "#c8102e",
+    "cuff": "#9dbdeb",
+    "pocket": "#9dbdeb",
+    "placket": "#9dbdeb"
+   },
+   "prints": {},
+   "features": {}
+  },
+  "pattern": {
+   "seamAllowanceCm": [
+    1
+   ],
+   "seamNotes": [
+    "Pocket is topstitched on all sides except the top, at this point (its top-left corner) on the front.",
+    "Back is 6 cm longer here: a 3 cm box pleat at centre back.",
+    "Sleeve cap is up to 3 cm longer than the armhole: ease it in.",
+    "Sleeve hem is wider than the cuff: two 2.5 cm pleats near the placket.",
+    "Buttoned, not sewn: lay left over right with the centre-front lines (3.5 cm in from these edges) on top of each other."
+   ],
+   "fabricWidthCm": 150
+  }
+ },
+ "value": {
+  "construction": [
+   "Termocolar entretela tecida de gramatura média (75-90 g/m²) na folha superior do colarinho, pé de gola, punhos e vista frontal a 150°C por 12 segundos.",
+   "Fazer bainha dupla no topo do bolso (1 cm + 2 cm, ponto fixo ISO 301, 14-16 pontos/3 cm). Posicionar o bolso na frente esquerda alinhando o canto superior esquerdo à marcação do molde e pespontar a 0,15 cm nas laterais e base com arremate triangular nos cantos superiores.",
+   "Formar uma prega macho de 3 cm (consumindo os 6 cm de excesso) no centro das costas; unir o escapulário duplo embutindo as costas e os ombros (margem de 1 cm) com pesponto de 0,15 cm.",
+   "Dobrar e pespontar as vistas frontais; no fechamento, sobrepor o lado esquerdo sobre o direito alinhando as linhas de centro frontal (a 3,5 cm das bordas).",
+   "Montar o colarinho button-down e o pé de gola com margem de 1 cm, refilar cantos, virar, passar a ferro e aplicar na gola com pesponto de 0,15 cm em todo o contorno.",
+   "Montar as mangas contrastantes (vermelhas #c8102e) na cava (margem de 1 cm) distribuindo até 3 cm de embebimento na cabeça da manga sem formar pregas; fechar em costura inglesa de 0,6 cm com agulha dupla (ISO 301).",
+   "Fechar as laterais e a parte inferior das mangas numa única operação usando costura inglesa de 0,6 cm ou ponto corrente de duas agulhas (ISO 401, 14-16 pontos/3 cm).",
+   "Acabar a abertura da manga com carcela; formar duas pregas de 2,5 cm próximas à carcela na base da manga e aplicar os punhos simples (cor #9dbdeb) com margem de 1 cm e pesponto de 0,15 cm.",
+   "Fazer a bainha da barra com dupla dobra de 0,5 cm + 0,5 cm. Casear casas de camisa (ISO 304) na vista, pé de gola, pontas do colarinho button-down e duas casas por punho; pregar botões em ponto cruz com travete."
+  ],
+  "care": [
+   "Lavar à máquina a 40°C no ciclo normal com cores semelhantes (atenção às mangas em cor contrastante)",
+   "Não usar alvejante à base de cloro",
+   "Secar em tambor a baixa temperatura",
+   "Passar a ferro em temperatura média a alta (máx. 200°C), preferencialmente com a peça levemente úmida",
+   "Limpeza a seco profissional com tetracloroetileno permitida"
+  ],
+  "quality": [
+   "Verificar todas as costuras quanto ao padrão de 14-16 pontos por 3 cm, ausência de pontos pulados e margem de costura uniforme de 1 cm.",
+   "Conferir o posicionamento exato do bolso pelo canto superior esquerdo, esquadro correto e firmeza dos travetes superiores.",
+   "Inspecionar a cabeça da manga para garantir que o embebimento de até 3 cm esteja liso e sem franzidos, e se as duas pregas de 2,5 cm junto ao punho são simétricas.",
+   "Verificar o alinhamento da sobreposição frontal (linhas de centro a 3,5 cm da borda), a centralização da prega macho de 3 cm nas costas e a simetria das pontas do colarinho button-down.",
+   "Realizar teste de solidez da cor e verificar ausência de migração de cor entre as mangas vermelhas (#c8102e) e o corpo/punhos azul-claro (#9dbdeb)."
+  ],
+  "careSymbols": [
+   "wash-40",
+   "no-bleach",
+   "tumble-low",
+   "iron-high",
+   "dry-clean-p"
+  ],
+  "fibre": "100% Algodão"
+ },
+ "ms": 21820,
+ "savedAt": "2026-11-28T15:28:07.978Z"
+}

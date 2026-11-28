@@ -27,6 +27,7 @@ const useStore = create<Store>()((set, get) => ({
   setBrief: (brief) => set({ brief }), setSketch: (sketch) => set({ sketch }), setSpec: (spec) => set({ spec }),
   setBusy: () => {}, setError: (error) => { if (error) errors.push(error); set({ error }); },
   change_design: noop, recolor: () => {}, place_graphic: noop, factory_pack: noop, render: noop, undo: () => {},
+  history: [], beginStep: () => {}, endStep: () => {},
   ...patternActions(set, get),
 }));
 installPatternSync(useStore);
