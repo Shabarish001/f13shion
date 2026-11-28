@@ -93,13 +93,13 @@ export function personGroup(gltf: GLTF, av: Avatar, pose: Pose = {}, opts: Outfi
   const meshes: THREE.SkinnedMesh[] = [];
   root.traverse((o) => { if ((o as THREE.SkinnedMesh).isSkinnedMesh) meshes.push(o as THREE.SkinnedMesh); });
   // free[i]: 0 = left as modelled, else the PART it is fitted into
-  const baked: { src: THREE.SkinnedMesh; pos: Float32Array; free: Uint8Array; zone: Uint8Array; fitW: Float32Array }[] = [];
+  const baked: { src: THREE.SkinnedMesh; pos: Float32Array; free: Uint8Array; zone: Uint8Array; fitW: Float32Array; loose: Uint8Array }[] = [];
   let zSum = 0, zN = 0;
   for (const m of meshes) {
     m.skeleton.update();
     const g = m.geometry, P = g.getAttribute("position"), n = P.count;
     const SI = g.getAttribute("skinIndex"), SW = g.getAttribute("skinWeight");
-    const pos = new Float32Array(n * 3), free = new Uint8Array(n), zone = new Uint8Array(n), fitW = new Float32Array(n).fill(1);
+    const pos = new Float32Array(n * 3), free = new Uint8Array(n), zone = new Uint8Array(n), fitW = new Float32Array(n).fill(1), loose = new Uint8Array(n);
     const v = new THREE.Vector3();
     for (let i = 0; i < n; i++) {
       v.fromBufferAttribute(P, i);
@@ -121,11 +121,13 @@ export function personGroup(gltf: GLTF, av: Avatar, pose: Pose = {}, opts: Outfi
       if (free[i] === LEG_L || free[i] === LEG_R) {
         const line = opts.fitLegs === true ? -Infinity : opts.fitLegs === "thighs" ? kneeY : opts.fitLegs === "hips" ? av.crotchY - 2 : Infinity;
         fitW[i] = Math.max(0, Math.min(1, (v.y - (line - 10)) / 10));
+        // under a skirt the calves are only kept within the skirt's room round the legs (a looser fit, below)
+        if (opts.fitLegs === "thighs" && fitW[i] < 1) { fitW[i] = 1; loose[i] = 1; }
         if (fitW[i] <= 0) free[i] = 0;
       }
       if (free[i] === TORSO && Math.abs(v.y - 127) < 6) { zSum += v.z; zN++; }
     }
-    baked.push({ src: m, pos, free, zone, fitW });
+    baked.push({ src: m, pos, free, zone, fitW, loose });
   }
   // the chest centred on the dress form's (z = 0)
   const dz = zN ? -zSum / zN : 0;
@@ -167,7 +169,7 @@ export function personGroup(gltf: GLTF, av: Avatar, pose: Pose = {}, opts: Outfi
     }
     return [f, col];
   };
-  for (const { src, pos, free, zone, fitW } of baked) {
+  for (const { src, pos, free, zone, fitW, loose } of baked) {
     const under = isBody(src) ? new Float32Array(free.length) : null;
     if (under) for (let i = 0; i < free.length; i++) under[i] = underwear(pos[3 * i], pos[3 * i + 1], zone[i]);
     const cover = isBody(src) ? new Float32Array(free.length) : null, coverColor = cover ? new Float32Array(free.length * 3) : null;
@@ -180,7 +182,7 @@ export function personGroup(gltf: GLTF, av: Avatar, pose: Pose = {}, opts: Outfi
       if (!free[i]) continue;
       p.x = pos[3 * i]; p.y = pos[3 * i + 1]; p.z = pos[3 * i + 2];
       if (free[i] === HAND_L || free[i] === HAND_R) { if (slimWrist(av, p, free[i] === HAND_L ? 1 : -1)) { pos[3 * i] = p.x; pos[3 * i + 1] = p.y; pos[3 * i + 2] = p.z; } continue; }
-      if (fitInside(av, p, free[i] as Part)) {
+      if (fitInside(av, p, free[i] as Part, loose[i] ? 3.6 : 0)) {
         const w = fitW[i];
         pos[3 * i] += (p.x - pos[3 * i]) * w; pos[3 * i + 1] += (p.y - pos[3 * i + 1]) * w; pos[3 * i + 2] += (p.z - pos[3 * i + 2]) * w;
       }
@@ -236,7 +238,7 @@ function shapesOf(av: Avatar, part: Part): { torso: boolean; caps: Capsule[] } {
  * Moves p (in place) INSET inside the nearest of its part's shapes, unless it is already inside one of them.
  * Torso skin goes back into the torso (or the neck) only, so a broad back never flares out over the arms.
  */
-function fitInside(av: Avatar, p: { x: number; y: number; z: number }, part: Part): boolean {
+function fitInside(av: Avatar, p: { x: number; y: number; z: number }, part: Part, grow = 0): boolean {
   const { torso, caps } = shapesOf(av, part);
   // round the armpits the cloth bridges from the body to the sleeve and can dip a little into the shapes there:
   // the skin keeps up to 2.5 cm further in
@@ -245,7 +247,7 @@ function fitInside(av: Avatar, p: { x: number; y: number; z: number }, part: Par
     const d = Math.hypot(p.x - arm.joint[0], p.y - (arm.joint[1] - 4), p.z - arm.joint[2]);
     pit = Math.max(pit, 2.5 * Math.max(0, Math.min(1, (16 - d) / 8)));
   }
-  const INS = INSET + pit;
+  const INS = INSET + pit - grow;
   let best = Infinity, fix: (() => void) | null = null;
   const s = torso ? sectionAt(av.torso, p.y) : null;
   if (s) {

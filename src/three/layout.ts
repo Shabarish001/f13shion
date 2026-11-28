@@ -106,7 +106,7 @@ export function maxStretch(flat: FlatMesh, pos: Float32Array): number {
 }
 
 /** Pulls every overstretched edge back to MAX_STRETCH (and the moved points back out of the body). */
-export function relax(flat: FlatMesh, pos: Float32Array, av: Avatar, rounds = 60) {
+export function relax(flat: FlatMesh, pos: Float32Array, av: Avatar, rounds = 80) {
   const f = flat.flat, T = flat.tris;
   const seen = new Set<number>();
   const edges: number[] = [], rest: number[] = [];
@@ -134,7 +134,9 @@ export function relax(flat: FlatMesh, pos: Float32Array, av: Avatar, rounds = 60
       touched.add(a); touched.add(b);
       moved = true;
     }
-    for (const k of touched) {
+    // the push-out back out of the body can stretch an edge again (a crotch squeezed between the legs): the last
+    // rounds only pull, so no spike is left
+    if (it < rounds - 20) for (const k of touched) {
       p.x = pos[k]; p.y = pos[k + 1]; p.z = pos[k + 2];
       if (pushOut(av, p, SKIN_GAP)) { pos[k] = p.x; pos[k + 1] = p.y; pos[k + 2] = p.z; }
     }
