@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>f13shion · see it in 3D and AR</title>
-  <meta name="description" content="Garments designed by talking. Turn them in 3D and place them on your table.">
+  <meta name="description" content="Garments designed by talking. Turn them in 3D and see them in your room.">
   <meta name="theme-color" content="#f5f3ee">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2317161a'/%3E%3Ctext x='16' y='23' font-family='Georgia,serif' font-size='21' fill='%23f5f3ee' text-anchor='middle'%3Ef%3C/text%3E%3C/svg%3E">
   <!-- Google's <model-viewer>, pinned, from its official CDN; the integrity hash refuses any other file -->
@@ -92,7 +92,7 @@
 
     <section id="collection" hidden>
       <a class="brand" href="./">f13shion</a>
-      <p class="lead">Garments designed by talking. Pick one to turn it in 3D and place it on your table.</p>
+      <p class="lead">Garments designed by talking. Pick one to turn it in 3D and see it in your room.</p>
       <ul class="grid" id="cards"></ul>
       <p class="foot">Made for the F13 challenge at Big Berlin Hack. The 3D is a preview of each design, not a fitting.</p>
     </section>
@@ -108,7 +108,7 @@
         camera-orbit="25deg 82deg auto" touch-action="pan-y"
         shadow-intensity="1" shadow-softness="0.8" environment-image="neutral" exposure="0.9"
         interaction-prompt="auto">
-        <button slot="ar-button" class="ar" type="button">See it on your table</button>
+        <button slot="ar-button" class="ar" type="button">See it in your room</button>
       </model-viewer>
       <h1 id="name"></h1>
       <p class="detail" id="detail"></p>
@@ -338,7 +338,7 @@
       });
       viewer.addEventListener("load", function () {
         $("hint").textContent = viewer.canActivateAR
-          ? "Drag to turn, pinch to zoom. Tap the button to place it on your table at real size; pinch to resize."
+          ? "Drag to turn, pinch to zoom. Tap the button to see it in your room at real size; pinch to resize."
           : "Drag to turn, pinch to zoom. Open this page on a recent iPhone or Android phone to see it in AR.";
       });
       // the viewer comes from the CDN: say so if it never arrives
