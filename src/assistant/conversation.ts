@@ -8,13 +8,16 @@
 // louder and longer sound to start an utterance while the app is speaking, and a transcript that repeats what the
 // app just said is ignored.
 import { create } from "zustand";
-import { isBusy, submitText } from "../brief/submit";
-import { transcribe } from "../brief/transcribe";
+import { isBusy, newDesign } from "../brief/submit";
+import { store } from "../store";
+import { runCalls, summarize, useEditLog } from "../voice/router";
+import type { Call } from "../voice/tools";
 import { useChat } from "./chat";
-import { pick } from "./confirm";
+import { liveAvailable, openLive, type LiveSession } from "./live";
+import { pick, STOP_TALK as STOP } from "./confirm";
 import { detectLang, type Lang } from "./lang";
-import { currentLang, installNarrator, noteUserText, sayBusy, speak } from "./narrator";
-import { stop as stopSpeaking, unlockAudio, useSpeaker } from "./speaker";
+import { claimNext, currentLang, installNarrator, noteUserText, recordSay, sayBusy, speak } from "./narrator";
+import { say, startVoice, stop as stopSpeaking, unlockAudio, useSpeaker, type Voice } from "./speaker";
 
 export type TalkPhase = "off" | "starting" | "listening" | "hearing" | "thinking" | "speaking";
 
@@ -25,8 +28,12 @@ interface TalkState {
   level: number;
   /** Timings of the last turn, ms: speech end -> transcript, -> command applied, -> first word spoken. */
   last: { transcribeMs?: number; appliedMs?: number; replyMs?: number; text?: string } | null;
+  /** "live": Gemini Live; "standard": VAD + /api/talk. Shown as a badge on the Talk button. */
+  mode: "live" | "standard" | null;
+  /** Why Live isn't used (when it was tried), for the badge's tooltip. */
+  liveNote: string | null;
 }
-export const useTalk = create<TalkState>()(() => ({ phase: "off", error: null, level: 0, last: null }));
+export const useTalk = create<TalkState>()(() => ({ phase: "off", error: null, level: 0, last: null, mode: null, liveNote: null }));
 const setPhase = (phase: TalkPhase) => { if (useTalk.getState().phase !== phase) useTalk.setState({ phase }); };
 
 // ---- tuning (measured with Chrome's fake mic and a laptop mic) ----
@@ -34,14 +41,13 @@ const FRAME_MS = 20;
 const START_MS = 120;          // this much voiced sound (within START_WINDOW_MS) starts an utterance
 const START_WINDOW_MS = 300;
 const BARGE_MS = 220;          // ... while the app is talking: longer and louder (must fit in the window)
-const END_SILENCE_MS = 750;    // this much quiet ends it
+const END_SILENCE_MS = 600;    // this much quiet ends it (750 felt safe; 600 cuts ~150 ms off every turn)
 const MIN_VOICED_MS = 250;     // shorter = a cough or a click: dropped
 const MAX_UTTERANCE_MS = 15_000;
 const PRE_ROLL_MS = 350;       // audio kept from before the start, so the first syllable isn't clipped
 const MIN_THRESHOLD = 0.012;   // RMS
 const TARGET_RATE = 16_000;
 
-const STOP = /^\s*(please\s+)?(stop listening|stop talking|that's all|that is all|goodbye|bye|hör auf( zuzuhören)?|hör jetzt auf|stopp|aufhören|tschüss|deja de escuchar|para( ya)?|basta|adiós|adios)[\s.!]*$/i;
 const BYE: [string, string, string] = ["Okay, I've stopped listening.", "Okay, ich höre jetzt nicht mehr zu.", "Vale, dejo de escuchar."];
 const HELLO: [string, string, string] = ["I'm listening.", "Ich höre zu.", "Te escucho."];
 
@@ -53,6 +59,8 @@ registerProcessor("talk-capture", Vad);`;
 
 interface Mic { stream: MediaStream; ctx: AudioContext; node: AudioWorkletNode; source: MediaStreamAudioSourceNode }
 let mic: Mic | null = null;
+let live: LiveSession | null = null;
+let liveBargeMs = 0;
 let session = 0;
 
 // Detector state
@@ -92,8 +100,12 @@ export async function startTalk(): Promise<void> {
     stream.getAudioTracks()[0]?.addEventListener("ended", () => { if (my === session) stopTalk("The microphone was disconnected."); });
     if (ctx.state !== "running") await ctx.resume();
     mic = { stream, ctx, node, source };
+    await chooseMode(my);
+    if (my !== session) return;
     setPhase("listening");
-    void speak(pick(currentLang(), HELLO));
+    const hello = pick(currentLang(), HELLO);           // said locally in both modes (not a note to Live)
+    useChat.getState().add({ who: "said", text: hello });
+    void say(hello, currentLang()).then((r) => recordSay(hello, r));
   } catch (e) {
     const name = e instanceof DOMException ? e.name : "";
     const msg = name === "NotAllowedError" || name === "SecurityError"
@@ -103,8 +115,43 @@ export async function startTalk(): Promise<void> {
   }
 }
 
+/** Live when the server can reach it, else the standard chain. Never throws. */
+async function chooseMode(my: number) {
+  live = null;
+  if (await liveAvailable().catch(() => false)) {
+    try {
+      const s = await openLive({
+        onFail: (reason) => {
+          if (my !== session) return;
+          live = null;
+          resetDetector();
+          useTalk.setState({ mode: "standard", liveNote: `Live dropped (${reason}); using the standard voice.` });
+          useChat.getState().add({ who: "did", text: "Live dropped: switched to the standard voice" });
+          setPhase("listening");
+        },
+        onStop: (text) => { if (my === session) { stopTalk(); void speak(pick(detectLang(text, currentLang()), BYE)); } },
+        onPhase: (p) => { if (my === session && useTalk.getState().phase !== "speaking") setPhase(p); },
+        onTurn: (t) => { if (my === session) useTalk.setState({ last: { text: t.text, replyMs: t.replyMs, appliedMs: t.toolMs } }); },
+      });
+      if (my !== session) { s.close(); return; }
+      live = s;
+      useTalk.setState({ mode: "live", liveNote: `Gemini Live (${s.model})` });
+      return;
+    } catch (e) {
+      useTalk.setState({ liveNote: `Live unavailable: ${e instanceof Error ? e.message : String(e)}` });
+    }
+  } else {
+    useTalk.setState({ liveNote: "Live unavailable here; using the standard voice." });
+  }
+  useTalk.setState({ mode: "standard" });
+}
+
 export function stopTalk(error: string | null = null) {
   session++;
+  live?.close();
+  live = null;
+  turnCtrl?.abort();
+  turnCtrl = null;
   if (mic) {
     mic.node.port.onmessage = null;
     mic.source.disconnect();
@@ -113,7 +160,7 @@ export function stopTalk(error: string | null = null) {
     mic = null;
   }
   resetDetector();
-  useTalk.setState({ phase: "off", level: 0, error });
+  useTalk.setState({ phase: "off", level: 0, error, mode: null });
 }
 
 export const toggleTalk = () => (useTalk.getState().phase === "off" ? startTalk() : stopTalk());
@@ -136,6 +183,19 @@ useSpeaker.subscribe((s, prev) => {
 });
 
 function feed(samples: Float32Array) {
+  if (live) {
+    // Live does its own turn detection, and sends "interrupted" if you talk while it is still generating. Its audio
+    // arrives faster than real time, so it can still be playing after that: stop playback locally too.
+    live.sendAudio(samples, rate);
+    let sum = 0;
+    for (const x of samples) sum += x * x;
+    const rms = Math.sqrt(sum / Math.max(1, samples.length));
+    if (++levelTick % 8 === 0) useTalk.setState({ level: Math.min(1, rms * 8) });
+    const ms = (samples.length / rate) * 1000;
+    liveBargeMs = useSpeaker.getState().speaking && rms > Math.max(MIN_THRESHOLD, floor * 3) * 2.2 ? liveBargeMs + ms : 0;
+    if (liveBargeMs >= BARGE_MS) { liveBargeMs = 0; stopSpeaking(); }
+    return;
+  }
   const merged = new Float32Array(pending.length + samples.length);
   merged.set(pending); merged.set(samples, pending.length);
   let off = 0;
@@ -192,51 +252,129 @@ function frame(f: Float32Array) {
 }
 
 let turn = 0;
+let turnCtrl: AbortController | null = null;
+
+interface TalkEvent { t: string; text?: string; say?: string; ms?: number; calls?: Call[]; reply?: string; model?: string; routeMs?: number; pcm?: string; cached?: boolean; error?: string }
+
+/** One turn through POST /api/talk: transcript, route and the start of the spoken answer in one round trip. */
 async function handleUtterance(frames: Float32Array[]) {
   const my = session;
   const myTurn = ++turn;
   const endedAt = performance.now();
   setPhase("thinking");
-  const pcm = concat(frames);
-  const wav = encodeWav(resample(pcm, rate, TARGET_RATE), TARGET_RATE);
+  const wav = encodeWav(resample(concat(frames), rate, TARGET_RATE), TARGET_RATE);
+  const s = store();
+  const form = new FormData();
+  form.append("audio", wav, "speech.wav");
+  form.append("state", JSON.stringify(summarize()));
+  form.append("hasDesign", s.brief ? "1" : "0");
+  form.append("lang", currentLang());
+  turnCtrl?.abort();
+  const ctrl = new AbortController();
+  turnCtrl = ctrl;
+  const stale = () => my !== session || myTurn !== turn;
+  const since = () => Math.round(performance.now() - endedAt);
+  const back = () => { if (!stale() && useTalk.getState().phase === "thinking") setPhase(useSpeaker.getState().speaking ? "speaking" : "listening"); };
+
   let text = "";
+  let voice: Voice | null = null;
+  let said = "";
   try {
-    text = (await transcribe(wav)).trim();
-  } catch (e) {
-    if (my !== session) return;
-    useTalk.setState({ error: e instanceof Error ? e.message : String(e) });
-    setPhase("listening");
-    return;
-  }
-  if (my !== session || myTurn !== turn) return;
-  const transcribeMs = Math.round(performance.now() - endedAt);
-  useTalk.setState({ last: { transcribeMs, text }, error: null });
-  if (!text || isEcho(text)) { setPhase(useSpeaker.getState().speaking ? "speaking" : "listening"); return; }
-
-  const lang: Lang = detectLang(text, currentLang());
-  if (STOP.test(text)) {
-    useChat.getState().add({ who: "you", text });
-    stopTalk();
-    noteUserText(text);
-    void speak(pick(lang, BYE));
-    return;
-  }
-  useChat.getState().add({ who: "you", text });
-  noteUserText(text);
-  if (isBusy()) { void sayBusy(); setPhase("listening"); return; }
-
-  // Time to the first spoken word of the answer.
-  const unsub = useSpeaker.subscribe((s, prev) => {
-    if (s.speaking && !prev.speaking) {
-      useTalk.setState((st) => ({ last: { ...st.last, replyMs: Math.round(performance.now() - endedAt) } }));
-      unsub();
+    const res = await fetch("/api/talk", { method: "POST", body: form, signal: ctrl.signal });
+    if (!res.ok || !res.body) {
+      const j = (await res.json().catch(() => ({}))) as { error?: string };
+      throw new Error(j.error ?? `The turn failed (${res.status}).`);
     }
-  });
-  setTimeout(unsub, 120_000);
-  await submitText(text);
-  if (my !== session) return;
-  useTalk.setState((st) => ({ last: { ...st.last, appliedMs: Math.round(performance.now() - endedAt) } }));
-  if (useTalk.getState().phase === "thinking") setPhase(useSpeaker.getState().speaking ? "speaking" : "listening");
+    for await (const ev of ndjson(res.body)) {
+      if (stale()) { ctrl.abort(); return; }
+      if (ev.t === "error") throw new Error(ev.error);
+      if (ev.t === "heard") {
+        text = (ev.text ?? "").trim();
+        useTalk.setState({ last: { transcribeMs: since(), text }, error: null });
+        if (!text || isEcho(text)) { ctrl.abort(); back(); return; }
+        const lang: Lang = detectLang(text, currentLang());
+        useChat.getState().add({ who: "you", text });
+        noteUserText(text);
+        if (STOP.test(text)) { ctrl.abort(); stopTalk(); void speak(pick(lang, BYE)); return; }
+        if (isBusy()) { ctrl.abort(); void sayBusy(); back(); return; }
+        if (!store().brief) {                         // no design yet: this is the brief
+          ctrl.abort();
+          await newDesign(text);
+          useTalk.setState((st) => ({ last: { ...st.last, appliedMs: since() } }));
+          back();
+          return;
+        }
+      } else if (ev.t === "route") {
+        const calls = ev.calls ?? [];
+        if (calls.length === 1 && calls[0].name === "new_design") {
+          ctrl.abort();
+          useEditLog.setState((st) => ({ entries: [{ text: `“${text}”`, calls: ["new_design"], routeMs: ev.routeMs, notWired: [], model: ev.model }, ...st.entries].slice(0, 50) }));
+          await newDesign(text);
+          useTalk.setState((st) => ({ last: { ...st.last, appliedMs: since() } }));
+          back();
+          return;
+        }
+        if (ev.say && !useSpeaker.getState().muted) claimNext(ev.say);   // before runCalls logs its entry
+        if (calls.length) {
+          // Apply while the server starts the speech; the narrator stays quiet if the outcome matches what is said.
+          void runCalls(`“${text}”`, calls, performance.now(), ev.routeMs, ev.model).then(() => {
+            useTalk.setState((st) => ({ last: { ...st.last, appliedMs: since() } }));
+          });
+        } else {
+          useTalk.setState((st) => ({ last: { ...st.last, appliedMs: since() } }));
+        }
+      } else if (ev.t === "say" && ev.text) {
+        said = ev.text;
+        if (useSpeaker.getState().muted) continue;
+        useChat.getState().add({ who: "said", text: said });
+        voice = startVoice(said, { t0: endedAt });
+        const unsub = useSpeaker.subscribe((st, pr) => {
+          if (st.speaking && !pr.speaking) { useTalk.setState((x) => ({ last: { ...x.last, replyMs: since() } })); unsub(); }
+        });
+        setTimeout(unsub, 60_000);
+      } else if (ev.t === "audio" && ev.pcm && voice) {
+        voice.push(b64(ev.pcm));
+      }
+    }
+  } catch (e) {
+    if (ctrl.signal.aborted || stale()) return;
+    useTalk.setState({ error: e instanceof Error ? e.message : String(e) });
+    back();
+    return;
+  } finally {
+    if (turnCtrl === ctrl) turnCtrl = null;
+  }
+  if (voice) {
+    const r = await voice.end();
+    recordSay(said, r);
+  } else if (said) {
+    recordSay(said, { outcome: "muted" });
+  }
+  back();
+}
+
+async function* ndjson(body: ReadableStream<Uint8Array>): AsyncGenerator<TalkEvent> {
+  const reader = body.getReader();
+  const dec = new TextDecoder();
+  let buf = "";
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buf += dec.decode(value, { stream: true });
+    let nl: number;
+    while ((nl = buf.indexOf("\n")) >= 0) {
+      const line = buf.slice(0, nl).trim();
+      buf = buf.slice(nl + 1);
+      if (line) { try { yield JSON.parse(line) as TalkEvent; } catch { /* partial or bad line */ } }
+    }
+  }
+}
+
+function b64(s: string): Uint8Array {
+  const bin = atob(s);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
 }
 
 /** The mic picked up the app's own voice: the transcript matches what it is saying or just said. */

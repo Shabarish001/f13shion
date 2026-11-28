@@ -11,6 +11,7 @@
 import { Router, type Response } from "express";
 import { GEMINI_BASE, geminiAuthHeaders, geminiConfigured, MISSING_KEY } from "../ai.ts";
 import { cachedJson } from "../f13.ts";
+import { registerTalk } from "./talk.ts";
 
 export const SAY_MODEL = process.env.AI_MODEL_SAY ?? "gemini-3.8-flash-tts";
 export const SAY_VOICE = process.env.SAY_VOICE ?? "Kore";
@@ -120,39 +121,58 @@ export async function synthesize(
 /** Cache key input: the text exactly as spoken, the model and the voice (language is detected from the text). */
 export const sayKey = (text: string, model = SAY_MODEL, voice = SAY_VOICE) => JSON.stringify({ text, model, voice });
 
+/**
+ * Speak `text`: from cache/say when there, else stream from Gemini and cache it. Shared by /api/say and /api/talk.
+ * onFirst fires once before the first onChunk (streamed) and not at all for a cache hit; the whole PCM comes back.
+ */
+export async function speech(
+  text: string, voice: string, sink: { onFirst?: (ms: number) => void; onChunk?: (pcm: Buffer) => void } = {},
+): Promise<{ pcm: Buffer; cached: boolean; model: string }> {
+  const { value, cached } = await cachedJson<{ pcm: string; model: string }>("say", sayKey(text, SAY_MODEL, voice), async () => {
+    if (process.env.CACHE_ONLY === "1") throw new SayError("Not in the speech cache (CACHE_ONLY=1).", 404);
+    const pcm = await synthesize(text, { voice, onFirst: sink.onFirst, onChunk: sink.onChunk });
+    return { pcm: pcm.toString("base64"), model: SAY_MODEL };
+  });
+  return { pcm: Buffer.from(value.pcm, "base64"), cached, model: cached ? "cache" : value.model };
+}
+
+/** Normalise and check a phrase to speak; null if it can't be spoken. */
+export function cleanText(text: unknown): string | null {
+  const t = typeof text === "string" ? text.replace(/\s+/g, " ").trim() : "";
+  return t && t.length <= MAX_CHARS ? t : null;
+}
+export const voiceOf = (voice: unknown) => (typeof voice === "string" && /^[A-Za-z]{2,20}$/.test(voice) ? voice : SAY_VOICE);
+export { SayError };
+
 const router = Router();
+registerTalk(router);   // POST /api/talk: transcribe + command + early speech in one round trip
 
 router.post("/say", async (req, res: Response) => {
   const { text, voice } = (req.body ?? {}) as { text?: unknown; language?: unknown; voice?: unknown };
-  const t = typeof text === "string" ? text.replace(/\s+/g, " ").trim() : "";
-  if (!t) { res.status(400).json({ error: "Send { text }." }); return; }
-  if (t.length > MAX_CHARS) { res.status(413).json({ error: `Text too long to speak (max ${MAX_CHARS} characters).` }); return; }
-  const v = typeof voice === "string" && /^[A-Za-z]{2,20}$/.test(voice) ? voice : SAY_VOICE;
+  const raw = typeof text === "string" ? text.trim() : "";
+  if (!raw) { res.status(400).json({ error: "Send { text }." }); return; }
+  const t = cleanText(raw);
+  if (!t) { res.status(413).json({ error: `Text too long to speak (max ${MAX_CHARS} characters).` }); return; }
+  const v = voiceOf(voice);
   const started = Date.now();
   let streaming = false;
   try {
-    const { value, cached } = await cachedJson<{ pcm: string; model: string }>("say", sayKey(t, SAY_MODEL, v), async () => {
-      if (process.env.CACHE_ONLY === "1") throw new SayError("Not in the speech cache (CACHE_ONLY=1).", 404);
-      const pcm = await synthesize(t, {
-        voice: v,
-        onFirst: (ms) => {
-          streaming = true;
-          res.status(200).set({ "Content-Type": "audio/wav", "Cache-Control": "no-store", "X-Say-Cached": "0", "X-Say-First-Ms": String(ms) });
-          res.flushHeaders();
-          res.write(wavHeader(null));
-        },
-        onChunk: (pcm) => { res.write(pcm); },
-      });
-      return { pcm: pcm.toString("base64"), model: SAY_MODEL };
+    const out = await speech(t, v, {
+      onFirst: (ms) => {
+        streaming = true;
+        res.status(200).set({ "Content-Type": "audio/wav", "Cache-Control": "no-store", "X-Say-Cached": "0", "X-Say-First-Ms": String(ms) });
+        res.flushHeaders();
+        res.write(wavHeader(null));
+      },
+      onChunk: (pcm) => { res.write(pcm); },
     });
-    if (cached) {
-      const pcm = Buffer.from(value.pcm, "base64");
+    if (out.cached) {
       res.status(200).set({ "Content-Type": "audio/wav", "Cache-Control": "no-store", "X-Say-Cached": "1" });
-      res.end(Buffer.concat([wavHeader(pcm.length), pcm]));
+      res.end(Buffer.concat([wavHeader(out.pcm.length), out.pcm]));
     } else {
       res.end();
     }
-    console.log(`[say] ${cached ? "cache" : value.model} ${Date.now() - started} ms ${JSON.stringify(t)}`);
+    console.log(`[say] ${out.model} ${Date.now() - started} ms ${JSON.stringify(t)}`);
   } catch (e) {
     const status = e instanceof SayError ? e.status : 502;
     const msg = e instanceof Error ? e.message : String(e);

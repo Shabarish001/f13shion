@@ -4,6 +4,7 @@ import { useEffect, useRef } from "react";
 import { useChat, type Who } from "./chat";
 import { installNarrator } from "./narrator";
 import { toggleTalk, useTalk, type TalkPhase } from "./conversation";
+import { liveAvailable } from "./live";
 import { stop, unlockAudio, useSpeaker } from "./speaker";
 import "./assistant.css";
 
@@ -16,6 +17,8 @@ export function TalkButton() {
   const phase = useTalk((s) => s.phase);
   const level = useTalk((s) => s.level);
   const error = useTalk((s) => s.error);
+  const mode = useTalk((s) => s.mode);
+  const note = useTalk((s) => s.liveNote);
   const on = phase !== "off";
   return (
     <>
@@ -29,6 +32,7 @@ export function TalkButton() {
         title={on ? "Stop hands-free talk (or say “stop listening”)" : "Talk hands-free: just speak, the app answers"}
       >
         <span className="as-dot" aria-hidden="true" />{on ? "Stop talking" : "Talk"}
+        {mode && <span className={`as-badge as-badge--${mode}`} title={note ?? undefined}>{mode === "live" ? "Live" : "Standard"}</span>}
       </button>
       <span className="as-status" role="status" aria-live="polite">{error ?? PHASE[phase]}</span>
     </>
@@ -39,6 +43,8 @@ export function AssistantControls() {
   const muted = useSpeaker((s) => s.muted);
   const speaking = useSpeaker((s) => s.speaking);
   useEffect(() => installNarrator(), []);
+  // Ask once in the background whether Gemini Live is reachable, so Talk starts in the right mode at once.
+  useEffect(() => { void liveAvailable(); }, []);
   // Browsers only allow sound after a user gesture: unlock on the first click or key.
   useEffect(() => {
     const go = () => unlockAudio();
