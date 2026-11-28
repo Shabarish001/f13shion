@@ -103,3 +103,10 @@ export const FABRIC_COLOR: Record<string, string> = {
   "cotton twill": "#c3b091", linen: "#e8e0d0", tweed: "#7d6e5a", corduroy: "#8b5a2b", camel: "#c19a6b",
   canvas: "#c8b99a", oxford: "#f5f5f2", poplin: "#f5f5f2", fleece: "#8a8d91", "cotton fleece": "#8a8d91",
 };
+
+/** Usual fabric of a named style when the brief names no fabric (a bomber is nylon, not wool). */
+export const STYLE_FABRIC: Record<string, string> = {
+  bomber: "nylon", biker: "leather", trench: "cotton gabardine", puffer: "nylon", parka: "cotton canvas",
+  trucker: "denim", peacoat: "wool", varsity: "wool", harrington: "cotton twill", field: "cotton canvas",
+  utility: "cotton twill", workwear: "cotton canvas", safari: "cotton twill", shacket: "wool", overshirt: "cotton twill",
+};

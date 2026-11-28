@@ -62,7 +62,8 @@ colour plus a classic mid blue #3b5ba5. Other prints (floral, paisley, animal, c
 
 Fabric: the main fabric in English, one or two lowercase words (Seide/seda = silk, Wolle/lana = wool, Leinen/lino =
 linen, Baumwolle/algodón = cotton, Jeans/vaquero = denim). If none is named, choose the usual fabric for the garment
-(shirt oxford, t-shirt cotton jersey, hoodie cotton fleece, trousers/jacket/coat wool, dress/blouse crepe).
+(a named style first: bomber nylon, biker leather, trench cotton gabardine, puffer nylon, trucker denim; otherwise
+shirt oxford, t-shirt cotton jersey, hoodie cotton fleece, trousers/jacket/coat wool, dress/blouse crepe).
 
 PARTS: you get the parts present in the sketch. When the brief and the parts disagree, the parts win: no "pocket"
 in parts means pocket "none" even if the brief asks for one; no "sleeve" means sleeve "none"; a part that is present
