@@ -9,6 +9,7 @@ import importRoute from "./routes/import.ts";
 import command from "./routes/command.ts";
 import pack from "./routes/pack.ts";
 import say from "./routes/say.ts";
+import live, { liveUpgrade } from "./routes/live.ts";
 import render from "./routes/render.ts";
 
 const app = express();
@@ -36,7 +37,8 @@ app.use("/api", transcribe); // POST /api/transcribe  Brief subchat
 app.use("/api", importRoute); // POST /api/import     Sketch subchat
 app.use("/api", command);    // POST /api/command     Edit loop subchat
 app.use("/api", pack);       // POST /api/pack        Factory pack subchat
-app.use("/api", say);        // POST /api/say         Voice assistant subchat
+app.use("/api", say);        // POST /api/say, /api/talk  Voice assistant subchat
+app.use("/api", live);       // GET /api/live/status  Voice assistant subchat (WS /api/live below)
 app.use("/api", render);     // POST /api/render      Person C (3D)
 
 const port = Number(process.env.PORT ?? 8787);
@@ -48,6 +50,9 @@ const server = app.listen(port, (err?: Error) => {
   if (!process.env.ESPRESSO_API_KEY && !proxied && process.env.CACHE_ONLY !== "1")
     console.warn("[server] WARNING no F13 key: put ESPRESSO_API_KEY=... in .env, or set CACHE_ONLY=1 for the saved demo drawings.");
 });
+
+// WS /api/live: Gemini Live proxy (Voice assistant). liveUpgrade accepts only /api/live; add other WS routes by path.
+server.on("upgrade", liveUpgrade);
 
 server.on("error", (e: NodeJS.ErrnoException) => {
   if (e.code === "EADDRINUSE") {

@@ -18,9 +18,9 @@ export const NAME_EN: Record<string, string> = {
 const FOLD_X: Record<string, number> = { yoke: 0, back: -3, collar_stand: 0, collar: 0 };
 
 /** Pieces cut from fabric per pattern, counted over all its pieces (front_left and front_right share 2). */
-export function cutCount(pattern: string, pocketStyle: string): number {
+export function cutCount(pattern: string, pocketStyle: string, pullover = false): number {
   const cut: Record<string, number> = {
-    yoke: 2, back: 1, front: 2, sleeve: 2, collar_stand: 2, collar: 2, cuff: 4,
+    yoke: 2, back: 1, front: pullover ? 1 : 2, sleeve: 2, collar_stand: 2, collar: 2, cuff: 4,
     pocket: pocketStyle === "two-flap" ? 2 : 1, pocket_flap: 4, sleeve_placket: 2, loop: 1, patch: 2,
     neck_binding: 1, armhole_binding: 2,
   };
@@ -43,8 +43,8 @@ export class Builder {
   seams: Seam[] = [];
   constructor(public P: Draft) {}
 
-  add(id: string, pattern: string, side: Piece["side"], src: HalfPiece, opts: { drape?: boolean; mirrorAx?: number; fold?: number } = {}) {
-    const fx = opts.fold ?? FOLD_X[pattern];
+  add(id: string, pattern: string, side: Piece["side"], src: HalfPiece, opts: { drape?: boolean; mirrorAx?: number; foldX?: number } = {}) {
+    const fx = opts.foldX ?? FOLD_X[pattern];
     const ax = opts.mirrorAx;
     const tf = (p: Pt): Pt => (ax === undefined ? p : [2 * ax - p[0], p[1]]);
     let full = fx !== undefined ? unfold(src.poly, fx) : src.poly;
@@ -95,8 +95,14 @@ export function build(P: Draft, extras: Extras = { loop: false, patch: false }):
   const B = new Builder(P);
   B.add("yoke", "yoke", "center", P.yoke);
   B.add("back", "back", "center", P.back);
-  B.add("front_left", "front", "left", P.front);
-  B.add("front_right", "front", "right", P.front, { mirrorAx: 0 });
+  // Pullover: one front, opened on the centre-front fold (its "_r" keys are the right half). Otherwise two fronts.
+  const pullover = !!P.front.fold;
+  if (pullover) B.add("front", "front", "center", P.front, { foldX: 0 });
+  else {
+    B.add("front_left", "front", "left", P.front);
+    B.add("front_right", "front", "right", P.front, { mirrorAx: 0 });
+  }
+  const FL = pullover ? "front" : "front_left", FR = pullover ? "front" : "front_right";
   if (P.sleeve) {
     const hw = P.sleeve.keys.top[0];
     B.add("sleeve_left", "sleeve", "left", P.sleeve);
@@ -135,15 +141,15 @@ export function build(P: Draft, extras: Extras = { loop: false, patch: false }):
   const S = B.side.bind(B);
   let armholeLen = 0;   // set when sleeveless: the binding strips are cut to the armhole's length
   // 1 pockets, topstitched onto the fronts at their top-left corner.
-  const pk = B.pieces.get("front_left")!.keys.pocket;
+  const pk = B.pieces.get(FL)!.keys.pocket;
   if (B.pieces.has("pocket")) {
-    B.place("pocket", "pocket", "front_left", pk, 1, "Pocket is topstitched on all sides except the top, at this point (its top-left corner) on the front.");
+    B.place("pocket", "pocket", FL, pk, 1, "Pocket is topstitched on all sides except the top, at this point (its top-left corner) on the front.");
   }
   if (twoPockets) {
-    B.place("pocket_left", "pocket_left", "front_left", pk, 1, "Pocket is topstitched on all sides except the top, at this point (its top-left corner) on the front.");
-    B.place("pocket_right", "pocket_right", "front_right", [-(pk[0] + 12), pk[1]], 1, "Pocket is topstitched on all sides except the top, at this point (its top-left corner) on the front.");
-    B.place("pocket_flap_left", "pocket_flap_left", "front_left", [pk[0] - 0.5, pk[1] - 1], 1, "Flap is sewn along its top edge only, 1 cm above the pocket.");
-    B.place("pocket_flap_right", "pocket_flap_right", "front_right", [-(pk[0] + 12.5), pk[1] - 1], 1, "Flap is sewn along its top edge only, 1 cm above the pocket.");
+    B.place("pocket_left", "pocket_left", FL, pk, 1, "Pocket is topstitched on all sides except the top, at this point (its top-left corner) on the front.");
+    B.place("pocket_right", "pocket_right", FR, [-(pk[0] + 12), pk[1]], 1, "Pocket is topstitched on all sides except the top, at this point (its top-left corner) on the front.");
+    B.place("pocket_flap_left", "pocket_flap_left", FL, [pk[0] - 0.5, pk[1] - 1], 1, "Flap is sewn along its top edge only, 1 cm above the pocket.");
+    B.place("pocket_flap_right", "pocket_flap_right", FR, [-(pk[0] + 12.5), pk[1] - 1], 1, "Flap is sewn along its top edge only, 1 cm above the pocket.");
   }
   if (extras.loop) B.place("loop", "loop", "yoke", [-0.75, 4], 2, "Fold the loop in half and sew both ends into the yoke-to-back seam at centre back.");
   if (patches) {
@@ -157,14 +163,15 @@ export function build(P: Draft, extras: Extras = { loop: false, patch: false }):
   // 2 yoke to back, full width; the back carries a 3 cm box pleat.
   B.seam("yoke_back", "seam", 2, S("yoke", "arm_low_r", "arm_low", "cb_low"), S("back", "arm_top_r", "arm_top", "cb_top"),
     "Back is 6 cm longer here: a 3 cm box pleat at centre back.");
-  for (const [side, fr, sl, cf] of [["left", "front_left", "sleeve_left", "cuff_left"], ["right", "front_right", "sleeve_right", "cuff_right"]] as const) {
+  for (const [side, fr, sl, cf] of [["left", FL, "sleeve_left", "cuff_left"], ["right", FR, "sleeve_right", "cuff_right"]] as const) {
     const r = side === "left" ? "" : "_r";
+    const fk = pullover ? r : "";   // the single pullover front carries both halves' keys
     // 3 shoulders
-    B.seam(`shoulder_${side}`, "seam", 3, S("yoke", "hnp" + r, "sp" + r), S(fr, "hnp", "sp"));
+    B.seam(`shoulder_${side}`, "seam", 3, S("yoke", "hnp" + r, "sp" + r), S(fr, "hnp" + fk, "sp" + fk));
     if (!B.pieces.has(sl)) {
       // sleeveless: the armhole is finished with a bias binding cut to its length; only the side seam joins here
-      B.seam(`side_${side}`, "seam", 7, S(fr, "underarm", "side_low"), S("back", "underarm" + r, "side_low" + r));
-      const arm = S("yoke", "sp" + r, "arm_low" + r)[0].lengthCm + S("back", "arm_top" + r, "underarm" + r)[0].lengthCm + S(fr, "sp", "underarm")[0].lengthCm;
+      B.seam(`side_${side}`, "seam", 7, S(fr, "underarm" + fk, "side_low" + fk), S("back", "underarm" + r, "side_low" + r));
+      const arm = S("yoke", "sp" + r, "arm_low" + r)[0].lengthCm + S("back", "arm_top" + r, "underarm" + r)[0].lengthCm + S(fr, "sp" + fk, "underarm" + fk)[0].lengthCm;
       armholeLen = Math.max(armholeLen, arm);
       continue;
     }
@@ -184,10 +191,10 @@ export function build(P: Draft, extras: Extras = { loop: false, patch: false }):
     B.pieces.get(sl)!.keys.cap_split = poly[split];
     B.seam(`armhole_yoke_${side}`, "seam", 6, S("yoke", "sp" + r, "arm_low" + r), S(sl, "top", "cap_split"));
     B.seam(`armhole_back_${side}`, "seam", 6, S("back", "arm_top" + r, "underarm" + r), S(sl, "cap_split", "back_under"));
-    B.seam(`armhole_front_${side}`, "seam", 6, S(fr, "sp", "underarm"), S(sl, "top", "front_under"),
+    B.seam(`armhole_front_${side}`, "seam", 6, S(fr, "sp" + fk, "underarm" + fk), S(sl, "top", "front_under"),
       "Sleeve cap is up to 3 cm longer than the armhole: ease it in.");
     // 7 side and underarm seams
-    B.seam(`side_${side}`, "seam", 7, S(fr, "underarm", "side_low"), S("back", "underarm" + r, "side_low" + r));
+    B.seam(`side_${side}`, "seam", 7, S(fr, "underarm" + fk, "side_low" + fk), S("back", "underarm" + r, "side_low" + r));
     B.seam(`underarm_${side}`, "seam", 7, S(sl, "back_under", "hem_back"), S(sl, "front_under", "hem_front"));
     // 8 cuffs (the sleeve carries two 2.5 cm pleats)
     if (B.pieces.has(cf)) {
@@ -202,7 +209,9 @@ export function build(P: Draft, extras: Extras = { loop: false, patch: false }):
       S("collar_stand", "collar_end_r", "collar_end", "cb_top"));
   }
   // 5 collar stand to neckline, split by length into right front + yoke + left front
-  const parts = [S("front_right", "placket_neck", "hnp"), S("yoke", "hnp_r", "hnp", "cb_neck"), S("front_left", "hnp", "placket_neck")];
+  const parts = pullover
+    ? [S("front", "cf_neck", "hnp_r"), S("yoke", "hnp_r", "hnp", "cb_neck"), S("front", "hnp", "cf_neck")]
+    : [S("front_right", "placket_neck", "hnp"), S("yoke", "hnp_r", "hnp", "cb_neck"), S("front_left", "hnp", "placket_neck")];
   const total = parts.reduce((s, p) => s + p[0].lengthCm, 0);
   if (B.pieces.has("collar_stand")) {
     const [standSide, standIdx] = S("collar_stand", "end_bottom_r", "end_bottom", "cb_bottom");
@@ -232,12 +241,16 @@ export function build(P: Draft, extras: Extras = { loop: false, patch: false }):
     B.add("armhole_binding_left", "armhole_binding", "left", strip(armholeLen + 2), { drape: false });
     B.add("armhole_binding_right", "armhole_binding", "right", strip(armholeLen + 2), { drape: false });
   }
-  // 9 closure: left placket over right, buttoned, not sewn
-  B.seam("closure", "closure", 9, S("front_left", "placket_neck", "placket_hem"), S("front_right", "placket_neck", "placket_hem"),
-    "Buttoned, not sewn: lay left over right with the centre-front lines (3.5 cm in from these edges) on top of each other.");
+  // 9 closure: left placket over right, buttoned (or zipped), not sewn. A pullover has none.
+  if (!pullover) {
+    B.seam("closure", "closure", 9, S("front_left", "placket_neck", "placket_hem"), S("front_right", "placket_neck", "placket_hem"),
+      P.front.keys.zip_top
+        ? "Zipped, not sewn: set the zip between the fronts, the centre-front lines (3.5 cm in from these edges) meeting at the teeth."
+        : "Buttoned, not sewn: lay left over right with the centre-front lines (3.5 cm in from these edges) on top of each other.");
+  }
 
   const pocketStyle = twoPockets ? "two-flap" : "chest";
-  return { pieces: toPieces(B, (pattern) => cutCount(pattern, pocketStyle)), seams: B.seams };
+  return { pieces: toPieces(B, (pattern) => cutCount(pattern, pocketStyle, pullover)), seams: B.seams };
 }
 
 /** The builder's pieces in contract form, rounded to 0.01 cm. */

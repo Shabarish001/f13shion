@@ -1,0 +1,8 @@
+[
+  { "id": "oxford-shirt", "name": "Oxford shirt", "detail": "Light blue, button-down collar, chest pocket" },
+  { "id": "striped-shirt", "name": "Striped shirt", "detail": "Poplin, spread collar, French cuffs" },
+  { "id": "linen-shirt", "name": "Linen shirt", "detail": "White, mandarin collar, short sleeves" },
+  { "id": "dress", "name": "Silk dress", "detail": "Emerald, V-neck, midi length, three-quarter sleeves" },
+  { "id": "tshirt", "name": "T-shirt", "detail": "Bottle green cotton jersey, crew neck" },
+  { "id": "trousers", "name": "Trousers", "detail": "Camel wool, high rise" }
+]

@@ -69,9 +69,10 @@ linen, Baumwolle/algodón = cotton, Jeans/vaquero = denim). If none is named, ch
 (a named style first: bomber nylon, biker leather, trench cotton gabardine, puffer nylon, trucker denim; otherwise
 shirt oxford, t-shirt cotton jersey, hoodie cotton fleece, trousers/jacket/coat wool, dress/blouse crepe).
 
-PARTS: you get the parts present in the sketch. When the brief and the parts disagree, the parts win: no "pocket"
-in parts means pocket "none" even if the brief asks for one; no "sleeve" means sleeve "none"; a part that is present
-exists even if the brief does not mention it.
+PARTS: you get the parts present in the sketch. The brief wins over the sketch: anything the brief states (a chest
+pocket, long sleeves, "no sleeves", "no pocket") holds even if the sketch disagrees. The sketch only fills what the brief
+leaves open: a part present in the sketch that the brief does not mention exists; a part the brief does not mention and
+the sketch lacks is absent (e.g. no "pocket" part and no pocket in the brief means pocket "none").
 
 NEGATIONS are stated facts: "no buttons"/"buttonless"/"ohne Knöpfe"/"sin botones" means features closure "pullover" (a shirt
 or blouse you pull over the head; never a button-down collar then: use spread, or mandarin for a band collar);

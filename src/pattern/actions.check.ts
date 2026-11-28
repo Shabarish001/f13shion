@@ -4,8 +4,8 @@ import { readFileSync } from "node:fs";
 import { create } from "zustand";
 import type { Measurements, Spec, StoreState } from "../contract";
 import type { Store } from "../store";
-import { installPatternSync, patternActions } from "./actions";
-import { edits } from "./edits";
+import { currentExtras, installPatternSync, newDesign, patternActions } from "./actions";
+import { edits, hasEdits } from "./edits";
 import { generatePattern } from "./engine";
 import { isSide, seamIssues } from "./engine/seamCheck";
 import { pieceMarks } from "./marks";
@@ -277,6 +277,53 @@ check((mk.get("front_right") ?? []).filter((m) => m.kind === "button").length ==
 check((mk.get("front_left") ?? []).some((m) => m.kind === "place"), "left front shows where the pocket goes");
 check((mk.get("collar") ?? []).length === 2, "button-down collar: 2 buttonholes");
 check(!pieceMarks(s().pieces, s().seams, "spread").has("collar"), "spread collar: none");
+
+
+console.log("closure:");
+s().setSpec({ ...json("mocks/spec.json"), features: { closure: "pullover" } });
+check(ids().includes("front") && !ids().includes("front_left") && !ids().includes("front_right"), `pullover: one front (${ids().filter((x) => x.startsWith("front")).join(", ")})`);
+check(piece("front").cutInFabric === 1 && piece("front").side === "center", "pullover front: cut once on the fold, centre piece");
+check(!s().seams.some((x) => x.type === "closure") && seamIssues(s().seams).length === 0, "pullover: no closure seam, all seams match");
+const mkP = pieceMarks(s().pieces, s().seams, "button-down", "pullover");
+check(![...mkP.values()].flat().some((m) => m.kind === "button" || (m.kind === "hole" && m.vertical)), "pullover: no front buttons or buttonholes");
+check((mkP.get("collar") ?? []).length === 2, "pullover keeps the button-down collar's 2 buttonholes");
+const gp = s().addGraphic("front_left", "<svg viewBox='0 0 10 10'/>");
+check(piece("front").graphics.some((g) => g.id === gp && g.x > 0), "pullover: a graphic for front_left lands on the left chest of the front");
+s().setSpec({ ...json("mocks/spec.json"), features: { closure: "front zip" } });
+const mkZ = pieceMarks(s().pieces, s().seams, "button-down", "front zip");
+check(ids().includes("front_left") && !!seam("closure") && !(mkZ.get("front_right") ?? []).some((m) => m.kind === "button"), "front zip: two fronts, closure seam, no buttons");
+s().setSpec(json("mocks/spec.json"));
+check(ids().includes("front_left") && !!seam("closure"), "buttons again: two fronts and the closure seam");
+
+console.log("hand edits belong to one design:");
+const specA = s().spec;
+s().add_piece("loop");
+edits().dragPoint(s().pieces, "front_left", (seam("side_left")!.a as { start: number }).start, 0, 2, true);
+edits().unpickSeam("yoke_back");
+check(hasEdits(edits()) && currentExtras().loop && !seam("yoke_back"), "edits made: point moved, seam unpicked, loop added");
+s().set_size("L"); s().set_size("M");
+s().setSpec({ ...s().spec, colors: { body: "#123456" }, fit: "slim" });
+check(hasEdits(edits()) && currentExtras().loop && !seam("yoke_back"), "kept across size, colour and fit changes");
+const specColour = s().spec;
+s().setSpec({ ...s().spec, sleeve: "short" });
+check(!hasEdits(edits()) && !currentExtras().loop && !!seam("yoke_back") && seamIssues(s().seams).length === 0, "sleeve change (structure): edits and extras cleared, all seams match");
+s().setSpec(specColour);   // what undo does: the exact earlier spec comes back
+check(hasEdits(edits()) && currentExtras().loop && !seam("yoke_back"), "undo to the long-sleeve spec brings the edits back");
+for (const patch of [{ collar: "mandarin" }, { pocket: "none" }, { features: { closure: "pullover" } }, { garment: "dress" }] as Partial<Spec>[]) {
+  s().setSpec(specColour);
+  s().setSpec({ ...specColour, ...patch });
+  check(!hasEdits(edits()) && !currentExtras().loop, `${JSON.stringify(patch)} clears the edits`);
+}
+s().setSpec(specColour);
+check(hasEdits(edits()), "and undo restores them each time");
+newDesign();
+s().setSpec({ ...specA, brief: "a new design with the same structure" });
+check(!hasEdits(edits()) && !currentExtras().loop && !!seam("yoke_back") && seamIssues(s().seams).length === 0, "new design (same structure): no edits leak, all seams match");
+s().setSpec(specColour);
+check(hasEdits(edits()) && currentExtras().loop, "undo back to the old design restores its edits");
+edits().resetAll(); s().remove_piece("loop");
+s().setSpec(json("mocks/spec.json"));
+check(!hasEdits(edits()) && seamIssues(s().seams).length === 0, "clean again");
 
 if (failures) { console.error(`${failures} failure(s)`); process.exit(1); }
 console.log("all action checks passed");

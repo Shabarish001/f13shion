@@ -1,0 +1,9 @@
+{
+ "input": "gemini-3.1-flash-lite\nv2-positive\nsleveless shirt, no colar, no pocket",
+ "value": {
+  "garment": "shirt",
+  "description": "a sleeveless shirt with a simple round neckline and a clean plain chest",
+  "model": "gemini-3.1-flash-lite"
+ },
+ "savedAt": "2026-11-28T17:05:25.690Z"
+}

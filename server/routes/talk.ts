@@ -1,0 +1,101 @@
+// POST /api/talk: one hands-free turn in one round trip (Voice assistant subchat). Registered on say.ts's router,
+// so it is mounted wherever /api/say is.
+//   multipart: audio (16 kHz WAV), state (JSON CommandState), hasDesign ("1"/"0"), lang (last language), voice?
+//   -> application/x-ndjson, one event per line:
+//      {t:"heard", text, ms}                        transcript (empty = no speech)
+//      {t:"route", calls, reply?, say?, ms, model} the edit router's answer and the sentence it will speak (skipped
+//                                                  before a design exists, for stop phrases and empty transcripts)
+//      {t:"say", text, cached}                     the answer it is speaking: the router's reply, or the
+//                                                  confirmation of instant commands (built before the browser
+//                                                  applies them, so speech starts without another round trip)
+//      {t:"audio", pcm}                            base64 24 kHz s16le mono chunks
+//      {t:"error", error} / {t:"end", ms}
+// The browser still applies the calls (runCalls) and corrects the speech if the outcome differs (an error, a command
+// whose owner hasn't landed). Slow commands (change_design, place_graphic, ...) and new designs get no early
+// speech: the narrator speaks them when they finish.
+import type { Router } from "express";
+import multer from "multer";
+import { routeCommand } from "./command.ts";
+import { speech, voiceOf } from "./say.ts";
+import { confirmation, INSTANT, STOP_TALK, UNDO_ONLY, type Act } from "../../src/assistant/confirm.ts";
+import { detectLang, type Lang } from "../../src/assistant/lang.ts";
+import type { Call } from "../../src/voice/tools.ts";
+
+const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 20 * 1024 * 1024 } });
+const PORT = Number(process.env.PORT ?? 8787);
+
+/** Transcribe through our own /api/transcribe (same process, loopback), so its two-prompt logic stays in one place. */
+async function transcribeLocal(wav: Buffer): Promise<{ text: string; error?: string }> {
+  const form = new FormData();
+  form.append("audio", new Blob([new Uint8Array(wav)], { type: "audio/wav" }), "speech.wav");
+  const r = await fetch(`http://127.0.0.1:${PORT}/api/transcribe`, { method: "POST", body: form });
+  const j = (await r.json().catch(() => ({}))) as { text?: string; error?: string };
+  return r.ok ? { text: (j.text ?? "").trim() } : { text: "", error: j.error ?? `Transcription failed (${r.status}).` };
+}
+
+/** What to say right away for these calls, or null to wait for the outcome. */
+export function earlySentence(calls: Act[], reply: string | undefined, lang: Lang, canUndo: boolean): string | null {
+  if (reply) return reply;
+  if (!calls.length || !calls.every((c) => INSTANT.has(c.name))) return null;
+  const undoOnly = calls.every((c) => c.name === "undo");
+  return confirmation({ acts: calls, nothingToUndo: undoOnly && !canUndo }, lang) || null;
+}
+
+export function registerTalk(router: Router) {
+  router.post("/talk", upload.single("audio"), async (req, res) => {
+    const started = Date.now();
+    const file = req.file;
+    if (!file || file.size < 1000) { res.status(400).json({ error: "No audio received." }); return; }
+    let state: { canUndo?: boolean } | null = null;
+    try { state = JSON.parse(String(req.body?.state ?? "null")); } catch { /* none */ }
+    const hasDesign = req.body?.hasDesign === "1";
+    const hint = (["en", "de", "es"].includes(req.body?.lang) ? req.body.lang : "en") as Lang;
+    const voice = voiceOf(req.body?.voice);
+
+    let gone = false;
+    res.on("close", () => { gone = true; });
+    res.status(200).set({ "Content-Type": "application/x-ndjson", "Cache-Control": "no-store", "X-Accel-Buffering": "no" });
+    res.flushHeaders();
+    const send = (o: object) => { if (!gone) res.write(JSON.stringify(o) + "\n"); };
+    const ms = () => Date.now() - started;
+
+    try {
+      const heard = await transcribeLocal(file.buffer);
+      if (heard.error) { send({ t: "error", error: heard.error }); return; }
+      const text = heard.text;
+      send({ t: "heard", text, ms: ms() });
+      if (!text || gone || STOP_TALK.test(text) || !hasDesign) return;
+
+      const lang = detectLang(text, hint);
+      let calls: Call[], reply: string | undefined, model: string, routeMs: number;
+      if (UNDO_ONLY.test(text)) {
+        calls = [{ name: "undo", args: { steps: 1 } }]; model = "local"; routeMs = 0;
+      } else {
+        const out = await routeCommand(text, state);
+        calls = out.calls; reply = out.reply; model = out.model; routeMs = out.ms;
+        if (calls.length === 1 && calls[0].name === "reply") { reply = calls[0].args.message; calls = []; }
+      }
+      const sentence = earlySentence(calls as Act[], reply, lang, state?.canUndo !== false);
+      send({ t: "route", calls, reply, say: sentence ?? undefined, ms: ms(), routeMs, model });
+      if (gone || !sentence) return;
+      let announced = false;
+      const announce = (cached: boolean) => { if (!announced) { announced = true; send({ t: "say", text: sentence, cached, ms: ms() }); } };
+      const out = await speech(sentence, voice, {
+        onFirst: () => announce(false),
+        onChunk: (pcm) => send({ t: "audio", pcm: pcm.toString("base64") }),
+      });
+      if (out.cached) {
+        announce(true);
+        for (let i = 0; i < out.pcm.length; i += 96_000) send({ t: "audio", pcm: out.pcm.subarray(i, i + 96_000).toString("base64") });
+      }
+      console.log(`[talk] ${ms()} ms ${JSON.stringify(text)} -> ${calls.map((c) => c.name).join(", ") || "(reply)"} · said ${out.cached ? "from cache" : "streamed"}`);
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : String(e);
+      console.warn(`[talk] failed after ${ms()} ms: ${msg}`);
+      send({ t: "error", error: /command|route/i.test(msg) ? "The command router is not answering right now." : "Something went wrong with that turn. Try again." });
+    } finally {
+      send({ t: "end", ms: ms() });
+      res.end();
+    }
+  });
+}

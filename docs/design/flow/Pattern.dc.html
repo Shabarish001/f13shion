@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Design and pattern</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Anton&amp;family=Archivo:wdth,wght@62..125,100..900&amp;family=Instrument+Serif:ital@0;1&amp;family=Inter+Tight:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#000000}
+a{color:#fafafa;text-decoration:none}a:hover{color:#ffffff}
+input:focus-visible,a:focus-visible,button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+</style>
+</helmet>
+<div style="--r: {{r}}px; --rp: {{r}}px; --acc: {{acc}}; --accSoft: {{accSoft}}; --fd: {{fd}}; --fdw: {{fdw}}; --fds: {{fds}}; --fdt: {{fdt}}; --fdls: {{fdls}}; --fu: {{fu}}; --fm: {{fm}}; position: relative; width: 100%; min-height: 900px; height: 900px; background: #000000; color: #fafafa; font-family: var(--fu); display: flex; flex-direction: column; overflow: hidden;">
+
+  <header style="display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; padding: 14px 24px; border-bottom: 1px solid rgba(255,255,255,0.07);">
+    <div style="display: flex; align-items: center; gap: 14px;">
+      <div style="font-family: var(--fm); font-weight: 600; font-size: 16px; letter-spacing: -0.02em;">f13shion</div>
+      <span style="color: #404040;">/</span>
+      <span style="font-size: 13px; color: #a3a3a3;">Oxford button-down · V3</span>
+    </div>
+    <nav aria-label="Flow" style="display: flex; gap: 4px; padding: 4px; border-radius: var(--rp); background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08);">
+      <a href="SketchChat.dc.html" style="padding: 7px 14px; border-radius: var(--rp); color: #a3a3a3; font-size: 13px; font-weight: 500;"><span style="font-family: var(--fm); opacity: 0.6; margin-right: 6px;">01</span>Sketch</a>
+      <a href="Pattern.dc.html" aria-current="page" style="padding: 7px 14px; border-radius: var(--rp); background: #fafafa; color: #000000; font-size: 13px; font-weight: 500;"><span style="font-family: var(--fm); opacity: 0.55; margin-right: 6px;">02</span>Design &amp; pattern</a>
+      <a href="Studio.dc.html" style="padding: 7px 14px; border-radius: var(--rp); color: #a3a3a3; font-size: 13px; font-weight: 500;"><span style="font-family: var(--fm); opacity: 0.6; margin-right: 6px;">03</span>3D studio</a>
+    </nav>
+    <div style="display: flex; align-items: center; gap: 10px;">
+      <button type="button" style="height: 34px; padding: 0 14px; border-radius: var(--rp); border: 1px solid rgba(255,255,255,0.12); background: transparent; color: #e5e5e5; font: 500 13px var(--fu); cursor: pointer;">Factory pack</button>
+      <div aria-label="Luc" role="img" style="width: 32px; height: 32px; border-radius: var(--rp); background: #141414; border: 1px solid rgba(255,255,255,0.12); display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 600;">L</div>
+    </div>
+  </header>
+
+  <div style="flex: 1 1 auto; min-height: 0; display: flex; flex-wrap: wrap;">
+
+    <aside aria-label="Look" style="flex: 1 1 280px; max-width: 320px; min-width: 0; padding: 18px; display: flex; flex-direction: column; gap: 16px; border-right: 1px solid rgba(255,255,255,0.07); background: #000000; overflow: auto; box-sizing: border-box;">
+      <div style="font-family: var(--fm); font-size: 11px; letter-spacing: 0.18em; text-transform: uppercase; color: #8a8a8a;">Look</div>
+      <figure style="margin: 0; position: relative; border-radius: var(--r); overflow: hidden; border: 1px solid rgba(255,255,255,0.08); background: #f2f2f0;">
+        <img src="/_blob/bffe8656409263724fe1f388c2ec89e1" alt="Photoreal render of the oxford shirt" style="width: 100%; height: 250px; object-fit: cover; display: block;">
+        <figcaption style="position: absolute; left: 8px; top: 8px; padding: 4px 8px; border-radius: var(--rp); background: rgba(5,5,6,0.78); color: #fafafa; font: 500 10px var(--fm); letter-spacing: 0.1em;">PHOTOREAL · AS WORN</figcaption>
+      </figure>
+      <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px;">
+        <div style="padding: 6px; border-radius: var(--r); background: #fafafa;"><img src="/_blob/f61b2c36a219fcd0203d22c11c3eb268" alt="Sketch, front" style="width: 100%; display: block;"></div>
+        <div style="padding: 6px; border-radius: var(--r); background: #fafafa;"><img src="/_blob/c8d9b22ce9f8c3b36456f6af777bcd16" alt="Sketch, back" style="width: 100%; display: block;"></div>
+      </div>
+
+      <div style="display: flex; flex-direction: column; gap: 8px;">
+        <div style="font-size: 12px; color: #a3a3a3;">Fabric</div>
+        <div role="radiogroup" aria-label="Fabric" style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px;">
+          <button type="button" role="radio" aria-checked="true" style="display: flex; flex-direction: column; gap: 6px; padding: 6px; border-radius: var(--r); border: 1px solid var(--acc); background: var(--accSoft); color: #fafafa; font: 500 12px var(--fu); cursor: pointer;"><span aria-hidden="true" style="height: 28px; border-radius: calc(var(--r) / 2); background: repeating-linear-gradient(45deg, #a8c4ec 0 2px, #93b2de 2px 4px);"></span>Oxford</button>
+          <button type="button" role="radio" aria-checked="false" style="display: flex; flex-direction: column; gap: 6px; padding: 6px; border-radius: var(--r); border: 1px solid rgba(255,255,255,0.10); background: transparent; color: #d4d4d4; font: 500 12px var(--fu); cursor: pointer;"><span aria-hidden="true" style="height: 28px; border-radius: calc(var(--r) / 2); background: repeating-linear-gradient(90deg, #e8e4da 0 3px, #ddd8cc 3px 5px);"></span>Linen</button>
+          <button type="button" role="radio" aria-checked="false" style="display: flex; flex-direction: column; gap: 6px; padding: 6px; border-radius: var(--r); border: 1px solid rgba(255,255,255,0.10); background: transparent; color: #d4d4d4; font: 500 12px var(--fu); cursor: pointer;"><span aria-hidden="true" style="height: 28px; border-radius: calc(var(--r) / 2); background: #f1f3f7;"></span>Poplin</button>
+        </div>
+      </div>
+
+      <div style="display: flex; flex-direction: column; gap: 8px;">
+        <div style="font-size: 12px; color: #a3a3a3;">Colours</div>
+        <div style="display: flex; flex-direction: column; gap: 4px; font-size: 13px;">
+          <div style="display: flex; align-items: center; gap: 10px; padding: 6px 8px; border-radius: calc(var(--r) / 2); background: rgba(255,255,255,0.03);"><span aria-hidden="true" style="width: 14px; height: 14px; border-radius: 0; background: #a8c4ec;"></span>Body<span style="margin-left: auto; font-family: var(--fm); font-size: 11px; color: #8a8a8a;">#A8C4EC</span></div>
+          <div style="display: flex; align-items: center; gap: 10px; padding: 6px 8px; border-radius: calc(var(--r) / 2); background: rgba(255,255,255,0.03);"><span aria-hidden="true" style="width: 14px; height: 14px; border-radius: 0; background: #a8c4ec;"></span>Sleeves<span style="margin-left: auto; font-family: var(--fm); font-size: 11px; color: #8a8a8a;">#A8C4EC</span></div>
+          <div style="display: flex; align-items: center; gap: 10px; padding: 6px 8px; border-radius: calc(var(--r) / 2); background: rgba(255,255,255,0.03);"><span aria-hidden="true" style="width: 14px; height: 14px; border-radius: 0; background: #ffffff;"></span>Collar<span style="margin-left: auto; font-family: var(--fm); font-size: 11px; color: #8a8a8a;">#FFFFFF</span></div>
+        </div>
+      </div>
+    </aside>
+
+    <section aria-label="Pattern" style="flex: 999 1 520px; min-width: 0; position: relative; display: flex; flex-direction: column; background-color: #050505; background-image: linear-gradient(rgba(255,255,255,0.045) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.045) 1px, transparent 1px); background-size: 40px 40px;">
+      <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; padding: 14px 18px;">
+        <div role="toolbar" aria-label="Pattern tools" style="display: flex; gap: 2px; padding: 4px; border-radius: var(--rp); background: #0a0a0a; border: 1px solid rgba(255,255,255,0.08);">
+          <button type="button" aria-label="Select piece (V)" aria-pressed="true" style="width: 34px; height: 34px; border-radius: var(--rp); border: 0; background: #fafafa; color: #000000; display: flex; align-items: center; justify-content: center; cursor: pointer;"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M5 3l14 8-6 2-3 6Z"></path></svg></button>
+          <button type="button" aria-label="Edit points (P)" style="width: 34px; height: 34px; border-radius: var(--rp); border: 0; background: transparent; color: #a3a3a3; display: flex; align-items: center; justify-content: center; cursor: pointer;"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20 10 6l10 8"></path><rect x="2.5" y="18.5" width="3" height="3"></rect><rect x="8.5" y="4.5" width="3" height="3"></rect><rect x="18.5" y="12.5" width="3" height="3"></rect></svg></button>
+          <button type="button" aria-label="Measure (M)" style="width: 34px; height: 34px; border-radius: var(--rp); border: 0; background: transparent; color: #a3a3a3; display: flex; align-items: center; justify-content: center; cursor: pointer;"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17 17 3l4 4L7 21Z"></path><path d="m7 13 2 2M10 10l2 2M13 7l2 2"></path></svg></button>
+          <button type="button" aria-label="Notch (N)" style="width: 34px; height: 34px; border-radius: var(--rp); border: 0; background: transparent; color: #a3a3a3; display: flex; align-items: center; justify-content: center; cursor: pointer;"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h7l2 4 2-4h7"></path></svg></button>
+        </div>
+        <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
+          <div role="radiogroup" aria-label="Size" style="display: flex; gap: 2px; padding: 4px; border-radius: var(--rp); background: #0a0a0a; border: 1px solid rgba(255,255,255,0.08); font: 500 12px var(--fm);">
+            <button type="button" role="radio" aria-checked="false" style="height: 30px; min-width: 34px; border-radius: var(--rp); border: 0; background: transparent; color: #8a8a8a; font: inherit; cursor: pointer;">XS</button>
+            <button type="button" role="radio" aria-checked="false" style="height: 30px; min-width: 34px; border-radius: var(--rp); border: 0; background: transparent; color: #8a8a8a; font: inherit; cursor: pointer;">S</button>
+            <button type="button" role="radio" aria-checked="true" style="height: 30px; min-width: 34px; border-radius: var(--rp); border: 0; background: rgba(255,255,255,0.12); color: #fafafa; font: inherit; cursor: pointer;">M</button>
+            <button type="button" role="radio" aria-checked="false" style="height: 30px; min-width: 34px; border-radius: var(--rp); border: 0; background: transparent; color: #8a8a8a; font: inherit; cursor: pointer;">L</button>
+            <button type="button" role="radio" aria-checked="false" style="height: 30px; min-width: 34px; border-radius: var(--rp); border: 0; background: transparent; color: #8a8a8a; font: inherit; cursor: pointer;">XL</button>
+          </div>
+          <div role="group" aria-label="View" style="display: flex; gap: 2px; padding: 4px; border-radius: var(--rp); background: #0a0a0a; border: 1px solid rgba(255,255,255,0.08);">
+            <button type="button" aria-pressed="true" style="height: 30px; padding: 0 12px; border-radius: var(--rp); border: 0; background: rgba(255,255,255,0.12); color: #fafafa; font: 500 12px var(--fu); cursor: pointer;">Pieces</button>
+            <button type="button" style="height: 30px; padding: 0 12px; border-radius: var(--rp); border: 0; background: transparent; color: #8a8a8a; font: 500 12px var(--fu); cursor: pointer;">On fabric</button>
+            <button type="button" style="height: 30px; padding: 0 12px; border-radius: var(--rp); border: 0; background: transparent; color: #8a8a8a; font: 500 12px var(--fu); cursor: pointer;">Seams</button>
+          </div>
+        </div>
+      </div>
+
+      <div style="flex: 1 1 auto; min-height: 0; display: flex; align-items: center; justify-content: center; padding: 4px 24px;">
+        <img src="/_blob/a03c7edfcfe5661f315c4327db6a4f10" alt="Pattern pieces, size M, sleeves selected" style="max-width: 100%; max-height: 640px; object-fit: contain;">
+      </div>
+
+      <div style="display: flex; gap: 20px; flex-wrap: wrap; padding: 12px 20px 16px; font-family: var(--fm); font-size: 12px; color: #a3a3a3;">
+        <span><span style="color: #fafafa;">13</span> pieces</span>
+        <span><span style="color: #fafafa;">20</span> seams</span>
+        <span><span style="color: #fafafa;">1.62 m</span> of 150 cm fabric</span>
+        <span><span style="color: #fafafa;">78%</span> usage</span>
+      </div>
+    </section>
+
+    <aside aria-label="Inspector" style="flex: 1 1 280px; max-width: 320px; min-width: 0; padding: 18px; display: flex; flex-direction: column; gap: 16px; border-left: 1px solid rgba(255,255,255,0.07); background: #000000; overflow: auto; box-sizing: border-box;">
+      <div style="display: flex; align-items: baseline; justify-content: space-between;">
+        <h2 style="margin: 0; font-family: var(--fd); font-weight: var(--fdw); font-stretch: var(--fds); text-transform: var(--fdt); letter-spacing: var(--fdls); font-size: 24px;">Sleeve</h2>
+        <span style="font-family: var(--fm); font-size: 11px; color: #8a8a8a;">× 2 · MIRRORED</span>
+      </div>
+      <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px;">
+        <label style="display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: #a3a3a3;">Length
+          <span style="display: flex; align-items: center; height: 38px; padding: 0 10px; border-radius: calc(var(--r) * 0.75); background: #0a0a0a; border: 1px solid rgba(255,255,255,0.10);"><input value="63.0" aria-label="Sleeve length in cm" style="width: 100%; border: 0; background: transparent; color: #fafafa; font: 500 14px var(--fm);"><span style="color: #8a8a8a; font-size: 12px;">cm</span></span></label>
+        <label style="display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: #a3a3a3;">Cap height
+          <span style="display: flex; align-items: center; height: 38px; padding: 0 10px; border-radius: calc(var(--r) * 0.75); background: #0a0a0a; border: 1px solid rgba(255,255,255,0.10);"><input value="15.5" aria-label="Cap height in cm" style="width: 100%; border: 0; background: transparent; color: #fafafa; font: 500 14px var(--fm);"><span style="color: #8a8a8a; font-size: 12px;">cm</span></span></label>
+        <label style="display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: #a3a3a3;">Cuff width
+          <span style="display: flex; align-items: center; height: 38px; padding: 0 10px; border-radius: calc(var(--r) * 0.75); background: #0a0a0a; border: 1px solid rgba(255,255,255,0.10);"><input value="23.5" aria-label="Cuff width in cm" style="width: 100%; border: 0; background: transparent; color: #fafafa; font: 500 14px var(--fm);"><span style="color: #8a8a8a; font-size: 12px;">cm</span></span></label>
+        <label style="display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: #a3a3a3;">Seam allowance
+          <span style="display: flex; align-items: center; height: 38px; padding: 0 10px; border-radius: calc(var(--r) * 0.75); background: #0a0a0a; border: 1px solid rgba(255,255,255,0.10);"><input value="1.0" aria-label="Seam allowance in cm" style="width: 100%; border: 0; background: transparent; color: #fafafa; font: 500 14px var(--fm);"><span style="color: #8a8a8a; font-size: 12px;">cm</span></span></label>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: var(--r); background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.07);">
+        <div style="font-size: 12px; color: #a3a3a3;">Sews to</div>
+        <div style="display: flex; justify-content: space-between; font-size: 13px;"><span>Armhole</span><span style="font-family: var(--fm); color: var(--acc);">+3.1 cm ease</span></div>
+        <div style="display: flex; justify-content: space-between; font-size: 13px;"><span>Cuff</span><span style="font-family: var(--fm); color: #a3a3a3;">2 pleats</span></div>
+        <div style="display: flex; justify-content: space-between; font-size: 13px;"><span>Underarm seam</span><span style="font-family: var(--fm); color: #a3a3a3;">matches</span></div>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 8px;">
+        <div style="font-size: 12px; color: #a3a3a3;">Body, size M</div>
+        <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; font-family: var(--fm); font-size: 12px;">
+          <div style="padding: 8px; border-radius: calc(var(--r) / 2); background: rgba(255,255,255,0.03);"><div style="color: #8a8a8a; font-size: 10px;">CHEST</div>102</div>
+          <div style="padding: 8px; border-radius: calc(var(--r) / 2); background: rgba(255,255,255,0.03);"><div style="color: #8a8a8a; font-size: 10px;">NECK</div>39</div>
+          <div style="padding: 8px; border-radius: calc(var(--r) / 2); background: rgba(255,255,255,0.03);"><div style="color: #8a8a8a; font-size: 10px;">BACK</div>78</div>
+        </div>
+      </div>
+      <a href="Studio.dc.html" style="margin-top: auto; display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 44px; border-radius: var(--rp); background: #fafafa; color: #000000; font-size: 14px; font-weight: 600;">Drape it in 3D
+        <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"></path></svg></a>
+    </aside>
+  </div>
+
+  <div style="position: absolute; right: 340px; bottom: 54px;">
+    <dc-import name="Orb" mode="listening" size="64" hint-size="64px,64px"></dc-import>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"type":{"editor":"enum","options":["wide","editorial","technical","condensed"],"default":"wide"},"palette":{"editor":"enum","options":["mono","signal","volt","ultraviolet"],"default":"mono"},"corners":{"editor":"enum","options":["sharp","soft"],"default":"sharp"},"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const TYPE = {
+      wide: { fd: "Archivo, sans-serif", fdw: 800, fds: "125%", fdt: "uppercase", fdls: "-0.01em", fu: "Archivo, sans-serif" },
+      editorial: { fd: "'Instrument Serif', serif", fdw: 400, fds: "100%", fdt: "none", fdls: "-0.02em", fu: "'Inter Tight', sans-serif" },
+      technical: { fd: "'JetBrains Mono', monospace", fdw: 500, fds: "100%", fdt: "none", fdls: "-0.05em", fu: "'Inter Tight', sans-serif" },
+      condensed: { fd: "Anton, sans-serif", fdw: 400, fds: "100%", fdt: "uppercase", fdls: "0em", fu: "'Inter Tight', sans-serif" },
+    };
+    const PAL = {
+      signal: { acc: "#FF4F00", soft: "rgba(255,79,0,0.14)", aurora: "radial-gradient(closest-side at 38% 50%, rgba(255,79,0,0.85), rgba(255,79,0,0) 100%), radial-gradient(closest-side at 68% 58%, rgba(255,0,64,0.55), rgba(255,0,64,0) 100%)" },
+      volt: { acc: "#D4FF00", soft: "rgba(212,255,0,0.12)", aurora: "radial-gradient(closest-side at 38% 50%, rgba(212,255,0,0.6), rgba(212,255,0,0) 100%), radial-gradient(closest-side at 68% 58%, rgba(0,255,170,0.35), rgba(0,255,170,0) 100%)" },
+      ultraviolet: { acc: "#8B7BFF", soft: "rgba(139,123,255,0.16)", aurora: "radial-gradient(closest-side at 38% 50%, rgba(110,80,255,0.8), rgba(110,80,255,0) 100%), radial-gradient(closest-side at 68% 58%, rgba(0,180,255,0.45), rgba(0,180,255,0) 100%)" },
+      mono: { acc: "#FFFFFF", soft: "rgba(255,255,255,0.10)", aurora: "radial-gradient(closest-side at 38% 50%, rgba(255,255,255,0.28), rgba(255,255,255,0) 100%), radial-gradient(closest-side at 68% 58%, rgba(160,160,160,0.2), rgba(160,160,160,0) 100%)" },
+    };
+    const t = TYPE[this.props.type ?? "wide"] ?? TYPE.wide;
+    const p = PAL[this.props.palette ?? "mono"] ?? PAL.signal;
+    return {
+      r: (this.props.corners ?? "sharp") === "soft" ? 4 : 0,
+      ...t, fm: "'JetBrains Mono', monospace",
+      acc: p.acc, accSoft: p.soft, auroraBg: p.aurora,
+      assist: this.props.assistant ?? "thread", yes: true,
+    };
+  }
+}
+</script>
+</body>
+</html>

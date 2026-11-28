@@ -6,7 +6,13 @@ import { Shirt3D } from "../three/Shirt3D";
 import { useRenderState, type RenderSource } from "../render/renderNow";
 import type { ShirtView } from "../three/scene";
 import { setPhysics, usePhysics } from "../three/physics";
-import { canDrape } from "../three/sync";
+import { drapeSource } from "../three/sync";
+import { bodyFor, useBody, type BodyChoice } from "../three/body";
+import { ArButton } from "../ar/ArButton";
+import { ViewControls } from "../ar/ViewControls";
+import { useView3D } from "../three/viewOptions";
+import { FIT_LOOSE } from "../three/fitmap";
+import type { Size } from "../contract";
 
 const SOURCE_LABEL: Record<RenderSource, string> = {
   astra: "Astra",
@@ -18,9 +24,13 @@ const SOURCE_LABEL: Record<RenderSource, string> = {
 export function ThreeDPanel({ onView, fill }: { onView?: (v: ShirtView | null) => void; fill?: boolean } = {}) {
   const renderImage = useStore((s) => s.renderImage);
   const garment = useStore((s) => s.spec.garment ?? "shirt");
-  const drapes = useStore((s) => canDrape(s.spec, s.pieces));
+  const drape = useStore((s) => drapeSource(s.spec, s.pieces, s.measurements));
+  const drapes = drape !== null;
   const { busy, source, startedAt } = useRenderState();
   const physics = usePhysics();
+  const choice = useBody((b) => b.choice);
+  const opts = useView3D();
+  const size = useStore((s) => s.measurements.size);
   const [, tick] = useState(0);
   useEffect(() => {
     if (!busy) return;
@@ -37,8 +47,48 @@ export function ThreeDPanel({ onView, fill }: { onView?: (v: ShirtView | null) =
         </div>
       )}
       <button onClick={() => void useStore.getState().render()} disabled={busy || !drapes} style={makeReal}>Make it real</button>
+      <ArButton />
+      <ViewControls />
+      {drape === "approximate" && <span style={approx}>Approximate 3D preview · exact pattern coming soon</span>}
+      <select
+        aria-label="Body shown in 3D"
+        value={choice}
+        onChange={(e) => useBody.setState({ choice: e.target.value as BodyChoice })}
+        style={bodySelect}
+      >
+        <option value="auto">Auto ({bodyFor("auto", garment)})</option>
+        <option value="woman">Woman</option>
+        <option value="man">Man</option>
+      </select>
+      {drapes && (
+        <div style={tools}>
+          <button aria-pressed={opts.fitMap} onClick={() => useView3D.setState({ fitMap: !opts.fitMap })}
+            style={{ ...toolBtn, ...(opts.fitMap ? toolOn : {}) }} title="Colour the cloth by how tight or loose it sits">Fit map</button>
+          <select aria-label="Compare with another size" value={opts.compare ?? ""} style={toolBtn}
+            onChange={(e) => useView3D.setState({ compare: (e.target.value || null) as Size | null })}>
+            <option value="">Compare size…</option>
+            {(["XS", "S", "M", "L", "XL"] as Size[]).filter((z) => z !== size).map((z) => <option key={z} value={z}>{z} over {size}</option>)}
+          </select>
+          <select aria-label="How graphics are applied" value={opts.graphics} style={toolBtn}
+            onChange={(e) => useView3D.setState({ graphics: e.target.value as "print" | "embroidery" })}>
+            <option value="print">Graphics: print</option>
+            <option value="embroidery">Graphics: embroidery</option>
+          </select>
+        </div>
+      )}
+      {drapes && opts.fitMap && (
+        <div style={legend} aria-label="Fit map legend">
+          <span>Loose</span>
+          <span style={{ width: 120, height: 10, borderRadius: 5, background: "linear-gradient(90deg, #2f6bd0, #dcd8d0, #d93a26)" }} />
+          <span>Tight</span>
+          <span style={{ color: "#777" }}>(tight: pressed on the body or stretched · loose: {FIT_LOOSE} cm or more of ease)</span>
+        </div>
+      )}
+      {drapes && opts.compare && opts.compare !== size && (
+        <span style={ghostNote}><span style={{ display: "inline-block", width: 10, height: 10, background: "#ff6a1a", opacity: 0.6, marginRight: 6, borderRadius: 2 }} />{opts.compare} over {size}</span>
+      )}
       {drapes && <label style={physicsBox} title={physics.info}>
-        <input type="checkbox" checked={physics.on} onChange={(e) => setPhysics(e.target.checked)} /> Physics {physics.on ? (physics.status === "running" ? "· settling…" : physics.status === "failed" ? "· failed, showing the shirt without physics" : "") : "off"}
+        <input type="checkbox" checked={physics.on} onChange={(e) => setPhysics(e.target.checked)} /> Physics {physics.on ? (physics.status === "running" ? "· settling…" : physics.status === "failed" ? "· failed, showing the shirt without physics" : physics.status === "settled" && physics.eased ? `· ${physics.eased} seam${physics.eased > 1 ? "s" : ""} eased (lengths differ)` : "") : "off"}
       </label>}
       {busy && (
         <div role="status" aria-live="polite" style={veil}>
@@ -62,11 +112,19 @@ export function ThreeDPanel({ onView, fill }: { onView?: (v: ShirtView | null) =
   );
 }
 
-// Styles follow the app tokens in src/app/app.css (quiet chrome, mat-green accent, 8 px controls).
+// Styles follow the app tokens in src/app/app.css (quiet chrome, mat-green accent, 8 px controls, the dashed
+// sewing line under a pressed control).
+const tools: React.CSSProperties = { position: "absolute", left: 12, top: 52, display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 8, zIndex: 1 };
+const toolBtn: React.CSSProperties = { height: 28, padding: "0 8px", fontSize: 12, borderRadius: 8, border: "1px solid var(--line-strong)", background: "rgba(255,255,255,0.9)", color: "var(--ink)", cursor: "pointer" };
+const toolOn: React.CSSProperties = { background: "var(--raised) var(--stitch)", color: "var(--ink)" };
+const legend: React.CSSProperties = { position: "absolute", left: "50%", transform: "translateX(-50%)", bottom: 76, display: "flex", gap: 8, alignItems: "center", fontSize: 12, color: "var(--ink)", background: "rgba(255,255,255,0.85)", padding: "4px 12px", borderRadius: 8 };
+const ghostNote: React.CSSProperties = { position: "absolute", left: "50%", transform: "translateX(-50%)", top: 12, fontSize: 12, color: "var(--ink)", background: "rgba(255,255,255,0.85)", padding: "4px 8px", borderRadius: 6 };
 const makeReal: React.CSSProperties = {
   position: "absolute", top: 12, left: 12, height: 32, padding: "0 12px", fontSize: 14, fontWeight: 500, cursor: "pointer",
   border: "1px solid var(--accent)", borderRadius: 8, background: "var(--accent)", color: "var(--on-accent)",
 };
+const approx: React.CSSProperties = { position: "absolute", left: 12, bottom: 12, padding: "4px 8px", borderRadius: 6, background: "rgba(255,255,255,0.8)", color: "var(--ink-2)", fontSize: 12 };
+const bodySelect: React.CSSProperties = { position: "absolute", top: 12, right: 12, height: 32, padding: "0 8px", fontSize: 13, zIndex: 1, border: "1px solid var(--line-strong)", borderRadius: 8, background: "var(--surface)" };
 const physicsBox: React.CSSProperties = {
   position: "absolute", top: 12, left: 132, height: 32, display: "inline-flex", alignItems: "center", gap: 8, fontSize: 13,
   color: "var(--ink-2)", background: "rgba(255,255,255,0.8)", padding: "0 8px", borderRadius: 8,

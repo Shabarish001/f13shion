@@ -4,13 +4,19 @@ import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import type { Measurements, Piece, Seam, Spec } from "../contract";
-import { type Avatar, avatarMesh, makeAvatar } from "./avatar";
+import { type Avatar, type Body, avatarMesh, makeAvatar } from "./avatar";
+import { loadPerson, type Pose, personGroup } from "./people";
+import { fitMaterial, paintFit } from "./fitmap";
+import { disposeGhost, sizeGhost } from "./compare";
+import { disposeGraphicMesh, type GraphicMode, graphicMeshes } from "./graphics";
 import { buildFlatMesh, type FlatMesh } from "./mesh";
 import { makePieceTexture } from "./texture";
 import { applyWeave, makeFabricMaterial } from "./fabric";
 import { SeamWeld } from "./weld";
 import { Stitches } from "./stitch";
-import { type Mapper, placePieces, shownPieceIds } from "./wrap";
+import { Buttons } from "./buttons";
+import { type Mapper, shownPieceIds } from "./wrap";
+import { layoutGarment } from "./layout";
 
 export interface PieceObject {
   piece: Piece;
@@ -32,19 +38,51 @@ export interface UpdateInput {
 }
 
 const HIGHLIGHT = new THREE.Color(0xff9a1f);
+const HOVER = new THREE.Color(0xffffff);
+const BLACK = new THREE.Color(0);
+
 
 export class ShirtView {
   readonly renderer: THREE.WebGLRenderer;
   readonly scene = new THREE.Scene();
   readonly camera: THREE.PerspectiveCamera;
   readonly controls: OrbitControls;
-  readonly avatar: Avatar;
+  avatar: Avatar;
+  body: Body = "man";
+  private avatarGroup: THREE.Group;
+  /** The realistic person (people.ts) once loaded; the simple dress form shows until then, or if it fails. */
+  private person: THREE.Group | null = null;
+  /** Show the realistic person instead of the dress form (?person=0 on /dev/3d turns it off). */
+  showPerson = true;
+  pose: Pose = {};
+  /** Long sleeves: the person's hands are slimmed at the wrist so the cuffs close over them. */
+  private slimHands = false;
+  private lastInput: UpdateInput | null = null;
+  private measurementsM: Omit<Measurements, "size">;
   readonly garment = new THREE.Group();
   readonly objects = new Map<string, PieceObject>();
   maps = new Map<string, Mapper>();
+  /** Pieces in the store that the 3D leaves out (no place yet, or distorted), for the debug line. */
+  hidden: string[] = [];
   seams: Seam[] = [];
   spec: Spec | null = null;
   selectedId: string | null = null;
+  hoveredId: string | null = null;
+  /** Shape changes (size, piece, spec) blend from the old drape to the new one in this time (s). */
+  morphSeconds = 0.4;
+  /** Fit map on: the cloth shows its strain (fitmap.ts) instead of its fabric. */
+  private fitMat: THREE.MeshStandardMaterial | null = null;
+  private fitTick = 0;
+  /** Compare sizes: the other size's measurements and its ghost (compare.ts). */
+  private compareM: Omit<Measurements, "size"> | null = null;
+  private ghost: THREE.Group | null = null;
+  /** F13 graphics drawn sharp on their own patches (graphics.ts): printed or embroidered. */
+  graphicMode: GraphicMode = "print";
+  private decals: THREE.Mesh[] = [];
+  /** Called when a rebuild starts (the physics drops its cloth: the pieces are about to change). */
+  onRebuildStart: (() => void) | null = null;
+  /** The blend from the old drape to the new one; the physics starts when it ends. */
+  private morph: { t: number; items: { o: PieceObject; from: Float32Array }[]; changed: string[] } | null = null;
   /** Called after the wrapped shirt is rebuilt (physics hooks in here). */
   onRebuilt: ((changed: string[]) => void) | null = null;
   /** Called every frame before rendering (physics steps here). */
@@ -59,6 +97,7 @@ export class ShirtView {
   autoTurn = true;
   private weld: SeamWeld | null = null;
   private stitches: Stitches | null = null;
+  buttons: Buttons | null = null;
 
   constructor(private host: HTMLElement, measurementsM: Omit<Measurements, "size">) {
     this.renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true, alpha: false });
@@ -129,9 +168,12 @@ export class ShirtView {
     floor.receiveShadow = true;
     this.scene.add(floor);
 
-    this.avatar = makeAvatar(measurementsM);
-    this.scene.add(avatarMesh(this.avatar));
+    this.measurementsM = measurementsM;
+    this.avatar = makeAvatar(measurementsM, this.body);
+    this.avatarGroup = avatarMesh(this.avatar);
+    this.scene.add(this.avatarGroup);
     this.scene.add(this.garment);
+    queueMicrotask(() => this.refreshPerson());
 
     this.ro = new ResizeObserver(() => this.resize());
     this.ro.observe(host);
@@ -153,7 +195,8 @@ export class ShirtView {
     const now = performance.now();
     const dt = Math.min(0.05, (now - this.last) / 1000);
     this.last = now;
-    this.onFrame?.(dt);
+    if (this.morph) this.stepMorph(dt);
+    else this.onFrame?.(dt);
     this.controls.update();
     this.renderer.render(this.scene, this.camera);
   };
@@ -189,9 +232,10 @@ export class ShirtView {
     const size = new THREE.Vector2();
     this.renderer.getSize(size);
     const pos = this.camera.position.clone(), target = this.controls.target.clone(), aspect = this.camera.aspect;
-    const sel = this.selectedId;
+    const sel = this.selectedId, hov = this.hoveredId, fit = !!this.fitMat;
     try {
-      this.selectedId = null; this.applySelection();
+      this.selectedId = null; this.hoveredId = null; this.applySelection();
+      this.setFitMap(false);   // the photo shows the fabric, not the fit map
       this.renderer.setSize(768, 1024, false);
       this.camera.aspect = 768 / 1024;
       this.camera.position.set(55, 140, 235);
@@ -207,7 +251,8 @@ export class ShirtView {
       this.controls.target.copy(target);
       this.camera.updateProjectionMatrix();
       this.controls.update();
-      this.selectedId = sel; this.applySelection();
+      this.selectedId = sel; this.hoveredId = hov; this.applySelection();
+      this.setFitMap(fit);
     }
   }
 
@@ -219,12 +264,72 @@ export class ShirtView {
   }
 
   /** Rebuilds what changed: flat meshes and textures of changed pieces, the wrap of all (it is cheap). */
-  update({ pieces, seams, spec, changed, texturesOnly }: UpdateInput): string[] {
+  /** True once the realistic person is on screen (or when it is turned off). */
+  get personReady() { return !this.showPerson || !!this.person; }
+
+  /** Rebuilds the realistic person for the current body and pose (async: the model loads once per body). */
+  refreshPerson() {
+    const body = this.body, av = this.avatar, pose = this.pose, slimHands = this.slimHands;
+    // the old person stays on screen until the new one is ready (no flash of the dress form)
+    if (!this.showPerson) { this.dropPerson(); return; }
+    loadPerson(body).then((gltf) => {
+      if (this.disposed || this.body !== body || this.avatar !== av || this.pose !== pose || this.slimHands !== slimHands || !this.showPerson) return;
+      this.dropPerson();
+      this.person = personGroup(gltf, av, pose, { slimHands });
+      this.scene.add(this.person);
+      this.avatarGroup.visible = false;
+    }).catch((e) => console.warn("[3d] realistic person not loaded, showing the dress form:", e));
+  }
+
+  private dropPerson() {
+    if (!this.person) return;
+    this.person.removeFromParent();
+    // the textures belong to the cached model: only our geometry and materials go
+    this.person.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) { m.geometry.dispose(); (m.material as THREE.Material).dispose(); } });
+    this.person = null;
+    this.avatarGroup.visible = true;
+  }
+
+  /** Man or woman dress form: rebuilds the mannequin and drapes the garment again on it. */
+  setBody(body: Body) {
+    if (body === this.body) return;
+    this.body = body;
+    this.avatarGroup.removeFromParent();
+    this.avatarGroup.traverse((o) => { const m = o as THREE.Mesh; if (m.geometry) { m.geometry.dispose(); (m.material as THREE.Material).dispose(); } });
+    this.avatar = makeAvatar(this.measurementsM, body);
+    this.dropPerson();
+    this.avatarGroup = avatarMesh(this.avatar);
+    this.scene.add(this.avatarGroup);
+    this.refreshPerson();
+    if (this.lastInput) this.update({ ...this.lastInput, changed: [], texturesOnly: false });
+  }
+
+  update(input: UpdateInput): string[] {
+    if (!input.texturesOnly) {
+      this.lastInput = input;
+      const slim = input.spec.sleeve === "long";
+      if (slim !== this.slimHands) { this.slimHands = slim; this.refreshPerson(); }
+    }
+    const { pieces } = input;
+    const { seams, spec, changed, texturesOnly } = input;
     const t0 = performance.now();
+    // what is on screen now, for the blend to the new shape
+    const before = new Map<string, { nx: Float32Array; pos: Float32Array }>();
+    if (!texturesOnly) {
+      this.onRebuildStart?.();
+      for (const [id, o] of this.objects) {
+        if (!o.mesh.visible) continue;
+        const f = o.flat.flat, [x0, y0, x1, y1] = o.piece.bbox, nx = new Float32Array(f.length);
+        for (let i = 0; i < f.length; i += 2) { nx[i] = (f[i] - x0) / (x1 - x0 || 1); nx[i + 1] = (f[i + 1] - y0) / (y1 - y0 || 1); }
+        before.set(id, { nx, pos: (o.mesh.geometry.getAttribute("position").array as Float32Array).slice() });
+      }
+      this.morph = null;
+    }
     this.seams = seams;
     const shown = shownPieceIds(pieces, seams);
     const all = changed.length === 0;
     const rebuilt: string[] = [];
+    const morphs: { o: PieceObject; from: Float32Array }[] = [];
 
     // removed pieces
     for (const [id, o] of this.objects) {
@@ -243,24 +348,34 @@ export class ShirtView {
         o.piece = p;
         this.setTexture(o, spec);
       }
+      this.rebuildGraphics();
       return [];
     }
 
-    const placement = placePieces(pieces, seams, this.avatar);
-    this.maps = placement.maps;
-    for (const id of placement.skipped) {
-      const pc = pieces.find((q) => q.id === id);
-      console.warn(`[3d] piece "${id}" (${pc?.pattern}) has no place on the mannequin yet: skipped`);
-    }
+    // the whole no-physics drape (placement, fallbacks, hidden pieces, relaxation) comes from layout.ts
+    const reuse = new Map([...this.objects].map(([id, o]) => [id, o]));
+    const lay = layoutGarment(pieces, seams, this.avatar, { cuff: spec.cuff },
+      (p) => { const o = reuse.get(p.id); return o && o.piece.outline === p.outline ? o.flat : buildFlatMesh(p.outline, 2); });
+    this.maps = lay.maps;
+    this.hidden = lay.hidden;
+    for (const n of lay.notes) console.warn(`[3d] ${n}`);
 
     for (const p of pieces) {
-      if (!shown.has(p.id)) continue;
-      const map = placement.maps.get(p.id);
-      if (!map) continue;
+      const L = lay.laid.get(p.id);
+      if (!L) {
+        // not draped (no place yet, or hidden): never leave an old mesh of it on screen
+        const old = this.objects.get(p.id);
+        if (old) {
+          this.garment.remove(old.mesh);
+          old.mesh.geometry.dispose(); old.material.map?.dispose(); old.material.normalMap?.dispose(); old.material.dispose();
+          this.objects.delete(p.id);
+        }
+        continue;
+      }
       let o = this.objects.get(p.id);
-      const geomChanged = all || changed.includes(p.id) || !o || o.piece !== p;
+      const geomChanged = all || changed.includes(p.id) || !o || o.piece !== p || o.flat !== L.flat;
       if (!o || geomChanged) {
-        const flat = !o || o.piece.outline !== p.outline ? buildFlatMesh(p.outline, 2) : o.flat;
+        const flat = L.flat;
         if (o) { this.garment.remove(o.mesh); o.mesh.geometry.dispose(); }
         const geo = new THREE.BufferGeometry();
         const nv = flat.flat.length / 2;
@@ -278,31 +393,53 @@ export class ShirtView {
         mesh.castShadow = true; mesh.receiveShadow = true;
         mesh.name = p.id;
         mesh.userData.pieceId = p.id;
-        o = { piece: p, flat, mesh, material, rest: new Float32Array(nv * 3) };
+        o = { piece: p, flat, mesh, material, rest: L.rest };
         this.objects.set(p.id, o);
         this.garment.add(mesh);
         this.setTexture(o, spec);
         rebuilt.push(p.id);
       }
-      // wrap positions (always: a changed neighbour moves seams)
-      const pos = o.rest, f = o.flat.flat;
-      for (let i = 0; i < f.length / 2; i++) {
-        const v = map(f[2 * i], f[2 * i + 1]);
-        pos[3 * i] = v.x; pos[3 * i + 1] = v.y; pos[3 * i + 2] = v.z;
-      }
+      o.rest = L.rest;
+      o.mesh.visible = true;
       if (rebuilt.includes(p.id)) this.orient(o);
-      this.setPositions(o, pos);
+      const from = before.get(p.id);
+      const start = from && morphStart(from, o);
+      if (start) morphs.push({ o, from: start });
+      this.setPositions(o, start ?? o.rest);
     }
-    this.weld = new SeamWeld(this.objects, seams);
+    this.weld = new SeamWeld(this.objects, seams);   // visible pieces only
     this.finishFrame();
     this.stitches?.dispose();
-    this.stitches = new Stitches([...this.objects.values()], seams);
+    this.stitches = new Stitches([...this.objects.values()].filter((o) => o.mesh.visible), seams);
     this.garment.add(this.stitches.lines);
+    this.buttons?.dispose();
+    this.buttons = new Buttons(this.objects, pieces, seams, spec);
+    this.garment.add(this.buttons.group);
     if (!this.userMoved) this.frame();
     this.applySelection();
     console.info(`[3d] rebuilt ${rebuilt.length} piece(s), wrapped ${this.objects.size} in ${(performance.now() - t0).toFixed(0)} ms`);
-    this.onRebuilt?.(all ? [...this.objects.keys()] : rebuilt);
+    const changedIds = all ? [...this.objects.keys()] : rebuilt;
+    if (this.compareM) this.rebuildGhost();
+    this.rebuildGraphics();
+    if (morphs.length && !texturesOnly) this.morph = { t: 0, items: morphs, changed: changedIds };
+    else this.onRebuilt?.(changedIds);
     return rebuilt;
+  }
+
+  /** Ends a running blend now (scripted screenshots: a headless GPU may draw no frame to advance it). */
+  finishMorph() { if (this.morph) this.stepMorph(this.morphSeconds); }
+
+  /** One frame of the blend to the new shape; at the end the physics (if on) drops the cloth from it. */
+  private stepMorph(dt: number) {
+    const m = this.morph!;
+    m.t = Math.min(1, m.t + dt / this.morphSeconds);
+    const k = m.t * m.t * (3 - 2 * m.t);   // smoothstep
+    for (const { o, from } of m.items) {
+      const P = o.mesh.geometry.getAttribute("position").array as Float32Array, R = o.rest;
+      for (let i = 0; i < P.length; i++) P[i] = from[i] + (R[i] - from[i]) * k;
+    }
+    this.finishFrame();
+    if (m.t >= 1) { this.morph = null; this.onRebuilt?.(m.changed); }
   }
 
   /** Copies positions into a piece's mesh; call finishFrame() once all pieces are in. */
@@ -325,6 +462,56 @@ export class ShirtView {
       o.mesh.geometry.computeBoundingSphere();
     }
     this.stitches?.update();
+    this.buttons?.update();
+    if (this.fitMat && this.fitTick++ % 3 === 0) this.paintFitMap();
+  }
+
+  setGraphicMode(mode: GraphicMode) {
+    if (mode === this.graphicMode) return;
+    this.graphicMode = mode;
+    this.rebuildGraphics();
+  }
+
+  private rebuildGraphics() {
+    for (const m of this.decals) disposeGraphicMesh(m);
+    this.decals = [];
+    for (const o of this.objects.values()) {
+      if (!o.mesh.visible || !o.piece.graphics.length) continue;
+      for (const m of graphicMeshes(o, this.graphicMode, () => {})) { m.visible = !this.fitMat; this.garment.add(m); this.decals.push(m); }
+    }
+  }
+
+  /** Lays another size over the garment as a ghost (null: off). */
+  setCompare(m: Omit<Measurements, "size"> | null) {
+    if (m === this.compareM) return;
+    this.compareM = m;
+    this.rebuildGhost();
+  }
+
+  private rebuildGhost() {
+    if (this.ghost) { disposeGhost(this.ghost); this.ghost = null; }
+    const spec = this.lastInput?.spec;
+    if (!this.compareM || !spec || !this.objects.size) return;
+    this.ghost = sizeGhost(spec, this.compareM, this.avatar);
+    this.scene.add(this.ghost);
+  }
+
+  /** Fit map on or off (the legend lives in the panel). */
+  setFitMap(on: boolean) {
+    if (on === !!this.fitMat) return;
+    for (const m of this.decals) m.visible = !on;
+    if (on) { this.fitMat = fitMaterial(); this.paintFitMap(); return; }
+    for (const o of this.objects.values()) o.mesh.material = o.material;
+    this.fitMat?.dispose();
+    this.fitMat = null;
+  }
+
+  private paintFitMap() {
+    for (const o of this.objects.values()) {
+      if (!o.mesh.visible) continue;
+      paintFit(o.mesh.geometry, o.flat, this.avatar);
+      o.mesh.material = this.fitMat!;
+    }
   }
 
   /** Winds every triangle so its front face looks away from the body (the inside face is drawn darker). */
@@ -350,6 +537,13 @@ export class ShirtView {
     if (sum >= 0) return;
     for (let i = 0; i < idx.length; i += 3) { const t = idx[i + 1]; idx[i + 1] = idx[i + 2]; idx[i + 2] = t; }
     o.mesh.geometry.index!.needsUpdate = true;
+  }
+
+  /** Drops the cloth again from the wrapped positions (same pieces; e.g. a new fabric with other physics). */
+  redrape() {
+    this.onRebuildStart?.();
+    this.showRest();
+    this.onRebuilt?.([...this.objects.keys()]);
   }
 
   /** Puts every piece back on its wrapped (no-physics) positions. */
@@ -381,11 +575,10 @@ export class ShirtView {
       this.outline.removeFromParent(); this.outline.geometry.dispose(); (this.outline.material as THREE.Material).dispose();
       this.outline = null;
     }
+    this.applyGlow();
     for (const [id, o] of this.objects) {
       const on = id === this.selectedId;
-      o.material.emissive.copy(on ? HIGHLIGHT : new THREE.Color(0));
-      o.material.emissiveIntensity = on ? 0.3 : 0;
-      if (on) {
+      if (on && o.mesh.visible) {
         // contour: the piece's own boundary loop, sharing its position buffer (so it follows the cloth)
         const g = new THREE.BufferGeometry();
         g.setAttribute("position", o.mesh.geometry.getAttribute("position"));
@@ -398,18 +591,44 @@ export class ShirtView {
     }
   }
 
+  /** The piece under the cursor (interact.ts): a soft glow, under the selection's. */
+  setHovered(id: string | null) {
+    if (id === this.hoveredId) return;
+    this.hoveredId = id;
+    this.applyGlow();
+  }
+
+  private applyGlow() {
+    for (const [id, o] of this.objects) {
+      const sel = id === this.selectedId, hov = id === this.hoveredId;
+      o.material.emissive.copy(sel ? HIGHLIGHT : hov ? HOVER : BLACK);
+      o.material.emissiveIntensity = sel ? 0.3 : hov ? 0.14 : 0;
+    }
+  }
+
+  /** The user is handling the garment: no framing or slow turn until they leave it alone. */
+  holdStill() {
+    this.userMoved = true;
+    this.controls.autoRotate = false;
+    clearTimeout(this.idleTimer);
+    this.idleTimer = window.setTimeout(() => { this.controls.autoRotate = this.autoTurn; }, 12000);
+  }
+
   /** Piece id under a client point, or null. */
   pick(clientX: number, clientY: number): string | null {
     const r = this.renderer.domElement.getBoundingClientRect();
     const ndc = new THREE.Vector2(((clientX - r.left) / r.width) * 2 - 1, -((clientY - r.top) / r.height) * 2 + 1);
     const ray = new THREE.Raycaster();
     ray.setFromCamera(ndc, this.camera);
-    const hit = ray.intersectObjects(this.garment.children.filter((c) => (c as THREE.Mesh).isMesh), false)[0];
+    const hit = ray.intersectObjects(this.garment.children.filter((c) => (c as THREE.Mesh).isMesh && c.visible), false)[0];
     return (hit?.object.userData.pieceId as string | undefined) ?? null;
   }
 
   dispose() {
+    this.dropPerson();
     this.disposed = true;
+    this.buttons?.dispose();
+    this.stitches?.dispose();
     cancelAnimationFrame(this.raf);
     this.ro.disconnect();
     this.controls.dispose();
@@ -426,4 +645,43 @@ export class ShirtView {
     this.renderer.dispose();
     this.renderer.domElement.remove();
   }
+}
+
+
+
+/**
+ * Where each vertex of a re-laid piece starts its blend: the old on-screen position of the nearest vertex at the
+ * same relative place in the pattern (pieces are matched by id, so a new size or a re-drafted sleeve morphs).
+ * Null when nothing moves (same mesh already at its rest).
+ */
+function morphStart(old: { nx: Float32Array; pos: Float32Array }, o: PieceObject): Float32Array | null {
+  const f = o.flat.flat, [x0, y0, x1, y1] = o.piece.bbox, nv = f.length / 2;
+  const G = 24, cells = new Map<number, number[]>();
+  const key = (u: number, v: number) => Math.max(0, Math.min(G - 1, Math.floor(u * G))) * G + Math.max(0, Math.min(G - 1, Math.floor(v * G)));
+  for (let j = 0; j < old.nx.length / 2; j++) {
+    const k = key(old.nx[2 * j], old.nx[2 * j + 1]);
+    let c = cells.get(k);
+    if (!c) cells.set(k, (c = []));
+    c.push(j);
+  }
+  const out = new Float32Array(nv * 3);
+  let moved = 0;
+  for (let i = 0; i < nv; i++) {
+    const u = (f[2 * i] - x0) / (x1 - x0 || 1), v = (f[2 * i + 1] - y0) / (y1 - y0 || 1);
+    const cu = Math.floor(u * G), cv = Math.floor(v * G);
+    let best = Infinity, bj = -1;
+    for (let r = 0; r < G && bj < 0; r++)
+      for (let a = cu - r; a <= cu + r; a++)
+        for (let b = cv - r; b <= cv + r; b++) {
+          if (Math.max(Math.abs(a - cu), Math.abs(b - cv)) !== r || a < 0 || b < 0 || a >= G || b >= G) continue;
+          for (const j of cells.get(a * G + b) ?? []) {
+            const d = (old.nx[2 * j] - u) ** 2 + (old.nx[2 * j + 1] - v) ** 2;
+            if (d < best) { best = d; bj = j; }
+          }
+        }
+    if (bj < 0) return null;
+    out[3 * i] = old.pos[3 * bj]; out[3 * i + 1] = old.pos[3 * bj + 1]; out[3 * i + 2] = old.pos[3 * bj + 2];
+    moved = Math.max(moved, Math.abs(out[3 * i] - o.rest[3 * i]), Math.abs(out[3 * i + 1] - o.rest[3 * i + 1]), Math.abs(out[3 * i + 2] - o.rest[3 * i + 2]));
+  }
+  return moved > 0.05 ? out : null;
 }

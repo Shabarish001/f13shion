@@ -1,0 +1,26 @@
+{
+ "input": "gemini-3.1-flash-lite\nGrey shirt with a mandarin collar and no pocket\nbody,collar,cuff,placket,yoke",
+ "value": {
+  "brief": "Grey shirt with a mandarin collar and no pocket",
+  "garment": "shirt",
+  "collar": "mandarin",
+  "pocket": "none",
+  "cuff": "none",
+  "sleeve": "none",
+  "fit": "regular",
+  "fabric": "oxford",
+  "colors": {
+   "body": "#8a8d91",
+   "collar": "#8a8d91",
+   "placket": "#8a8d91",
+   "yoke": "#8a8d91"
+  },
+  "prints": {},
+  "features": {},
+  "assumed": [
+   "fabric",
+   "fit"
+  ]
+ },
+ "savedAt": "2026-11-28T17:25:24.391Z"
+}

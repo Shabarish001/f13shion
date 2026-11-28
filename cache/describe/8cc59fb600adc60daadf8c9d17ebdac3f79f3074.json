@@ -1,0 +1,9 @@
+{
+ "input": "gemini-3.1-flash-lite\nv2-positive\nSleeveless black linen midi dress",
+ "value": {
+  "garment": "dress",
+  "description": "a sleeveless black linen midi dress",
+  "model": "gemini-3.1-flash-lite"
+ },
+ "savedAt": "2026-11-28T16:38:23.227Z"
+}

@@ -18,8 +18,10 @@ function placket(p: Piece, side: "min" | "max"): { x: number; top: number; botto
   return ys.length >= 2 ? { x, top: Math.min(...ys), bottom: Math.max(...ys) } : null;
 }
 
-/** Marks per piece id. */
-export function pieceMarks(pieces: Piece[], seams: Seam[], collar: Spec["collar"]): Map<string, Mark[]> {
+/** Marks per piece id. Buttons come from the closure seam itself: only a seam whose note says "Buttoned" gets them,
+ *  so a pullover (no closure seam) and a zipped front ("Zipped" / "Zip:") get none, for every garment.
+ *  `_closure` (spec.features.closure) is kept for callers; the seam already carries the answer. */
+export function pieceMarks(pieces: Piece[], seams: Seam[], collar: Spec["collar"], _closure?: string): Map<string, Mark[]> {
   const out = new Map<string, Mark[]>();
   const push = (id: string, m: Mark) => out.set(id, [...(out.get(id) ?? []), m]);
   const byId = new Map(pieces.map((p) => [p.id, p]));

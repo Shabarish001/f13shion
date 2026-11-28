@@ -1,8 +1,10 @@
 // Stage 2: brief -> F13 drawing -> Sketch. Calls our server (POST /api/draw), never F13 directly.
 // The server rewrites the brief (any language, any garment) into an English drawing request with Gemini.
 import type { Garment, Sketch } from "../contract";
-import { indexParts } from "./indexParts";
+import { store } from "../store";
+import { indexParts, nameButtons } from "./indexParts";
 import { detectGarment, type View } from "./request";
+import { dropRuledOut, markRuledOut } from "./suppress";
 import { setOriginal, setSketchUi, sketchUi } from "./state";
 
 export { briefToRequest } from "./request";
@@ -35,9 +37,11 @@ export async function postDraw(body: Record<string, unknown>): Promise<DrawRespo
   return j as DrawResponse;
 }
 
-export function toSketch(r: Pick<DrawResponse, "svg" | "request" | "garment">, source: Sketch["source"] = "f13"): Sketch {
-  return { svg: r.svg, parts: indexParts(r.svg, r.garment), source, request: r.request };
+export function toSketch(r: Pick<DrawResponse, "svg" | "request" | "garment">, source: Sketch["source"] = "f13", brief = ""): Sketch {
+  const svg = markRuledOut(nameButtons(r.svg), brief);
+  return { svg, parts: dropRuledOut(indexParts(svg, r.garment), brief, r.garment), source, request: r.request };
 }
+
 
 export async function generateSketch(brief: string, opts: SketchOptions = {}): Promise<Sketch> {
   if (!brief.trim()) throw new Error("Describe the garment first.");
@@ -47,7 +51,7 @@ export async function generateSketch(brief: string, opts: SketchOptions = {}): P
     // A new design: front view, no stale back view, no imported original.
     setOriginal(null);
     setSketchUi({ view: "front", back: null, backError: null, importDescription: null, garment: r.garment ?? detectGarment(brief) });
-    return toSketch(r);
+    return toSketch(r, "f13", brief);
   } finally {
     setSketchUi({ stage: null });
   }
@@ -61,7 +65,7 @@ export async function drawBackView(front: Sketch): Promise<Sketch> {
   setSketchUi({ backBusy: true, backError: null });
   try {
     const r = await postDraw({ request: front.request, view: "back" });
-    const sketch = { ...toSketch({ ...r, garment: ui.garment ?? r.garment }), source: front.source };
+    const sketch = { ...toSketch({ ...r, garment: ui.garment ?? r.garment }, front.source, store().brief), source: front.source };
     setSketchUi({ back: { forRequest: front.request, sketch } });
     return sketch;
   } catch (e) {

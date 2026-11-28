@@ -5,6 +5,7 @@
 //   toSpec()        - ModelSpec -> Spec: per-garment rules, defaults, and "the sketch's parts win".
 import { z } from "zod";
 import type { Garment, PartName, Sketch, Spec } from "../contract";
+import { colorsNamedIn, nearestColor } from "./colors";
 import { COLLAR_WORDS, FEATURE_WORDS, FIT_WORDS, SLEEVE_WORDS } from "./describe";
 import { DEFAULT_FABRIC, FABRIC_COLOR, STYLE_FABRIC, FEATURES, FEATURE_KEYS, GARMENTS, GARMENT_RULES, PART_NAMES, type FeatureKey } from "./vocab";
 
@@ -132,7 +133,11 @@ export function toSpec(brief: string, m: ModelSpec, parts: Sketch["parts"]): Spe
   const R = GARMENT_RULES[garment];
   const known = Object.values(parts ?? {}).some((ids) => ids && ids.length > 0);
   const has = (p: PartName) => Boolean(parts?.[p]?.length);
-  const missing = (p: PartName) => known && !has(p);
+  // The brief wins over the drawing, both ways: a part the brief asks for by name is kept even when the drawing
+  // lacks it (negations are applied below). The drawing only fills what the brief leaves open.
+  const asked = mentionsPart(brief);
+  const askedPart = (p: PartName) => asked.has(PART_TERM[p] ?? "");
+  const missing = (p: PartName) => known && !has(p) && !askedPart(p);
   /** What the model says it inferred; values the sketch or the garment decide are not assumptions. */
   const assumed = new Set<string>(m.assumed);
   if (!m.garment_named) assumed.add("garment");
@@ -231,7 +236,7 @@ export function toSpec(brief: string, m: ModelSpec, parts: Sketch["parts"]): Spe
   for (const pc of m.part_colors) if (allowed.has(pc.part)) present.add(pc.part);
   for (const pr of m.prints) for (const p of pr.parts) if (allowed.has(p)) present.add(p);
   if (known) {
-    for (const p of [...present]) if (!R.core.includes(p) && !has(p)) present.delete(p); // parts win
+    for (const p of [...present]) if (!R.core.includes(p) && missing(p)) present.delete(p); // the drawing fills the rest
     for (const p of PART_NAMES) if (has(p)) present.add(p);                              // sketch parts get colours
   }
   if (sleeve === "none") { present.delete("sleeve"); present.delete("cuff"); }
@@ -250,6 +255,17 @@ export function toSpec(brief: string, m: ModelSpec, parts: Sketch["parts"]): Spe
 
   // Colours and prints
   const own = new Map(m.part_colors.map((pc) => [pc.part, norm(pc.color)]));
+  // A print the brief names is never lost (the model sometimes drops "tartan" or "Karo"): add it on the main fabric.
+  const printsIn = [...m.prints];
+  const namedPrint = PRINT_WORDS.find(([, re]) => re.test(fold(brief)))?.[0];
+  const printReachesMain = printsIn.some((pr) => (pr.parts.length ? pr.parts : MAIN_PARTS).some((p) => present.has(p) && MAIN_PARTS.includes(p)));
+  if (namedPrint && !printReachesMain) {
+    const second = m.part_colors.map((pc) => norm(pc.color)).find((c) => c && c !== main)
+      ?? colorsNamedIn(brief).find((c) => nearestColor(c).en !== nearestColor(main).en)
+      ?? (namedPrint === "dots" ? (isDark(main) ? "#f5f5f2" : "#1c1c1c") : main === "#3b5ba5" ? "#f5f5f2" : "#3b5ba5");
+    const width = namedPrint === "dots" ? 2 : namedPrint === "stripes" ? 1 : /tartan|plaid|schotten/.test(fold(brief)) ? 5 : 0.6;
+    printsIn.push({ type: namedPrint, colors: [main, second], widthCm: width, parts: [] });
+  }
   const colors: Spec["colors"] = {};
   const prints: Spec["prints"] = {};
   for (const p of PART_NAMES) {
@@ -258,7 +274,7 @@ export function toSpec(brief: string, m: ModelSpec, parts: Sketch["parts"]): Spe
     colors[p] = c ?? main;
     if (!c && colourAssumed) assumed.add(`colors.${p}`);
   }
-  for (const pr of m.prints) {
+  for (const pr of printsIn) {
     const targets = pr.parts.length ? pr.parts : MAIN_PARTS;
     for (const p of targets) {
       if (!present.has(p)) continue;
@@ -317,6 +333,17 @@ export function mentionsPart(brief: string): Set<string> {
   return out;
 }
 
+/** Brief words that name a print the Print type can draw, in en/de/es (folded: no accents). */
+const PRINT_WORDS: [Spec["prints"][PartName] extends infer P ? P extends { type: infer T } ? T : never : never, RegExp][] = [
+  ["check", /\b(check(ed)?|checkered|gingham|plaid|tartan|karo|kariert|schotten|vichy|cuadros?|escoces[ae]?)\b/],
+  ["stripes", /\b(stripe[sd]?|pinstripe[sd]?|streifen|gestreift|rayas?|rayad[ao])\b/],
+  ["dots", /\b(polka|dots?|dotted|punkte|gepunktet|lunares)\b/],
+];
+const isDark = (hex: string) => { const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)); return 0.299 * r + 0.587 * g + 0.114 * b < 110; };
+
+/** PartName -> the TERMS key that names it in a brief. */
+const PART_TERM: Partial<Record<PartName, string>> = { pocket: "pocket", sleeve: "sleeves", collar: "collar", cuff: "cuffs", hood: "hood", lining: "lining" };
+
 export interface SpecConflict { path: string; brief: string; sketch: string; message: string }
 
 /** Where the brief and the drawing disagree, for the UI ("the drawing shows sleeves but you said sleeveless").
@@ -332,9 +359,9 @@ export function specConflicts(brief: string, spec: Spec, parts: Sketch["parts"])
     ["cuffs", "cuff", "cuff", "cuffs"], ["hood", "hood", "features.hood", "a hood"], ["lining", "lining", "features.lining", "a lining"],
   ];
   for (const [key, part, path, noun] of rows) {
-    if (neg.has(key) && has(part)) out.push({ path, brief: "none", sketch: "drawn", message: `The drawing shows ${noun}, but the brief says no ${key}; the spec follows the brief.` });
+    if (neg.has(key) && has(part)) out.push({ path, brief: "none", sketch: "drawn", message: `The drawing shows ${noun}, but you said no ${key}; the spec follows your brief.` });
     else if (asked.has(key) && !has(part) && GARMENT_RULES[spec.garment].optional.includes(part)) {
-      out.push({ path, brief: "asked", sketch: "not drawn", message: `The brief asks for ${noun}, but the drawing has none; the spec follows the drawing.` });
+      out.push({ path, brief: "asked", sketch: "not drawn", message: `You asked for ${noun}, but the drawing has none; the spec follows your brief.` });
     }
   }
   return out;

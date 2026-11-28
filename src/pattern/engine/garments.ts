@@ -357,11 +357,11 @@ export function buildGarment(spec: Partial<Spec>, m: M): { pieces: Piece[]; seam
     if (frontSplit) {
       B.add(`${fName}_left`, fName, "left", bd.front);
       B.add(`${fName}_right`, fName, "right", bd.front, { mirrorAx: 0 });
-    } else B.add(fName, fName, "center", bd.front, { fold: 0 });
+    } else B.add(fName, fName, "center", bd.front, { foldX: 0 });
     if (backSplit) {
       B.add(`${bName}_left`, bName, "left", bd.back);
       B.add(`${bName}_right`, bName, "right", bd.back, { mirrorAx: 0 });
-    } else B.add(bName, bName, "center", bd.back, { fold: 0 });
+    } else B.add(bName, bName, "center", bd.back, { foldX: 0 });
     bodiceRefs = { front: ref(fName, frontSplit), back: ref(bName, backSplit) };
     const F = bodiceRefs.front, K = bodiceRefs.back;
 
@@ -447,7 +447,7 @@ export function buildGarment(spec: Partial<Spec>, m: M): { pieces: Piece[]; seam
           ...quad([half + 7.5, -1], [half * 0.6, 0], [0, 0]).slice(1)],
         grain: "h", notches: [], keys: { cb_neck: [0, 7], neck_end: neckEnd },
       };
-      B.add("collar", "collar", "center", collar, { fold: 0 });
+      B.add("collar", "collar", "center", collar, { foldX: 0 });
       B.seam("collar_back", "seam", 6, S("collar", "neck_end_r", "neck_end", "cb_neck"), backNeck,
         "Upper collar to the back neckline, between the shoulder seams; the ends roll over the lapels.");
       // facings: the front edge from the lapel tip to the hem, 8 cm wide
@@ -473,7 +473,7 @@ export function buildGarment(spec: Partial<Spec>, m: M): { pieces: Piece[]; seam
         grain: "h", notches: [st(half * 0.5, 3.5)],
         keys: { cb_bottom: st(0, 3.5), end_bottom: st(half + 1.5, 2.0), cb_top: st(0, 0), collar_end: st(half + 0.5, 0.45) },
       };
-      B.add("collar_stand", "collar_stand", "center", stand, { fold: 0 });
+      B.add("collar_stand", "collar_stand", "center", stand, { foldX: 0 });
       bandSeams(B, S("collar_stand", "end_bottom_r", "end_bottom", "cb_bottom"), sides, "neck", 6);
       if (o.collar !== "mandarin") {
         const tipOf: Record<string, Pt> = { "button-down": [2.5, -1.2], spread: [3.5, -0.6], cutaway: [4.5, 0.2] };
@@ -483,7 +483,7 @@ export function buildGarment(spec: Partial<Spec>, m: M): { pieces: Piece[]; seam
           poly: [...quad([0, 4.5], [ch * 0.6, 4.6], [ch + 0.5, 4.0]), [ch + tx, ty], [ch + 0.3, -0.2], ...quad([ch + 0.3, -0.2], [ch * 0.6, 0], [0, 0]).slice(1)],
           grain: "h", notches: [], keys: { cb_bottom: [0, 4.5], end_bottom: [ch + 0.5, 4.0] },
         };
-        B.add("collar", "collar", "center", collar, { fold: 0 });
+        B.add("collar", "collar", "center", collar, { foldX: 0 });
         B.seam("collar_to_stand", "seam", 6, S("collar", "end_bottom_r", "end_bottom", "cb_bottom"), S("collar_stand", "collar_end_r", "collar_end", "cb_top"));
       }
     } else if (!frontSplit && !wrap && (g === "t-shirt" || g === "hoodie")) {
@@ -542,9 +542,9 @@ export function buildGarment(spec: Partial<Spec>, m: M): { pieces: Piece[]; seam
     const back = panel(backQ, 0);
     const bs = o.closure === "back-zip";
     if (fs) { B.add("skirt_front_left", "skirt_front", "left", front); B.add("skirt_front_right", "skirt_front", "right", front, { mirrorAx: 0 }); }
-    else B.add("skirt_front", "skirt_front", "center", front, { fold: 0 });
+    else B.add("skirt_front", "skirt_front", "center", front, { foldX: 0 });
     if (bs) { B.add("skirt_back_left", "skirt_back", "left", back); B.add("skirt_back_right", "skirt_back", "right", back, { mirrorAx: 0 }); }
-    else B.add("skirt_back", "skirt_back", "center", back, { fold: 0 });
+    else B.add("skirt_back", "skirt_back", "center", back, { foldX: 0 });
     const SF = (s: LR): [string, (k: string) => string] => (fs ? [`skirt_front_${s}`, (k) => k] : ["skirt_front", (k) => (s === "left" ? k : k + "_r")]);
     const SB = (s: LR): [string, (k: string) => string] => (bs ? [`skirt_back_${s}`, (k) => k] : ["skirt_back", (k) => (s === "left" ? k : k + "_r")]);
     for (const s of SIDES) {

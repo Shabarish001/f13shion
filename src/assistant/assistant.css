@@ -17,7 +17,8 @@
 .as-talk[data-phase="hearing"] .as-dot { background: #e5484d; }
 .as-talk[data-phase="thinking"] .as-dot { background: #d4a020; }
 .as-talk[data-phase="speaking"] .as-dot { background: #4cc38a; }
-.as-status { font-size: 12px; color: var(--ink-2, #666); min-width: 7em; }
+.as-status { font-size: 12px; color: var(--ink-2, #666); min-width: 7.5em; }
+.as-status:empty { display: none; }
 
 .as-log { display: flex; flex-direction: column; gap: 4px; font-size: 14px; overflow: auto; max-height: 100%; }
 .as-line { display: grid; grid-template-columns: 3.6em 1fr auto; gap: 8px; align-items: baseline; padding: 4px 8px; border-radius: 6px; }
@@ -43,3 +44,7 @@
 .as-stats { font-size: 12px; color: #666; font-family: ui-monospace, monospace; }
 .as-dev .as-log { max-height: 420px; }
 @media (max-width: 800px) { .as-dev-grid { grid-template-columns: 1fr; } }
+.as-badge { margin-left: 8px; font-size: 11px; padding: 0 4px; border-radius: 4px; vertical-align: 1px; }
+.as-badge--live { background: var(--good-bg, #e6efe9); color: var(--good, #2f6b4f); }
+.as-badge--standard { background: var(--raised, #efefec); color: var(--ink-2, #555); }
+.as-talk[aria-pressed="true"] .as-badge--standard { background: #44444a; color: #ddd; }

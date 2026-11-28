@@ -6,9 +6,9 @@
 //  3. Unit checks: garment detection (en/es/de), German compounds, view swap.
 import { readFileSync } from "node:fs";
 import type { Garment, PartName } from "../contract.ts";
-import { ALIASES, components, indexParts, partOf } from "./indexParts.ts";
-import { detectGarment, negatedParts, positivePhrasing, withView } from "./request.ts";
-import { ruledOut, suppressedIds } from "./suppress.ts";
+import { ALIASES, components, indexParts, nameButtons, partOf } from "./indexParts.ts";
+import { detectGarment, negatedParts, positivePhrasing, withClosure, withView } from "./request.ts";
+import { dropRuledOut, markRuledOut, ruledOut, suppressedIds } from "./suppress.ts";
 
 const API = process.env.API ?? `http://localhost:${process.env.PORT ?? 8787}`;
 let failures = 0;
@@ -49,11 +49,35 @@ const negs: [string, string[]][] = [
   ["Short sleeve black shirt, men. no buttons", ["buttons"]], ["Hemd ohne Knöpfe und ohne Brusttasche", ["buttons", "pocket"]],
   ["Camisa sin botones, sin bolsillos", ["buttons", "pocket"]], ["Collarless linen shirt", ["collar"]],
   ["Sleeveless red dress", ["sleeve"]], ["A buttonless overshirt", ["buttons"]], ["Light blue oxford shirt, chest pocket", []],
+  // typos from real briefs
+  ["sleveless shirt, no colar, no pocket", ["pocket", "collar", "sleeve"]], ["no buton shirt", ["buttons"]],
+  ["sleevless top without pockit", ["pocket", "sleeve"]], ["light blu oxfrd shrit, buton-down colar, chest pockit", []],
 ];
 for (const [text, want] of negs) {
   const got = negatedParts(text);
   ok(JSON.stringify(got) === JSON.stringify(want), `negatedParts("${text}") = [${got.join(", ")}]`);
 }
+// F13 named the six buttons of this shirt "placket" (chain check "short-mandarin"): they become buttons.
+{
+  const svg = nameButtons(readFileSync("src/sketch/samples/placket-buttons.svg", "utf8"));
+  const names = components(svg).map((c) => c.name);
+  ok(names.filter((n) => n === "button").length === 6 && names.filter((n) => n === "placket").length === 1,
+    `nameButtons: ${names.filter((n) => n === "button").length} buttons, ${names.filter((n) => n === "placket").length} placket`);
+}
+// "No buttons": F13 still drew a placket and 3 buttons (chain check "no-buttons"). They are marked in the drawing.
+{
+  const raw = JSON.parse(readFileSync("cache/01814ee9c082e596226854ac7889796b093bb728.json", "utf8")).svg as string;
+  const svg = markRuledOut(nameButtons(raw), "Navy pullover shirt with no buttons, spread collar, long sleeves");
+  const named = components(svg).filter((c) => c.name && /\bbutton/.test(c.name)).length;
+  const parts = indexParts(svg, "shirt");
+  ok(named === 0 && suppressedIds({ svg, parts }, ["buttons"]).length === 3 && !Object.values(parts).flat().some((id) => /data-brief-out/.test(id)),
+    `markRuledOut: ${named} button groups left, ${suppressedIds({ svg, parts }, ["buttons"]).length} still covered by the panel`);
+  ok(markRuledOut(raw, "Navy shirt with buttons") === raw, "markRuledOut leaves a buttoned brief alone");
+}
+// "a clean plain chest" made F13 leave the buttons off a shirt, so shirt requests name their closure.
+ok(withClosure("a black shirt with a clean plain chest", "Black shirt, no pocket", "shirt").endsWith("with buttons down the front"), "withClosure adds a placket to a shirt");
+ok(withClosure("a navy shirt with a plain pullover front", "Navy shirt, no buttons", "shirt") === "a navy shirt with a plain pullover front", "withClosure leaves a no-buttons shirt alone");
+ok(withClosure("a red dress", "Red dress", "dress") === "a red dress", "withClosure leaves a dress alone");
 ok(!/\bno buttons\b/i.test(positivePhrasing("black shirt, no buttons")), `positivePhrasing: "${positivePhrasing("black shirt, no buttons")}"`);
 ok(ruledOut("plain shirt", undefined, { features: { closure: "pullover" } }).includes("buttons"), "spec closure pullover rules out buttons");
 
@@ -100,6 +124,15 @@ async function main() {
       `${indexed.size}/${groups.length} groups indexed  ${Object.keys(parts).join(",")}` +
       `${j.garment !== garment ? `  garment=${j.garment}` : ""}${need.length ? `  MISSING ${need.join(",")}` : ""}`);
   })));
+  // Sleeveless garments must never come back with "sleeve" parts (armhole trims are not sleeves): the parts list
+  // feeds the spec, and a stray "sleeve" turned Luc's tank top into long sleeves in the pattern.
+  for (const brief of ["no sleve sleeve black shirt, men. no buttons", "Sleeveless black linen midi dress", "Ärmelloses weißes Top", "Camiseta sin mangas negra"]) {
+    const { status, j, ms } = await post({ brief });
+    if (status !== 200) { ok(false, `sleeveless "${brief}": ${status} ${j.error}`); continue; }
+    const parts = dropRuledOut(indexParts(j.svg, j.garment), brief, j.garment) as Record<string, string[]>;
+    ok(!parts.sleeve?.length, `sleeveless ${String(ms).padStart(5)} ms "${brief}" -> ${Object.keys(parts).join(",")}`);
+  }
+
   // The real case Luc hit: "no buttons" must yield a positive request and hide every button F13 still draws.
   {
     const brief = "Short sleeve black shirt, men. no buttons";

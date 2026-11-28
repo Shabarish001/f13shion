@@ -9,7 +9,7 @@ import { Router } from "express";
 import { ai, FAST, MODELS } from "../ai.ts";
 import { cachedJson, draw, F13Error } from "../f13.ts";
 import type { Garment } from "../../src/contract.ts";
-import { briefToDescription, detectGarment, negatedParts, GARMENTS, requestFor, withView, type View } from "../../src/sketch/request.ts";
+import { briefToDescription, detectGarment, negatedParts, GARMENTS, requestFor, withClosure, withView, type View } from "../../src/sketch/request.ts";
 
 /** Brief -> drawing request. Simple translation + rewrite: flash-lite matched Pro-class quality at ~0.8 s. */
 export const DESCRIBE_MODEL = process.env.AI_MODEL_SKETCH_REQUEST ?? MODELS.fast;
@@ -77,11 +77,12 @@ export async function drawFromBody(body: Record<string, unknown>) {
   }
   if (typeof body.brief === "string" && body.brief.trim()) {
     const d = await describeBrief(body.brief);
-    const request = requestFor(d.description, view);
+    const description = withClosure(d.description, body.brief, d.garment);
+    const request = requestFor(description, view);
     const r = await draw({ request, ...opts });
     return {
       svg: r.svg, png: r.png, cached: r.cached, ms: r.ms, request,
-      description: d.description, garment: d.garment, describeMs: d.ms, describeModel: d.model,
+      description, garment: d.garment, describeMs: d.ms, describeModel: d.model,
     };
   }
   throw new F13Error("Describe the garment first.", 400, "bad_request");
