@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Design and pattern</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400..700&amp;family=JetBrains+Mono:wght@400;500;600&amp;family=Michroma&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#000}
+a{color:inherit;text-decoration:none}
+@keyframes ac-sweep{to{transform:translate(-50%,-50%) rotate(360deg)}}
+@keyframes ac-fall{0%{transform:translateY(-200px)}100%{transform:translateY(1100px)}}
+.ac-sweep{animation:ac-sweep 3.5s linear infinite}
+.ac-fall{animation:ac-fall 5s linear infinite}
+@media (prefers-reduced-motion: reduce){.ac-sweep,.ac-fall{animation:none}}
+.ac-inv:hover{background:var(--inv)!important;color:var(--invfg)!important}
+.ac-inv:hover img{filter:var(--silinv)!important}
+input::placeholder,textarea::placeholder{color:var(--mu);opacity:1}
+input:focus-visible,textarea:focus-visible,a:focus-visible,button:focus-visible{outline:2px solid var(--fg);outline-offset:2px}
+</style>
+</helmet>
+<div style="--bg: {{bg}}; --bgimg: {{bgimg}}; --fg: {{fg}}; --ln: {{ln}}; --pn: {{pn}}; --solid: {{solid}}; --inv: {{inv}}; --invfg: {{invfg}}; --mu: {{mu}}; --blur: {{blur}}; --sh: {{sh}}; --sil: {{sil}}; --silinv: {{silinv}}; --vp: {{vp}}; --rblend: {{rblend}}; --patf: {{patf}}; --grid: {{grid}}; position: relative; width: 100%; min-height: 900px; height: 900px; overflow: hidden; background-color: var(--bg); background-image: var(--bgimg); color: var(--fg); font-family: 'Instrument Sans', sans-serif; display: flex; flex-direction: column;">
+  <header style="position: relative; z-index: 2; display: flex; align-items: stretch; justify-content: space-between; height: 56px; border-bottom: 1px solid var(--ln); background: var(--pn); backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur); box-shadow: var(--sh);">
+    <div style="display: flex; align-items: center;">
+      <a href="Main.dc.html" style="display: flex; align-items: center; height: 100%; padding: 0 22px; border-right: 1px solid var(--ln); font-family: Michroma, sans-serif; font-weight: 400; text-transform: uppercase; letter-spacing: -0.02em; font-size: 14px;">f13shion</a><span style="padding: 0 18px; font-size: 13px; color: var(--mu);">Oxford button-down · V3</span>
+    </div>
+    <nav aria-label="Flow" style="display: flex; border-left: 1px solid var(--ln);">
+      <a href="SketchChat.dc.html" class="ac-inv" style="padding: 0 20px; display: flex; align-items: center; gap: 8px; height: 100%; border-right: 1px solid var(--ln); font-size: 13px; "><span style="font-family: 'JetBrains Mono', monospace; font-size: 11px;">01</span>Sketch</a><a href="Pattern.dc.html" aria-current="page" style="padding: 0 20px; display: flex; align-items: center; gap: 8px; height: 100%; border-right: 1px solid var(--ln); font-size: 13px; background: var(--inv); color: var(--invfg); font-weight: 600;"><span style="font-family: 'JetBrains Mono', monospace; font-size: 11px;">02</span>Design &amp; pattern</a><a href="Studio.dc.html" class="ac-inv" style="padding: 0 20px; display: flex; align-items: center; gap: 8px; height: 100%; border-right: 1px solid var(--ln); font-size: 13px; "><span style="font-family: 'JetBrains Mono', monospace; font-size: 11px;">03</span>3D studio</a>
+    </nav>
+    <div style="display: flex; align-items: center; gap: 0;">
+      <a href="#" class="ac-inv" style="display: flex; align-items: center; height: 100%; padding: 0 18px; border-left: 1px solid var(--ln); font-size: 13px;">Projects</a>
+      <span role="img" aria-label="Luc" style="display: flex; align-items: center; justify-content: center; width: 56px; height: 100%; border-left: 1px solid var(--ln); background: var(--inv); color: var(--invfg); font-weight: 700;">L</span>
+    </div>
+  </header>
+  <div style="flex: 1 1 auto; min-height: 0; display: flex;">
+    <aside aria-label="Look" style="flex: 0 0 300px; min-width: 0; padding: 18px; display: flex; flex-direction: column; gap: 16px; border-right: 1px solid var(--ln); box-sizing: border-box; overflow: auto; background: var(--pn); backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur); box-shadow: var(--sh);">
+      <div style="font-family: 'JetBrains Mono', monospace; font-size: 11px; letter-spacing: 0.22em; text-transform: uppercase;">Look</div>
+      <figure style="margin: 0; position: relative; border: 1px solid var(--ln); background: var(--vp);"><img src="/_blob/bffe8656409263724fe1f388c2ec89e1" alt="Photoreal render of the shirt" style="width: 100%; height: 240px; object-fit: cover; display: block; mix-blend-mode: var(--rblend);"><figcaption style="position: absolute; left: 0; top: 0; padding: 4px 8px; background: var(--inv); color: var(--invfg); font-family: 'JetBrains Mono', monospace; font-size: 10px; letter-spacing: 0.1em;">PHOTOREAL</figcaption></figure>
+      <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border: 1px solid var(--ln);">
+        <div style="padding: 8px; border-right: 1px solid var(--ln);"><img src="/_blob/f61b2c36a219fcd0203d22c11c3eb268" alt="Sketch, front" style="width: 100%; display: block; filter: var(--sil);"></div>
+        <div style="padding: 8px;"><img src="/_blob/c8d9b22ce9f8c3b36456f6af777bcd16" alt="Sketch, back" style="width: 100%; display: block; filter: var(--sil);"></div>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 8px;"><div style="font-family: 'JetBrains Mono', monospace; font-size: 11px; letter-spacing: 0.14em;">FABRIC</div>
+        <div role="radiogroup" aria-label="Fabric" style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border: 1px solid var(--ln);">
+          <button type="button" role="radio" aria-checked="true" style="height: 40px; border: 0; background: var(--inv); color: var(--invfg); font: 600 13px 'Instrument Sans', sans-serif; cursor: pointer;">Oxford</button>
+          <button type="button" role="radio" aria-checked="false" class="ac-inv" style="height: 40px; border: 0; border-left: 1px solid var(--ln); background: transparent; color: var(--fg); font: 500 13px 'Instrument Sans', sans-serif; cursor: pointer;">Linen</button>
+          <button type="button" role="radio" aria-checked="false" class="ac-inv" style="height: 40px; border: 0; border-left: 1px solid var(--ln); background: transparent; color: var(--fg); font: 500 13px 'Instrument Sans', sans-serif; cursor: pointer;">Poplin</button>
+        </div>
+      </div>
+      <div style="display: flex; flex-direction: column; border: 1px solid var(--ln); font-family: 'JetBrains Mono', monospace; font-size: 12px;">
+        <div style="display: flex; justify-content: space-between; padding: 9px 10px; border-bottom: 1px solid var(--ln);"><span>BODY</span><span>#A8C4EC</span></div>
+        <div style="display: flex; justify-content: space-between; padding: 9px 10px; border-bottom: 1px solid var(--ln);"><span>SLEEVES</span><span>#A8C4EC</span></div>
+        <div style="display: flex; justify-content: space-between; padding: 9px 10px;"><span>COLLAR</span><span>#FFFFFF</span></div>
+      </div>
+    </aside>
+    <section aria-label="Pattern" style="flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column;">
+      <div style="display: flex; justify-content: space-between; align-items: stretch; height: 48px; border-bottom: 1px solid var(--ln); background: var(--pn); backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur); box-shadow: var(--sh);">
+        <div role="toolbar" aria-label="Pattern tools" style="display: flex;">
+          <button type="button" aria-label="Select piece" aria-pressed="true" style="width: 48px; border: 0; border-right: 1px solid var(--ln); background: var(--inv); color: var(--invfg); cursor: pointer;"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 3l14 8-6 2-3 6Z"></path></svg></button>
+          <button type="button" aria-label="Edit points" class="ac-inv" style="width: 48px; border: 0; border-right: 1px solid var(--ln); background: transparent; color: var(--fg); cursor: pointer;"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 20 10 6l10 8"></path><rect x="2.5" y="18.5" width="3" height="3"></rect><rect x="8.5" y="4.5" width="3" height="3"></rect><rect x="18.5" y="12.5" width="3" height="3"></rect></svg></button>
+          <button type="button" aria-label="Measure" class="ac-inv" style="width: 48px; border: 0; border-right: 1px solid var(--ln); background: transparent; color: var(--fg); cursor: pointer;"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 17 17 3l4 4L7 21Z"></path><path d="m7 13 2 2M10 10l2 2M13 7l2 2"></path></svg></button>
+          <button type="button" aria-label="Notch" class="ac-inv" style="width: 48px; border: 0; border-right: 1px solid var(--ln); background: transparent; color: var(--fg); cursor: pointer;"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 12h7l2 4 2-4h7"></path></svg></button>
+        </div>
+        <div style="display: flex; font-family: 'JetBrains Mono', monospace; font-size: 12px;">
+          <span style="display: flex; align-items: center; padding: 0 12px; border-left: 1px solid var(--ln);">SIZE</span>
+          <button type="button" class="ac-inv" style="width: 44px; border: 0; border-left: 1px solid var(--ln); background: transparent; color: var(--fg); font: inherit; cursor: pointer;">S</button>
+          <button type="button" style="width: 44px; border: 0; border-left: 1px solid var(--ln); background: var(--inv); color: var(--invfg); font: inherit; cursor: pointer;">M</button>
+          <button type="button" class="ac-inv" style="width: 44px; border: 0; border-left: 1px solid var(--ln); background: transparent; color: var(--fg); font: inherit; cursor: pointer;">L</button>
+          <button type="button" style="padding: 0 16px; border: 0; border-left: 1px solid var(--ln); background: var(--inv); color: var(--invfg); font: inherit; cursor: pointer; margin-left: 12px;">PIECES</button>
+          <button type="button" class="ac-inv" style="padding: 0 16px; border: 0; border-left: 1px solid var(--ln); background: transparent; color: var(--fg); font: inherit; cursor: pointer;">ON FABRIC</button>
+        </div>
+      </div>
+      <div style="flex: 1 1 auto; min-height: 0; display: flex; align-items: center; justify-content: center; padding: 16px 24px; background-image: linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg, var(--grid) 1px, transparent 1px); background-size: 96px 96px; background-position: -1px -1px;">
+        <img src="/_blob/a03c7edfcfe5661f315c4327db6a4f10" alt="Pattern pieces, size M, sleeves selected" style="max-width: 100%; max-height: 100%; object-fit: contain; filter: var(--patf);">
+      </div>
+      <div style="display: flex; height: 44px; border-top: 1px solid var(--ln); font-family: 'JetBrains Mono', monospace; font-size: 12px; background: var(--pn); backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur); box-shadow: var(--sh);">
+        <span style="display: flex; align-items: center; padding: 0 16px; border-right: 1px solid var(--ln);">13 PIECES</span>
+        <span style="display: flex; align-items: center; padding: 0 16px; border-right: 1px solid var(--ln);">20 SEAMS</span>
+        <span style="display: flex; align-items: center; padding: 0 16px; border-right: 1px solid var(--ln);">1.62 M · 150 CM FABRIC</span>
+        <span style="display: flex; align-items: center; padding: 0 16px;">78% USED</span>
+      </div>
+    </section>
+    <aside aria-label="Inspector" style="flex: 0 0 300px; min-width: 0; padding: 18px; display: flex; flex-direction: column; gap: 16px; border-left: 1px solid var(--ln); box-sizing: border-box; background: var(--pn); backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur); box-shadow: var(--sh);">
+      <div style="display: flex; justify-content: space-between; align-items: baseline;"><h2 style="margin: 0; font-family: Michroma, sans-serif; font-weight: 400; text-transform: uppercase; letter-spacing: -0.02em; font-size: 22px;">Sleeve</h2><span style="font-family: 'JetBrains Mono', monospace; font-size: 11px;">× 2 · MIRRORED</span></div>
+      <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px;">
+        <label style="display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: var(--mu);">Length<span style="display: flex; align-items: center; height: 40px; padding: 0 10px; border: 1px solid var(--ln); background: var(--solid);"><input value="63.0" aria-label="Length in cm" style="width: 100%; border: 0; background: transparent; color: var(--fg); font-family: 'JetBrains Mono', monospace; font-size: 14px;"><span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: var(--fg);">CM</span></span></label><label style="display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: var(--mu);">Cap height<span style="display: flex; align-items: center; height: 40px; padding: 0 10px; border: 1px solid var(--ln); background: var(--solid);"><input value="15.5" aria-label="Cap height in cm" style="width: 100%; border: 0; background: transparent; color: var(--fg); font-family: 'JetBrains Mono', monospace; font-size: 14px;"><span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: var(--fg);">CM</span></span></label><label style="display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: var(--mu);">Cuff width<span style="display: flex; align-items: center; height: 40px; padding: 0 10px; border: 1px solid var(--ln); background: var(--solid);"><input value="23.5" aria-label="Cuff width in cm" style="width: 100%; border: 0; background: transparent; color: var(--fg); font-family: 'JetBrains Mono', monospace; font-size: 14px;"><span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: var(--fg);">CM</span></span></label><label style="display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: var(--mu);">Seam allowance<span style="display: flex; align-items: center; height: 40px; padding: 0 10px; border: 1px solid var(--ln); background: var(--solid);"><input value="1.0" aria-label="Seam allowance in cm" style="width: 100%; border: 0; background: transparent; color: var(--fg); font-family: 'JetBrains Mono', monospace; font-size: 14px;"><span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: var(--fg);">CM</span></span></label>
+      </div>
+      <div style="display: flex; flex-direction: column; border: 1px solid var(--ln); font-size: 13px;">
+        <div style="padding: 8px 10px; border-bottom: 1px solid var(--ln); font-family: 'JetBrains Mono', monospace; font-size: 11px; letter-spacing: 0.12em;">SEWS TO</div>
+        <div style="display: flex; justify-content: space-between; padding: 9px 10px; border-bottom: 1px solid var(--ln);"><span>Armhole</span><span style="font-family: 'JetBrains Mono', monospace;">+3.1 CM EASE</span></div>
+        <div style="display: flex; justify-content: space-between; padding: 9px 10px; border-bottom: 1px solid var(--ln);"><span>Cuff</span><span style="font-family: 'JetBrains Mono', monospace;">2 PLEATS</span></div>
+        <div style="display: flex; justify-content: space-between; padding: 9px 10px;"><span>Underarm</span><span style="font-family: 'JetBrains Mono', monospace;">MATCHES</span></div>
+      </div>
+      <div style="margin-top: auto;"><a href="Studio.dc.html" style="display: inline-flex; align-items: center; gap: 10px; height: 48px; padding: 0 22px; background: var(--inv); color: var(--invfg); font-size: 13px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase;">Drape it in 3D <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 12h16M14 6l6 6-6 6"></path></svg></a></div>
+    </aside>
+  </div>
+  <div style="position: absolute; left: 324px; bottom: 64px; z-index: 3; display: flex; align-items: stretch; border: 1px solid var(--ln); background: var(--pn); backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur); box-shadow: var(--sh);">
+    <div style="padding: 10px; border-right: 1px solid var(--ln);"><dc-import name="Orb" mode="listening" size="40" ink="{{ink}}" hint-size="40px,40px"></dc-import></div>
+    <span style="display: flex; align-items: center; padding: 0 18px; font-size: 14px; max-width: 460px;">Listening: “make both sleeves 2 cm longer”</span>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["black","glass"],"default":"black"},"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const T = {
+      black: {
+        bg: "#000000", bgimg: "none", fg: "#ffffff", ln: "#ffffff", pn: "#000000", solid: "#000000",
+        inv: "#ffffff", invfg: "#000000", mu: "#ffffff", blur: "none", sh: "none",
+        sil: "brightness(0) invert(1)", silinv: "brightness(0)", vp: "#000000", rblend: "normal", patf: "none",
+        grid: "#ffffff", ink: "#ffffff",
+      },
+      glass: {
+        bg: "#e9ecf0",
+        bgimg: "radial-gradient(900px 520px at 12% -8%, #ffffff 0%, rgba(255,255,255,0) 70%), radial-gradient(800px 600px at 105% 110%, #d9dee6 0%, rgba(217,222,230,0) 70%), linear-gradient(180deg, #f7f8fa 0%, #e3e7ec 100%)",
+        fg: "#0b0c0e", ln: "rgba(11,12,14,0.16)", pn: "rgba(255,255,255,0.58)", solid: "#f6f7f9",
+        inv: "#0b0c0e", invfg: "#ffffff", mu: "#5d6370", blur: "blur(22px) saturate(170%)",
+        sh: "inset 0 1px 0 rgba(255,255,255,0.95), inset 0 -1px 0 rgba(11,12,14,0.04), 0 14px 34px rgba(18,22,30,0.08)",
+        sil: "brightness(0)", silinv: "brightness(0) invert(1)",
+        vp: "linear-gradient(180deg, #f4f6f8 0%, #cfd4dc 100%)", rblend: "lighten", patf: "invert(1)",
+        grid: "rgba(11,12,14,0.14)", ink: "#0b0c0e",
+      },
+    };
+    return { ...(T[this.props.theme ?? "black"] ?? T.black) };
+  }
+}
+</script>
+</body>
+</html>
