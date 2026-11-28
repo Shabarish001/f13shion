@@ -27,7 +27,7 @@ export interface DrapeReport {
 export const LOOSE_CM = 2.5;
 
 /** 3D point on piece o at flat (x, y) on its boundary: interpolated between the two nearest boundary vertices. */
-function boundaryPoint(o: PieceObject, pos: Float32Array, x: number, y: number): [number, number, number] | null {
+export function boundaryPoint(o: PieceObject, pos: Float32Array, x: number, y: number): [number, number, number] | null {
   const f = o.flat.flat, nb = o.flat.nBoundary, B = o.flat.boundary;
   let best = Infinity, p = 0, q = 0, t = 0;
   for (let i = 0; i < nb; i++) {
@@ -44,7 +44,9 @@ function boundaryPoint(o: PieceObject, pos: Float32Array, x: number, y: number):
 
 export function drapeReport(view: ShirtView, cloth: Cloth | null, status: string, info: string, pieces: { id: string; drape: boolean }[], seams: Seam[]): DrapeReport {
   const useCloth = !!cloth && cloth.status !== "failed";
-  const posOf = (o: PieceObject) => (useCloth ? cloth!.positionsOf(o.piece.id) : null) ?? o.rest;
+  // simulated pieces: the cloth's own positions; pieces that only follow (the rigid collar): as displayed
+  const shownPos = (o: PieceObject) => (o.mesh.geometry.getAttribute("position") as unknown as { array: Float32Array }).array;
+  const posOf = (o: PieceObject) => (useCloth ? cloth!.positionsOf(o.piece.id) ?? shownPos(o) : o.rest);
   const hidden = new Set(view.hidden ?? []);
   const shown = [...view.objects.keys()].filter((id) => !hidden.has(id));
   const missing = pieces.filter((p) => p.drape && (!view.objects.has(p.id) || hidden.has(p.id))).map((p) => p.id);

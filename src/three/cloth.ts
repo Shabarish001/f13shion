@@ -34,6 +34,7 @@ const EASED_K = 0.35;           // stiffness of a seam whose sides differ by mor
 const OVERSTRETCH = 2.5;        // an edge past this × its length: soften the seams around it
 const MAX_RELAX = 3;            // softening rounds before giving up
 const MIN_SEAM_K = 0.15;        // a softened seam still holds its piece
+const FAR_K = 0.2;              // a seam whose sides are far apart (> 7 cm or 25%): held, not closed
 
 export type ClothStatus = "running" | "settled" | "failed";
 
@@ -122,11 +123,9 @@ export class Cloth {
       const A = byId.get(s.a.piece), B = byId.get(s.b.piece);
       if (!A || !B) continue;
       const wa = walkSide(A.piece.outline, s.a), wb = walkSide(B.piece.outline, s.b);
-      // far apart (a hand edit, an unpicked join): left open, as in the wrap and the weld; listed as eased
-      if (s.type === "seam" && !seamMatches(wa.total, wb.total)) {
-        this.eased.push({ id: s.id, diffCm: Math.round(Math.abs(wa.total - wb.total) * 10) / 10, reason: "mismatch" });
-        continue;
-      }
+      // Far apart (a hand edit): the wrap and the weld leave it open, but the cloth still sews it, very softly
+      // (FAR_K): a seam left open here lets its piece fall (a sleeve hanging off the shoulder). Listed as eased.
+      const far = s.type === "seam" && !seamMatches(wa.total, wb.total);
       const count = Math.max(2, Math.round(Math.max(wa.total, wb.total) / 1.2));
       const si = this.seamIds.push(s.id) - 1;
       if (s.type === "closure" && Math.abs(wa.total - wb.total) > DEFAULT_TOLERANCE + 0.5) {
@@ -172,7 +171,7 @@ export class Cloth {
         const f = i / count;
         const pa = this.boundaryAt(A, s.a, wa, f), pb = this.boundaryAt(B, s.b, wb, f);
         if (!pa || !pb) continue;
-        const link: SeamLink = { i: [pa[0], pa[1], pb[0], pb[1]], w: [1 - pa[2], pa[2], -(1 - pb[2]), -pb[2]], d0: 0, target: 0, k: mismatch ? EASED_K : ease ? 0.9 : 1, fixed: false, seam: si };
+        const link: SeamLink = { i: [pa[0], pa[1], pb[0], pb[1]], w: [1 - pa[2], pa[2], -(1 - pb[2]), -pb[2]], d0: 0, target: 0, k: far ? FAR_K : mismatch ? EASED_K : ease ? 0.9 : 1, fixed: false, seam: si };
         link.d0 = this.linkLen(link);
         this.seams.push(link);
       }
