@@ -1,0 +1,77 @@
+{
+ "input": {
+  "v": 2,
+  "model": "gemini-4-argon",
+  "lang": "tr",
+  "design": {
+   "brief": "Emerald silk wrap dress, V-neck, maxi length, three-quarter sleeves",
+   "garment": "dress",
+   "fit": "regular",
+   "fabric": "silk",
+   "collar": "none",
+   "cuff": "none",
+   "sleeve": "three-quarter",
+   "pocket": "none",
+   "colors": {
+    "collar": "#1f7a5a",
+    "sleeve": "#c8102e",
+    "bodice": "#1f7a5a",
+    "skirt": "#1f7a5a",
+    "belt": "#1f7a5a"
+   },
+   "prints": {},
+   "features": {
+    "neckline": "v-neck",
+    "length": "maxi",
+    "silhouette": "wrap",
+    "closure": "wrap tie"
+   }
+  },
+  "pattern": {
+   "seamAllowanceCm": [
+    1
+   ],
+   "seamNotes": [
+    "Ease the sleeve cap into the armhole."
+   ],
+   "fabricWidthCm": 150,
+   "frontClosure": "pullover"
+  }
+ },
+ "value": {
+  "construction": [
+   "Tüm dikişlerde 1 cm dikiş payı kullanın. İpek kumaş için 70/10 numaralı ince uçlu iğne ve 3 cm'de 14-15 vuruş (ISO 301 kilit dikiş) uygulayın.",
+   "Kumaş katında tek parça kesilen ön bedenin V-yaka hattına esnemeyi önlemek için 1 cm genişliğinde ince dokuma ipek tela yapıştırın.",
+   "Omuz dikişlerini 1 cm dikiş payı ile birleştirin, dikiş paylarını 3 iplik dar overlok (ISO 504) ile temizleyin ve arka bedene doğru ütüleyin.",
+   "V-yaka ve arka yaka çevresini kendinden kumaş verev biye ile temizleyin; V-yaka köşesini çıtlatıp biyeyi içe kıvırarak 0.1 cm kenar dikişi (çima) çekin.",
+   "Kontrast renkli (#c8102e) truvakar kolları hazırlayın; kol tepesine yedirme büzgüsü vererek kol evine 1 cm dikiş payı ile takın, payları birlikte overlokla temizleyip kola doğru yatık ütüleyin.",
+   "Yan dikişleri ve kol altı dikişlerini tek seferde 1 cm dikiş payı ile kapatın; bel hizasına sabit kruvaze görünümü veren bağcık kuşakları yan dikiş arasına yerleştirip sağlamlaştırın.",
+   "Truvakar kol ağzını ve maksi etek ucunu 0.5 cm içine kıvırıp tekrar 0.5 cm katlayarak (ISO 301) dar kıvırma dikişi ile tamamlayın.",
+   "Son ütüyü düşük ısıda, buharsız veya koruyucu ütü bezi kullanarak parlamayı önleyecek şekilde tersinden yapın."
+  ],
+  "care": [
+   "Sadece soğuk suda elde yıkayınız",
+   "Ağartıcı kullanmayınız",
+   "Tamburlu kurutma yapmayınız",
+   "Düşük ısıda, tersinden ve ütü bezi ile ütüleyiniz",
+   "Tetrakloroetilen ile hassas kuru temizleme yapılabilir"
+  ],
+  "quality": [
+   "İpek kumaş yüzeyinde iğne kesiği, iplik çekmesi veya dikiş büzülmesi olmamalıdır.",
+   "Tek parça ön bedendeki V-yaka merkezi tam simetrik olmalı, yaka kenarı esneme veya dalgalanma yapmamalıdır.",
+   "Kontrast renkli kollar ile zümrüt yeşili gövde birleşiminde kol tepesi yedirmesi potluk veya pili oluşturmadan düzgün dağılmalıdır.",
+   "Tüm iç dikiş payları 1 cm standartta ve overlok temizlemeleri iplik sarkması olmadan düzgün olmalıdır.",
+   "Maksi etek ucu ve kol ağzı kıvırmaları eşit genişlikte olmalı, dönme yapmamalı ve ütü izi/parlama bulunmamalıdır."
+  ],
+  "careSymbols": [
+   "hand-wash",
+   "no-bleach",
+   "no-tumble",
+   "iron-low",
+   "dry-clean-p"
+  ],
+  "fibre": "100% İpek"
+ },
+ "ms": 12070,
+ "savedAt": "2026-11-28T21:39:30.846Z"
+}

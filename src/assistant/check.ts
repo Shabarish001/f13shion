@@ -31,6 +31,13 @@ eq("es collar navy", confirmation({ acts: [{ name: "recolor", args: { part: "col
 eq("en all navy", confirmation({ acts: [{ name: "recolor", args: { part: "all", color: "#1f2a44", colorName: "navy" } }] }, "en"), "All navy.");
 eq("en measurement", confirmation({ acts: [{ name: "set_measurement", args: { name: "sleeve", cm: 66 } }] }, "en"), "Sleeve length 66 centimetres.");
 eq("en stripes", confirmation({ acts: [{ name: "set_print", args: { part: "body", type: "stripes" } }] }, "en"), "Stripes on the body.");
+eq("en stripes all", confirmation({ acts: [{ name: "set_print", args: { part: "all", type: "stripes" } }, { name: "recolor", args: { part: "all", color: "#1f2a44", colorName: "navy" } }] }, "en"), "Stripes all over. All navy.");
+eq("en bee on a dress bodice", confirmation({ acts: [{ name: "place_graphic", args: { prompt: "a bee", pieceId: "bodice_front_left" } }] }, "en"), "Bee added to the front.");
+eq("lang: English brief after German", detectLang("High-waisted wide-leg trousers in camel wool", "de"), "en");
+eq("lang: English coat after German", detectLang("Black double-breasted wool coat with peak lapels", "de"), "en");
+eq("lang: German hoodie stays German", detectLang("Grauer Hoodie mit Kängurutasche und Kordelzug", "en"), "de");
+eq("lang: Spanish skirt", detectLang("Falda plisada azul marino hasta la rodilla", "en"), "es");
+eq("lang: summer wedding", detectLang("somethin for a summer weding, flowy, pastel pink, no sleeves", "de"), "en");
 eq("en bee", confirmation({ acts: [{ name: "place_graphic", args: { prompt: "a small embroidered bee", pieceId: "front_left" } }] }, "en"), "Bee added to the front.");
 eq("en change", confirmation({ acts: [{ name: "change_design", args: { change: "mandarin collar" } }] }, "en"), "Redrawn with mandarin collar.");
 eq("de undo", confirmation({ acts: [{ name: "undo", args: { steps: 1 } }] }, "de"), "Rückgängig gemacht.");

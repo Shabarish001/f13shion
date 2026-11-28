@@ -1,0 +1,75 @@
+{
+ "input": "gemini-3.1-flash-lite\nStriped poplin shirt, spread collar, French cuffs\nbody,collar,cuff,sleeve,yoke",
+ "value": {
+  "brief": "Striped poplin shirt, spread collar, French cuffs",
+  "garment": "shirt",
+  "collar": "spread",
+  "pocket": "none",
+  "cuff": "french",
+  "sleeve": "long",
+  "fit": "regular",
+  "fabric": "poplin",
+  "colors": {
+   "body": "#f5f5f2",
+   "collar": "#f5f5f2",
+   "sleeve": "#f5f5f2",
+   "cuff": "#f5f5f2",
+   "placket": "#f5f5f2",
+   "yoke": "#f5f5f2"
+  },
+  "prints": {
+   "body": {
+    "type": "stripes",
+    "colors": [
+     "#f5f5f2",
+     "#3b5ba5"
+    ],
+    "widthCm": 1
+   },
+   "collar": {
+    "type": "stripes",
+    "colors": [
+     "#f5f5f2",
+     "#3b5ba5"
+    ],
+    "widthCm": 1
+   },
+   "sleeve": {
+    "type": "stripes",
+    "colors": [
+     "#f5f5f2",
+     "#3b5ba5"
+    ],
+    "widthCm": 1
+   },
+   "cuff": {
+    "type": "stripes",
+    "colors": [
+     "#f5f5f2",
+     "#3b5ba5"
+    ],
+    "widthCm": 1
+   },
+   "yoke": {
+    "type": "stripes",
+    "colors": [
+     "#f5f5f2",
+     "#3b5ba5"
+    ],
+    "widthCm": 1
+   }
+  },
+  "features": {},
+  "assumed": [
+   "colors.body",
+   "colors.collar",
+   "colors.cuff",
+   "colors.placket",
+   "colors.sleeve",
+   "colors.yoke",
+   "fit",
+   "sleeve"
+  ]
+ },
+ "savedAt": "2026-11-28T21:40:21.952Z"
+}
