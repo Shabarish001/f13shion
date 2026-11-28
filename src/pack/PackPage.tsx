@@ -204,8 +204,8 @@ export function PackPage() {
             <p className="units">{t("units")}</p>
           </section>
 
-          {/* ---------- sketches ---------- */}
-          <section className="sheet">
+          {/* ---------- sketches (no pattern: spec and BOM share this sheet, fewer pages) ---------- */}
+          <section className={`sheet ${model.hasPattern ? "" : "sheet-joined"}`}>
             <h2>{t("sketch")}</h2>
             <div className="sketches">
               <SvgBox title={t("front")} task={front} retry={retryFront} wait="F13 is drawing the labelled front (10–30 s)…" />
@@ -214,7 +214,7 @@ export function PackPage() {
           </section>
 
           {/* ---------- spec + BOM ---------- */}
-          <section className="sheet">
+          <section className={`sheet ${model.hasPattern ? "" : "sheet-cont"}`}>
             <h2>{t("spec")}</h2>
             <table className="grid spec-table">
               <tbody>
@@ -246,7 +246,6 @@ export function PackPage() {
                 ))}
               </tbody>
             </table>
-            {!model.hasPattern && <p className="notice" role="note">{t("noPattern")}</p>}
           </section>
 
           {/* ---------- size chart ---------- */}
