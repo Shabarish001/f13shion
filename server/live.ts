@@ -181,14 +181,16 @@ async function openTunnel() {
   child.on("exit", (c) => { if (!closing) { console.error(`[live] the tunnel closed (code ${c})`); close(1); } });
   const url = await new Promise<string>((resolve) => {
     let seen = "";
+    const slow = setTimeout(() => console.warn("[live] still waiting for the tunnel's address. Last words of cloudflared:\n" + seen.slice(-800)), 20_000);
     const read = (chunk: Buffer) => {
       seen = (seen + chunk.toString()).slice(-4000);
       const m = /https:\/\/(?!api\.)[a-z0-9-]+\.trycloudflare\.com/.exec(seen);
-      if (m) resolve(m[0]);
+      if (!m) return;
+      clearTimeout(slow);
+      resolve(m[0]);
     };
     child.stdout!.on("data", read);
     child.stderr!.on("data", read);
-    setTimeout(() => { if (!seen.includes("trycloudflare.com")) console.warn("[live] still waiting for the tunnel's address. Last words of cloudflared:\n" + seen.slice(-800)); }, 20_000);
   });
   console.log(`[live] tunnel: ${url}`);
   let reachable = false;
