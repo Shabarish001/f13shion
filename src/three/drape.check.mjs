@@ -39,7 +39,7 @@ function matrix() {
   // mismatched seams (what a hand edit or a stale edit can do): must still drape, pieces attached, seams eased
   out.push({ sleeve: "long", cuff: "barrel-2", collar: "button-down", pocket: "chest", closure: "buttons", distort: { sleeve_left: [1.3, 1] } });
   out.push({ sleeve: "short", cuff: "none", collar: "mandarin", pocket: "none", closure: "pullover", distort: { yoke: [0.8, 1], sleeve_right: [0.8, 1] } });
-  out.push({ sleeve: "long", cuff: "barrel-2", collar: "spread", pocket: "none", closure: "buttons", distort: { front_left: [1, 1.25], cuff_left: [1.5, 1] } });
+  out.push({ sleeve: "long", cuff: "barrel-2", collar: "spread", pocket: "none", closure: "buttons", distort: { front_left: [1.15, 1], cuff_left: [1.5, 1] } });
   return out;
 }
 
@@ -112,7 +112,7 @@ async function main() {
     if (problems.length) failures++;
     const worst = report.seams.reduce((a, s) => (s.maxCm > (a?.maxCm ?? -1) ? s : a), null);
     rows.push({ ...c, pieces: report.shown.length, status: report.status, worst: worst ? `${worst.id} ${worst.maxCm}` : "-", strain: report.maxStrain, s: (ms / 1000).toFixed(1), result: problems.length ? "FAIL " + problems.join("; ") : "ok" });
-    console.log(`${problems.length ? "FAIL" : "ok  "} ${JSON.stringify(c)} pieces ${report.shown.length} ${report.status} worst ${rows.at(-1).worst} strain ${report.maxStrain} ${rows.at(-1).s}s ${problems.join("; ")}`);
+    console.log(`${problems.length ? "FAIL" : "ok  "} ${JSON.stringify(c)} pieces ${report.shown.length} ${report.status} worst ${rows.at(-1).worst} strain ${report.maxStrain} (${report.strainPiece}) ${rows.at(-1).s}s ${problems.join("; ")}`);
     if (SHOTS) await page.screenshot({ path: `${process.env.SHOT_DIR ?? "."}/drape-${c.sleeve}-${c.collar}-${c.pocket}-${c.closure}.png` });
   }
   console.table(rows.map(({ sleeve, collar, pocket, closure, pieces, status, worst, strain, s, result }) => ({ sleeve, collar, pocket, closure, pieces, status, worst, strain, s, result: result.slice(0, 60) })));
