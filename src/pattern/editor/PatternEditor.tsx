@@ -1,0 +1,526 @@
+// Person B's 2D pattern editor: the pieces at true scale on a cutting mat, or laid out on the fabric.
+// Pieces view: click a piece to select it (shared with the 3D view), drag its points to reshape it, click a seam
+// to change its sewing order or direction or to unpick it, join two edges into a new seam, drag graphics.
+// Fabric view: drag pieces to rearrange the cutting layout. "Make pattern" rebuilds and lays the pieces out.
+import { useEffect, useMemo, useRef, useState, type MouseEvent as RMouseEvent, type PointerEvent as RPointerEvent } from "react";
+import type { Graphic, Piece, Seam, SeamSide, Size } from "../../contract";
+import { useStore } from "../../store";
+import { hasPattern } from "../actions";
+import { edits, falloff, hasEdits, pairOf, sideBetween, usePatternEdits } from "../edits";
+import { walk, type Pt } from "../engine/geometry";
+import { computeLayout, layoutProblems, shelfPack, type Placement } from "../engine/layout";
+import { isSide, seamIssues, type SeamIssue } from "../engine/seamCheck";
+import { exportMarkerSvg, exportPieceSvg } from "../export";
+import { pieceMarks, type Mark } from "../marks";
+import { drawPieceTexture, svgAspect, svgDataUrl } from "../texture";
+import { seamName } from "./seamNames";
+import "./editor.css";
+
+type Mode = "pieces" | "fabric";
+type Box = { x: number; y: number; w: number; h: number };
+type PointPick = { pieceId: string; i: number };
+const SIZES: Size[] = ["XS", "S", "M", "L", "XL"];
+const BOARD_W = 130;   // cm: width of the pieces board
+const REMOVABLE = /^(pocket|collar$|cuff_|sleeve_placket_|loop$|patch_)/;
+const JOIN_STEPS = [
+  "Click the point where the first edge starts.",
+  "Click the point where the first edge ends.",
+  "Click the point on the other edge that meets the first start.",
+  "Click the point where the other edge ends.",
+];
+
+const pathOf = (outline: Pt[]) => "M" + outline.map(([x, y]) => `${x},${y}`).join("L") + "Z";
+const sidePoints = (outline: Pt[], s: Pick<SeamSide, "start" | "end" | "dir">) => walk(outline.length, s.start, s.end, s.dir).map((i) => outline[i]);
+const fmt = (v: number) => (Math.round(v * 10) / 10).toLocaleString(undefined, { maximumFractionDigits: 1 });
+
+function download(name: string, svg: string) {
+  const url = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" }));
+  const a = Object.assign(document.createElement("a"), { href: url, download: name });
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+export function PatternEditor() {
+  const pieces = useStore((s) => s.pieces);
+  const seams = useStore((s) => s.seams);
+  const spec = useStore((s) => s.spec);
+  const measurements = useStore((s) => s.measurements);
+  const size = measurements.size;
+  const selectedId = useStore((s) => s.selectedPieceId);
+  const fabricW = useStore((s) => s.layout?.fabricWidthCm ?? 150);
+  const { selectPiece, set_size, remove_piece, updateGraphic, removeGraphic, makePattern } = useStore.getState();
+  const ed = usePatternEdits();
+
+  const [mode, setMode] = useState<Mode>("pieces");
+  const [gather, setGather] = useState(false);
+  const [hoverSeam, setHoverSeam] = useState<string | null>(null);
+  const [selSeam, setSelSeam] = useState<string | null>(null);
+  const [join, setJoin] = useState<PointPick[] | null>(null);
+  const [graphicSel, setGraphicSel] = useState<{ pieceId: string; id: string } | null>(null);
+  const [gDrag, setGDrag] = useState<{ pieceId: string; id: string; x: number; y: number; ox: number; oy: number } | null>(null);
+  const [pDrag, setPDrag] = useState<{ pieceId: string; i: number; sx: number; sy: number; dx: number; dy: number; single: boolean } | null>(null);
+  const [mDrag, setMDrag] = useState<{ key: string; sx: number; sy: number; dx0: number; dy0: number; dx: number; dy: number } | null>(null);
+  const [userView, setUserView] = useState<Box | null>(null);
+  const [, setResize] = useState(0);
+  const svgRef = useRef<SVGSVGElement>(null);
+  const panRef = useRef<{ x: number; y: number; view: Box } | null>(null);
+  const boardRef = useRef<{ key: string; placements: Placement[]; height: number } | null>(null);
+
+  const byId = useMemo(() => new Map(pieces.map((p) => [p.id, p])), [pieces]);
+  const issues = useMemo(() => seamIssues(seams), [seams]);
+  const issueOf = useMemo(() => new Map(issues.map((x) => [x.seamId, x])), [issues]);
+  const marks = useMemo(() => pieceMarks(pieces, seams, spec.collar), [pieces, seams, spec.collar]);
+
+  // Pieces board: packed once per set of pieces and size, so hand edits don't make pieces jump around.
+  const boardKey = pieces.map((p) => p.id).join() + JSON.stringify(measurements) + spec.collar + spec.pocket + spec.sleeve + spec.cuff + spec.fit;
+  if (!boardRef.current || boardRef.current.key !== boardKey) {
+    const b = shelfPack(pieces.map((p) => ({ key: p.id, pieceId: p.id, copy: 0, poly: p.outline, sa: p.seamAllowanceCm })), BOARD_W, 5);
+    boardRef.current = { key: boardKey, ...b };
+  }
+  const board = boardRef.current;
+  const offset = useMemo(() => new Map(board.placements.map((pl) => [pl.pieceId, pl])), [board]);
+  const marker = useMemo(() => computeLayout(pieces, fabricW, ed.moves), [pieces, fabricW, ed.moves]);
+  const problems = useMemo(() => layoutProblems(marker, pieces), [marker, pieces]);
+  const placed = mode === "pieces" ? board.placements : marker.placements;
+
+  // The outline as drawn: while a point is dragged, the live preview of the reshaped piece.
+  const shape = (p: Piece): Pt[] => {
+    if (!pDrag || pDrag.pieceId !== p.id) return p.outline;
+    const d = falloff(p.outline, pDrag.i, pDrag.dx, pDrag.dy, pDrag.single ? 0 : 2.5);
+    return p.outline.map(([x, y], k) => { const v = d.get(k); return v ? [x + v[0], y + v[1]] : [x, y]; });
+  };
+
+  // Fabric fill from the same texture code C uses, without graphics (those are drawn live so they can be dragged).
+  const textures = useMemo(() => {
+    const out = new Map<string, string>();
+    for (const p of pieces) out.set(p.id, drawPieceTexture({ ...p, graphics: [] }, spec, 4).toDataURL());
+    return out;
+  }, [pieces, spec.colors, spec.prints]);   // not spec: geometry options reach us through pieces
+
+  const content: Box = mode === "pieces"
+    ? { x: -4, y: -4, w: BOARD_W + 8, h: board.height + 8 }
+    : { x: -6, y: -14, w: fabricW + 12, h: marker.lengthCm + 20 };
+  const view = userView ?? content;
+  useEffect(() => { setUserView(null); setHoverSeam(null); }, [mode]);   // seam lines unmount without a pointerleave
+
+  // Handle sizes are set in screen pixels, so they stay grabbable at any zoom.
+  useEffect(() => {
+    const svg = svgRef.current;
+    if (!svg) return;
+    const ro = new ResizeObserver(() => setResize((n) => n + 1));
+    ro.observe(svg);
+    return () => ro.disconnect();
+  }, []);
+  const svgPx = svgRef.current?.clientWidth || 600, svgPy = svgRef.current?.clientHeight || 600;
+  const cmPerPx = Math.max(view.w / svgPx, view.h / svgPy);
+
+  // Wheel zoom around the pointer. A native listener, because React's wheel handler can't preventDefault.
+  useEffect(() => {
+    const svg = svgRef.current;
+    if (!svg) return;
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      const ctm = svg.getScreenCTM();
+      if (!ctm) return;
+      const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(ctm.inverse());
+      const k = Math.exp(e.deltaY * 0.0015);
+      setUserView((v) => {
+        const b = v ?? content;
+        const w = Math.min(Math.max(b.w * k, 10), content.w * 4), h = (w / b.w) * b.h;
+        return { x: p.x - ((p.x - b.x) * w) / b.w, y: p.y - ((p.y - b.y) * h) / b.h, w, h };
+      });
+    };
+    svg.addEventListener("wheel", onWheel, { passive: false });
+    return () => svg.removeEventListener("wheel", onWheel);
+  }, [content.w, content.h, content.x, content.y]);
+
+  // Escape cancels whatever is in progress.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      setJoin(null); setSelSeam(null); setPDrag(null); setGDrag(null); setMDrag(null); setGraphicSel(null);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  // Forget a selected seam that no longer exists (unpicked, or gone with a removed piece).
+  useEffect(() => { if (selSeam && !seams.some((s) => s.id === selSeam)) setSelSeam(null); }, [seams, selSeam]);
+
+  const toSvg = (e: { clientX: number; clientY: number }) => {
+    const ctm = svgRef.current?.getScreenCTM();
+    return ctm ? new DOMPoint(e.clientX, e.clientY).matrixTransform(ctm.inverse()) : new DOMPoint();
+  };
+  const clearSelection = () => { selectPiece(null); setGraphicSel(null); setSelSeam(null); };
+
+  // Background drag pans; a click without movement clears the selection.
+  const onBgDown = (e: RPointerEvent<SVGRectElement>) => {
+    (e.target as Element).setPointerCapture(e.pointerId);
+    panRef.current = { x: e.clientX, y: e.clientY, view };
+  };
+  const onBgMove = (e: RPointerEvent<SVGRectElement>) => {
+    const pan = panRef.current;
+    const ctm = svgRef.current?.getScreenCTM();
+    if (!pan || !ctm) return;
+    const dx = (e.clientX - pan.x) / ctm.a, dy = (e.clientY - pan.y) / ctm.d;
+    if (Math.abs(dx) + Math.abs(dy) > 0.5) setUserView({ ...pan.view, x: pan.view.x - dx, y: pan.view.y - dy });
+  };
+  const onBgUp = (e: RPointerEvent<SVGRectElement>) => {
+    const pan = panRef.current;
+    panRef.current = null;
+    if (pan && Math.hypot(e.clientX - pan.x, e.clientY - pan.y) < 4 && !join) clearSelection();
+  };
+
+  // Graphic drag: local while moving, written to the store once on release (so 3D re-textures once, not per frame).
+  const onGraphicDown = (e: RPointerEvent<SVGImageElement>, pieceId: string, g: Graphic) => {
+    if (mode !== "pieces" || join) return;
+    e.stopPropagation();
+    (e.target as Element).setPointerCapture(e.pointerId);
+    const p = toSvg(e);
+    setGDrag({ pieceId, id: g.id, x: g.x, y: g.y, ox: p.x - g.x, oy: p.y - g.y });
+    setGraphicSel({ pieceId, id: g.id });
+    setSelSeam(null);
+    selectPiece(pieceId);
+  };
+  const onGraphicMove = (e: RPointerEvent<SVGImageElement>) => {
+    if (!gDrag) return;
+    const p = toSvg(e);
+    const pc = byId.get(gDrag.pieceId);
+    if (!pc) return;
+    const [x0, y0, x1, y1] = pc.bbox;
+    setGDrag({ ...gDrag, x: Math.min(Math.max(p.x - gDrag.ox, x0), x1), y: Math.min(Math.max(p.y - gDrag.oy, y0), y1) });
+  };
+  const onGraphicUp = () => {
+    if (gDrag) updateGraphic(gDrag.pieceId, gDrag.id, { x: Math.round(gDrag.x * 10) / 10, y: Math.round(gDrag.y * 10) / 10 });
+    setGDrag(null);
+  };
+
+  // Point handles: drag to reshape (neighbours follow; Shift moves one point), or pick points while joining edges.
+  const onHandleDown = (e: RPointerEvent<SVGCircleElement>, pieceId: string, i: number) => {
+    e.stopPropagation();
+    if (join) return;
+    (e.target as Element).setPointerCapture(e.pointerId);
+    const p = toSvg(e);
+    setPDrag({ pieceId, i, sx: p.x, sy: p.y, dx: 0, dy: 0, single: e.shiftKey });
+  };
+  const onHandleMove = (e: RPointerEvent<SVGCircleElement>) => {
+    if (!pDrag) return;
+    const p = toSvg(e);
+    setPDrag({ ...pDrag, dx: p.x - pDrag.sx, dy: p.y - pDrag.sy, single: e.shiftKey });
+  };
+  const onHandleUp = () => {
+    if (pDrag && Math.hypot(pDrag.dx, pDrag.dy) >= 0.05) {
+      edits().dragPoint(pieces, pDrag.pieceId, pDrag.i, Math.round(pDrag.dx * 100) / 100, Math.round(pDrag.dy * 100) / 100, pDrag.single);
+    }
+    setPDrag(null);
+  };
+  const onHandleClick = (e: RMouseEvent, pieceId: string, i: number) => {
+    e.stopPropagation();
+    if (!join) return;
+    const picks = [...join];
+    if (picks.length === 1 && picks[0].pieceId !== pieceId) { setJoin([{ pieceId, i }]); return; }   // start again on this piece
+    if (picks.length === 3 && picks[2].pieceId !== pieceId) { setJoin([picks[0], picks[1], { pieceId, i }]); return; }
+    if ((picks.length === 1 || picks.length === 3) && picks[picks.length - 1].i === i) return;    // an edge needs two points
+    picks.push({ pieceId, i });
+    if (picks.length < 4) { setJoin(picks); return; }
+    const a = byId.get(picks[0].pieceId)!, b = byId.get(picks[2].pieceId)!;
+    const id = edits().addJoin(a, picks[0].i, picks[1].i, b, picks[2].i, picks[3].i);
+    setJoin(null);
+    setSelSeam(id);
+  };
+
+  // Fabric view: drag a piece to place it by hand; it is written once on release.
+  const onPieceDown = (e: RPointerEvent<SVGGElement>, pl: Placement) => {
+    if (mode !== "fabric") return;
+    (e.currentTarget as Element).setPointerCapture(e.pointerId);
+    const p = toSvg(e);
+    setMDrag({ key: pl.key, sx: p.x, sy: p.y, dx0: pl.dx, dy0: pl.dy, dx: 0, dy: 0 });
+  };
+  const onPieceMove = (e: RPointerEvent<SVGGElement>) => {
+    if (!mDrag) return;
+    const p = toSvg(e);
+    setMDrag({ ...mDrag, dx: p.x - mDrag.sx, dy: p.y - mDrag.sy });
+  };
+  const onPieceUp = () => {
+    if (mDrag && Math.hypot(mDrag.dx, mDrag.dy) >= 0.3) edits().movePlacement(mDrag.key, mDrag.dx0 + mDrag.dx, mDrag.dy0 + mDrag.dy);
+    setMDrag(null);
+  };
+
+  const onMakePattern = () => {
+    makePattern();
+    setJoin(null);
+    setMode("fabric");
+    setGather(true);   // pieces start together in the middle of the fabric, then fly to their places
+    requestAnimationFrame(() => requestAnimationFrame(() => setGather(false)));
+  };
+
+  const selected = selectedId ? byId.get(selectedId) ?? null : null;
+  const pieceSeams = selected ? seams.filter((s) => [s.a, s.b].some((x) => x && x.piece === selected.id) || ("placeOn" in s.a && s.a.placeOn === selected.id)) : [];
+  const lit = new Set([...(hoverSeam ? [hoverSeam] : pieceSeams.map((s) => s.id)), ...(selSeam ? [selSeam] : [])]);
+  const hovered = hoverSeam ? seams.find((s) => s.id === hoverSeam) ?? null : null;
+  const chosen = selSeam ? seams.find((s) => s.id === selSeam) ?? null : null;
+  const selGraphic = graphicSel ? byId.get(graphicSel.pieceId)?.graphics.find((g) => g.id === graphicSel.id) ?? null : null;
+  const pieceEdited = !!selected && (!!ed.points[selected.id] || !!(ed.symmetric && pairOf(selected, pieces) && ed.points[pairOf(selected, pieces)!.id]));
+  const handleR = 4 * cmPerPx;
+  const centre = { x: content.x + content.w / 2, y: content.y + content.h / 2 };
+
+  // Partly picked edges while joining, drawn in thread colour.
+  const joinEdges = join ? [join.slice(0, 2), join.slice(2, 4)].filter((e) => e.length === 2).map((e) => {
+    const p = byId.get(e[0].pieceId)!;
+    return { p, side: sideBetween(p, e[0].i, e[1].i) };
+  }) : [];
+
+  if (!hasPattern(spec)) {
+    return (
+      <div className="pe pe-soon" role="status">
+        <p className="pe-soon-title">Sewing pattern coming soon for the {spec.garment}</p>
+        <p>The sketch, the spec and the factory pack already work for every garment. Exact sewing patterns are ready for shirts today.</p>
+      </div>
+    );
+  }
+
+  return (
+    <div className={"pe" + (gather ? " is-gathering" : "")} data-mode={mode}>
+      <div className="pe-bar">
+        <button className="pe-primary" onClick={onMakePattern}>Make pattern</button>
+        <div className="pe-seg" role="group" aria-label="View">
+          <button aria-pressed={mode === "pieces"} onClick={() => setMode("pieces")}>Pieces</button>
+          <button aria-pressed={mode === "fabric"} onClick={() => { setMode("fabric"); setJoin(null); }}>On fabric</button>
+        </div>
+        <label className="pe-size">
+          Size
+          <select value={size} onChange={(e) => set_size(e.target.value as Size)}>
+            {SIZES.map((s) => <option key={s}>{s}</option>)}
+          </select>
+        </label>
+        <span className="pe-stat">
+          {mode === "pieces"
+            ? `${pieces.length} pieces, ${seams.filter((s) => s.type !== "topstitch").length} seams`
+            : `${(marker.lengthCm / 100).toFixed(2)} m of ${fabricW} cm fabric, ${Math.round(marker.usage * 100)}% used`}
+        </span>
+        {issues.length > 0 && (
+          <button className="pe-warn" onClick={() => { setMode("pieces"); setSelSeam(issues[0].seamId); }}>
+            {issues.length === 1 ? "1 seam doesn't match" : `${issues.length} seams don't match`}
+          </button>
+        )}
+        {mode === "fabric" && problems.size > 0 && <span className="pe-bad">{problems.size} pieces overlap or hang off the fabric</span>}
+        {mode === "fabric" && Object.keys(ed.moves).length > 0 && <button className="pe-ghost" onClick={() => ed.repack()}>Re-pack</button>}
+        {hasEdits(ed) && <button className="pe-ghost" onClick={() => ed.resetAll()}>Undo hand edits</button>}
+        {userView && <button className="pe-ghost" onClick={() => setUserView(null)}>Fit</button>}
+      </div>
+
+      <svg ref={svgRef} className={"pe-mat" + (join ? " is-joining" : "")} viewBox={`${view.x} ${view.y} ${view.w} ${view.h}`}
+        preserveAspectRatio="xMidYMid meet" role="img" aria-label={`Sewing pattern, size ${size}`}>
+        <defs>
+          <pattern id="pe-cm" width="1" height="1" patternUnits="userSpaceOnUse"><path d="M1 0H0V1" className="pe-grid-minor" /></pattern>
+          <pattern id="pe-10cm" width="10" height="10" patternUnits="userSpaceOnUse">
+            <rect width="10" height="10" fill="url(#pe-cm)" /><path d="M10 0H0V10" className="pe-grid-major" />
+          </pattern>
+          {pieces.map((p) => <clipPath key={p.id} id={`pe-clip-${p.id}`}><path d={pathOf(shape(p))} /></clipPath>)}
+        </defs>
+        <rect x={-2000} y={-2000} width={4000} height={4000} fill="url(#pe-10cm)" className="pe-bg"
+          onPointerDown={onBgDown} onPointerMove={onBgMove} onPointerUp={onBgUp} />
+
+        {mode === "fabric" && (
+          <g className="pe-bolt">
+            <rect x={0} y={0} width={fabricW} height={marker.lengthCm} />
+            <text x={0} y={-3}>{`Fabric, ${fabricW} cm wide`}</text>
+            <text x={fabricW} y={-3} textAnchor="end">{`${marker.lengthCm} cm`}</text>
+          </g>
+        )}
+
+        {placed.map((pl) => {
+          const p = byId.get(pl.pieceId);
+          if (!p) return null;
+          const outline = shape(p);
+          const [x0, y0, x1, y1] = p.bbox;
+          const first = pl.copy === 0;
+          const fs = Math.max(1, Math.min(2.4, (x1 - x0) / 9));
+          const moving = mDrag && mDrag.key === pl.key;
+          const dx = gather ? centre.x - (x0 + x1) / 2 : moving ? mDrag.dx0 + mDrag.dx : pl.dx;
+          const dy = gather ? centre.y - (y0 + y1) / 2 : moving ? mDrag.dy0 + mDrag.dy : pl.dy;
+          const cls = ["pe-piece", p.id === selectedId && "is-selected", !first && "is-copy", moving && "is-moving",
+            mode === "fabric" && problems.has(pl.key) && "is-problem"].filter(Boolean).join(" ");
+          return (
+            <g key={first ? p.id : pl.key} className={cls} style={{ transform: `translate(${dx}px, ${dy}px)` }}
+              tabIndex={first ? 0 : -1} aria-label={p.name}
+              onClick={() => { if (!join) { selectPiece(p.id); setGraphicSel(null); setSelSeam(null); } }}
+              onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); selectPiece(p.id); } }}
+              onPointerDown={(e) => onPieceDown(e, pl)} onPointerMove={onPieceMove} onPointerUp={onPieceUp}>
+              <path d={pathOf(outline)} className="pe-allow" strokeWidth={2 * p.seamAllowanceCm} />
+              <image href={textures.get(p.id)} x={x0} y={y0} width={x1 - x0} height={y1 - y0} preserveAspectRatio="none" clipPath={`url(#pe-clip-${p.id})`} />
+              <path d={pathOf(outline)} className="pe-sew" />
+              {p.notches.map(([nx, ny], i) => <circle key={i} cx={nx} cy={ny} r={0.45} className="pe-notch" />)}
+              <Marks marks={marks.get(p.id) ?? []} />
+              {p.graphics.map((g) => {
+                const live = gDrag && gDrag.id === g.id ? gDrag : g;
+                const w = g.widthCm, h = w / svgAspect(g.svg);
+                return (
+                  <image key={g.id} href={svgDataUrl(g.svg)} x={live.x - w / 2} y={live.y - h / 2} width={w} height={h}
+                    transform={`rotate(${g.rotateDeg} ${live.x} ${live.y})`}
+                    className={"pe-graphic" + (graphicSel?.id === g.id ? " is-selected" : "")}
+                    onPointerDown={(e) => onGraphicDown(e, p.id, g)} onPointerMove={onGraphicMove} onPointerUp={onGraphicUp}
+                    onClick={(e) => e.stopPropagation()} />
+                );
+              })}
+              <text x={(x0 + x1) / 2} y={(y0 + y1) / 2} fontSize={fs} className="pe-label">{p.name}</text>
+            </g>
+          );
+        })}
+
+        {mode === "pieces" && seams.map((s) => [s.a, s.b].filter(isSide).map((side, k) => {
+          const p = byId.get(side.piece), o = offset.get(side.piece);
+          if (!p || !o) return null;
+          const pts = sidePoints(shape(p), side);
+          const on = lit.has(s.id);
+          const bad = issueOf.has(s.id);
+          const [mx, my] = pts[Math.floor(pts.length / 2)];
+          return (
+            <g key={`${s.id}-${k}`} className={"pe-seam" + (on ? " is-lit" : "") + (bad ? " is-bad" : "") + (s.type === "closure" ? " is-closure" : "")}
+              onPointerEnter={() => setHoverSeam(s.id)} onPointerLeave={() => setHoverSeam(null)}
+              onClick={(e) => { e.stopPropagation(); if (join) return; setSelSeam(s.id); selectPiece(side.piece); setGraphicSel(null); }}>
+              <polyline points={pts.map(([x, y]) => `${x + o.dx},${y + o.dy}`).join(" ")} className="pe-seam-hit" />
+              <polyline points={pts.map(([x, y]) => `${x + o.dx},${y + o.dy}`).join(" ")} className="pe-seam-line" />
+              {(on || bad) && <circle cx={pts[0][0] + o.dx} cy={pts[0][1] + o.dy} r={0.5} className="pe-seam-start" />}
+              {on && <g transform={`translate(${mx + o.dx} ${my + o.dy})`}><circle r={1.3} /><text dy={0.45}>{s.order}</text></g>}
+            </g>
+          );
+        }))}
+
+        {mode === "pieces" && joinEdges.map(({ p, side }, n) => {
+          const o = offset.get(p.id)!;
+          return <polyline key={n} className="pe-join-edge" points={sidePoints(p.outline, side).map(([x, y]) => `${x + o.dx},${y + o.dy}`).join(" ")} />;
+        })}
+
+        {mode === "pieces" && pieces.filter((p) => (join ? true : p.id === selectedId && !graphicSel)).map((p) => {
+          const o = offset.get(p.id);
+          if (!o) return null;
+          const picked = new Set((join ?? []).filter((x) => x.pieceId === p.id).map((x) => x.i));
+          return (
+            <g key={`h-${p.id}`} className="pe-handles" transform={`translate(${o.dx} ${o.dy})`}>
+              {shape(p).map(([x, y], i) => (
+                <circle key={i} cx={x} cy={y} r={handleR} className={"pe-handle" + (picked.has(i) ? " is-picked" : "") + (pDrag?.pieceId === p.id && pDrag.i === i ? " is-active" : "")}
+                  onPointerDown={(e) => onHandleDown(e, p.id, i)} onPointerMove={onHandleMove} onPointerUp={onHandleUp}
+                  onClick={(e) => onHandleClick(e, p.id, i)} />
+              ))}
+            </g>
+          );
+        })}
+      </svg>
+
+      <div className="pe-info" aria-live="polite">
+        {join ? (
+          <div className="pe-row">
+            <strong>Join two edges</strong>
+            <span>{JOIN_STEPS[join.length]}</span>
+            <button className="pe-ghost" onClick={() => setJoin(null)}>Cancel</button>
+          </div>
+        ) : pDrag ? (
+          <div className="pe-row">
+            <strong>Reshaping {byId.get(pDrag.pieceId)?.name.toLowerCase()}</strong>
+            <span>Moved {fmt(pDrag.dx)} cm across, {fmt(pDrag.dy)} cm down</span>
+            <span className="pe-hint">{pDrag.single ? "Moving this point only" : "Nearby points follow. Hold Shift to move one point."}</span>
+          </div>
+        ) : hovered && hovered.id !== selSeam ? (
+          <SeamInfo seam={hovered} byId={byId} issue={issueOf.get(hovered.id)} />
+        ) : chosen ? (
+          <SeamEditor seam={chosen} byId={byId} issue={issueOf.get(chosen.id)} flipped={ed.flipped.includes(chosen.id)} />
+        ) : selGraphic && graphicSel ? (
+          <div className="pe-row">
+            <strong>Graphic on {byId.get(graphicSel.pieceId)?.name.toLowerCase()}</strong>
+            <label>Width <input type="range" min={2} max={30} step={0.5} value={selGraphic.widthCm}
+              onChange={(e) => updateGraphic(graphicSel.pieceId, selGraphic.id, { widthCm: +e.target.value })} /> {fmt(selGraphic.widthCm)} cm</label>
+            <label>Turn <input type="range" min={-180} max={180} step={5} value={selGraphic.rotateDeg}
+              onChange={(e) => updateGraphic(graphicSel.pieceId, selGraphic.id, { rotateDeg: +e.target.value })} /> {selGraphic.rotateDeg}°</label>
+            <button className="pe-ghost" onClick={() => { removeGraphic(graphicSel.pieceId, selGraphic.id); setGraphicSel(null); }}>Remove graphic</button>
+          </div>
+        ) : selected ? (
+          <div className="pe-row">
+            <strong>{selected.name}</strong>
+            <span>Cut {selected.cutInFabric}, {selected.grain} grain, {fmt(selected.areaCm2)} cm²</span>
+            {mode === "pieces" && <span className="pe-hint">Drag a point to reshape. Click a seam to edit it.</span>}
+            {pieceSeams.some((s) => issueOf.has(s.id)) && (
+              <span className="pe-bad">{pieceSeams.filter((s) => issueOf.has(s.id)).map((s) => seamName(s)).join(", ")}: lengths don't match</span>
+            )}
+            <span className="pe-actions">
+              <button className="pe-ghost" onClick={() => download(`${selected.id}_${size}.svg`, exportPieceSvg(selected.id, size))}>Download at 1:1</button>
+              {mode === "pieces" && <button className="pe-ghost" onClick={() => { setJoin([]); setSelSeam(null); }}>Join two edges</button>}
+              {pieceEdited && <button className="pe-ghost" onClick={() => ed.resetPiece(pieces, selected.id)}>Reset shape</button>}
+              {REMOVABLE.test(selected.id) && <button className="pe-ghost" onClick={() => remove_piece(selected.id)}>Remove piece</button>}
+            </span>
+            {mode === "pieces" && (
+              <label className="pe-check"><input type="checkbox" checked={ed.symmetric} onChange={(e) => ed.setSymmetric(e.target.checked)} /> Mirror point moves to the other side</label>
+            )}
+          </div>
+        ) : (
+          <div className="pe-row pe-hint">
+            {mode === "pieces"
+              ? <span>Click a piece to reshape it or see its seams. Drag a graphic to move it. Scroll to zoom.</span>
+              : <span>Drag pieces to arrange the layout. Each piece appears as many times as it is cut. Grain runs down the fabric.</span>}
+            {mode === "fabric" && <button className="pe-ghost" onClick={() => download(`cutting_layout_${size}.svg`, exportMarkerSvg(size, fabricW))}>Download cutting layout</button>}
+            {(ed.unpicked.length > 0 || ed.joins.length > 0 || ed.flipped.length > 0 || Object.keys(ed.seamOrder).length > 0) &&
+              <button className="pe-ghost" onClick={() => ed.resetSeams()}>Restore original seams</button>}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function Marks({ marks }: { marks: Mark[] }) {
+  return (
+    <g className="pe-marks">
+      {marks.map((m, i) => m.kind === "place" ? <path key={i} d={m.d} className="pe-mark-place" />
+        : m.kind === "button" ? <circle key={i} cx={m.x} cy={m.y} r={0.55} className="pe-mark-button" />
+        : <line key={i} className="pe-mark-hole" x1={m.vertical ? m.x : m.x - 0.75} x2={m.vertical ? m.x : m.x + 0.75}
+            y1={m.vertical ? m.y - 0.75 : m.y} y2={m.vertical ? m.y + 0.75 : m.y} />)}
+    </g>
+  );
+}
+
+function lengths(seam: Seam, byId: Map<string, Piece>) {
+  const sides = [seam.a, seam.b].filter(isSide);
+  if (sides.length !== 2) return null;
+  return <span>{byId.get(sides[0].piece)?.name} {fmt(sides[0].lengthCm)} cm to {byId.get(sides[1].piece)?.name} {fmt(sides[1].lengthCm)} cm</span>;
+}
+
+function Mismatch({ issue }: { issue?: SeamIssue }) {
+  if (!issue) return null;
+  return <span className="pe-bad">{fmt(Math.abs(issue.diffCm))} cm apart, more than the {fmt(issue.maxCm)} cm this seam can ease in</span>;
+}
+
+function SeamInfo({ seam, byId, issue }: { seam: Seam; byId: Map<string, Piece>; issue?: SeamIssue }) {
+  return (
+    <div className="pe-row">
+      <strong>{seamName(seam)}</strong>
+      <span>Sewing step {seam.order}{seam.type === "closure" ? ", buttoned, not sewn" : ""}</span>
+      {lengths(seam, byId)}
+      <Mismatch issue={issue} />
+      {seam.note && <span className="pe-note">{seam.note}</span>}
+    </div>
+  );
+}
+
+function SeamEditor({ seam, byId, issue, flipped }: { seam: Seam; byId: Map<string, Piece>; issue?: SeamIssue; flipped: boolean }) {
+  const ed = usePatternEdits.getState();
+  const twoSided = isSide(seam.a) && isSide(seam.b);
+  return (
+    <div className="pe-row">
+      <strong>{seamName(seam)}</strong>
+      <span className="pe-stepper">
+        Sewing step
+        <button className="pe-ghost" aria-label="Sew earlier" disabled={seam.order <= 1} onClick={() => ed.setSeamOrder(seam.id, seam.order - 1)}>−</button>
+        <output>{seam.order}</output>
+        <button className="pe-ghost" aria-label="Sew later" disabled={seam.order >= 20} onClick={() => ed.setSeamOrder(seam.id, seam.order + 1)}>+</button>
+      </span>
+      {lengths(seam, byId)}
+      <Mismatch issue={issue} />
+      <span className="pe-actions">
+        {twoSided && <button className="pe-ghost" aria-pressed={flipped} onClick={() => ed.flipSeam(seam.id)}>Flip direction</button>}
+        <button className="pe-ghost" onClick={() => ed.unpickSeam(seam.id)}>Unpick seam</button>
+      </span>
+      {twoSided && <span className="pe-note">The dots mark where the two edges start; they are sewn together from there.</span>}
+      {seam.note && <span className="pe-note">{seam.note}</span>}
+    </div>
+  );
+}
