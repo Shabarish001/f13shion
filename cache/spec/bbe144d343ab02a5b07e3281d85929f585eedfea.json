@@ -1,0 +1,31 @@
+{
+ "input": "gemini-3.1-flash-lite\nLight blue oxford shirt, long-point button-down collar, chest pocket\nbody,collar,cuff,hem,placket,pocket,sleeve,yoke",
+ "value": {
+  "brief": "Light blue oxford shirt, long-point button-down collar, chest pocket",
+  "garment": "shirt",
+  "collar": "button-down",
+  "pocket": "chest",
+  "cuff": "barrel-2",
+  "sleeve": "long",
+  "fit": "regular",
+  "fabric": "oxford",
+  "colors": {
+   "body": "#9dbdeb",
+   "collar": "#9dbdeb",
+   "sleeve": "#9dbdeb",
+   "cuff": "#9dbdeb",
+   "pocket": "#9dbdeb",
+   "placket": "#9dbdeb",
+   "yoke": "#9dbdeb",
+   "hem": "#9dbdeb"
+  },
+  "prints": {},
+  "features": {},
+  "assumed": [
+   "cuff",
+   "fit",
+   "sleeve"
+  ]
+ },
+ "savedAt": "2026-11-28T22:52:14.652Z"
+}
