@@ -1,0 +1,65 @@
+{
+ "input": {
+  "v": 2,
+  "model": "gemini-4-argon",
+  "lang": "pt",
+  "design": {
+   "brief": "High-waisted wide-leg trousers in camel wool",
+   "garment": "trousers",
+   "fit": "regular",
+   "fabric": "wool",
+   "collar": "none",
+   "cuff": "none",
+   "sleeve": "none",
+   "pocket": "none",
+   "colors": {
+    "placket": "#c19a6b",
+    "waistband": "#c19a6b",
+    "leg": "#c19a6b"
+   },
+   "prints": {},
+   "features": {
+    "rise": "high",
+    "leg": "wide"
+   }
+  },
+  "pattern": null
+ },
+ "value": {
+  "construction": [
+   "Termocolar entretela tecida média no cós e na vista da braguilha (braguilha simples e sub-braguilha) usando prensa contínua a 140°C por 12 segundos.",
+   "Chiar todas as margens dos painéis das pernas (frentes e traseiras) e ganchos em corta-e-cose de 3 fios (ISO 504) antes da montagem.",
+   "Fechar as pinças da frente e traseira em ponto corrido (ISO 301, 12-14 pontos por 3 cm) e passar a ferro direcionando o volume para o centro da peça.",
+   "Montar a braguilha na frente com fecho de correr de nylon ao tom; pespontar o contorno da braguilha a 3,5 cm da orla em ponto corrido (ISO 301) e rematar a base com mosca de reforço.",
+   "Unir as costuras laterais e entrepernas em ponto corrido (ISO 301, 12-14 pontos por 3 cm) com margem de costura de 1,5 cm e passar as costuras abertas a ferro com vapor.",
+   "Fechar o gancho da frente ao gancho traseiro com costura dupla em ponto corrente (ISO 401) para maior elasticidade e resistência na zona de tensão.",
+   "Aplicar o cós de cintura subida com 1 cm de margem de costura; rebater o interior do cós com costura na vala (stitch-in-the-ditch) pelo direito para acabamento limpo.",
+   "Executar uma casa de botão com olhal na extremidade esquerda do cós e pregar botão de 4 furos ao tom com pé de linha no lado direito.",
+   "Chiar a orla inferior das pernas largas (ISO 504), dobrar 4 cm de bainha e finalizar com ponto invisível (ISO 103) sem marcar o direito do tecido de lã."
+  ],
+  "care": [
+   "Não lavar com água",
+   "Não usar lixívia",
+   "Não secar na máquina",
+   "Engomar a baixa temperatura (máx. 110°C) com pano húmido",
+   "Limpeza a seco profissional com percloroetileno (processo suave)"
+  ],
+  "quality": [
+   "Verificar a simetria das pernas largas, altura do gancho (cintura subida) e perímetro da cintura conforme tabela de medidas e tolerâncias.",
+   "Inspecionar a passagem a ferro: ausência total de brilho causado pelo ferro e marcas de pressão das margens de costura no direito do tecido de lã.",
+   "Testar o funcionamento do fecho da braguilha, o alinhamento do cós no fecho e a resistência da mosca de segurança na base da braguilha.",
+   "Confirmar que a bainha em ponto invisível está regular, com tensão correta e sem pontos visíveis ou repuxados no lado direito das pernas.",
+   "Garantir a ausência de pontas de linha soltas, costuras franzidas ou variações de tonalidade (sombreado) entre os painéis da peça."
+  ],
+  "careSymbols": [
+   "no-wash",
+   "no-bleach",
+   "no-tumble",
+   "iron-low",
+   "dry-clean-p"
+  ],
+  "fibre": "100% Lã"
+ },
+ "ms": 12378,
+ "savedAt": "2026-11-28T15:41:35.145Z"
+}

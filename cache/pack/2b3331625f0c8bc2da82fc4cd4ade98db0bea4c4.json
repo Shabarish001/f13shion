@@ -1,0 +1,70 @@
+{
+ "input": {
+  "v": 2,
+  "model": "gemini-4-argon",
+  "lang": "pt",
+  "design": {
+   "brief": "Grauer Hoodie mit Kängurutasche und Kordelzug",
+   "garment": "hoodie",
+   "fit": "regular",
+   "fabric": "cotton fleece",
+   "collar": "none",
+   "cuff": "none",
+   "sleeve": "long",
+   "pocket": "none",
+   "colors": {
+    "body": "#8a8d91",
+    "sleeve": "#8a8d91",
+    "cuff": "#8a8d91",
+    "pocket": "#8a8d91",
+    "hood": "#8a8d91",
+    "hem": "#8a8d91"
+   },
+   "prints": {},
+   "features": {
+    "hood": "drawstring",
+    "pocket_style": "kangaroo",
+    "hem": "ribbed",
+    "cuff_style": "ribbed"
+   }
+  },
+  "pattern": null
+ },
+ "value": {
+  "construction": [
+   "Preparar o bolso canguru: chuleio 3 fios (ISO 504) nas aberturas laterais, dobrar 2 cm para o avesso e pespontar na galoneira 2 agulhas (ISO 406, bitola 6 mm, 12 pontos por 3 cm). Vincular as margens superior e inferior com 1 cm.",
+   "Aplicar o bolso canguru na frente centrando pelos piques: pespontar a margem superior e as laterais verticais a 1,5 mm da borda (ISO 301). Aplicar mosca de reforço (bartack, 8 mm) nas quatro extremidades das aberturas do bolso.",
+   "Unir ombros com corte e cose 4 fios (ISO 514, margem de costura 7 mm, 12 pontos por 3 cm), inserindo fita de silicone transparente de 6 mm na costura para estabilização.",
+   "Montar as mangas nas cavas em aberto com corte e cose 4 fios (ISO 514, margem 7 mm), tombando a margem para o lado do corpo e pespontando na galoneira 2 agulhas (ISO 406, bitola 6 mm).",
+   "Fechar laterais do corpo e parte inferior das mangas numa única operação com corte e cose 4 fios (ISO 514, margem 7 mm), garantindo o desencontro ou casar perfeito das costuras na axila.",
+   "Fechar punhos e cós em malha rib 2x2 com ponto corrido (ISO 301, margem 7 mm), dobrar ao meio longitudinalmente e aplicar na base das mangas e bainha do corpo (deixando o fundo do bolso canguru preso na costura da bainha) com corte e cose 4 fios (ISO 514). Pespontar a união do cós na galoneira (ISO 406) virado para cima.",
+   "Montar o capuz (exterior em moletão e forro em jersey ou moletão): unir a costura central de ambos os lados com corte e cose 4 fios (ISO 514). Aplicar entretela termocolante (3x3 cm) no avesso da frente do capuz e colocar ilhós metálicos ou fazer caseado redondo a 2,5 cm da orla frontal e 3 cm da base.",
+   "Unir a orla frontal do capuz exterior ao forro pelo avesso (ISO 514), virar para o direito, passar a ferro e formar o canal do cordão com pesponto a 2 cm da borda (ISO 301). Passar o cordão pelos ilhós e fixar ao centro traseiro do canal com costura de segurança vertical para evitar que saia na lavagem.",
+   "Aplicar o capuz no decote com corte e cose 4 fios (ISO 514, margem 7 mm), sobrepondo ou cruzando as extremidades no centro da frente conforme marcação. Cobrir a costura do decote traseiro (de ombro a ombro) com fita de limpeza (tapa-costuras em espinha de 10 mm) aplicada em máquina de 2 agulhas ponto corrente (ISO 401)."
+  ],
+  "care": [
+   "Lavar à máquina a 30°C em ciclo normal, do avesso e com cores semelhantes",
+   "Não usar lixívia nem branqueadores",
+   "Não secar na máquina de secar; secar na horizontal à sombra",
+   "Engomar a temperatura média (máx. 150°C) pelo avesso",
+   "Não limpar a seco"
+  ],
+  "quality": [
+   "Verificar a simetria, alinhamento horizontal e centralização do bolso canguru em relação ao eixo central da frente (tolerância máxima ± 3 mm).",
+   "Confirmar a presença e resistência à tração das moscas de reforço (bartacks) nos cantos das aberturas do bolso canguru e a fixação central do cordão no capuz.",
+   "Inspecionar a elasticidade e recuperação das costuras nos punhos, cós e decote; garantir ausência de pontos partidos ao esticar.",
+   "Conferir o encaixe das costuras nas axilas (tolerância máxima de desencontro de 2 mm) e a distribuição uniforme do franzido da malha rib na base e punhos.",
+   "Verificar a tonalidade entre o moletão (corpo, mangas, capuz, bolso) e a malha rib (punhos e cós) sob caixa de luz D65 para garantir ausência de nuances fora do padrão."
+  ],
+  "careSymbols": [
+   "wash-30",
+   "no-bleach",
+   "no-tumble",
+   "iron-medium",
+   "no-dry-clean"
+  ],
+  "fibre": "100% Algodão"
+ },
+ "ms": 22843,
+ "savedAt": "2026-11-28T15:42:25.885Z"
+}

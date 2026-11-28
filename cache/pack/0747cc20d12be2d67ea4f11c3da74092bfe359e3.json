@@ -1,0 +1,69 @@
+{
+ "input": {
+  "v": 2,
+  "model": "gemini-4-argon",
+  "lang": "pt",
+  "design": {
+   "brief": "Emerald silk wrap dress, V-neck, midi length, three-quarter sleeves",
+   "garment": "dress",
+   "fit": "regular",
+   "fabric": "silk",
+   "collar": "none",
+   "cuff": "none",
+   "sleeve": "three-quarter",
+   "pocket": "none",
+   "colors": {
+    "sleeve": "#1f7a5a",
+    "bodice": "#1f7a5a",
+    "skirt": "#1f7a5a",
+    "belt": "#1f7a5a"
+   },
+   "prints": {},
+   "features": {
+    "neckline": "v-neck",
+    "length": "midi",
+    "silhouette": "wrap",
+    "closure": "wrap tie",
+    "waist": "belted"
+   }
+  },
+  "pattern": null
+ },
+ "value": {
+  "construction": [
+   "Aplicar entretela termocolante leve (25-30 g/m²) nas vistas da frente do decote em V e na vista do decote traseiro; aplicar fita de estabilização na linha do decote em V para evitar deformação.",
+   "Fechar as pinças do corpo e os ombros com costura francesa (ISO 4915 1.06.02, ponto 301, 14-16 pontos por 3 cm), com largura final de 5 mm e valor de costura total de 1,0 cm.",
+   "Unir as frentes e as costas do corpo às respetivas partes da saia pela linha da cintura (ISO 4915 1.01.01, ponto 301, 14-16 pontos por 3 cm, valor de costura de 1,0 cm); na costura lateral direita, deixar uma abertura de 2,5 cm com acabamento de caseado ou travete reforçado na linha da cintura para passagem da faixa de amarração.",
+   "Confeccionar as duas faixas/cintos de amarração em tecido duplo (ponto 301, valor de costura de 0,7 cm), virar para o direito, passar a ferro e embutir nas extremidades das frentes na altura da cintura.",
+   "Aplicar as vistas do decote em V e das frentes traspasse até à cintura (ISO 4915 2.02.02, ponto 301, valor de costura de 0,7 cm), refilar os cantos, fazer pesponto de retenção interno a 1,5 mm na vista e fixar a margem interna com ponto invisível ou acabamento em viés.",
+   "Fechar as costuras laterais do vestido e as costuras inferiores das mangas 3/4 com costura francesa (ISO 4915 1.06.02, ponto 301, 14-16 pontos por 3 cm, largura final de 5 mm), garantindo o alinhamento exato da costura da cintura.",
+   "Montar as mangas 3/4 nas cavas com leve embebimento na copa (ponto 301, valor de costura de 1,0 cm) e dar acabamento à margem da cava com viés do próprio tecido (acabamento Hong Kong).",
+   "Executar bainha de lenço estreita (dupla dobra de 3 mm, ISO 4915 6.02.01, ponto 301, 16 pontos por 3 cm) na barra das mangas 3/4 e na barra da saia midi e bordas verticais da saia traspasse.",
+   "Passadoria final a vapor com temperatura baixa, utilizando sapata de teflon e pano húmido pelo avesso para evitar brilho na seda; usar agulha ponta fina (Nm 65/9 ou 70/10) e linha 100% poliéster fiado título 120 ou 150 em toda a confeção."
+  ],
+  "care": [
+   "Lavar à mão em água fria (máx. 30°C) com detergente neutro para peças delicadas",
+   "Não usar lixívia ou branqueador",
+   "Não secar em máquina; secar à sombra na horizontal",
+   "Passar a ferro a baixa temperatura (máx. 110°C) pelo avesso, sem vapor direto",
+   "Limpeza a seco profissional com percloroetileno em ciclo suave"
+  ],
+  "quality": [
+   "Verificar se o decote em V e as bordas do traspasse estão planos, sem ondulações, franzidos ou alongamento do corte em viés.",
+   "Inspecionar toda a peça contra a luz para detetar fios puxados, furos de agulha, marcas de brilho de ferro ou manchas de óleo na seda verde-esmeralda.",
+   "Confirmar a resistência dos travetes nas extremidades das faixas de amarração e na abertura de passagem na costura lateral direita.",
+   "Verificar a uniformidade da bainha de lenço (3 mm) na barra midi e nas mangas 3/4, sem torção (efeito rolotê) ou pontos falhados.",
+   "Conferir a simetria do comprimento das mangas 3/4, alinhamento da costura da cintura nas laterais e medidas finais conforme tabela de especificações."
+  ],
+  "careSymbols": [
+   "hand-wash",
+   "no-bleach",
+   "no-tumble",
+   "iron-low",
+   "dry-clean-p"
+  ],
+  "fibre": "100% Seda"
+ },
+ "ms": 17043,
+ "savedAt": "2026-11-28T15:34:30.137Z"
+}

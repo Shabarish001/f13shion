@@ -1,0 +1,69 @@
+{
+ "input": {
+  "v": 2,
+  "model": "gemini-4-argon",
+  "lang": "pt",
+  "design": {
+   "brief": "Grauer Hoodie mit Kängurutasche und Kordelzug",
+   "garment": "hoodie",
+   "fit": "regular",
+   "fabric": "cotton fleece",
+   "collar": "none",
+   "cuff": "none",
+   "sleeve": "long",
+   "pocket": "none",
+   "colors": {
+    "body": "#8a8d91",
+    "sleeve": "#8a8d91",
+    "cuff": "#8a8d91",
+    "pocket": "#8a8d91",
+    "hood": "#8a8d91",
+    "hem": "#8a8d91"
+   },
+   "prints": {},
+   "features": {
+    "hood": "drawstring",
+    "pocket_style": "kangaroo",
+    "hem": "ribbed"
+   }
+  },
+  "pattern": null
+ },
+ "value": {
+  "construction": [
+   "Preparar o bolso canguru: chuleio a 3 fios (ISO 504) nas aberturas inclinadas, dobrar 2 cm para o avesso e rebater com galoneira de 2 agulhas (ISO 406, afastamento 6 mm, 12 pontos/3 cm). Posicionar e pespontar o bolso na frente com ponto preso (ISO 301) a 2 mm da orla, reforçando os cantos superiores e inferiores com mosca (bartack).",
+   "Montar o capuz: unir os painéis do capuz em corta-e-cose de 4 fios (ISO 514, margem de costura 7 mm, 12 pontos/3 cm). Aplicar entretela termocolante (30 x 30 mm) no avesso da zona dos ilhós.",
+   "Aplicar ilhós metálicos (diâmetro interno 8 mm) a 2.5 cm do centro frente do capuz e a 2 cm da base. Dobrar a orla frontal do capuz 2.5 cm para formar a bainha do cordão e pespontar com galoneira (ISO 406) ou ponto corrente, deixando o canal livre.",
+   "Unir os ombros da frente e das costas com corta-e-cose de 4 fios (ISO 514, margem 7 mm), inserindo fita de silicone ou fita do próprio tecido para estabilização.",
+   "Montar as mangas nas cavas abertas em corta-e-cose de 4 fios (ISO 514, margem 7 mm) e rebater a costura da cava pelo direito com galoneira de 2 agulhas (ISO 406).",
+   "Fechar as laterais do corpo e a parte inferior das mangas numa única operação com corta-e-cose de 4 fios (ISO 514, margem 7 mm), casando perfeitamente a costura da cava.",
+   "Fazer a bainha das mangas (sem punho de rib): dobrar 2 cm para o avesso e rebater em galoneira cilíndrica de 2 agulhas (ISO 406, afastamento 6 mm, 12 pontos/3 cm).",
+   "Fechar o cós em malha rib 1x1 ou 2x2 com ponto preso (ISO 301), dobrar ao meio longitudinalmente e aplicar na base do corpo com corta-e-cose de 4 fios (ISO 514), distribuindo o franzido de forma uniforme e alinhando a costura com a lateral esquerda.",
+   "Pregar o capuz ao decote em corta-e-cose de 4 fios (ISO 514). Aplicar fita de limpeza (tapa-costura em espinha de 10 mm) no decote costas de ombro a ombro com ponto preso de 2 agulhas ou ponto corrente (ISO 401), rebatendo a margem de costura. Passar o cordão pelo canal e fixar no centro costas do capuz com uma costura vertical de segurança."
+  ],
+  "care": [
+   "Lavar à máquina a 30°C em ciclo normal, do avesso e com cores semelhantes",
+   "Não utilizar lixívia ou branqueadores",
+   "Não secar na máquina de secar",
+   "Engomar a temperatura média (máx. 150°C) pelo avesso",
+   "Não limpar a seco"
+  ],
+  "quality": [
+   "Verificar a simetria, o posicionamento e o alinhamento horizontal do bolso canguru (tolerância máxima de desvio: +/- 3 mm).",
+   "Confirmar a presença e resistência das moscas (bartacks) nos 4 cantos do bolso canguru e a fixação correta dos ilhós sem danificar a malha.",
+   "Testar a elasticidade das costuras no decote, bainhas das mangas e cós para garantir ausência de pontos partidos ao esticar.",
+   "Inspecionar a felpa para garantir ausência de furos de agulha (picado), manchas de óleo ou diferenças de tonalidade entre o corpo em felpa e o cós em rib.",
+   "Conferir todas as medidas da peça acabada de acordo com a tabela de medidas (tolerância geral +/- 1 cm) e verificar se o cordão está preso no centro do capuz."
+  ],
+  "careSymbols": [
+   "wash-30",
+   "no-bleach",
+   "no-tumble",
+   "iron-medium",
+   "no-dry-clean"
+  ],
+  "fibre": "100% Algodão"
+ },
+ "ms": 16863,
+ "savedAt": "2026-11-28T15:36:24.468Z"
+}

@@ -7,7 +7,7 @@
 // Gemini answers are cached in cache/pack/<sha1>.json (same idea as F13's cache), so a demo pack renders
 // from disk; CACHE_ONLY=1 serves only from that cache.
 import { createHash } from "node:crypto";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { appendFile, mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { Router, type Response } from "express";
 import { draw, F13Error, CACHE_DIR } from "../f13.ts";
@@ -26,6 +26,9 @@ export const PACK_MODEL = process.env.AI_MODEL_PACK ?? "gemini-4-argon";
 export const PACK_TEXT_MODEL = process.env.AI_MODEL_PACK_TEXT ?? "gemini-4-argon";
 export const PACK_FALLBACK = process.env.AI_MODEL_PACK_FALLBACK ?? "gemini-3.1-pro-preview";
 
+/** PACK_TRACE=<file>: append every F13 cache key the pack uses (to find unused cache entries). */
+const trace = (key: string) => process.env.PACK_TRACE ? appendFile(process.env.PACK_TRACE, `${key}\n`).catch(() => {}) : undefined;
+
 const LANG = /^[a-z]{2,3}(-[A-Za-z0-9]{2,8})?$/;
 const languageOf = (v: unknown) => (typeof v === "string" && LANG.test(v) ? v : null);
 
@@ -37,28 +40,65 @@ const inflight = new Map<string, Promise<{ value: unknown; cached: boolean; ms: 
 
 /** The same input twice at once (React StrictMode, two tabs) makes one AI call, so the page and the cache
  *  always hold the same answer, and requests built from it (flowchart, chart) hit the cache next time. */
-function cachedJson<T>(input: unknown, run: () => Promise<T>): Promise<{ value: T; cached: boolean; ms: number }> {
+/** `alias`: a looser key (e.g. language + brief). Under CACHE_ONLY=1 an exact miss falls back to the last answer
+ *  saved under the same alias, so a demo still opens when an upstream live step (the spec) words a value differently. */
+function cachedJson<T>(input: unknown, run: () => Promise<T>, alias?: unknown): Promise<{ value: T; cached: boolean; ms: number }> {
   const key = createHash("sha1").update(JSON.stringify(input)).digest("hex");
   const running = inflight.get(key);
   if (running) return running as Promise<{ value: T; cached: boolean; ms: number }>;
-  const p = cachedJsonOnce(key, input, run).finally(() => inflight.delete(key));
+  const p = cachedJsonOnce(key, input, run, alias).finally(() => inflight.delete(key));
   inflight.set(key, p);
   return p;
 }
 
-async function cachedJsonOnce<T>(key: string, input: unknown, run: () => Promise<T>): Promise<{ value: T; cached: boolean; ms: number }> {
+const aliasFile = (alias: unknown) =>
+  path.join(AI_CACHE, "alias", `${createHash("sha1").update(JSON.stringify(alias)).digest("hex")}.json`);
+
+async function cachedJsonOnce<T>(key: string, input: unknown, run: () => Promise<T>, alias?: unknown): Promise<{ value: T; cached: boolean; ms: number }> {
   const file = path.join(AI_CACHE, `${key}.json`);
   const t0 = Date.now();
+  const remember = async () => {
+    if (alias === undefined) return;
+    await mkdir(path.join(AI_CACHE, "alias"), { recursive: true });
+    await writeFile(aliasFile(alias), JSON.stringify({ alias, key }, null, 1));
+  };
   try {
     const hit = JSON.parse(await readFile(file, "utf8"));
+    await remember();
     return { value: hit.value as T, cached: true, ms: Date.now() - t0 };
   } catch { /* miss */ }
-  if (process.env.CACHE_ONLY === "1") throw new HttpError(503, "CACHE_ONLY=1 and this pack text is not in cache/pack/.");
+  if (process.env.CACHE_ONLY === "1") {
+    if (alias !== undefined) {
+      try {
+        const { key: near } = JSON.parse(await readFile(aliasFile(alias), "utf8"));
+        const hit = JSON.parse(await readFile(path.join(AI_CACHE, `${near}.json`), "utf8"));
+        console.warn(`[pack] CACHE_ONLY: exact miss, serving the cached answer for the same ${JSON.stringify(alias).slice(0, 80)}`);
+        return { value: hit.value as T, cached: true, ms: Date.now() - t0 };
+      } catch { /* no alias either */ }
+    }
+    throw new HttpError(503, "CACHE_ONLY=1 and this pack text is not in cache/pack/.");
+  }
   const value = await run();
   const ms = Date.now() - t0;
   await mkdir(AI_CACHE, { recursive: true });
   await writeFile(file, JSON.stringify({ input, value, ms, savedAt: new Date().toISOString() }, null, 1));
+  await remember();
   return { value, cached: false, ms };
+}
+
+// ---------- phrase dictionary per language (CACHE_ONLY fallback for /pack/text) ----------
+
+const dictFile = (lang: string) => path.join(AI_CACHE, "dict", `${lang}.json`);
+async function readDict(lang: string): Promise<Record<string, string>> {
+  try { return JSON.parse(await readFile(dictFile(lang), "utf8")); } catch { return {}; }
+}
+async function learn(lang: string, src: string[], out: string[]) {
+  const d = await readDict(lang);
+  let changed = false;
+  src.forEach((s, i) => { if (s && out[i] && d[s] !== out[i]) { d[s] = out[i]; changed = true; } });
+  if (!changed) return;
+  await mkdir(path.dirname(dictFile(lang)), { recursive: true });
+  await writeFile(dictFile(lang), JSON.stringify(Object.fromEntries(Object.entries(d).sort()), null, 1));
 }
 
 class HttpError extends Error {
@@ -120,20 +160,47 @@ router.post("/pack/sketch", async (req, res) => {
   const lang = languageOf(language);
   try {
     const r = await draw({ request: viewRequest(request, view), labels: true, language: lang && lang !== "en" ? lang : undefined });
+    trace(r.key);
     res.json({ svg: r.svg, cached: r.cached, ms: r.ms });
   } catch (e) { fail(res, e, `${view} sketch`); }
 });
 
+/** Chart alias: kind + language + brief -> the F13 cache key last drawn for it (CACHE_ONLY fallback, as for the notes). */
+const chartAliasFile = (alias: unknown) =>
+  path.join(AI_CACHE, "alias", `chart-${createHash("sha1").update(JSON.stringify(alias)).digest("hex")}.json`);
+
 router.post("/pack/chart", async (req, res) => {
-  const { request } = req.body ?? {};
+  const { request, alias } = req.body ?? {};
+  const aliasOk = alias && typeof alias === "object" && JSON.stringify(alias).length < 2000;
   if (typeof request !== "string" || !request.trim() || request.length > 2000) {
     res.status(400).json({ error: "Send { request } (a chart or flowchart, up to 2000 characters)." });
     return;
   }
   try {
     const r = await draw({ request: request.trim() });
+    trace(r.key);
+    if (aliasOk) {
+      await mkdir(path.join(AI_CACHE, "alias"), { recursive: true });
+      const f = chartAliasFile(alias);
+      const prev = await readFile(f, "utf8").then((x) => JSON.parse(x).key).catch(() => null);
+      if (prev !== r.key) await writeFile(f, JSON.stringify({ alias, key: r.key }, null, 1));
+    }
     res.json({ svg: r.svg, cached: r.cached, ms: r.ms });
-  } catch (e) { fail(res, e, "chart"); }
+  } catch (e) {
+    // Demo mode: the live spec worded a step differently, so this exact chart was never drawn. Serve the chart
+    // last drawn for the same design, language and kind.
+    if (e instanceof F13Error && e.code === "cache_miss" && aliasOk) {
+      try {
+        const { key } = JSON.parse(await readFile(chartAliasFile(alias), "utf8"));
+        const hit = JSON.parse(await readFile(path.join(CACHE_DIR, `${key}.json`), "utf8"));
+        console.warn(`[pack] CACHE_ONLY: chart exact miss, serving the cached chart for ${JSON.stringify(alias).slice(0, 80)}`);
+        trace(key);
+        res.json({ svg: hit.svg, cached: true, ms: 0 });
+        return;
+      } catch { /* no alias either */ }
+    }
+    fail(res, e, "chart");
+  }
 });
 
 // ---------- Gemini: translated strings and sewing steps ----------
@@ -184,8 +251,19 @@ router.post("/pack/text", async (req, res) => {
         complete: j.strings?.length === strings.length && j.steps?.length === steps.length,
       };
     });
+    if (out.value.complete) await learn(lang, [...strings, ...steps], [...out.value.strings, ...out.value.steps]);
     res.json({ ...out.value, model: PACK_TEXT_MODEL, cached: out.cached, ms: out.ms });
-  } catch (e) { fail(res, e, "translation"); }
+  } catch (e) {
+    // Demo mode and this exact page was never translated: translate phrase by phrase from earlier packs.
+    if (e instanceof HttpError && e.status === 503 && process.env.CACHE_ONLY === "1") {
+      const d = await readDict(lang);
+      const map = (a: string[]) => a.map((x) => d[x] ?? x);
+      const complete = [...strings, ...steps].every((x) => !x || x in d);
+      res.json({ strings: map(strings), steps: map(steps), complete, model: "cache-dictionary", cached: true, ms: 0 });
+      return;
+    }
+    fail(res, e, "translation");
+  }
 });
 
 // ---------- Gemini: construction, care and quality notes ----------
@@ -236,7 +314,7 @@ router.post("/pack/notes", async (req, res) => {
         construction: unnumber(j.construction), care: unnumber(j.care), quality: unnumber(j.quality),
         careSymbols: [...new Set((j.careSymbols ?? []).filter((c) => CARE_CODES.includes(c)))], fibre: String(j.fibre ?? ""),
       };
-    });
+    }, { kind: "notes", lang, brief: design.brief, garment: design.garment, hasPattern: Boolean(pattern) });
     res.json({ ...out.value, model: PACK_MODEL, cached: out.cached, ms: out.ms });
   } catch (e) { fail(res, e, "construction notes"); }
 });
@@ -273,7 +351,7 @@ router.post("/pack/cover", async (req, res) => {
       const part = (j?.candidates?.[0]?.content?.parts ?? []).find((p: { inlineData?: { data?: string } }) => p.inlineData?.data);
       if (!part) throw new HttpError(502, "The image model answered without an image.");
       return { image: `data:${part.inlineData.mimeType ?? "image/jpeg"};base64,${part.inlineData.data}` };
-    });
+    }, { kind: "cover", brief: String(spec.brief ?? ""), garment: spec.garment });
     res.json({ ...out.value, model: PACK_COVER_MODEL, cached: out.cached, ms: out.ms });
   } catch (e) { fail(res, e, "cover image"); }
 });

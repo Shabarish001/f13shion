@@ -1,0 +1,70 @@
+{
+ "input": {
+  "v": 2,
+  "model": "gemini-4-argon",
+  "lang": "tr",
+  "design": {
+   "brief": "Black double-breasted wool coat with peak lapels",
+   "garment": "coat",
+   "fit": "regular",
+   "fabric": "wool",
+   "collar": "none",
+   "cuff": "none",
+   "sleeve": "long",
+   "pocket": "none",
+   "colors": {
+    "body": "#1c1c1c",
+    "collar": "#1c1c1c",
+    "sleeve": "#1c1c1c",
+    "cuff": "#1c1c1c",
+    "pocket": "#1c1c1c",
+    "lapel": "#1c1c1c",
+    "lining": "#1c1c1c"
+   },
+   "prints": {},
+   "features": {
+    "lapel": "peak",
+    "breasted": "double",
+    "pocket_style": "flap",
+    "lining": "full"
+   }
+  },
+  "pattern": null
+ },
+ "value": {
+  "construction": [
+   "Ön bedenlere, klapalara, yaka altına, omuz başlarına ve etek/kol ağzı katlama paylarına dokuma yün telası (150°C, 4 bar, 12 sn) yapıştırın; klapa kırım hattına esnemeyi önlemek için 6 mm tela şerit uygulayın.",
+   "Ana birleştirme dikişlerinde (arka orta, yanlar, omuzlar, kol dikişleri) ISO 301 düz dikiş kullanın; dikiş adımı 3 cm'de 10-12 vuruş, dikiş payı 10 mm olsun ve tüm dikişleri buharlı ara ütü ile açın.",
+   "Kapaklı fleto cepleri ön bedene çalışın; cep ağız uçlarını gizli ponteriz ile sağlamlaştırın ve cep torbalarını tam boy astar kumaşından dikin.",
+   "Sivri klapalı (peak lapel) yaka ve klapa dönüşünü 7 mm dikiş payı ile birleştirin; klapa uçlarında potluk olmaması için köşeleri kademeli olarak 3 mm'ye kadar kırpıp çevirin ve kenar kırım ütüsü yapın.",
+   "İki parçalı uzun kolları hazırlayın, kol tepesi yedirmesini (mola) büzgü yapmadan ara ütü ile şekillendirin ve kol evine 10 mm dikiş payı ile takıp vatka ve kol başı telasını (rokalin) sabitleyin.",
+   "Siyah tam boy astarı arka ortada 20 mm hareket pilisi bırakarak birleştirin; astarı ön klapa, yaka ve 40 mm katlama paylı etek/kol uçlarına tulum çekme yöntemiyle birleştirip sol kol astarından çevirin.",
+   "Kruvaze kapama için ön bedenlere anahtar deliği (gözlü) ilik açın; düğmeleri kumaş kalınlığına uygun boyun (sap) sararak dikin ve içeriden karşılık (iç) düğmesi ile sabitleyin.",
+   "Son ütüde yün kumaşta parlama yapmaması için Teflon tabanlı buharlı ütü ve vakumlu paskara kullanın; klapa dönüşünü keskin ütülemeyip doğal yuvarlak form verin."
+  ],
+  "care": [
+   "Yıkamayınız",
+   "Ağartıcı kullanmayınız",
+   "Tamburlu kurutma yapmayınız",
+   "Düşük ısıda (maksimum 110°C) ütü bezi ile ütüleyiniz",
+   "Tetrakloroetilen (P) ile hassas kuru temizleme yapılabilir"
+  ],
+  "quality": [
+   "Sivri klapa (peak lapel) uçlarının simetrisi, yaka oturuşu ve kruvaze ön kapama üst üste binme payının doğruluğu kontrol edilmelidir.",
+   "Kapaklı ceplerin her iki ön bedende yatay hizası, kapak köşe dönüşleri ve cep ağzı ponteriz sağlamlığı kontrol edilmelidir.",
+   "Tam boy astarın etek ucu ve kol ağzında dışarı sarkma veya dış bedeni çekme yapmadığı, arka orta hareket pilisinin düzgün durduğu doğrulanmalıdır.",
+   "Tela yapıştırılan ön beden ve klapa bölgelerinde kabarma (blistering), kumaş yüzeyinde ise ütü parlaması veya hav ezilmesi olmamalıdır.",
+   "Gözlü iliklerin kesim temizliği, kruvaze düğme hizaları ve düğme sapı (boyun) sarımlarının sağlamlığı kontrol edilmelidir."
+  ],
+  "careSymbols": [
+   "no-wash",
+   "no-bleach",
+   "no-tumble",
+   "iron-low",
+   "dry-clean-p"
+  ],
+  "fibre": "Dış Kumaş: %100 Yün / Astar: %100 Polyester"
+ },
+ "ms": 16602,
+ "savedAt": "2026-11-28T15:36:04.832Z"
+}

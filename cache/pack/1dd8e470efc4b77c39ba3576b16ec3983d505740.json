@@ -1,0 +1,65 @@
+{
+ "input": {
+  "v": 2,
+  "model": "gemini-4-argon",
+  "lang": "pt",
+  "design": {
+   "brief": "High-waisted wide-leg trousers in camel wool",
+   "garment": "trousers",
+   "fit": "regular",
+   "fabric": "wool",
+   "collar": "none",
+   "cuff": "none",
+   "sleeve": "none",
+   "pocket": "none",
+   "colors": {
+    "placket": "#c19a6b",
+    "waistband": "#c19a6b",
+    "leg": "#c19a6b"
+   },
+   "prints": {},
+   "features": {
+    "rise": "high",
+    "leg": "wide",
+    "closure": "fly zip"
+   }
+  },
+  "pattern": null
+ },
+ "value": {
+  "construction": [
+   "Termocolar entretela tecida média no cós e na braguilha (vista e subvista) a 140°C durante 12 segundos.",
+   "Chulear os painéis da frente, traseira e gancho em separado com ponto de corte e cose de 3 fios (ISO 504), 10-12 pontos por 3 cm.",
+   "Fechar as pinças da frente e traseira em ponto corrido (ISO 301), 12-14 pontos por 3 cm, rematando nas pontas e passar a ferro para o centro da peça.",
+   "Montar o fecho de correr na braguilha na frente com vista e subvista em ponto corrido (ISO 301), pespontar a vista a 3 cm da orla e fazer travete de reforço na base da braguilha.",
+   "Unir as costuras laterais e entrepernas com margem de costura de 1,5 cm em ponto corrido (ISO 301), 12-14 pontos por 3 cm, e abrir as costuras a ferro com vapor.",
+   "Fechar a costura do gancho desde a base da braguilha até ao cós traseiro com costura dupla de segurança em ponto corrido (ISO 301) ou ponto corrente (ISO 401), margem de 1,5 cm.",
+   "Aplicar o cós na cintura com margem de 1 cm, rebater o interior com acabamento invisível ou pesponto na vala (ISO 301), casear casa com olho na ponta do cós e pregar botão.",
+   "Chulear a orla inferior das pernas (ISO 504), dobrar bainha de 4 cm e coser com ponto invisível (ISO 103) sem marcar o direito do tecido."
+  ],
+  "care": [
+   "Não lavar com água",
+   "Não usar lixívia",
+   "Não secar na máquina",
+   "Passar a ferro a baixa temperatura (máx. 110°C) com pano húmido, sem pressionar em excesso",
+   "Limpeza a seco profissional com percloroetileno, ciclo suave"
+  ],
+  "quality": [
+   "Verificar correspondência de tom da cor camel entre o cós, a braguilha e as pernas sob luz D65.",
+   "Confirmar simetria de comprimento das pernas, largura do cós e alinhamento das costuras no cruzamento entrepernas/gancho.",
+   "Testar o funcionamento do fecho de correr da braguilha e verificar a resistência do travete na base.",
+   "Inspecionar a peça final para ausência de brilhos de ferro ou marcas de costuras na superfície da lã.",
+   "Garantir que a bainha em ponto invisível não repuxa nem é visível pelo lado direito da peça."
+  ],
+  "careSymbols": [
+   "no-wash",
+   "no-bleach",
+   "no-tumble",
+   "iron-low",
+   "dry-clean-p"
+  ],
+  "fibre": "100% Lã"
+ },
+ "ms": 12352,
+ "savedAt": "2026-11-28T15:35:11.163Z"
+}

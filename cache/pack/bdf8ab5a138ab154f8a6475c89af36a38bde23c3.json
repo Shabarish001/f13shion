@@ -1,0 +1,79 @@
+{
+ "input": {
+  "v": 2,
+  "model": "gemini-4-argon",
+  "lang": "tr",
+  "design": {
+   "brief": "Light blue oxford shirt, button-down collar, chest pocket",
+   "garment": "shirt",
+   "fit": "regular",
+   "fabric": "oxford",
+   "collar": "button-down",
+   "cuff": "barrel-2",
+   "sleeve": "long",
+   "pocket": "chest",
+   "colors": {
+    "body": "#9dbdeb",
+    "collar": "#9dbdeb",
+    "sleeve": "#9dbdeb",
+    "cuff": "#9dbdeb",
+    "pocket": "#9dbdeb",
+    "placket": "#9dbdeb",
+    "yoke": "#9dbdeb",
+    "hem": "#9dbdeb"
+   },
+   "prints": {},
+   "features": {}
+  },
+  "pattern": {
+   "seamAllowanceCm": [
+    1
+   ],
+   "seamNotes": [
+    "Pocket is topstitched on all sides except the top, at this point (its top-left corner) on the front.",
+    "Back is 6 cm longer here: a 3 cm box pleat at centre back.",
+    "Sleeve cap is up to 3 cm longer than the armhole: ease it in.",
+    "Sleeve hem is wider than the cuff: two 2.5 cm pleats near the placket.",
+    "Buttoned, not sewn: lay left over right with the centre-front lines (3.5 cm in from these edges) on top of each other."
+   ],
+   "fabricWidthCm": 150
+  }
+ },
+ "value": {
+  "construction": [
+   "Tüm dikişlerde aksi belirtilmedikçe 1 cm dikiş payı ve 3 cm'de 15-16 adım (ISO 301 düz dikiş) kullanın; üst yakaya, yaka ayağına, manşetlere ve sol ön pat içine dokuma yapışkan tela (150°C, 12 sn, 3 bar) presleyin.",
+   "Ön patları kenardan 3,5 cm içerideki ön orta hattına göre katlayıp çima (0,15 cm) ve 3,2 cm genişliğinde gaz dikişi ile sabitleyin; göğüs cebi üst kenarını kıvırıp dikin ve sol ön bedendeki işaret noktasından başlayarak üst kenar hariç üç kenarından çima ve köşe üçgen pekiştirme dikişi ile monte edin.",
+   "Arka bedendeki 6 cm fazlalığı arka ortada 3 cm'lik tek kutu pili (box pleat) olarak katlayıp teyelleyin; çift kat roba (yoke) arasına arka bedeni ve omuzları sandviç yöntemiyle yerleştirip (ISO 301) dikin, çevirip ütüleyin ve roba kenarlarına 0,15 cm çima çekin.",
+   "Yaka uçlarına düğmeli yaka (button-down) iliklerini açın, yakayı ve yaka ayağını birleştirip çevirin; yaka ayağını yakaya takıp yaka takımını yaka evine 1 cm payla yerleştirin ve iç yaka ayağını çima dikişi ile kapatın.",
+   "Kol yırtmacına kule patı (sleeve placket) çalışın; kol tepe fazlalığını (3 cm'ye kadar) kol evine büzgü yapmadan yedirme (ease) vererek çift iğne kilit dikiş (ISO 401/301) veya 5 iplik overlok (ISO 516) ve üstten 0,6 cm baskı dikişi ile takın.",
+   "Yan dikişleri ve kol altı dikişlerini tek operasyonda 1 cm payla (5 iplik overlok ISO 516 veya 0,5 cm çift iğne sarma dikiş ISO 401, 3 cm'de 15 adım) birleştirin ve dikiş paylarını arkaya doğru ütüleyin.",
+   "Kol ağzı genişliğini manşete uydurmak için yırtmaç patı yakınına 2,5 cm'lik iki adet pili kırın; 2 düğmeli yuvarlak köşeli manşetleri kol ağzına 1 cm payla takıp çevirin ve manşet çevresine 0,15 cm çima dikişi çekin.",
+   "Etek ucunu 0,5 cm + 0,5 cm çift kıvırma (ISO 301) ile büzgü ve dönme yapmadan dikin.",
+   "Sol ön pat üzerine dikey gömlek iliklerini (ISO 504/304), yaka ayağına yatay iliği ve her manşete 2'şer adet yatay iliği açın; sol pat sağ patın üzerine gelecek şekilde ön orta hatlarını (kenardan 3,5 cm içeride) çakıştırarak karşılıklı düğmeleri ve yaka ucu düğmelerini çapraz dikişle dikin."
+  ],
+  "care": [
+   "40°C'de makinede benzer renklerle yıkayınız.",
+   "Ağartıcı (çamaşır suyu) kullanmayınız.",
+   "Düşük ısıda tamburlu kurutma yapılabilir.",
+   "Orta ısıda (maksimum 150°C) hafif nemliyken ütüleyiniz.",
+   "Perkloretilen ile profesyonel kuru temizleme yapılabilir."
+  ],
+  "quality": [
+   "Ölçü tablosuna göre göğüs, bel, roba, kol boyu ve arka orta boy ölçülerinin toleranslar dahilinde olduğunu kontrol edin.",
+   "Kol evi yedirmesinde (3 cm) ve kavisli etek ucu kıvırmasında büzgü, potluk veya dikiş dönmesi olmadığını doğrulayın.",
+   "Sol ön pat sağ ön patın üzerine kapatıldığında (kenardan 3,5 cm ön orta hattı) düğme-ilik hizalamasını, yaka uçlarının simetrisini ve arka orta 3 cm kutu pilinin dikliğini kontrol edin.",
+   "Göğüs cebi yerleşiminin ön bedene paralel olduğunu, üst köşelerde pekiştirme dikişlerinin sağlamlığını ve kol ağzındaki ikişer adet 2,5 cm pilinin simetrisini inceleyin.",
+   "Tüm parçalar arasında (beden, yaka, manşet, cep) açık mavi Oxford kumaşta lot/ton farkı, tela kabarması, iplik temizliği eksiği veya yağ lekesi bulunmadığını onaylayın."
+  ],
+  "careSymbols": [
+   "wash-40",
+   "no-bleach",
+   "tumble-low",
+   "iron-medium",
+   "dry-clean-p"
+  ],
+  "fibre": "%100 Pamuk"
+ },
+ "ms": 16912,
+ "savedAt": "2026-11-28T15:32:25.754Z"
+}

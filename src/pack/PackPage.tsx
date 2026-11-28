@@ -107,8 +107,9 @@ export function PackPage() {
     ? chartRequest(t("sizeChartTitle"), model.sizeRows.slice(0, 4).map((r) => ({ label: t(r.label), values: SIZES.map((s) => r.values[s]) })))
     : null;
   const flowReq = ready && model.hasPattern && steps?.length ? flowRequest(t("sewingOrder"), steps) : null;
-  const [chart, retryChart] = useTask<SvgOut>(chartReq ? () => postJson("/api/pack/chart", { request: chartReq }) : null, [chartReq]);
-  const [flow, retryFlow] = useTask<SvgOut>(flowReq ? () => postJson("/api/pack/chart", { request: flowReq }) : null, [flowReq]);
+  const alias = (kind: string) => ({ kind, lang, brief: input.brief || input.spec.brief, garment: input.spec.garment });
+  const [chart, retryChart] = useTask<SvgOut>(chartReq ? () => postJson("/api/pack/chart", { request: chartReq, alias: alias("size") }) : null, [chartReq]);
+  const [flow, retryFlow] = useTask<SvgOut>(flowReq ? () => postJson("/api/pack/chart", { request: flowReq, alias: alias("flow") }) : null, [flowReq]);
 
   const tasks: [string, Task<unknown> | null, () => void][] = [
     [en ? "Sewing steps (Gemini)" : `Translation to ${langName(lang, "en")} (Gemini)`, text, retryText],
@@ -204,8 +205,8 @@ export function PackPage() {
             <p className="units">{t("units")}</p>
           </section>
 
-          {/* ---------- sketches ---------- */}
-          <section className="sheet">
+          {/* ---------- sketches (no pattern: spec and BOM share this sheet, fewer pages) ---------- */}
+          <section className={`sheet ${model.hasPattern ? "" : "sheet-joined"}`}>
             <h2>{t("sketch")}</h2>
             <div className="sketches">
               <SvgBox title={t("front")} task={front} retry={retryFront} wait="F13 is drawing the labelled front (10–30 s)…" />
@@ -214,7 +215,7 @@ export function PackPage() {
           </section>
 
           {/* ---------- spec + BOM ---------- */}
-          <section className="sheet">
+          <section className={`sheet ${model.hasPattern ? "" : "sheet-cont"}`}>
             <h2>{t("spec")}</h2>
             <table className="grid spec-table">
               <tbody>
@@ -246,7 +247,6 @@ export function PackPage() {
                 ))}
               </tbody>
             </table>
-            {!model.hasPattern && <p className="notice" role="note">{t("noPattern")}</p>}
           </section>
 
           {/* ---------- size chart ---------- */}
