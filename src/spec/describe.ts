@@ -120,7 +120,7 @@ export const FEATURE_WORDS: Record<string, [string, string, string]> = {
   "closure:buttons": ["buttoned", "geknöpft", "con botones"], "closure:front zip": ["front zip", "Frontreißverschluss", "cremallera delantera"],
   "closure:back zip": ["back zip", "Reißverschluss hinten", "cremallera trasera"], "closure:side zip": ["side zip", "seitlicher Reißverschluss", "cremallera lateral"],
   "closure:half zip": ["half zip", "Halbreißverschluss", "media cremallera"], "closure:wrap tie": ["wrap tie", "Bindeband", "lazada cruzada"],
-  "closure:pullover": ["pullover", "zum Überziehen", "sin cierre"], "closure:drawstring": ["drawstring", "Kordelzug", "cordón"],
+  "closure:pullover": ["pullover, no buttons", "zum Überziehen, ohne Knöpfe", "sin botones"], "closure:drawstring": ["drawstring", "Kordelzug", "cordón"],
   "closure:snaps": ["snaps", "Druckknöpfe", "automáticos"], "closure:toggles": ["toggles", "Knebelverschluss", "trabillas"],
   "closure:fly zip": ["zip fly", "Reißverschluss-Schlitz", "bragueta con cremallera"], "closure:elastic": ["elastic", "Gummizug", "elástico"],
   "waist:high": ["high waist", "hohe Taille", "talle alto"], "waist:low": ["low waist", "tiefe Taille", "talle bajo"],
@@ -176,7 +176,7 @@ export const FEATURE_WORDS: Record<string, [string, string, string]> = {
 const NAMED = ["print", "style", "silhouette", "breasted", "neckline", "lapel", "rise", "leg", "length", "hood", "pocket_style", "straps",
   "pleats", "cuff_style", "sleeve_style", "detail", "closure", "waist", "lining", "vent", "hem"];
 /** Values that mean absence or default: never printed. */
-const SILENT = new Set(["none", "natural", "straight", "set-in", "mid", "pullover", ""]);
+const SILENT = new Set(["none", "natural", "straight", "set-in", "mid", ""]);
 /** Values another word already says: don't repeat them. */
 const REDUNDANT = (spec: Spec, k: string, v: string) =>
   (k === "closure" && (v === "wrap tie" && spec.features.silhouette === "wrap" || v === "buttons" && Boolean(spec.features.breasted))) ||

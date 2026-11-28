@@ -5,6 +5,7 @@
 //   VERBOSE=1 ...                                             # print every spec and its summary
 // (npm run dev already sets NODE_USE_ENV_PROXY=1; set it yourself here when behind the cloud proxy.)
 import { generateSpecServer, parseModelAnswer } from "../../server/routes/spec.ts";
+import { negations } from "./schema";
 import type { Garment, PartName, Sketch, Spec } from "../contract";
 import { colorName } from "./colors";
 import { describeSpec, describeSpecParts } from "./describe";
@@ -158,6 +159,18 @@ const CASES: Case[] = [
     checks: [fabric("linen"), feat("leg", "wide"), feat("waist", "elastic", "drawstring"), named("sage", "mint", "olive")] },
   { name: "r3: es burgundy skirt", lang: "es", brief: "Falda midi plisada color burdeos", parts: NONE, garment: "skirt",
     checks: [feat("length", "midi"), feat("silhouette", "pleated"), named("burgundy", "plum")] },
+  // negations (Person A's bug): stated, consistent, and stronger than the sketch
+  { name: "neg: no buttons (en)", lang: "en", brief: "Short sleeve black shirt, men. no buttons", parts: SHIRT_POCKET, garment: "shirt",
+    checks: [feat("closure", "pullover"), (s) => s.collar !== "button-down" || "button-down collar with no buttons", is("sleeve", "short"), is("cuff", "none"),
+      states("features.closure"), named("black")] },
+  { name: "neg: ohne Knöpfe (de)", lang: "de", brief: "Schwarzes Hemd ohne Knöpfe, kurze Ärmel", parts: SHIRT_SHORT, garment: "shirt",
+    checks: [feat("closure", "pullover"), (s) => s.collar !== "button-down" || "button-down collar with no buttons", states("features.closure")] },
+  { name: "neg: sin botones (es)", lang: "es", brief: "Camisa blanca de lino sin botones", parts: SHIRT, garment: "shirt",
+    checks: [feat("closure", "pullover"), (s) => s.collar !== "button-down" || "button-down collar with no buttons", states("features.closure"), fabric("linen")] },
+  { name: "neg: pullover shirt", lang: "en", brief: "Navy linen pullover shirt with a band collar", parts: SHIRT, garment: "shirt",
+    checks: [feat("closure", "pullover"), is("collar", "mandarin"), states("features.closure")] },
+  { name: "neg: no pocket beats the sketch", lang: "en", brief: "White poplin shirt, no pocket", parts: SHIRT_POCKET, garment: "shirt",
+    checks: [is("pocket", "none"), noColor("pocket"), states("pocket")] },
   // vague briefs
   { name: "vague: evening", lang: "en", brief: "Something elegant for an evening party", parts: NONE, garment: "dress", checks: [] },
   { name: "vague: beach (es)", lang: "es", brief: "Algo fresco para la playa", parts: NONE, garment: "shirt",
@@ -275,6 +288,34 @@ function offline() {
     parse({ ...base, garment: "jacket", fabric: "wool", fabric_named: false, features: ["style:bomber"] }, NONE).fabric === "nylon"
     && parse({ ...base, garment: "jacket", fabric: "wool", fabric_named: false, features: ["style:biker"] }, NONE).fabric === "leather"
     && parse({ ...base, garment: "jacket", fabric: "wool", fabric_named: true, features: ["style:bomber"] }, NONE).fabric === "wool");
+  // negations
+  const negCases: [string, string[]][] = [
+    ["Short sleeve black shirt, men. no buttons", ["buttons"]], ["buttonless linen shirt", ["buttons"]],
+    ["Schwarzes Hemd ohne Knöpfe", ["buttons"]], ["Camisa negra sin botones", ["buttons"]], ["knopflose Bluse", ["buttons"]],
+    ["White shirt without a chest pocket", ["pocket"]], ["Hemd ohne Brusttasche, kragenlos", ["pocket", "collar"]],
+    ["Vestido sin mangas y sin bolsillos", ["pocket", "sleeves"]], ["Ärmelloses Kleid", ["sleeves"]], ["unlined wool blazer", ["lining"]],
+    ["Light blue oxford shirt, button-down collar, chest pocket", []], ["shirt with no-iron finish", []], ["Hoodie without hood", ["hood"]],
+  ];
+  const negWrong = negCases.filter(([b, want]) => JSON.stringify([...negations(b)].sort()) !== JSON.stringify([...want].sort()))
+    .map(([b, w]) => `"${b}" -> ${JSON.stringify([...negations(b)])} (want ${JSON.stringify(w)})`);
+  if (negWrong.length) console.log("      negation misses:", negWrong.join("; "));
+  t(`negations detected in en/de/es (${negCases.length} briefs)`, () => negWrong.length === 0);
+  t("no buttons: pullover, stated, no button-down collar, no cuffs on short sleeves", () => {
+    const s = parseModelAnswer("Short sleeve black shirt, men. no buttons", JSON.stringify({ ...base, collar: "button-down", cuff: "barrel-2", sleeve: "short",
+      features: [], assumed: ["features.closure", "collar"] }), SHIRT_POCKET);
+    return s.features.closure === "pullover" && s.collar === "spread" && s.cuff === "none" && !(s.assumed ?? []).includes("features.closure")
+      && describeSpec(s).includes("pullover, no buttons");
+  });
+  t("no buttons + band collar -> mandarin", () => parseModelAnswer("no buttons, band collar shirt", JSON.stringify({ ...base, collar: "button-down" }), SHIRT).collar === "mandarin");
+  t("pullover closure from the model also rules out button-down", () => parse({ ...base, collar: "button-down", features: ["closure:pullover"] }).collar !== "button-down");
+  t("negation beats the sketch: 'no pocket' with a drawn pocket", () => {
+    const s = parseModelAnswer("White poplin shirt, no pocket", JSON.stringify({ ...base, pocket: "chest" }), SHIRT_POCKET);
+    return s.pocket === "none" && !("pocket" in s.colors) && !(s.assumed ?? []).includes("pocket");
+  });
+  t("negation beats the sketch: 'ohne Kapuze' with a drawn hood", () => {
+    const s = parseModelAnswer("Grauer Hoodie ohne Kapuze", JSON.stringify({ ...base, garment: "hoodie", features: ["hood:drawstring"] }), P("body", "sleeve", "hood"));
+    return !("hood" in s.features) && !("hood" in s.colors);
+  });
   t("absent shirt parts are not 'assumed'", () => !(parse({ ...base, garment: "dress", collar: "none", pocket: "none", assumed: ["collar", "pocket", "fit"] }, NONE).assumed ?? []).includes("collar"));
   t("pleats on a skirt imply a pleated silhouette", () => parse({ ...base, garment: "skirt", features: ["pleats:knife"] }, NONE).features.silhouette === "pleated");
   t("describeSpecParts tags assumed segments", () => {

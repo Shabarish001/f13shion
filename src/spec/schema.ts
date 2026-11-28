@@ -182,6 +182,40 @@ export function toSpec(brief: string, m: ModelSpec, parts: Sketch["parts"]): Spe
   if (garment === "skirt" && features.pleats && !features.silhouette) features.silhouette = "pleated"; // a skirt with pleats is pleated
   if (features.rise && (features.waist === "high" || features.waist === "low")) delete features.waist;
 
+  // A print the brief names is a print, not embroidery (the model sometimes files "floral" under detail).
+  if (R.features.includes("print") && !features.print) {
+    for (const v of FEATURES.print) {
+      if ([v, ...(FEATURE_WORDS[`print:${v}`] ?? []), ...(PLAIN_WORDS[`print:${v}`] ?? [])].some((w) => mentions(brief, w))) { features.print = v; break; }
+    }
+  }
+  if (features.detail === "embroidery" && !/embroider|stick|bordad/i.test(brief)) delete features.detail;
+
+  // Negations are stated facts and beat both the model and the sketch ("no buttons", "without a pocket", "ärmellos").
+  const neg = negations(brief);
+  const stated = (path: string) => assumed.delete(path);
+  if (neg.has("buttons")) {
+    if (!features.closure || ["buttons", "snaps"].includes(features.closure)) {
+      if (["shirt", "blouse", "dress", "t-shirt", "hoodie", "jumpsuit"].includes(garment) && R.features.includes("closure")) features.closure = "pullover";
+      else delete features.closure;
+    }
+    if (features.cuff_style === "buttoned") delete features.cuff_style;
+    delete features.breasted;
+    stated("features.closure");
+  }
+  if (neg.has("zip") && features.closure && /zip/.test(features.closure)) { delete features.closure; stated("features.closure"); }
+  if (neg.has("pocket")) { pocket = "none"; delete features.pocket_style; stated("pocket"); }
+  if (neg.has("collar")) { collar = "none"; stated("collar"); }
+  if (neg.has("sleeves")) { sleeve = "none"; delete features.sleeve_style; delete features.cuff_style; stated("sleeve"); }
+  if (neg.has("cuffs") || sleeve === "none") { cuff = "none"; delete features.cuff_style; if (neg.has("cuffs")) stated("cuff"); }
+  if (neg.has("hood")) { delete features.hood; stated("features.hood"); }
+  if (neg.has("lining")) { delete features.lining; stated("features.lining"); }
+  // Consistency: no buttons (or a pullover) means no button-down collar; short sleeves have no buttoned cuffs.
+  if ((neg.has("buttons") || features.closure === "pullover") && collar === "button-down") {
+    collar = /\b(band|stand|mandarin|grandad|stehkragen|mao)\b/i.test(brief) ? "mandarin" : "spread";
+    assumed.add("collar");
+  }
+  if (sleeve === "short" && cuff !== "none") cuff = "none";
+
   // Which parts exist
   const present = new Set<PartName>(R.core);
   if (collar !== "none") present.add("collar");
@@ -201,6 +235,10 @@ export function toSpec(brief: string, m: ModelSpec, parts: Sketch["parts"]): Spe
     for (const p of PART_NAMES) if (has(p)) present.add(p);                              // sketch parts get colours
   }
   if (sleeve === "none") { present.delete("sleeve"); present.delete("cuff"); }
+  // ...and negations beat the sketch too
+  const negParts: [string, PartName][] = [["pocket", "pocket"], ["collar", "collar"], ["sleeves", "sleeve"], ["cuffs", "cuff"], ["hood", "hood"], ["lining", "lining"]];
+  for (const [n, p] of negParts) if (neg.has(n)) present.delete(p);
+  if (neg.has("sleeves")) present.delete("cuff");
 
   // Fabric, and its usual colour when the brief named no colour (jeans are denim blue, not navy)
   let fabric = m.fabric.trim().toLowerCase();
@@ -256,17 +294,49 @@ export function toSpec(brief: string, m: ModelSpec, parts: Sketch["parts"]): Spe
   };
 }
 
+/** What a brief explicitly rules out, in en/de/es: "no buttons", "without a chest pocket", "buttonless",
+ *  "ohne Knöpfe", "kein Kragen", "kragenlos", "ärmellos", "sin botones", "sin bolsillo", "unlined". */
+export function negations(brief: string): Set<string> {
+  const t = fold(brief);
+  const TERMS: Record<string, [nouns: string, stems: string]> = {
+    buttons: ["buttons?|knopfe?n?|botone?s?", "button|knopf"],
+    pocket: ["(?:chest |breast )?pockets?|(?:brust)?taschen?|bolsillos?", "pocket|taschen"],
+    collar: ["collars?|kragen|cuellos?", "collar|kragen"],
+    sleeves: ["sleeves?|armeln?|mangas?", "sleeve|armel"],
+    cuffs: ["cuffs?|manschetten?|punos?", "cuff"],
+    hood: ["hoods?|kapuzen?|capuchas?", "hood|kapuzen"],
+    lining: ["linings?|futter|forros?", "lining"],
+    zip: ["zips?|zippers?|reissverschluss|reißverschluss|cremalleras?", "zip"],
+  };
+  const NEG = "(?:no|not|without|w/o|sans|ohne|kein|keine|keinen|keiner|sin|ni)";
+  const out = new Set<string>();
+  for (const [key, [nouns, stems]] of Object.entries(TERMS)) {
+    const before = new RegExp(`(?:^|[^\\p{L}])${NEG}\\s+(?:[\\p{L}-]+\\s+){0,2}?(?:${nouns})(?:$|[^\\p{L}])`, "u");
+    const suffix = new RegExp(`(?:${stems})(?:less|los)`, "u");
+    if (before.test(t) || suffix.test(t)) out.add(key);
+  }
+  if (/\b(unlined|ungefuttert|sin forro)\b/.test(t)) out.add("lining");
+  return out;
+}
+
+/** Lowercase, accents removed, hyphens as spaces: "Ärmellos, Knöpfe" -> "armellos, knopfe". */
+function fold(t: string): string {
+  return t.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[-_]/g, " ");
+}
+
 /** Extra words that state a feature value in briefs (adjective forms the summary words don't cover). */
 const PLAIN_WORDS: Record<string, string[]> = {
   "leg:wide": ["weit", "ancho", "amplio", "palazzo"], "leg:slim": ["schmal", "estrecho"], "leg:straight": ["gerade", "recto"],
   "leg:flared": ["schlag", "campana"], "length:maxi": ["lang", "largo"], "length:mini": ["kurz", "corto"],
   "rise:high": ["high waist", "high-waisted", "hoher bund", "tiro alto", "talle alto"], "lining:full": ["lined", "gefüttert", "forrado"],
   "closure:front zip": ["zip", "reißverschluss", "cremallera"], "closure:buttons": ["button", "knopf", "botones"],
+  "print:floral": ["flower", "flowers", "flowered", "blumen", "flores", "floreado", "floral"], "print:animal": ["leopard", "zebra", "snake", "leo"],
+  "print:camouflage": ["camo", "tarn"], "print:houndstooth": ["pied de poule", "pied-de-poule"],
+  "closure:pullover": ["pullover", "popover", "pull-on", "slip-on", "schlupf", "überzieh"],
 };
 
 /** Word-start, case- and accent-insensitive match of a phrase in the brief ("midi", "V-neck", "manga corta"). */
 function mentions(brief: string, phrase: string): boolean {
-  const fold = (t: string) => t.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[-_]/g, " ");
   const p = fold(phrase).trim();
   if (p.length < 3) return false;
   // allow a short inflection ending: ärmellos -> ärmelloses, kurz -> kurzen

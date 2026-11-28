@@ -45,7 +45,7 @@ ${vocab}
 Use what the brief says and the obvious implications (a wrap dress has silhouette "wrap" and closure "wrap tie";
 a bomber jacket has style "bomber", cuff_style "ribbed" and hem "ribbed"; a utility jumpsuit has style "utility";
 ribbed/elastic cuffs on a jacket, coat, hoodie, dress or blouse go in cuff_style (Spec.cuff is only for shirt cuffs);
-smocking, ruffles, shirring, pintucks, embroidery, quilting go in detail;
+smocking, ruffles, shirring, pintucks, embroidery, quilting go in detail (patterns like floral or paisley are a print, not a detail);
 a hoodie with Kordelzug has hood "drawstring"; "Kängurutasche" is pocket_style "kangaroo"; "peak lapels" is lapel "peak";
 double-breasted is breasted "double"; wide-leg is leg "wide"; high-waisted trousers have rise "high").
 Set a feature ONLY when the brief states it or it is the defining trait of the style the brief names. Never fill
@@ -72,6 +72,11 @@ shirt oxford, t-shirt cotton jersey, hoodie cotton fleece, trousers/jacket/coat 
 PARTS: you get the parts present in the sketch. When the brief and the parts disagree, the parts win: no "pocket"
 in parts means pocket "none" even if the brief asks for one; no "sleeve" means sleeve "none"; a part that is present
 exists even if the brief does not mention it.
+
+NEGATIONS are stated facts: "no buttons"/"buttonless"/"ohne Knöpfe"/"sin botones" means features closure "pullover" (a shirt
+or blouse you pull over the head; never a button-down collar then: use spread, or mandarin for a band collar);
+"no pocket"/"ohne Tasche"/"sin bolsillo" means pocket "none"; "collarless" means collar "none". Never list a negated value
+in assumed, and never add back a part the brief rules out, even if the sketch shows it.
 
 Briefs can have typos, slang and fragments ("blak lether jaket", "smth comfy"): read them generously.
 For vague briefs ("make it look expensive", "something for a wedding") make tasteful, specific choices.
