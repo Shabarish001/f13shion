@@ -6,8 +6,8 @@
 //   - cloth: one outward mesh and one darker inward mesh per piece (glTF cannot darken a back face)
 //   - buttons: the instanced meshes baked into ordinary geometry
 //   - topstitching: drawn into the piece textures (phones do not draw lines)
-//   - the person: the underwear the 3D paints with a shader becomes real geometry (never export without it), and
-//     two-sided hair and lashes get a second face (Quick Look draws one side only)
+//   - the person: the underwear and base clothes the 3D paints with a shader become real geometry (never export
+//     without them), and two-sided hair and lashes get a second face (Quick Look draws one side only)
 // The 3D view offers itself through registerGarmentExport(), like renderNow.ts's registerCapture().
 import * as THREE from "three";
 import { GLTFExporter } from "three/examples/jsm/exporters/GLTFExporter.js";
@@ -261,13 +261,14 @@ function addPlain(root: THREE.Group, source: THREE.Mesh, textures: TextureCopies
   if (!g.getAttribute("position")) return;
   if (!g.getAttribute("normal")) g.computeVertexNormals();
   const materials = Array.isArray(source.material) ? source.material : [source.material];
-  if (g.getAttribute("under") && !Array.isArray(source.material)) {
-    // painted underwear (people.ts): cut it out as real geometry, in the colours its skin shader uses
-    const [skin, edge, cloth] = underwearBands(g);
-    const dark = (k: number) => new THREE.MeshStandardMaterial({ name: "underwear", color: new THREE.Color().setRGB(0.055 * k, 0.055 * k, 0.06 * k), roughness: 0.85 });
-    for (const [part, material] of [[skin, plainCopy(materials[0], textures)], [edge, dark(0.75)], [cloth, dark(1)]] as const) {
-      if (part) { addCopy(root, source, part, [material], false, owned); part.dispose(); }
-      else material.dispose();
+  if ((g.getAttribute("under") || g.getAttribute("cover")) && !Array.isArray(source.material)) {
+    // painted clothes (people.ts): cut them out as real geometry, in the colours its skin shader uses
+    for (const layer of skinLayers(g)) {
+      const material = layer.color
+        ? new THREE.MeshStandardMaterial({ name: layer.name, color: new THREE.Color().setRGB(...layer.color), roughness: 0.85 })
+        : plainCopy(materials[0], textures);
+      addCopy(root, source, layer.geometry, [material], false, owned);
+      layer.geometry.dispose();
     }
     return;
   }
@@ -326,45 +327,70 @@ function hasUnderwear(person: THREE.Object3D): boolean {
   return found;
 }
 
+/** One flat-coloured part of the person (colour in linear RGB), or the bare skin when it has no colour. */
+interface SkinLayer { name: string; color: [number, number, number] | null; geometry: THREE.BufferGeometry }
+
+/** A corner while cutting: x y z, nx ny nz, u v, under, cover, cover red, green, blue. */
+const UNDER = 8, COVER = 9, PAINT = 10;
+
 /**
- * The skin cut along the underwear's edge (the "under" level set of people.ts): bare skin below 0, the edge band
- * from 0 to 1, the cloth from 1. Triangles that cross a level are cut there, so the edges stay clean curves.
+ * The skin cut along the level sets of people.ts: the base clothes ("cover", on top; edge band below 0.8) and the
+ * underwear ("under"; edge band below 1) become their own pieces, the rest stays skin. Triangles that cross a level
+ * are cut there, so the edges stay clean curves. The colours are the shader's.
  */
-function underwearBands(source: THREE.BufferGeometry): (THREE.BufferGeometry | null)[] {
+function skinLayers(source: THREE.BufferGeometry): SkinLayer[] {
   const g = source.index ? source.toNonIndexed() : source;
-  const P = g.getAttribute("position"), N = g.getAttribute("normal"), U = g.getAttribute("uv"), F = g.getAttribute("under");
-  const bands: number[][] = [[], [], []];                       // 9 numbers a corner: x y z, nx ny nz, u v, under
-  const cut = (polygon: number[][], level: number, above: boolean) => {
+  const P = g.getAttribute("position"), N = g.getAttribute("normal"), U = g.getAttribute("uv");
+  const under = g.getAttribute("under"), cover = g.getAttribute("cover"), paint = g.getAttribute("coverColor");
+  const layers = new Map<string, { color: SkinLayer["color"]; name: string; data: number[] }>();
+  const cut = (polygon: number[][], at: number, level: number, above: boolean) => {
     const out: number[][] = [];
     polygon.forEach((a, i) => {
       const b = polygon[(i + 1) % polygon.length];
-      const da = (a[8] - level) * (above ? 1 : -1), db = (b[8] - level) * (above ? 1 : -1);
+      const da = (a[at] - level) * (above ? 1 : -1), db = (b[at] - level) * (above ? 1 : -1);
       if (da >= 0) out.push(a);
       if (da >= 0 !== db >= 0) { const t = da / (da - db); out.push(a.map((x, k) => x + (b[k] - x) * t)); }
     });
     return out;
   };
+  const put = (name: string, color: SkinLayer["color"], polygon: number[][]) => {
+    if (polygon.length < 3) return;
+    const key = `${name} ${color?.map((c) => c.toFixed(3)).join(",") ?? ""}`;
+    let layer = layers.get(key);
+    if (!layer) layers.set(key, (layer = { name, color, data: [] }));
+    for (let k = 1; k + 1 < polygon.length; k++) for (const corner of [polygon[0], polygon[k], polygon[k + 1]]) for (let i = 0; i < 8; i++) layer.data.push(corner[i]);
+  };
+  const shorts = (k: number): [number, number, number] => [0.055 * k, 0.055 * k, 0.06 * k];
   for (let i = 0; i + 2 < P.count; i += 3) {
-    const triangle = [i, i + 1, i + 2].map((v) =>
-      [P.getX(v), P.getY(v), P.getZ(v), N.getX(v), N.getY(v), N.getZ(v), U ? U.getX(v) : 0, U ? U.getY(v) : 0, F.getX(v)]);
-    [cut(triangle, 0, false), cut(cut(triangle, 0, true), 1, false), cut(triangle, 1, true)].forEach((polygon, band) => {
-      for (let k = 1; k + 1 < polygon.length; k++) bands[band].push(...polygon[0], ...polygon[k], ...polygon[k + 1]);
-    });
+    const triangle = [i, i + 1, i + 2].map((v) => [
+      P.getX(v), P.getY(v), P.getZ(v), N.getX(v), N.getY(v), N.getZ(v), U ? U.getX(v) : 0, U ? U.getY(v) : 0,
+      under ? under.getX(v) : -10, cover ? cover.getX(v) : -10, paint ? paint.getX(v) : 0, paint ? paint.getY(v) : 0, paint ? paint.getZ(v) : 0,
+    ] as number[]);
+    // the base clothes, on top: one colour per triangle, that of its most covered corner
+    const most = triangle.reduce((a, b) => (b[COVER] > a[COVER] ? b : a));
+    const colour = (k: number) => [most[PAINT] * k, most[PAINT + 1] * k, most[PAINT + 2] * k] as [number, number, number];
+    put("clothes", colour(0.8), cut(cut(triangle, COVER, 0, true), COVER, 0.8, false));
+    put("clothes", colour(1), cut(triangle, COVER, 0.8, true));
+    // what they leave bare: skin, and the underwear on it
+    const bare = cut(triangle, COVER, 0, false);
+    if (bare.length < 3) continue;
+    put("skin", null, cut(bare, UNDER, 0, false));
+    put("underwear", shorts(0.75), cut(cut(bare, UNDER, 0, true), UNDER, 1, false));
+    put("underwear", shorts(1), cut(bare, UNDER, 1, true));
   }
   if (g !== source) g.dispose();
-  return bands.map((data) => {
-    if (!data.length) return null;
-    const n = data.length / 9, position = new Float32Array(n * 3), normal = new Float32Array(n * 3), uv = new Float32Array(n * 2);
+  return [...layers.values()].filter((l) => l.data.length).map(({ name, color, data }) => {
+    const n = data.length / 8, position = new Float32Array(n * 3), normal = new Float32Array(n * 3), uv = new Float32Array(n * 2);
     for (let v = 0; v < n; v++) {
-      for (let k = 0; k < 3; k++) { position[3 * v + k] = data[9 * v + k]; normal[3 * v + k] = data[9 * v + 3 + k]; }
-      uv[2 * v] = data[9 * v + 6];
-      uv[2 * v + 1] = data[9 * v + 7];
+      for (let k = 0; k < 3; k++) { position[3 * v + k] = data[8 * v + k]; normal[3 * v + k] = data[8 * v + 3 + k]; }
+      uv[2 * v] = data[8 * v + 6];
+      uv[2 * v + 1] = data[8 * v + 7];
     }
-    const out = new THREE.BufferGeometry();
-    out.setAttribute("position", new THREE.BufferAttribute(position, 3));
-    out.setAttribute("normal", new THREE.BufferAttribute(normal, 3));
-    if (U) out.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
-    return out;
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute("position", new THREE.BufferAttribute(position, 3));
+    geometry.setAttribute("normal", new THREE.BufferAttribute(normal, 3));
+    if (U) geometry.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
+    return { name, color, geometry };
   });
 }
 
