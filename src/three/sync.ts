@@ -24,6 +24,12 @@ export function attachSync(view: ShirtView): () => void {
     if (geom) view.update({ ...shown(s), spec: s.spec, changed: s.changedPieceIds ?? [] });
     if (tex) view.update({ ...shown(s), spec: s.spec, changed: [], texturesOnly: true });
     if (s.selectedPieceId !== prev.selectedPieceId) view.setSelected(s.selectedPieceId);
+    // the realistic photo shows one design: a new design (or size) makes it stale, for the panel and the pack
+    if ((s.spec !== prev.spec || s.version !== prev.version) && s.renderImage && s.renderImage === prev.renderImage) {
+      prev = s;
+      useStore.setState({ renderImage: null });
+      return;
+    }
     prev = s;
   });
   return () => { off(); offTex(); };

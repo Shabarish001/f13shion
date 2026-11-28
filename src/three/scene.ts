@@ -230,7 +230,7 @@ export class ShirtView {
     for (const [id, o] of this.objects) {
       if (!shown.has(id) || !pieces.some((p) => p.id === id)) {
         this.garment.remove(o.mesh);
-        o.mesh.geometry.dispose(); o.material.map?.dispose(); o.material.dispose();
+        o.mesh.geometry.dispose(); o.material.map?.dispose(); o.material.normalMap?.dispose(); o.material.dispose();
         this.objects.delete(id);
       }
     }

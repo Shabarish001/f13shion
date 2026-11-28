@@ -36,31 +36,35 @@ export class SeamWeld {
     }
   }
 
-  /** Moves both sides of every seam to meet halfway (positions only). */
-  weldPositions() {
-    const moves: [Float32Array, number, number, number, number][] = [];
-    for (const p of this.pairs) {
-      const A = pos(p.a), B = pos(p.b);
-      const k = 3 * p.va, k0 = 3 * p.b0, k1 = 3 * p.b1, t = p.tb;
-      const bx = B[k0] + (B[k1] - B[k0]) * t, by = B[k0 + 1] + (B[k1 + 1] - B[k0 + 1]) * t, bz = B[k0 + 2] + (B[k1 + 2] - B[k0 + 2]) * t;
-      moves.push([A, k, (A[k] + bx) / 2, (A[k + 1] + by) / 2, (A[k + 2] + bz) / 2]);
-    }
-    for (const [A, k, x, y, z] of moves) { A[k] = x; A[k + 1] = y; A[k + 2] = z; }
-  }
+  /** Moves both sides of every seam to meet halfway (positions only). Corners average all their seams. */
+  weldPositions() { this.apply(pos, false); }
 
   /** Averages normals across every seam (after each piece computed its own). */
-  weldNormals() {
-    const moves: [Float32Array, number, number, number, number][] = [];
+  weldNormals() { this.apply(nrm, true); }
+
+  private apply(get: (o: PieceObject) => Float32Array, normalize: boolean) {
+    // sum of targets per (array, vertex), then one write each: independent of seam order
+    const acc = new Map<Float32Array, Map<number, [number, number, number, number]>>();
     for (const p of this.pairs) {
-      const A = nrm(p.a), B = nrm(p.b);
+      const A = get(p.a), B = get(p.b);
       const k = 3 * p.va, k0 = 3 * p.b0, k1 = 3 * p.b1, t = p.tb;
-      let x = A[k] + B[k0] + (B[k1] - B[k0]) * t, y = A[k + 1] + B[k0 + 1] + (B[k1 + 1] - B[k0 + 1]) * t, z = A[k + 2] + B[k0 + 2] + (B[k1 + 2] - B[k0 + 2]) * t;
-      const l = Math.hypot(x, y, z);
-      if (l < 1e-6) continue;   // facing opposite ways (a fold): leave them
-      x /= l; y /= l; z /= l;
-      moves.push([A, k, x, y, z]);
+      let x = B[k0] + (B[k1] - B[k0]) * t, y = B[k0 + 1] + (B[k1 + 1] - B[k0 + 1]) * t, z = B[k0 + 2] + (B[k1 + 2] - B[k0 + 2]) * t;
+      if (normalize) {
+        x += A[k]; y += A[k + 1]; z += A[k + 2];
+        const l = Math.hypot(x, y, z);
+        if (l < 1e-6) continue;   // facing opposite ways (a fold): leave it
+        x /= l; y /= l; z /= l;
+      } else { x = (A[k] + x) / 2; y = (A[k + 1] + y) / 2; z = (A[k + 2] + z) / 2; }
+      let m = acc.get(A);
+      if (!m) acc.set(A, (m = new Map()));
+      const e = m.get(k);
+      if (e) { e[0] += x; e[1] += y; e[2] += z; e[3]++; } else m.set(k, [x, y, z, 1]);
     }
-    for (const [A, k, x, y, z] of moves) { A[k] = x; A[k + 1] = y; A[k + 2] = z; }
+    for (const [A, m] of acc)
+      for (const [k, [x, y, z, n]] of m) {
+        if (normalize) { const l = Math.hypot(x, y, z) || 1; A[k] = x / l; A[k + 1] = y / l; A[k + 2] = z / l; }
+        else { A[k] = x / n; A[k + 1] = y / n; A[k + 2] = z / n; }
+      }
   }
 }
 
