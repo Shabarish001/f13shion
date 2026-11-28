@@ -5,6 +5,7 @@ import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import type { Measurements, Piece, Seam, Spec } from "../contract";
 import { type Avatar, type Body, avatarMesh, makeAvatar } from "./avatar";
+import { loadPerson, type Pose, personGroup } from "./people";
 import { buildFlatMesh, type FlatMesh } from "./mesh";
 import { makePieceTexture } from "./texture";
 import { applyWeave, makeFabricMaterial } from "./fabric";
@@ -43,6 +44,13 @@ export class ShirtView {
   avatar: Avatar;
   body: Body = "man";
   private avatarGroup: THREE.Group;
+  /** The realistic person (people.ts) once loaded; the simple dress form shows until then, or if it fails. */
+  private person: THREE.Group | null = null;
+  /** Show the realistic person instead of the dress form (?person=0 on /dev/3d turns it off). */
+  showPerson = true;
+  pose: Pose = {};
+  /** Long sleeves: the person's hands are slimmed at the wrist so the cuffs close over them. */
+  private slimHands = false;
   private lastInput: UpdateInput | null = null;
   private measurementsM: Omit<Measurements, "size">;
   readonly garment = new THREE.Group();
@@ -143,6 +151,7 @@ export class ShirtView {
     this.avatarGroup = avatarMesh(this.avatar);
     this.scene.add(this.avatarGroup);
     this.scene.add(this.garment);
+    queueMicrotask(() => this.refreshPerson());
 
     this.ro = new ResizeObserver(() => this.resize());
     this.ro.observe(host);
@@ -230,6 +239,29 @@ export class ShirtView {
   }
 
   /** Rebuilds what changed: flat meshes and textures of changed pieces, the wrap of all (it is cheap). */
+  /** Rebuilds the realistic person for the current body and pose (async: the model loads once per body). */
+  refreshPerson() {
+    const body = this.body, av = this.avatar, pose = this.pose, slimHands = this.slimHands;
+    // the old person stays on screen until the new one is ready (no flash of the dress form)
+    if (!this.showPerson) { this.dropPerson(); return; }
+    loadPerson(body).then((gltf) => {
+      if (this.disposed || this.body !== body || this.avatar !== av || this.pose !== pose || this.slimHands !== slimHands || !this.showPerson) return;
+      this.dropPerson();
+      this.person = personGroup(gltf, av, pose, { slimHands });
+      this.scene.add(this.person);
+      this.avatarGroup.visible = false;
+    }).catch((e) => console.warn("[3d] realistic person not loaded, showing the dress form:", e));
+  }
+
+  private dropPerson() {
+    if (!this.person) return;
+    this.person.removeFromParent();
+    // the textures belong to the cached model: only our geometry and materials go
+    this.person.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) { m.geometry.dispose(); (m.material as THREE.Material).dispose(); } });
+    this.person = null;
+    this.avatarGroup.visible = true;
+  }
+
   /** Man or woman dress form: rebuilds the mannequin and drapes the garment again on it. */
   setBody(body: Body) {
     if (body === this.body) return;
@@ -237,13 +269,19 @@ export class ShirtView {
     this.avatarGroup.removeFromParent();
     this.avatarGroup.traverse((o) => { const m = o as THREE.Mesh; if (m.geometry) { m.geometry.dispose(); (m.material as THREE.Material).dispose(); } });
     this.avatar = makeAvatar(this.measurementsM, body);
+    this.dropPerson();
     this.avatarGroup = avatarMesh(this.avatar);
     this.scene.add(this.avatarGroup);
+    this.refreshPerson();
     if (this.lastInput) this.update({ ...this.lastInput, changed: [], texturesOnly: false });
   }
 
   update(input: UpdateInput): string[] {
-    if (!input.texturesOnly) this.lastInput = input;
+    if (!input.texturesOnly) {
+      this.lastInput = input;
+      const slim = input.spec.sleeve === "long";
+      if (slim !== this.slimHands) { this.slimHands = slim; this.refreshPerson(); }
+    }
     const { pieces } = input;
     const { seams, spec, changed, texturesOnly } = input;
     const t0 = performance.now();
@@ -444,6 +482,7 @@ export class ShirtView {
   }
 
   dispose() {
+    this.dropPerson();
     this.disposed = true;
     this.buttons?.dispose();
     this.stitches?.dispose();

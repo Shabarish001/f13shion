@@ -34,6 +34,8 @@ function loadSize(file: PieceFile) {
 const Q = new URLSearchParams(window.location.search);
 function applyQuery(view: ShirtView) {
   if (Q.toString()) { view.autoTurn = false; view.controls.autoRotate = false; }   // screenshots: hold still
+  if (Q.get("person") === "0") { view.showPerson = false; view.refreshPerson(); }
+  if (Q.get("garment") === "0") view.garment.visible = false;
   if (Q.get("size") === "L") loadSize(piecesL);
   const v = Q.get("variant");
   if (v === "sleeveless") variant({ sleeve: "none", cuff: "none" });
@@ -59,6 +61,9 @@ function applyQuery(view: ShirtView) {
   if (cam === "close") view.setView([40, 160, 85], [0, 145, 0]);
   if (cam === "collar") view.setView([28, 156, 62], [0, 145, 4]);
   if (cam === "cuff") view.setView([95, 95, 60], [62, 98, 0]);
+  if (cam === "front") view.setView([0, 120, 260], [0, 110, 0]);
+  const at = Q.get("cam")?.split(",").map(Number);   // ?cam=x,y,z,tx,ty,tz
+  if (at?.length === 6 && at.every(Number.isFinite)) view.setView([at[0], at[1], at[2]], [at[3], at[4], at[5]]);
 }
 
 /** The three example shirts of the app's chips, as specs (for side-by-side checks without a Gemini key). */
