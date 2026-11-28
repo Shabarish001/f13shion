@@ -4,7 +4,7 @@
 import { useRef, useState } from "react";
 import type { PartName, Sketch, Spec } from "../contract";
 import { store } from "../store";
-import { describeSpec } from "./describe";
+import { describeSpecParts, type SummaryPart } from "./describe";
 import { requestSpec, type SpecResponse } from "./generate";
 import { GARMENT_RULES, PART_NAMES } from "./vocab";
 import mockSpec from "../../mocks/spec.json";
@@ -20,6 +20,9 @@ const CHIPS: { label: string; brief: string; parts: PartsMode }[] = [
   { label: "Coat", brief: "Black double-breasted wool coat with peak lapels", parts: "unknown" },
   { label: "Hoodie (de)", brief: "Grauer Hoodie mit Kängurutasche und Kordelzug", parts: "unknown" },
   { label: "Vestido (es)", brief: "Vestido largo de lino rojo sin mangas", parts: "unknown" },
+  { label: "Summer wedding", brief: "summer wedding, flowy, pastel pink, no sleeves", parts: "unknown" },
+  { label: "Jeans", brief: "jeans", parts: "unknown" },
+  { label: "Bomber", brief: "Olive bomber jacket with ribbed cuffs", parts: "unknown" },
   { label: "Pocket vs parts", brief: "Light blue oxford shirt, button-down collar, chest pocket", parts: ["body", "collar", "sleeve", "cuff", "placket"] },
 ];
 
@@ -53,6 +56,8 @@ const CSS = `
 .devspec .warn { background:#fff6dd; color:#7a5a00; padding:8px; border-radius:6px; }
 .devspec .summary { font-size:17px; margin:4px 0; }
 .devspec .summary small { color:var(--muted); font-size:13px; display:block; }
+.devspec .assumed { text-decoration:underline dotted #b07a00; text-decoration-thickness:2px; text-underline-offset:3px; color:#6b4f00; }
+.devspec .legend { margin:0 0 6px; font-size:12px; color:var(--muted); }
 .devspec .grid { display:grid; grid-template-columns:1fr 1fr; gap:12px; transition:opacity .15s; }
 .devspec .grid.loading { opacity:.45; }
 .devspec .grid > section { min-width:0; }
@@ -65,6 +70,12 @@ const CSS = `
 .devspec h3 { margin:10px 0 6px; font-size:14px; }
 @media (max-width: 760px) { .devspec .grid { grid-template-columns:1fr; } .devspec .row { flex-direction:column; } .devspec .primary { width:100%; } }
 `;
+
+function Summary({ parts }: { parts: SummaryPart[] }) {
+  return <>{parts.map((p, i) => (
+    <span key={i}>{p.sep}<span className={p.assumed ? "assumed" : undefined} title={p.assumed ? `assumed: ${p.paths.join(", ")}` : undefined}>{p.text}</span></span>
+  ))}</>;
+}
 
 export function DevSpec() {
   const [brief, setBrief] = useState(CHIPS[0].brief);
@@ -142,10 +153,12 @@ export function DevSpec() {
         <div className={`grid${busy ? " loading" : ""}`} aria-busy={busy}>
           <section>
             <p className="summary" data-testid="summary">
-              {describeSpec(spec)}
-              <small lang="de">{describeSpec(spec, "de")}</small>
-              <small lang="es">{describeSpec(spec, "es")}</small>
+              <Summary parts={describeSpecParts(spec)} />
+              <small lang="de"><Summary parts={describeSpecParts(spec, "de")} /></small>
+              <small lang="es"><Summary parts={describeSpecParts(spec, "es")} /></small>
             </p>
+            <p className="legend"><span className="assumed">dotted</span> = assumed, not in the brief
+              {spec.assumed?.length ? <> · <code data-testid="assumed">{spec.assumed.join(", ")}</code></> : null}</p>
             <h3>Colours</h3>
             <div>
               {Object.entries(spec.colors).map(([part, hex]) => (
