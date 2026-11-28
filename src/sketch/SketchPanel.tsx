@@ -1,7 +1,7 @@
 // The sketch, live. Hover highlights a part; click (or Tab to a part and press Enter) opens colour / print / hide.
 // Recolour and print write spec.colors and spec.prints, and the sketch repaints from the spec, so voice edits
-// show here too. Toolbar: front/back view, zoom to fit, download SVG. After an import the user's original
-// sits small in the corner.
+// show here too. Toolbar: front/back view, zoom to fit, download SVG. When F13 sent a photo of the drawing, a
+// slider blends from one to the other. After an import the user's original sits small in the corner.
 import DOMPurify from "dompurify";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { PartName, Print, Sketch } from "../contract";
@@ -47,7 +47,8 @@ export function SketchPanel() {
   const brief = useStore((s) => s.brief);
   const features = useStore((s) => s.spec.features);
   const [showRuledOut, setShowRuledOut] = useState(false);
-  const { view, back, backBusy, backError, original, stage, importDescription } = useSketchUi();
+  const { view, back, backBusy, backError, original, stage, importDescription, photos } = useSketchUi();
+  const [mix, setMix] = useState(0);          // 0 the drawing, 100 the photo
   const [hidden, setHidden] = useState<PartName[]>([]);
   const [hover, setHover] = useState<PartName | null>(null);
   const [menu, setMenu] = useState<{ part: PartName; x: number; y: number } | null>(null);
@@ -62,6 +63,7 @@ export function SketchPanel() {
   // The drawing on screen: the front, or the back view of the same request once it has been drawn.
   const backReady = back && front?.request && back.forRequest === front.request ? back.sketch : null;
   const sketch: Sketch | null = view === "back" ? backReady ?? null : front;
+  const photo = sketch ? photos[sketch.svg] : undefined;
 
   // Asking for the back view draws it (or reads it from cache) for the current front request.
   useEffect(() => {
@@ -96,7 +98,7 @@ export function SketchPanel() {
   const baseline = useMemo(() => (front ? store().spec.colors : {}), [front]);
 
   // A new design starts with every part visible and no menu open.
-  useEffect(() => { setHidden([]); setMenu(null); setHover(null); }, [front]);
+  useEffect(() => { setHidden([]); setMenu(null); setHover(null); setMix(0); }, [front]);
   useEffect(() => { setMenu(null); }, [view]);
 
   // Apply the spec (colours, prints), hidden parts, hover, keyboard focus targets and zoom to the live SVG.
@@ -106,6 +108,7 @@ export function SketchPanel() {
     svg.setAttribute("role", "img");
     svg.setAttribute("aria-label", `${view === "back" ? "Back" : "Front"} view sketch`);
 
+    svg.querySelector("#sk-photo")?.remove();       // added again below: it must not count in the zoom to fit
     svg.querySelector("defs#f13-prints")?.remove();
     const defs = document.createElementNS("http://www.w3.org/2000/svg", "defs");
     defs.id = "f13-prints";
@@ -190,7 +193,23 @@ export function SketchPanel() {
         }
       } catch { /* not rendered yet */ }
     } else if (orig) svg.setAttribute("viewBox", orig);
-  }, [html, sketch, view, baseline, colors, prints, hidden, hover, menu, fit, ruledIds, coveredIds, idToPart]);
+
+    // The photo lies on the drawing's own canvas, so it fits at any zoom; clicks go through it to the parts.
+    const [x, y, w, h] = (orig ?? "").trim().split(/[ ,]+/).map(Number);
+    if (photo && w > 0 && h > 0) {
+      const image = document.createElementNS("http://www.w3.org/2000/svg", "image");
+      for (const [name, value] of Object.entries({ id: "sk-photo", href: photo, x, y, width: w, height: h, preserveAspectRatio: "none", "pointer-events": "none", "aria-hidden": "true" })) {
+        image.setAttribute(name, String(value));
+      }
+      svg.append(image);
+    }
+  }, [html, sketch, view, baseline, colors, prints, hidden, hover, menu, fit, ruledIds, coveredIds, idToPart, photo]);
+
+  // after the drawing is set up (above), on every render: the slider only changes how much of the photo shows
+  useLayoutEffect(() => {
+    const image = host.current?.querySelector<SVGElement>("#sk-photo");
+    if (image) image.style.opacity = String(mix / 100);
+  });
 
   const partAt = (target: EventTarget | null): PartName | null => {
     const g = (target as Element | null)?.closest?.('g[id^="component-"]');
@@ -211,7 +230,7 @@ export function SketchPanel() {
     if (!svg) return;
     const copy = svg.cloneNode(true) as SVGSVGElement;
     copy.querySelectorAll(".hl").forEach((g) => g.classList.remove("hl"));
-    copy.querySelectorAll("[data-ruled-out]").forEach((g) => g.remove());
+    copy.querySelectorAll("[data-ruled-out], #sk-photo").forEach((g) => g.remove());
     copy.querySelectorAll("[tabindex],[role]").forEach((g) => { g.removeAttribute("tabindex"); g.removeAttribute("role"); g.removeAttribute("aria-label"); });
     copy.setAttribute("xmlns", "http://www.w3.org/2000/svg");
     const blob = new Blob([new XMLSerializer().serializeToString(copy)], { type: "image/svg+xml" });
@@ -274,6 +293,15 @@ export function SketchPanel() {
           <button onClick={() => setHidden([])} title="Show hidden parts">Show {hidden.map((p) => PART_LABEL[p]).join(", ")}</button>
         )}
       </div>
+
+      {photo && (
+        <label className="sk-blend">
+          <span>Drawing</span>
+          <input type="range" min={0} max={100} step={1} value={mix} onChange={(e) => setMix(Number(e.target.value))}
+            aria-label="Blend from the drawing to the photo" aria-valuetext={`${mix}% photo`} />
+          <span>Photo</span>
+        </label>
+      )}
 
       <div className="sk-stage">
         {sketch ? (
@@ -402,6 +430,8 @@ const CSS_TEXT = `
 .sk-bar > button:hover:not(:disabled), .sk-seg button:hover:not(:disabled) { background: var(--raised, #efefec); }
 .sk-bar button:disabled { opacity: .45; cursor: not-allowed; }
 .sk-seg { display: inline-flex; }
+.sk-blend { display: flex; align-items: center; gap: 12px; font-size: 13px; color: var(--ink-2, #555); }
+.sk-blend input { flex: 1; min-width: 0; height: 28px; margin: 0; cursor: ew-resize; }
 .sk-seg button { border-radius: 0; }
 .sk-seg button:first-child { border-radius: var(--r-control, 8px) 0 0 var(--r-control, 8px); }
 .sk-seg button:last-child { border-radius: 0 var(--r-control, 8px) var(--r-control, 8px) 0; border-left: 0; }

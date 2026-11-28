@@ -101,6 +101,24 @@
 
 .pack .print-footer { display: none; }
 
+/* ---------- production pages: cost, schedule, factory map ---------- */
+.pack .prod-form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; margin: 0 0 14px; padding: 10px; border: 1px dashed var(--line); border-radius: 6px; font-size: 12.5px; }
+.pack .prod-form label { display: flex; flex-direction: column; gap: 3px; flex: 1 1 96px; min-width: 0; color: var(--muted); }
+.pack .prod-form input { font: inherit; width: 100%; padding: 5px 8px; border: 1px solid var(--line); border-radius: 6px; background: #fff; color: var(--ink); font-variant-numeric: tabular-nums; }
+.pack .prod-form button { font: inherit; padding: 6px 12px; border: 1px solid var(--ink); border-radius: 6px; background: var(--ink); color: #fff; cursor: pointer; }
+.pack .prod-form button:disabled { opacity: .45; cursor: default; }
+.pack .sheet-cost .chart .svg-frame, .pack .sheet-schedule .chart .svg-frame { margin: 0 0 14px; }
+/* one grid cell the size of the frame, so the drawing is scaled into it and never cut */
+.pack .svg-box.whole .svg-frame { grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
+.pack .svg-box.whole .svg-frame img { min-width: 0; min-height: 0; }
+.pack .svg-box.donut .svg-frame { aspect-ratio: 640 / 400; }
+.pack .svg-box.gantt .svg-frame { aspect-ratio: 640 / 290; }
+.pack .cost-table .total th, .pack .cost-table .total td { font-weight: 700; border-top: 2px solid var(--ink); }
+.pack .pack-note { margin: 0 0 10px; color: var(--warn); font-size: 12.5px; }
+.pack .order { margin: 0 0 12px; font-size: 14px; }
+.pack .factory .prod-form { margin: 8px 0 0; }
+.pack .factory .map .svg-frame { aspect-ratio: auto; height: 72mm; width: 100%; }
+
 @media (max-width: 760px) {
   .pack .sheet { min-height: 0; padding: 18px 14px; overflow-x: auto; }
   .pack .pack-bar { padding: 10px 12px; }
@@ -121,6 +139,9 @@
   .pack .sheet-joined { break-after: auto !important; }
   .pack .sheet-joined .svg-frame { aspect-ratio: 5 / 4; }
   .pack .sheet-cont { padding-top: 6mm; }
+  .pack .factory .map .svg-frame { height: 68mm; }
+  .pack .cover:has(.factory .map) .cover-figure { min-height: 70mm; }
+  .pack .cover:has(.factory .map) .cover-figure img { max-height: 88mm; }
   .pack .no-print, .pack .pack-bar { display: none !important; }
   .pack .pack-doc { padding: 0; }
   .pack .sheet { width: auto; max-width: none; min-height: 0; margin: 0; padding: 0; box-shadow: none; break-after: page; }

@@ -4,13 +4,16 @@
 //   front   F13 labelled sketch, back: same request, back view        (10-30 s live, instant from cache)
 //   notes   Gemini: construction, care, quality, care symbols
 //   chart   F13 size chart from store.grading, flow: F13 sewing-order flowchart from the seams' `order`
+//   cost, schedule, map   F13 donut, Gantt and factory map from what the user typed (ProductionPages.tsx)
 // Garments outside PATTERN_GARMENTS get the pack without pattern sections, with a notice saying so.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useStore } from "../store";
 import { chartRequest, flowRequest, packModel, UI, type PackModel, type UIKey } from "./build";
 import { CareSymbols } from "./CareSymbols";
 import { pieceSvg, svgUrl } from "./pieceSvg";
+import { CostSheet, FactoryMap, ScheduleSheet, useProduction } from "./ProductionPages";
 import { loadSnapshot, snapshotOf, SIZES, type PackInput } from "./snapshot";
+import { postJson, SvgBox, useTask, type SvgOut, type Task, type TextOut } from "./tasks";
 import "./pack.css";
 
 // Languages offered in the picker (F13 labels drawings in 55; any code can be typed in the URL: ?lang=xx).
@@ -21,43 +24,7 @@ const langName = (code: string, inLang = code) => {
   try { return new Intl.DisplayNames([inLang], { type: "language" }).of(code) ?? code; } catch { return code; }
 };
 
-// ---------- one request per section ----------
-
-interface Task<T> { state: "loading" | "done" | "error"; data?: T; error?: string; ms?: number; cached?: boolean; t0: number }
-
-async function postJson<T>(url: string, body: unknown): Promise<T & { ms?: number; cached?: boolean }> {
-  let res: Response;
-  try {
-    res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-  } catch {
-    throw new Error("Can't reach the server. Is `npm run dev` running?");
-  }
-  const j = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(j.error ?? `Request failed (${res.status}).`);
-  return j;
-}
-
-function useTask<T>(run: (() => Promise<T & { ms?: number; cached?: boolean }>) | null, deps: unknown[]) {
-  const [task, setTask] = useState<Task<T> | null>(null);
-  const [attempt, setAttempt] = useState(0);
-  useEffect(() => {
-    if (!run) { setTask(null); return; }
-    let live = true;
-    setTask({ state: "loading", t0: Date.now() });
-    run().then(
-      (data) => live && setTask((t) => ({ state: "done", data, ms: data.ms, cached: data.cached, t0: t?.t0 ?? Date.now() })),
-      (e: Error) => live && setTask((t) => ({ state: "error", error: e.message, t0: t?.t0 ?? Date.now() })),
-    );
-    return () => { live = false; };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [...deps, attempt, run === null]);
-  const retry = useCallback(() => setAttempt((a) => a + 1), []);
-  return [task, retry] as const;
-}
-
-interface TextOut { strings: string[]; steps: string[]; complete: boolean; model: string }
 interface NotesOut { construction: string[]; care: string[]; quality: string[]; careSymbols: string[]; fibre: string; model: string }
-interface SvgOut { svg: string }
 
 // ---------- page ----------
 
@@ -113,6 +80,8 @@ export function PackPage() {
   const [chart, retryChart] = useTask<SvgOut>(chartReq ? () => postJson("/api/pack/chart", { request: chartReq, alias: alias("size") }) : null, [chartReq]);
   const [flow, retryFlow] = useTask<SvgOut>(flowReq ? () => postJson("/api/pack/chart", { request: flowReq, alias: alias("flow") }) : null, [flowReq]);
 
+  const production = useProduction(input, lang, en);
+
   const tasks: [string, Task<unknown> | null, () => void][] = [
     [en ? "Sewing steps (Gemini)" : `Translation to ${langName(lang, "en")} (Gemini)`, text, retryText],
     ["Labelled front sketch (F13)", front, retryFront],
@@ -120,6 +89,7 @@ export function PackPage() {
     ["Construction and care notes (Gemini)", notes, retryNotes],
     ...(input.renderImage ? [] : [["Cover image (Gemini)", cover, retryCover]] as [string, Task<unknown> | null, () => void][]),
     ...(model.hasPattern ? [["Size chart (F13)", chart ?? waiting(text), retryChart], ["Sewing-order flowchart (F13)", flow ?? waiting(text), retryFlow]] as [string, Task<unknown> | null, () => void][] : []),
+    ...production.tasks,
   ];
 
   const allDone = tasks.every(([, k]) => k?.state === "done");
@@ -203,6 +173,7 @@ export function PackPage() {
               <div><dt>{t("date")}</dt><dd>{date}</dd></div>
               <div><dt>{t("language")}</dt><dd>{langName(lang)} ({lang})</dd></div>
             </dl>
+            <FactoryMap production={production} />
             {!model.hasPattern && <p className="notice" role="note"><strong>{t("patternOnly")}:</strong> {t("noPattern")}</p>}
             <p className="units">{t("units")}</p>
           </section>
@@ -251,6 +222,8 @@ export function PackPage() {
             </table>
           </section>
 
+          <CostSheet input={input} production={production} lang={lang} />
+
           {/* ---------- size chart ---------- */}
           {model.hasPattern && (
             <section className="sheet">
@@ -276,6 +249,8 @@ export function PackPage() {
               <ol className="steps">{(steps ?? model.steps).map((s, i) => <li key={i}>{s}</li>)}</ol>
             </section>
           )}
+
+          <ScheduleSheet production={production} />
 
           {/* ---------- construction, care, QC ---------- */}
           <section className="sheet">
@@ -368,23 +343,6 @@ function useTicker(on: boolean) {
     const id = setInterval(() => set((n) => n + 1), 500);
     return () => clearInterval(id);
   }, [on]);
-}
-
-function SvgBox({ title, task, retry, wait, className = "" }: {
-  title?: string; task: Task<SvgOut> | null; retry: () => void; wait: string; className?: string;
-}) {
-  return (
-    <figure className={`svg-box ${className}`}>
-      {title && <figcaption>{title}</figcaption>}
-      <div className="svg-frame" aria-busy={task?.state === "loading"}>
-        {task?.state === "done" && task.data
-          ? <img src={svgUrl(task.data.svg)} alt={title ?? ""} />
-          : task?.state === "error"
-            ? <div className="svg-msg" role="alert">{task.error} <button type="button" className="no-print" onClick={retry}>Retry</button></div>
-            : <div className="svg-msg"><span className="spinner" aria-hidden />{wait}</div>}
-      </div>
-    </figure>
-  );
 }
 
 function Notes({ task, retry, children }: { task: Task<NotesOut> | null; retry: () => void; children: (n: NotesOut) => React.ReactNode }) {

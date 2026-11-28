@@ -20,10 +20,13 @@ interface SketchUi {
   importDescription: string | null;
   /** Progress label while a drawing or import runs. */
   stage: string | null;
+  /** F13's photo of a drawing (a data URL that lines up with it), by the drawing's SVG, so undo finds it again. */
+  photos: Record<string, string>;
 }
 
 export const useSketchUi = create<SketchUi>()(() => ({
   view: "front", back: null, backBusy: false, backError: null, original: null, garment: null, importDescription: null, stage: null,
+  photos: {},
 }));
 
 export const sketchUi = () => useSketchUi.getState();

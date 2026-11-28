@@ -18,6 +18,7 @@ export interface SketchOptions {
 export interface DrawResponse {
   svg: string; request: string; garment: Garment | null; cached: boolean; ms: number;
   description?: string; describeMs?: number; describeModel?: string;
+  png?: string;                // base64, only with photo: true
 }
 
 /** POST /api/draw with a human error on failure. `body` is { brief } or { request }, plus options. */
@@ -47,13 +48,27 @@ export async function generateSketch(brief: string, opts: SketchOptions = {}): P
   if (!brief.trim()) throw new Error("Describe the garment first.");
   setSketchUi({ stage: "Drawing your design…" });
   try {
-    const r = await postDraw({ brief, labels: opts.labels, language: opts.language, view: opts.view });
+    const r = await drawWithPhoto({ brief, labels: opts.labels, language: opts.language, view: opts.view });
     // A new design: front view, no stale back view, no imported original.
     setOriginal(null);
     setSketchUi({ view: "front", back: null, backError: null, importDescription: null, garment: r.garment ?? detectGarment(brief) });
-    return toSketch(r, "f13", brief);
+    const sketch = toSketch(r, "f13", brief);
+    if (r.png) setSketchUi({ photos: { ...sketchUi().photos, [sketch.svg]: `data:image/png;base64,${r.png}` } });
+    return sketch;
   } finally {
     setSketchUi({ stage: null });
+  }
+}
+
+/**
+ * The drawing with its photo (F13 also returns a picture that lines up with the SVG). The photo is a bonus: when it
+ * cannot be had (demo mode with only the plain drawing saved, or F13 fails on it), the drawing is asked without it.
+ */
+async function drawWithPhoto(body: Record<string, unknown>): Promise<DrawResponse> {
+  try {
+    return await postDraw({ ...body, photo: true });
+  } catch {
+    return postDraw(body);       // if this fails too, its message is the one to show
   }
 }
 

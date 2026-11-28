@@ -1,0 +1,78 @@
+{
+ "input": {
+  "v": 2,
+  "model": "gemini-4-argon",
+  "lang": "pt",
+  "design": {
+   "brief": "Light blue oxford shirt, button-down collar, chest pocket",
+   "garment": "shirt",
+   "fit": "regular",
+   "fabric": "oxford",
+   "collar": "button-down",
+   "cuff": "barrel-2",
+   "sleeve": "long",
+   "pocket": "chest",
+   "colors": {
+    "body": "#9dbdeb",
+    "collar": "#9dbdeb",
+    "sleeve": "#9dbdeb",
+    "cuff": "#9dbdeb",
+    "pocket": "#9dbdeb",
+    "placket": "#9dbdeb",
+    "yoke": "#9dbdeb"
+   },
+   "prints": {},
+   "features": {}
+  },
+  "pattern": {
+   "seamAllowanceCm": [
+    1
+   ],
+   "seamNotes": [
+    "Pocket is topstitched on all sides except the top, at this point (its top-left corner) on the front.",
+    "Back is 6 cm longer here: a 3 cm box pleat at centre back.",
+    "Sleeve cap is up to 3 cm longer than the armhole: ease it in.",
+    "Sleeve hem is wider than the cuff: two 2.5 cm pleats near the placket.",
+    "Buttoned, not sewn: lay left over right with the centre-front lines (3.5 cm in from these edges) on top of each other."
+   ],
+   "fabricWidthCm": 150
+  }
+ },
+ "value": {
+  "construction": [
+   "Termocolar entretela tecida de algodão (110 g/m²) na gola superior, pé de gola exterior, punhos exteriores e carcela da frente esquerda. Valor de costura geral de 1 cm; regular ponto corrido ISO 301 a 14–16 pontos por 3 cm.",
+   "Frentes e bolso: dobrar a carcela frontal com a linha de centro a 3,5 cm da orla e pespontar a 0,6 cm. Fazer bainha na abertura superior do bolso de peito, vincar as margens de 1 cm e aplicar na frente esquerda com pesponto a 0,15 cm nas laterais e fundo, deixando o topo aberto e reforçando os cantos superiores com mosca triangular.",
+   "Costas e escapulário: formar a prega macho de 3 cm de profundidade no centro das costas (absorvendo os 6 cm de excesso do molde) e prender com costura auxiliar a 0,5 cm. Unir as costas e as frentes ao escapulário pelo método embutido (costura classe EFp) e pespontar a 0,15 cm.",
+   "Gola button-down: montar as folhas da gola com margem de 1 cm, aparar cantos, virar, passar a ferro e pespontar a toda a volta a 0,5 cm. Abrir duas casas de botão pequenas nas pontas da gola. Unir a gola ao pé de gola, assentar no decote com 1 cm de margem e fechar com pesponto a 0,15 cm.",
+   "Montagem das mangas: acabamento da abertura da manga com carcela inglesa. Unir a cabeça da manga à cava aberta com costura inglesa de duas agulhas (ISO 301, classeLSc-2) ou francesa de 1 cm, distribuindo até 3 cm de embebimento na copa sem formar pregas.",
+   "Ilhargas e costuras de baixo da manga: fechar de uma só vez da bainha ao punho com costura inglesa de duas agulhas com 1 cm de margem total.",
+   "Punhos e bainha: formar duas pregas de 2,5 cm na base da manga junto à carcela para ajustar a largura ao punho. Aplicar os punhos redondos de 2 botões com 1 cm de margem e pespontar a 0,15 cm e 0,6 cm. Executar bainha de lenço com dupla dobra de 0,5 cm na base do corpo.",
+   "Casas, botões e passagem final: abrir casas verticais (ISO 304) na carcela esquerda, casas horizontais no pé de gola e casas duplas nos punhos. Pregar botões de 18L na frente e punhos, e botões de 14L no decote para prender as pontas da gola. Abotoar sobrepondo o lado esquerdo sobre o direito pelas linhas de centro a 3,5 cm das orlas e passar a vapor."
+  ],
+  "care": [
+   "Lavar à máquina a 40 °C em ciclo normal com cores semelhantes",
+   "Não utilizar lixívia nem branqueadores",
+   "Secar na máquina a baixa temperatura; retirar de imediato para reduzir vincos",
+   "Engomar a temperatura alta (máx. 200 °C), de preferência com vapor",
+   "Limpeza a seco profissional com tetracloroetileno (P) em ciclo normal"
+  ],
+  "quality": [
+   "Densidade de ponto uniforme entre 14 e 16 pontos por 3 cm em todas as costuras visíveis, sem pontos saltados ou fios soltos.",
+   "Copa da manga embebida de forma regular (até 3 cm) sem formação de pregas ou franzidos visíveis na cava.",
+   "Simetria das pontas da gola button-down (±0,2 cm) e posicionamento correto dos botões de fixação sem repuxar o tecido da frente.",
+   "Bolso de peito alinhado a prumo, cantos superiores reforçados e abertura superior livre de acordo com o molde.",
+   "Prega macho central nas costas com 3 cm exatos de profundidade, bem vincada, e duas pregas de 2,5 cm simétricas junto às carcelas dos punhos.",
+   "Alinhamento exato das linhas de centro da frente (a 3,5 cm da orla) com a camisa abotoada da esquerda sobre a direita, sem ondulação na carcela."
+  ],
+  "careSymbols": [
+   "wash-40",
+   "no-bleach",
+   "tumble-low",
+   "iron-high",
+   "dry-clean-p"
+  ],
+  "fibre": "100% Algodão"
+ },
+ "ms": 15555,
+ "savedAt": "2026-11-28T22:38:23.237Z"
+}
