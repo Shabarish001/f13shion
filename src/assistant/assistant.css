@@ -38,3 +38,7 @@
 .as-stats { font-size: 12px; color: #666; font-family: ui-monospace, monospace; }
 .as-dev .as-log { max-height: 420px; }
 @media (max-width: 800px) { .as-dev-grid { grid-template-columns: 1fr; } }
+.as-badge { margin-left: 6px; font-size: 10px; text-transform: uppercase; letter-spacing: .05em; padding: 1px 5px; border-radius: 4px; vertical-align: 1px; }
+.as-badge--live { background: #2a9d4a; color: #fff; }
+.as-badge--standard { background: #e6e6e3; color: #555; }
+.as-talk[aria-pressed="true"] .as-badge--standard { background: #44444a; color: #ddd; }
