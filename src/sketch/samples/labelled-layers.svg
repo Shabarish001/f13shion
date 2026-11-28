@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" width="400" height="500">
+<g inkscape:label="Layer 1" id="layer1">
+<path id="body" d="M120 80 L280 80 L300 470 L100 470 Z" fill="#e8d6b0" stroke="#333"/>
+<path id="left-sleeve" d="M120 80 L40 300 L80 310 L130 160 Z" fill="#e8d6b0" stroke="#333"/>
+<path id="right-sleeve" d="M280 80 L360 300 L320 310 L270 160 Z" fill="#e8d6b0" stroke="#333"/>
+<path id="collar" d="M170 60 L230 60 L250 95 L200 120 L150 95 Z" fill="#fff" stroke="#333"/>
+<g inkscape:label="Pocket"><rect x="210" y="160" width="50" height="60" fill="#d9c49c" stroke="#333"/></g>
+<circle id="path123" cx="200" cy="200" r="5" fill="#333"/>
+</g></svg>
