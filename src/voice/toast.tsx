@@ -6,7 +6,10 @@ import { create } from "zustand";
 import "./voice.css";
 
 export type ToastState = "working" | "done" | "error" | "info";
-export interface Toast { id: number; title: string; detail: string; state: ToastState; ms?: number }
+export interface Toast {
+  id: number; title: string; detail: string; state: ToastState; ms?: number;
+  action?: { label: string; run: () => void };   // one button, e.g. "Undo last change"
+}
 
 interface Toasts {
   toasts: Toast[];
@@ -45,6 +48,11 @@ function ToastItem({ t }: { t: Toast }) {
         {t.detail}
         {t.ms != null && <span className="edit-toast-ms"> · {t.ms < 1000 ? `${t.ms} ms` : `${(t.ms / 1000).toFixed(1)} s`}</span>}
       </div>
+      {t.action && (
+        <button type="button" className="edit-toast-action" onClick={() => { t.action!.run(); dismiss(t.id); }}>
+          {t.action.label}
+        </button>
+      )}
       <button type="button" className="edit-toast-x" aria-label="Dismiss" onClick={() => dismiss(t.id)}>×</button>
     </div>
   );

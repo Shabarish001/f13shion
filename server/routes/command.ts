@@ -87,29 +87,38 @@ router.post("/command", async (req, res) => {
   }
 });
 
-const REVISE_SYSTEM = `You revise a garment design after an edit. You get the current brief, the current drawing request
-sent to a vector drawing model (no memory: it must get the whole description every time) and the change.
+const REVISE_SYSTEM = `You revise a garment design after an edit. You get the garment, the current brief, the current
+design facts (spec), the current drawing request sent to a vector drawing model (no memory: it must get the whole
+description every time) and the change.
 Return JSON:
 - brief: the full new brief, same language and style as the current one, with the change folded in and anything it
   contradicts removed (a mandarin collar replaces a button-down collar; "no pocket" removes the pocket).
 - request: the full new drawing request in English: the garment type (exactly the given garment, unless the change
   turns it into another one), colour, fabric and details, ending in "front view, laid flat". Keep every detail the
-  change does not touch. Fix mistakes in the current request: a dress is never a "dress shirt", trousers are never a
-  shirt, and say "men's" or "women's" only if the brief does.
+  change does not touch. State absences and choices from the spec explicitly so the drawing model does not invent
+  them: pocket "none" -> "no pockets", sleeve "short" -> "short sleeves", sleeve "none" -> "sleeveless", cuff "none"
+  on a long sleeve -> "plain sleeve hems", collar "none" -> name the neckline. Fix mistakes in the current request: a
+  dress is never a "dress shirt", trousers are never a shirt, and say "men's" or "women's" only if the brief does.
+- changed: the spec fields the change touches, from: garment, collar, pocket, cuff, sleeve, fit, fabric, or a
+  feature key (neckline, length, silhouette, closure, waist, rise, leg, lapel, hood, ...). Only what the user asked
+  for, plus what it directly forces (a mandarin collar -> ["collar"]; "make it sleeveless" -> ["sleeve", "cuff"]).
 - keepColors: false if the change is about colour, fabric or print, else true.`;
 
 const REVISE_SCHEMA = {
   type: "object",
-  properties: { brief: { type: "string" }, request: { type: "string" }, keepColors: { type: "boolean" } },
-  required: ["brief", "request", "keepColors"],
+  properties: {
+    brief: { type: "string" }, request: { type: "string" },
+    changed: { type: "array", items: { type: "string" } }, keepColors: { type: "boolean" },
+  },
+  required: ["brief", "request", "changed", "keepColors"],
   additionalProperties: false,
 };
 
-export interface Revision { brief: string; request: string; keepColors: boolean; model: string; ms: number }
+export interface Revision { brief: string; request: string; changed: string[]; keepColors: boolean; model: string; ms: number }
 
 /** Fold a change into the full brief and the full F13 request. Shared by the route and the check script. */
 export async function revise(
-  i: { brief?: string; request?: string; change: string; garment?: string }, model = REVISE_MODEL,
+  i: { brief?: string; request?: string; change: string; garment?: string; spec?: unknown }, model = REVISE_MODEL,
 ): Promise<Revision> {
   const started = Date.now();
   const r = await ai().chat.completions.create({
@@ -119,16 +128,17 @@ export async function revise(
     response_format: { type: "json_schema", json_schema: { name: "revision", strict: true, schema: REVISE_SCHEMA } },
     messages: [
       { role: "system", content: REVISE_SYSTEM },
-      { role: "user", content: JSON.stringify({ garment: i.garment ?? "shirt", brief: i.brief ?? "", request: i.request || null, change: i.change.trim() }) },
+      { role: "user", content: JSON.stringify({ garment: i.garment ?? "shirt", brief: i.brief ?? "", spec: i.spec ?? null, request: i.request || null, change: i.change.trim() }) },
     ],
   });
   const out = JSON.parse(r.choices[0]?.message?.content ?? "{}");
   if (typeof out.brief !== "string" || typeof out.request !== "string" || !out.request.trim()) throw new Error("bad revision");
-  return { brief: out.brief.trim(), request: out.request.trim(), keepColors: out.keepColors !== false, model, ms: Date.now() - started };
+  const changed = Array.isArray(out.changed) ? out.changed.filter((x: unknown): x is string => typeof x === "string").map((x: string) => x.toLowerCase()) : [];
+  return { brief: out.brief.trim(), request: out.request.trim(), changed, keepColors: out.keepColors !== false, model, ms: Date.now() - started };
 }
 
 router.post("/command/revise", async (req, res) => {
-  const { brief, request, change, garment } = req.body ?? {};
+  const { brief, request, change, garment, spec } = req.body ?? {};
   if (typeof change !== "string" || !change.trim()) {
     res.status(400).json({ error: "Send { brief, request, change }." });
     return;
@@ -136,9 +146,9 @@ router.post("/command/revise", async (req, res) => {
   try {
     const out = await revise({
       brief: typeof brief === "string" ? brief : "", request: typeof request === "string" ? request : "",
-      change, garment: typeof garment === "string" ? garment : undefined,
+      change, garment: typeof garment === "string" ? garment : undefined, spec,
     });
-    console.log(`[command/revise] ${out.model} ${out.ms} ms ${JSON.stringify(change)} -> ${JSON.stringify(out.request)}`);
+    console.log(`[command/revise] ${out.model} ${out.ms} ms ${JSON.stringify(change)} -> ${JSON.stringify(out.request)} changed=${out.changed.join(",")}`);
     res.json(out);
   } catch (e) {
     console.error("[command/revise]", e);

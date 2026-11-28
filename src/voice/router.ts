@@ -172,8 +172,13 @@ export async function routeText(text: string): Promise<RouteResult> {
   }
   const reply = calls.length === 1 && calls[0].name === "reply" ? calls[0].args.message : !calls.length ? body.reply : undefined;
   if (reply) {
-    if (id != null) toast.update(id, { state: "info", detail: reply });
-    else toast.show({ title, detail: reply, state: "info" });
+    // A very short transcript that matched nothing is often a mis-heard "undo" ("Rückgängig" -> "Ich gehe nicht"):
+    // offer undo as a one-click button rather than guessing.
+    const action = t.split(/\s+/).length <= 3 && store().history.length
+      ? { label: "Undo last change", run: () => void runCalls("Undo", [{ name: "undo", args: { steps: 1 } }]) }
+      : undefined;
+    if (id != null) toast.update(id, { state: "info", detail: reply, action });
+    else toast.show({ title, detail: reply, state: "info", action });
     log({ text: title, calls: [], reply, routeMs: body.ms, notWired: [], model: body.model });
     return "handled";
   }

@@ -5,6 +5,8 @@
 // Needs NODE_USE_ENV_PROXY=1 in a cloud session (the proxy injects the Gemini key).
 import { COMMAND_MODEL, REVISE_MODEL, revise, routeCommand } from "../../server/routes/command.ts";
 import type { Call, CommandState } from "./tools.ts";
+import type { Spec } from "../contract.ts";
+import { mergeSpec, specFacts } from "./merge.ts";
 
 const SHIRT_PIECES = ["yoke", "back", "front_left", "front_right", "sleeve_left", "sleeve_right", "cuff_left", "cuff_right",
   "collar_stand", "collar", "pocket", "sleeve_placket_left", "sleeve_placket_right"];
@@ -168,7 +170,65 @@ async function runModel(model: string) {
   return { model, pass, total: CASES.length * REPEAT, p50: pct(ms, 0.5), p90: pct(ms, 0.9), max: Math.max(...ms), byLang, fails };
 }
 
+// ---- change_design drift: the change must not alter what the user didn't ask for ----
+const base: Spec = {
+  brief: "", garment: "shirt", collar: "mandarin", pocket: "none", cuff: "none", sleeve: "short", fit: "regular",
+  fabric: "linen", colors: { body: "#ffffff", sleeve: "#c8102e" }, prints: {}, features: {},
+};
+interface Drift {
+  name: string; prev: Spec; brief: string; request: string; change: string;
+  mustChange: string[]; mustKeep: string[]; requestHas: RegExp[];
+  drifted: Partial<Spec>;                // what a drifting redraw + "parts win" spec could come back with
+  expect: (s: Spec) => boolean;          // after mergeSpec
+}
+const DRIFTS: Drift[] = [
+  {
+    name: "pocketless linen shirt -> spread collar keeps pocket none, short sleeves, red sleeves",
+    prev: base, brief: "White linen shirt, mandarin collar, short sleeves",
+    request: "a white linen shirt with mandarin collar and short sleeves, front view, laid flat", change: "spread collar",
+    mustChange: ["collar"], mustKeep: ["pocket", "sleeve"], requestHas: [/no (chest )?pockets?|without (a )?(chest )?pocket|pocketless/i, /short.sleeve/i],
+    drifted: { collar: "spread", pocket: "chest", sleeve: "long", cuff: "barrel-2", colors: { body: "#ffffff", pocket: "#ffffff" } },
+    expect: (s) => s.collar === "spread" && s.pocket === "none" && s.sleeve === "short" && s.cuff === "none" && s.colors.sleeve === "#c8102e" && !s.colors.pocket,
+  },
+  {
+    name: "midi wrap dress -> maxi keeps the V-neck and sleeves",
+    prev: { ...base, garment: "dress", collar: "none", sleeve: "three-quarter", fabric: "silk", colors: { bodice: "#046307" }, features: { neckline: "v-neck", length: "midi", closure: "wrap" } },
+    brief: "Emerald silk wrap dress, V-neck, midi length, three-quarter sleeves",
+    request: "an emerald silk wrap dress with v-neck, midi length and three-quarter sleeves, front view, laid flat", change: "maxi length",
+    mustChange: ["length"], mustKeep: ["sleeve", "neckline", "collar"], requestHas: [/maxi/i, /three.quarter/i, /v.neck/i],
+    drifted: { sleeve: "long", features: { neckline: "round", length: "maxi" } },
+    expect: (s) => s.features.length === "maxi" && s.features.neckline === "v-neck" && s.features.closure === "wrap" && s.sleeve === "three-quarter",
+  },
+  {
+    name: "oxford shirt -> short sleeves, no pocket changes exactly those",
+    prev: { ...base, collar: "button-down", pocket: "chest", cuff: "barrel-2", sleeve: "long", fabric: "oxford" },
+    brief: "Light blue oxford shirt, button-down collar, chest pocket",
+    request: "a light blue oxford shirt with button-down collar and chest pocket, front view, laid flat", change: "short sleeves, no pocket",
+    mustChange: ["sleeve", "pocket"], mustKeep: ["collar"], requestHas: [/short.sleeve/i, /button.down/i],
+    drifted: { collar: "spread", pocket: "none", sleeve: "short", cuff: "none" },
+    expect: (s) => s.collar === "button-down" && s.pocket === "none" && s.sleeve === "short",
+  },
+];
+
+async function runDrifts() {
+  let pass = 0;
+  for (const d of DRIFTS) {
+    const r = await revise({ brief: d.brief, request: d.request, change: d.change, garment: d.prev.garment, spec: specFacts(d.prev) });
+    const merged = mergeSpec(d.prev, { ...d.prev, ...d.drifted, brief: r.brief } as Spec, r.changed, r.keepColors, ["body", "collar", "sleeve"]);
+    const problems = [
+      ...d.mustChange.filter((f) => !r.changed.includes(f)).map((f) => `changed misses ${f}`),
+      ...d.mustKeep.filter((f) => r.changed.includes(f)).map((f) => `changed wrongly has ${f}`),
+      ...d.requestHas.filter((re) => !re.test(r.request)).map((re) => `request lacks ${re}`),
+      ...(d.expect(merged) ? [] : ["merged spec drifted"]),
+    ];
+    if (!problems.length) pass++;
+    console.log(`  ${problems.length ? "✗" : "✓"} ${d.name} (${r.ms} ms)\n      request: ${r.request}\n      changed: ${r.changed.join(", ")}${problems.length ? `\n      ${problems.join("; ")}` : ""}`);
+  }
+  console.log(`== change_design drift (${REVISE_MODEL}): ${pass}/${DRIFTS.length}`);
+}
+
 async function main() {
+  if (process.env.DRIFT_ONLY) return runDrifts();
   const models = process.argv.slice(2).length ? process.argv.slice(2) : [COMMAND_MODEL];
   for (const m of models) {
     const r = await runModel(m);
@@ -176,6 +236,7 @@ async function main() {
     console.log(`\n== ${m}: ${r.pass}/${r.total} (${Math.round((100 * r.pass) / r.total)}%) · p50 ${r.p50} ms · p90 ${r.p90} ms · max ${r.max} ms · ${langs}`);
     for (const f of r.fails) console.log("   ✗", f);
   }
+  await runDrifts();
   if (process.env.REVISE) {
     const change = { brief: S.shirt.brief, request: "a men's light blue oxford shirt with button-down collar and chest pocket, front view, laid flat", change: "mandarin collar, short sleeves" };
     for (const m of (process.env.REVISE_MODELS ?? REVISE_MODEL).split(",")) {

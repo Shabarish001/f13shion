@@ -162,15 +162,22 @@ useStore.subscribe((s, prev) => {
   if (hist.restoring) return;
   const busy = s.busy.sketch || s.busy.spec;
   const wasBusy = prev.busy.sketch || prev.busy.spec;
-  if (busy && !wasBusy && hist.hold === 0) {
+  if (busy && !wasBusy) {
+    if (hist.busyStep) return; // the pipeline went idle for a moment (sketch done -> spec starts): same step
+    if (hist.hold > 0) return;
     hist.busyStep = true;
     hist.hold++;
     pushSnapshot({ ...prev, brief: hist.stableBrief }, false);
     return;
   }
   if (!busy && wasBusy && hist.busyStep) {
-    hist.busyStep = false;
-    s.endStep();
+    // runDesign turns busy.sketch off and busy.spec on in the same tick: close the step only if still idle after it.
+    queueMicrotask(() => {
+      const now = useStore.getState();
+      if (!hist.busyStep || now.busy.sketch || now.busy.spec) return;
+      hist.busyStep = false;
+      now.endStep();
+    });
     return;
   }
   if (hist.hold > 0 || (s.sketch === prev.sketch && s.spec === prev.spec)) return;
