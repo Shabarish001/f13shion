@@ -1,0 +1,27 @@
+{
+ "input": "gemini-3.1-flash-lite\nBlack shirt with three-quarter sleeves and no pocket\nbody,collar,sleeve",
+ "value": {
+  "brief": "Black shirt with three-quarter sleeves and no pocket",
+  "garment": "shirt",
+  "collar": "button-down",
+  "pocket": "none",
+  "cuff": "none",
+  "sleeve": "three-quarter",
+  "fit": "regular",
+  "fabric": "oxford",
+  "colors": {
+   "body": "#1c1c1c",
+   "collar": "#1c1c1c",
+   "sleeve": "#1c1c1c",
+   "placket": "#1c1c1c"
+  },
+  "prints": {},
+  "features": {},
+  "assumed": [
+   "collar",
+   "fabric",
+   "fit"
+  ]
+ },
+ "savedAt": "2026-11-28T17:00:30.162Z"
+}

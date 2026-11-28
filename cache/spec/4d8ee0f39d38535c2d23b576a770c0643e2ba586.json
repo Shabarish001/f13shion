@@ -1,0 +1,27 @@
+{
+ "input": "gemini-3.1-flash-lite\nCamisa blanca de manga corta con cuello mao\ncollar,placket,sleeve,yoke",
+ "value": {
+  "brief": "Camisa blanca de manga corta con cuello mao",
+  "garment": "shirt",
+  "collar": "mandarin",
+  "pocket": "none",
+  "cuff": "none",
+  "sleeve": "short",
+  "fit": "regular",
+  "fabric": "oxford",
+  "colors": {
+   "body": "#f5f5f2",
+   "collar": "#f5f5f2",
+   "sleeve": "#f5f5f2",
+   "placket": "#f5f5f2",
+   "yoke": "#f5f5f2"
+  },
+  "prints": {},
+  "features": {},
+  "assumed": [
+   "fabric",
+   "fit"
+  ]
+ },
+ "savedAt": "2026-11-28T17:03:38.066Z"
+}

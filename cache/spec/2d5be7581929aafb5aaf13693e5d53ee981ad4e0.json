@@ -1,0 +1,31 @@
+{
+ "input": "gemini-3.1-flash-lite\nNavy pullover shirt with no buttons, spread collar, long sleeves\nbody,collar,cuff,hem,placket,sleeve",
+ "value": {
+  "brief": "Navy pullover shirt with no buttons, spread collar, long sleeves",
+  "garment": "shirt",
+  "collar": "spread",
+  "pocket": "none",
+  "cuff": "barrel-2",
+  "sleeve": "long",
+  "fit": "regular",
+  "fabric": "oxford",
+  "colors": {
+   "body": "#1f2a44",
+   "collar": "#1f2a44",
+   "sleeve": "#1f2a44",
+   "cuff": "#1f2a44",
+   "placket": "#1f2a44",
+   "hem": "#1f2a44"
+  },
+  "prints": {},
+  "features": {
+   "closure": "pullover"
+  },
+  "assumed": [
+   "cuff",
+   "fabric",
+   "fit"
+  ]
+ },
+ "savedAt": "2026-11-28T16:58:36.068Z"
+}

@@ -1,0 +1,9 @@
+{
+ "input": "gemini-3.1-flash-lite\nCamisa blanca de manga corta con cuello mao",
+ "value": {
+  "garment": "shirt",
+  "description": "a white short-sleeved shirt with a mandarin collar",
+  "model": "gemini-3.1-flash-lite"
+ },
+ "savedAt": "2026-11-28T17:03:26.150Z"
+}

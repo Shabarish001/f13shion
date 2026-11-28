@@ -1,0 +1,9 @@
+{
+ "input": "gemini-3.1-flash-lite\nv2-positive\nNavy pullover shirt with no buttons, spread collar, long sleeves",
+ "value": {
+  "garment": "shirt",
+  "description": "a navy pullover shirt with a spread collar and long sleeves",
+  "model": "gemini-3.1-flash-lite"
+ },
+ "savedAt": "2026-11-28T16:55:13.448Z"
+}
