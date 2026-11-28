@@ -20,8 +20,8 @@ export const MODELS = {
   fast: process.env.AI_MODEL_FAST ?? "gemini-3.1-flash-lite",
   /** Stronger reasoning when quality beats speed (~1.6 s). */
   smart: process.env.AI_MODEL_SMART ?? "gemini-3.8-flash",
-  /** Audio in -> text (~1.4 s for 5 s of speech). */
-  audio: process.env.AI_MODEL_AUDIO ?? "gemini-3.1-flash-lite",
+  /** Audio in -> text (0.65-1.0 s for 5 s of speech, exact in en/de/es; measured by the Brief subchat). */
+  audio: process.env.AI_MODEL_AUDIO ?? "gemini-3.5-flash-lite",
   /** Image in (sketch import, photo of a garment). */
   vision: process.env.AI_MODEL_VISION ?? "gemini-3.8-flash",
   /** Strongest model ("Neon"), 3.5-6 s: one-off or already-slow steps only (import, factory pack, checks). */
