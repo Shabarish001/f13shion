@@ -5,6 +5,7 @@ import { SketchPanel } from "../sketch/SketchPanel";
 import { CommandBar } from "./CommandBar";
 import { PatternPanel } from "./PatternPanel";
 import { ThreeDPanel } from "./ThreeDPanel";
+import { DesignPanel } from "./DesignPanel";
 import { describeSpec } from "../spec/describe";
 import { useStore } from "../store";
 
@@ -56,8 +57,11 @@ export function App() {
       </header>
       <main className="panels">
         <section className="panel"><h2>Sketch</h2><SketchPanel /></section>
-        <section className="panel"><h2>Pattern</h2><PatternPanel /></section>
-        <section className="panel"><h2>3D</h2><ThreeDPanel /></section>
+        <section className="panel"><h2>Design</h2><DesignPanel /></section>
+        <div className="panel-stack">
+          <section className="panel"><h2>Pattern</h2><PatternPanel /></section>
+          <section className="panel"><h2>3D</h2><ThreeDPanel /></section>
+        </div>
       </main>
       {error && <div className="error-banner" role="alert">{error}</div>}
       <CommandBar />
