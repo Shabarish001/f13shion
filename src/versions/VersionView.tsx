@@ -47,7 +47,7 @@ export function VersionStage(): ReactNode {
     return (
       <div className="vr-stage" role="region" aria-label={`Compare V${a.n} and V${b.n}`}>
         <div className="vr-stage-bar">
-          <span className="gl-label">COMPARE V{a.n} / V{b.n} · each version is a full new drawing of the garment</span>
+          <span className="gl-label">COMPARE V{a.n} / V{b.n} · {b.only ? `in V${b.n} only the ${partLabel(b.only).toLowerCase()} changed` : "each version is a full new drawing of the garment"}</span>
           <button type="button" className="gl-btn gl-btn--sm" onClick={closeCompare}>Close compare</button>
         </div>
         <div className="vr-compare">
@@ -89,7 +89,7 @@ function VersionCard({ v, live, side, other }: { v: Version; live: boolean; side
             </select>
           </label>
         )}
-        {v.comment && <span className="gl-label">A new drawing of the whole garment with this comment</span>}
+        {v.comment && <span className="gl-label">{v.only ? `Only the ${partLabel(v.only).toLowerCase()} changed` : "A new drawing of the whole garment with this comment"}</span>}
         <button type="button" className="gl-btn gl-btn--sm gl-btn--inv" disabled={live || busy} onClick={() => restoreVersion(v.n)}>
           {live ? "In use" : "Use this version"}
         </button>

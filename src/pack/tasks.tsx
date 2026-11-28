@@ -4,7 +4,7 @@ import { svgUrl } from "./pieceSvg";
 
 export interface Task<T> { state: "loading" | "done" | "error"; data?: T; error?: string; ms?: number; cached?: boolean; t0: number }
 
-export interface SvgOut { svg: string }
+export interface SvgOut { svg: string; missing?: boolean }     // missing: demo mode and never drawn
 export interface TextOut { strings: string[]; steps: string[]; complete: boolean; model: string }
 
 export async function postJson<T>(url: string, body: unknown): Promise<T & { ms?: number; cached?: boolean }> {

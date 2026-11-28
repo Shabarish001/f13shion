@@ -51,7 +51,11 @@ export function useProduction(input: PackInput, lang: string, en: boolean): Prod
   const ganttReq = ready && plan ? ganttRequest(w("scheduleTitle"), plan.quantity, garments, plan.steps, w) : null;
   const mapReq = mapRequest(typed);
   // no alias: a saved chart with other numbers or another city must never stand in for this one
-  const chart = (request: string) => () => postJson<SvgOut>("/api/pack/chart", { request });
+  // In demo mode a chart with these numbers may never have been drawn: that is no error, the table has them.
+  const chart = (request: string) => () => postJson<SvgOut>("/api/pack/chart", { request }).catch((e: Error) => {
+    if (/not cached/i.test(e.message)) return { svg: "", missing: true } as SvgOut & { cached?: boolean; ms?: number };
+    throw e;
+  });
   const [donut, retryDonut] = useTask<SvgOut>(donutReq ? chart(donutReq) : null, [donutReq]);
   const [gantt, retryGantt] = useTask<SvgOut>(ganttReq ? chart(ganttReq) : null, [ganttReq]);
   const [map, retryMap] = useTask<SvgOut>(mapReq ? chart(mapReq) : null, [mapReq]);
@@ -92,6 +96,12 @@ function Form({ production, fields, action, label }: {
 
 const Example = ({ on, word }: { on: boolean; word: string }) => (on ? <span className="tag">{word}</span> : null);
 
+/** The F13 drawing, or a quiet note when demo mode has none saved. */
+function Chart(props: Parameters<typeof SvgBox>[0]) {
+  if (!props.task?.data?.missing) return <SvgBox {...props} />;
+  return <p className="pack-note no-print" role="status">{props.title ? `${props.title}. ` : ""}This chart is not saved for demo mode; it is drawn when F13 is on.</p>;
+}
+
 // ---------- the pages ----------
 
 export function CostSheet({ input, production, lang }: { input: PackInput; production: Production; lang: string }) {
@@ -109,7 +119,7 @@ export function CostSheet({ input, production, lang }: { input: PackInput; produ
       {!translated && <p className="pack-note no-print" role="status">Some labels could not be translated and are shown in English.</p>}
       {parts.length ? (
         <>
-          <SvgBox task={donut} retry={retryDonut} wait="F13 is drawing the cost chart (about 3 s)…" className="chart whole donut" />
+          <Chart task={donut} retry={retryDonut} wait="F13 is drawing the cost chart (about 3 s)…" className="chart whole donut" />
           <table className="grid cost-table">
             <thead><tr><th>{w("item")}</th><th>{w("basis")}</th><th>{w("cost")}</th></tr></thead>
             <tbody>
@@ -147,7 +157,7 @@ export function ScheduleSheet({ production }: { production: Production }) {
             {w("quantity")}: <strong>{plan.quantity}</strong> × {garment} <Example on={isExample(typed, "quantity")} word={w("example")} />
             {" · "}{w("startWeek")}: <strong>{plan.steps[0].from}</strong> <Example on={isExample(typed, "startWeek")} word={w("example")} />
           </p>
-          <SvgBox task={gantt} retry={retryGantt} wait="F13 is drawing the schedule (about 4 s)…" className="chart whole gantt" />
+          <Chart task={gantt} retry={retryGantt} wait="F13 is drawing the schedule (about 4 s)…" className="chart whole gantt" />
           <table className="grid schedule-table">
             <thead><tr><th>{w("phase")}</th><th>{w("week")}</th></tr></thead>
             <tbody>
@@ -171,7 +181,7 @@ export function FactoryMap({ production }: { production: Production }) {
   const request = mapRequest(typed);
   return (
     <div className={`factory ${request ? "" : "no-print"}`}>
-      {request && <SvgBox title={`${w("mapTitle")}: ${valueOf(typed, "city").trim()}, ${valueOf(typed, "country").trim()}`}
+      {request && <Chart title={`${w("mapTitle")}: ${valueOf(typed, "city").trim()}, ${valueOf(typed, "country").trim()}`}
         task={map} retry={retryMap} wait="F13 is drawing the map (about 5 s)…" className="map whole" />}
       <Form production={production} label="Factory location" action="Mark the factory" fields={[["city", "Factory city", "text"], ["country", "Country", "text"]]} />
     </div>

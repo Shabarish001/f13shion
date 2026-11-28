@@ -9,7 +9,8 @@ import { startRecording, stopRecording, cancelRecording } from "../brief/recorde
 import { transcribe } from "../brief/transcribe";
 import { partAtPoint, usePartBoxes, type Box } from "./boxes";
 import { suggestion } from "./demo";
-import { comment, openPin, partLabel, removePin, retryPin, setMode, useVersions, view, compare, type Pin } from "./store";
+import { comment, openPin, partLabel, removePin, retryPin, setMode, setOnlyThisPart, useVersions, view, compare, type Pin } from "./store";
+import { resizeOf } from "./transplant";
 
 const findLive = (root: HTMLElement | null) => () => root?.querySelector<SVGSVGElement>(".sk-host svg") ?? null;
 
@@ -136,6 +137,8 @@ function CommentCard({ part, fx, fy, x, y, brief, n, root, onDone }: {
   const busy = useStore((s) => s.busy.sketch || s.busy.spec);
   const next = useVersions((s) => (s.versions.at(-1)?.n ?? 1) + 1);
   const tip = suggestion(brief, part);
+  const onlyThis = useVersions((s) => s.onlyThisPart);
+  const atOnce = onlyThis && resizeOf(part, text || tip || "", { w: 1, h: 1 }) !== null;
   useEffect(() => { ref.current?.focus({ preventScroll: true }); }, [part]);
   useEffect(() => () => { if (mic === "rec") cancelRecording(); }, [mic]);
 
@@ -174,7 +177,13 @@ function CommentCard({ part, fx, fy, x, y, brief, n, root, onDone }: {
       {tip && !text && <button type="button" className="vr-try gl-chip" onClick={() => send(tip)} disabled={busy}>Try: “{tip}”</button>}
       {err && <div className="vr-err" role="alert">{err}</div>}
       <div className="vr-card-foot">
-        <span className="gl-label">F13 redraws the whole garment with your comment</span>
+        <div className="gl-seg vr-scope" role="group" aria-label="What changes">
+          <button type="button" className="gl-btn gl-btn--sm" aria-pressed={onlyThis} onClick={() => setOnlyThisPart(true)}>Only this part</button>
+          <button type="button" className="gl-btn gl-btn--sm" aria-pressed={!onlyThis} onClick={() => setOnlyThisPart(false)}>Whole redesign</button>
+        </div>
+        <span className="gl-label">{!onlyThis ? "F13 redraws the whole garment with your comment"
+          : atOnce ? `Only the ${partLabel(part).toLowerCase()} changes, at once`
+          : `Only the ${partLabel(part).toLowerCase()} changes (F13 draws it)`}</span>
         <button type="button" className={`vr-mic${mic === "rec" ? " on" : ""}`} onClick={() => void talk()} disabled={mic === "busy"}
           aria-label={mic === "rec" ? "Stop and transcribe" : "Say the comment"} aria-pressed={mic === "rec"}>
           {mic === "busy" ? "…" : <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden><rect x="9" y="3" width="6" height="11" /><path d="M5 11a7 7 0 0 0 14 0M12 18v3" /></svg>}

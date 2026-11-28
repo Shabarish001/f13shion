@@ -22,6 +22,8 @@
 .vr-try { margin: 0 12px 8px; align-self: flex-start; }
 .vr-card-foot, .vr-card-status { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 8px 12px; border-top: 1px solid var(--ln); font-size: 13px; }
 .vr-card-foot .gl-label { flex: 1 1 100%; font-size: 10px; }
+.vr-card-foot .vr-scope { flex: 1 1 100%; }
+.vr-card-foot .vr-scope .gl-btn { margin-left: 0; flex: 1 1 0; }
 .vr-card-foot .gl-btn { margin-left: auto; }
 .vr-mic { width: 30px; height: 28px; border: 1px solid var(--ln); background: transparent; cursor: pointer; display: flex; align-items: center; justify-content: center; color: var(--fg); }
 .vr-mic.on { background: #b42318; color: #fff; border-color: #b42318; }

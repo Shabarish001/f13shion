@@ -1,0 +1,22 @@
+{
+ "kind": "revise",
+ "key": {
+  "v": "ec05ab634f94761709bcc73a611bea7119604dd3",
+  "model": "gemini-3.8-flash",
+  "garment": "shirt",
+  "brief": "Light blue oxford shirt, button-down collar, chest pocket",
+  "request": "a light blue oxford shirt with a button-down collar and a chest pocket, front view, laid flat",
+  "change": "on the collar: make it a spread collar"
+ },
+ "value": {
+  "brief": "Light blue oxford shirt, spread collar, chest pocket",
+  "request": "a light blue oxford shirt with a spread collar, long sleeves with two-button barrel cuffs, and a single chest pocket, front view, laid flat",
+  "changed": [
+   "collar"
+  ],
+  "keepColors": true,
+  "model": "gemini-3.8-flash",
+  "ms": 3380
+ },
+ "savedAt": "2026-11-28T23:26:43.134Z"
+}

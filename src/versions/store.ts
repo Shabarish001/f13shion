@@ -1,8 +1,10 @@
 // Versions by comment (owns src/versions/). A list of the drawings this design went through (V1, V2, V3…), the
 // numbered comments pinned on the drawing, and which version is on screen or compared. Not part of the contract.
 //
-// F13 does not edit a drawing: every comment becomes a change_design call that re-sends the whole revised request,
-// and F13 redraws the whole garment. So a version is "a new drawing with your comment", never "only X changed".
+// F13 does not edit a drawing: a comment becomes a change_design call that re-sends the whole revised request, and
+// F13 redraws the whole garment. With "Only this part" (the default) just the commented part of that new drawing goes
+// into the previous version, and a plain size change ("points a little longer") is drawn here, without F13
+// (transplant.ts). "Whole redesign" keeps F13's new drawing as it comes.
 //
 // Versions are recorded by watching the shared store, so every redraw counts, wherever it came from:
 //   - a new design (brief typed, chip, import)  -> the list starts over at V1
@@ -16,6 +18,7 @@ import { briefUi } from "../brief/ui";
 import { PART_LABEL } from "../sketch/SketchPanel";
 import { useChat } from "../assistant/chat";
 import { useEditLog } from "../voice/router";
+import { onlyPart, partCm, resize, resizeOf } from "./transplant";
 
 export interface Version {
   n: number;
@@ -25,6 +28,8 @@ export interface Version {
   /** The comment that made this version (null for V1 or a chat edit). */
   comment: { pin: number; part: PartName; text: string } | null;
   label: string;
+  /** The one part that differs from the version before (unset: the whole garment was drawn again). */
+  only?: PartName;
   at: number;
 }
 
@@ -55,12 +60,14 @@ interface VersionsState {
   compare: [number, number] | null;
   pins: Pin[];
   mode: Mode;
+  /** A comment changes only its part (default), or F13's whole new drawing is kept. */
+  onlyThisPart: boolean;
   /** The pin whose comment card is open. */
   open: number | null;
 }
 
 export const useVersions = create<VersionsState>()(() => ({
-  versions: [], current: null, viewing: null, compare: null, pins: [], mode: "select", open: null,
+  versions: [], current: null, viewing: null, compare: null, pins: [], mode: "select", onlyThisPart: true, open: null,
 }));
 const vs = () => useVersions.getState();
 const setVs = (p: Partial<VersionsState> | ((s: VersionsState) => Partial<VersionsState>)) => useVersions.setState(p);
@@ -79,8 +86,12 @@ export function setMode(mode: Mode) {
 }
 
 export function openPin(n: number | null) { setVs({ open: n }); }
+export function setOnlyThisPart(onlyThisPart: boolean) { setVs({ onlyThisPart }); }
 
-/** Drop a numbered pin on a part and turn its comment into a design change (F13 redraws the whole garment). */
+/** The design the pending comment was made on, when only its part may change. */
+let before: { brief: string; sketch: Sketch; spec: Spec } | null = null;
+
+/** Drop a numbered pin on a part and turn its comment into a new version. */
 export async function comment(part: PartName, text: string, fx: number, fy: number): Promise<void> {
   const t = text.trim();
   const s = store();
@@ -94,13 +105,43 @@ export async function comment(part: PartName, text: string, fx: number, fy: numb
   useChat.getState().add({ who: "you", text: said });
   const t0 = performance.now();
   const change = commentToChange(part, t);
-  await s.change_design(change);
-  logComment(said, change, t0, pending === n ? store().error ?? "F13 didn't draw a new version." : undefined);
+  before = vs().onlyThisPart && s.sketch ? { brief: s.brief, sketch: s.sketch, spec: s.spec } : null;
+  if (before && resized(pin)) {
+    pending = null;
+    logComment(said, change, t0);
+    return;
+  }
+  // one undo step, with whatever is put back after the redraw
+  s.beginStep();
+  try {
+    await s.change_design(change);
+  } finally {
+    store().endStep();
+  }
+  const made = vs().pins.find((p) => p.n === n);
+  logComment(said, change, t0, made?.status === "failed" ? made.error : pending === n ? store().error ?? "F13 didn't draw a new version." : undefined);
   // The redraw lands through the store subscription below; if nothing new was drawn, the comment failed.
   if (pending === n) {
     pending = null;
     updatePin(n, { status: "failed", error: store().error ?? "F13 didn't draw a new version. Try again." });
   }
+}
+
+/** A plain size change of the part, drawn here and at once. false: it is a design change, for F13. */
+function resized(pin: Pin): boolean {
+  const s = store();
+  const sketch = s.sketch!;
+  const cm = /\d ?cm/i.test(pin.text) ? partCm(sketch, pin.part, s.measurements.backLength) : null;
+  const change = resizeOf(pin.part, pin.text, cm);
+  const drawn = change && resize(sketch, pin.part, change, s.spec.garment);
+  if (!drawn) return false;
+  s.beginStep();
+  const v = addVersion({ brief: s.brief, sketch: drawn, spec: s.spec, only: pin.part, comment: { pin: pin.n, part: pin.part, text: pin.text }, label: `Comment ${pin.n}` });
+  s.setSketch(drawn);
+  store().endStep();
+  updatePin(pin.n, { status: "done", made: v });
+  setVs({ compare: [pin.on, v], viewing: null });
+  return true;
 }
 
 export function retryPin(n: number) {
@@ -189,7 +230,20 @@ function settle() {
     if (!drew) { updatePin(n, { status: "failed", error: s.error ?? "F13 didn't draw a new version. Try again." }); return; }
     const pin = vs().pins.find((p) => p.n === n)!;
     const prev = vs().current;
-    const v = addVersion({ brief: s.brief, sketch: s.sketch!, spec: s.spec, comment: { pin: n, part: pin.part, text: pin.text }, label: `Comment ${n}` });
+    let sketch = s.sketch!;
+    if (before) {
+      const merged = onlyPart(before.sketch, sketch, pin.part, s.spec.garment);
+      if (!merged) {
+        // F13's answer lacks the part: nothing changes
+        const error = `F13's new drawing has no ${partLabel(pin.part).toLowerCase()}, so nothing changed.`;
+        useStore.setState({ brief: before.brief, sketch: before.sketch, spec: before.spec });
+        updatePin(n, { status: "failed", error });
+        return;
+      }
+      sketch = merged;
+    }
+    const v = addVersion({ brief: s.brief, sketch, spec: s.spec, only: before ? pin.part : undefined, comment: { pin: n, part: pin.part, text: pin.text }, label: `Comment ${n}` });
+    if (sketch !== s.sketch) s.setSketch(sketch);
     updatePin(n, { status: "done", made: v });
     // Show the new version next to the one the comment was made on.
     setVs({ compare: [pin.on ?? prev ?? v - 1, v], viewing: null });
