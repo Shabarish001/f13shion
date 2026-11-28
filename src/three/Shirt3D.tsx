@@ -3,6 +3,7 @@ import { useEffect, useRef } from "react";
 import { useStore } from "../store";
 import { ShirtView } from "./scene";
 import { attachSync } from "./sync";
+import { attachPhysics } from "./physics";
 import { registerCapture } from "../render/renderNow";
 
 export function Shirt3D({ onView }: { onView?: (v: ShirtView | null) => void }) {
@@ -12,6 +13,7 @@ export function Shirt3D({ onView }: { onView?: (v: ShirtView | null) => void }) 
     const view = new ShirtView(el, useStore.getState().grading.M);
     const detach = attachSync(view);
     const unregister = registerCapture(() => view.captureProduct());
+    const detachPhysics = attachPhysics(view);
     // click (not drag) selects
     let down: [number, number] | null = null;
     const onDown = (e: PointerEvent) => { down = [e.clientX, e.clientY]; };
@@ -28,6 +30,7 @@ export function Shirt3D({ onView }: { onView?: (v: ShirtView | null) => void }) 
     return () => {
       canvas.removeEventListener("pointerdown", onDown);
       canvas.removeEventListener("pointerup", onUp);
+      detachPhysics();
       detach();
       unregister();
       onView?.(null);

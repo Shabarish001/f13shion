@@ -229,3 +229,68 @@ export const sub = (a: V3, b: V3): V3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
 export const scale = (a: V3, s: number): V3 => [a[0] * s, a[1] * s, a[2] * s];
 export const dot = (a: V3, b: V3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 export const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
+
+// ---------- fast collider for the cloth (same shapes, tabulated) ----------
+
+/** Returns collide(P, k): pushes the point at P[k..k+2] out of the mannequin (+margin), true if it moved. */
+export function makeCollider(av: Avatar, margin: number): (P: Float32Array, k: number) => boolean {
+  const S = av.torso.sections;
+  const y0 = S[0].y, y1 = S[S.length - 1].y, dy = 0.25;
+  const N = Math.ceil((y1 - y0) / dy) + 1;
+  const A = new Float32Array(N), B = new Float32Array(N), Z = new Float32Array(N);
+  let maxA = 0, maxB = 0;
+  for (let i = 0; i < N; i++) {
+    const s = sectionAt(av.torso, Math.min(y1, y0 + i * dy))!;
+    A[i] = s.a + margin; B[i] = s.b + margin; Z[i] = s.zc;
+    maxA = Math.max(maxA, A[i]); maxB = Math.max(maxB, B[i]);
+  }
+  const caps = av.capsules.map((c) => {
+    const ab = sub(c.b, c.a);
+    const r = Math.max(c.ra, c.rb) + margin;
+    return {
+      ax: c.a[0], ay: c.a[1], az: c.a[2], bx: ab[0], by: ab[1], bz: ab[2], inv: 1 / dot(ab, ab), ra: c.ra + margin, rb: c.rb + margin,
+      lo: [Math.min(c.a[0], c.b[0]) - r, Math.min(c.a[1], c.b[1]) - r, Math.min(c.a[2], c.b[2]) - r],
+      hi: [Math.max(c.a[0], c.b[0]) + r, Math.max(c.a[1], c.b[1]) + r, Math.max(c.a[2], c.b[2]) + r],
+    };
+  });
+  const sample = (y: number) => {
+    const f = Math.max(0, Math.min(N - 1.001, (y - y0) / dy));
+    const i = f | 0, t = f - i;
+    return [A[i] + (A[i + 1] - A[i]) * t, B[i] + (B[i + 1] - B[i]) * t, Z[i] + (Z[i + 1] - Z[i]) * t, (A[i + 1] - A[i]) / dy, (B[i + 1] - B[i]) / dy];
+  };
+  return (P, k) => {
+    let moved = false;
+    let x = P[k], y = P[k + 1], z = P[k + 2];
+    if (y >= y0 && y <= y1 && Math.abs(x) < maxA && Math.abs(z) < maxB + 2) {
+      for (let it = 0; it < 3; it++) {
+        const [a, b, zc, da, db] = sample(y);
+        const dz = z - zc;
+        const q = Math.sqrt((x / a) ** 2 + (dz / b) ** 2);
+        if (q >= 1) break;
+        if (q < 1e-6) { z = zc + b; moved = true; break; }
+        const gx = x / (a * a * q), gz = dz / (b * b * q);
+        const gy = -((x * x * da) / (a * a * a) + (dz * dz * db) / (b * b * b)) / q;
+        const g2 = gx * gx + gy * gy + gz * gz;
+        const s = ((1 - q) / g2) * 1.02;
+        x += gx * s; y += gy * s; z += gz * s;
+        if (y < y0 || y > y1) break;
+        moved = true;
+      }
+    }
+    for (const c of caps) {
+      if (x < c.lo[0] || y < c.lo[1] || z < c.lo[2] || x > c.hi[0] || y > c.hi[1] || z > c.hi[2]) continue;
+      const px = x - c.ax, py = y - c.ay, pz = z - c.az;
+      const t = Math.max(0, Math.min(1, (px * c.bx + py * c.by + pz * c.bz) * c.inv));
+      const cx = c.ax + c.bx * t, cy = c.ay + c.by * t, cz = c.az + c.bz * t;
+      const r = c.ra + (c.rb - c.ra) * t;
+      let dx = x - cx, dy2 = y - cy, dz = z - cz;
+      const d = Math.sqrt(dx * dx + dy2 * dy2 + dz * dz);
+      if (d >= r) continue;
+      if (d < 1e-6) { dx = 0; dy2 = 0; dz = 1; } else { dx /= d; dy2 /= d; dz /= d; }
+      x = cx + dx * r; y = cy + dy2 * r; z = cz + dz * r;
+      moved = true;
+    }
+    if (moved) { P[k] = x; P[k + 1] = y; P[k + 2] = z; }
+    return moved;
+  };
+}

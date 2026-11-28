@@ -1,0 +1,351 @@
+// Cloth drape with position-based dynamics (Verlet + constraint projection) on typed arrays.
+// Particles: the vertices of the task-1 meshes, starting from the wrapped (no-physics) positions so the
+// simulation begins near its final shape. Constraints: edge distance at the flat (pattern) length, weak bending
+// towards the wrapped shape, seams (both sides sampled by arc length at the same count and pulled together
+// gradually to 0; softer where a seam has ease on purpose), collisions with the mannequin (+0.5 cm), gravity
+// 981 cm/s² and damping. It stops once the motion drops under a threshold. Safety: a NaN or an edge stretched
+// past 3× its rest length throws the drape away and reports failure (the view then shows the task-1 shirt).
+import type { Seam, SeamSide } from "../contract";
+import { type Avatar, makeCollider } from "./avatar";
+import type { PieceObject } from "./scene";
+import { isSide, walkSide, type Walk } from "./seams";
+
+const GRAVITY = -981;           // cm/s²
+const MARGIN = 0.5;             // cm off the mannequin
+const SUBSTEPS = 6;
+const H = 1 / 60 / SUBSTEPS;    // fixed time step per substep (s)
+const DAMP = 0.992;             // velocity kept per substep
+const BEND_K = 0.06;
+const BEND_STIFF = 0.35;          // interfaced parts keep their shape
+const STIFF_PATTERNS = new Set(["collar", "collar_stand", "cuff"]);
+const COMPRESS = 0.25;           // share of an edge's compression that is pushed back
+const SEAM_CLOSE_S = 0.5;       // seconds to pull seams shut
+const SETTLE_SPEED = 0.6;       // cm/s: below this (max particle speed) for SETTLE_FRAMES, the cloth is settled
+const SETTLE_FRAMES = 12;
+const MAX_TIME = 6;             // s of simulated time before stopping anyway
+
+export type ClothStatus = "running" | "settled" | "failed";
+
+/** Two points, each a weighted sum of up to 3 particles (an edge point or a point inside a triangle). */
+interface SeamLink { i: number[]; w: number[]; d0: number; target: number; k: number; fixed: boolean }
+
+interface Attached { obj: PieceObject; host: PieceObject; tri: Int32Array; bary: Float32Array; lift: number }
+
+export class Cloth {
+  readonly n: number;
+  pos: Float32Array;
+  prev: Float32Array;
+  private edges: Int32Array;
+  private edgeRest: Float32Array;
+  private bends: Int32Array;
+  private bendRest: Float32Array;
+  private bendK: Float32Array;
+  private seams: SeamLink[] = [];
+  private offsets = new Map<string, number>();
+  private attached: Attached[] = [];
+  t = 0;
+  maxV = 0;
+  meanV = 0;
+  private calm = 0;
+  status: ClothStatus = "running";
+  private collider: (P: Float32Array, k: number) => boolean;
+  failure = "";
+  stepMs = 0;
+  /** Settled or failed: time it took (simulated s). */
+  settledAt = 0;
+
+  constructor(private av: Avatar, private objs: PieceObject[], seams: Seam[], attachedObjs: { obj: PieceObject; host: PieceObject; at: [number, number]; bboxMin: [number, number]; lift: number }[]) {
+    this.collider = makeCollider(av, MARGIN);
+    let n = 0;
+    for (const o of objs) { this.offsets.set(o.piece.id, n); n += o.rest.length / 3; }
+    this.n = n;
+    this.pos = new Float32Array(n * 3);
+    this.prev = new Float32Array(n * 3);
+    for (const o of objs) { const off = this.offsets.get(o.piece.id)! * 3; this.pos.set(o.rest, off); this.prev.set(o.rest, off); }
+
+    // edges and bending pairs
+    const edges: number[] = [], rest: number[] = [], bends: number[] = [], bendRest: number[] = [], bendK: number[] = [];
+    for (const o of objs) {
+      const off = this.offsets.get(o.piece.id)!;
+      const f = o.flat.flat, T = o.flat.tris;
+      const kb = STIFF_PATTERNS.has(o.piece.pattern) ? BEND_STIFF : BEND_K;
+      const seen = new Map<string, number>();     // edge -> opposite vertex of the first triangle
+      for (let i = 0; i < T.length; i += 3) {
+        const tri = [T[i], T[i + 1], T[i + 2]];
+        for (let k = 0; k < 3; k++) {
+          const a = tri[k], b = tri[(k + 1) % 3], c = tri[(k + 2) % 3];
+          const key = a < b ? `${a},${b}` : `${b},${a}`;
+          const other = seen.get(key);
+          if (other === undefined) {
+            seen.set(key, c);
+            edges.push(off + a, off + b);
+            rest.push(Math.hypot(f[2 * a] - f[2 * b], f[2 * a + 1] - f[2 * b + 1]));
+          } else {
+            bends.push(off + c, off + other);
+            bendRest.push(dist(this.pos, off + c, off + other));
+            bendK.push(kb);
+          }
+        }
+      }
+    }
+    this.edges = Int32Array.from(edges); this.edgeRest = Float32Array.from(rest);
+    this.bends = Int32Array.from(bends); this.bendRest = Float32Array.from(bendRest); this.bendK = Float32Array.from(bendK);
+
+    // seams
+    const byId = new Map(objs.map((o) => [o.piece.id, o]));
+    for (const s of seams) {
+      if (!s.b || !isSide(s.a) || (s.type !== "seam" && s.type !== "closure")) continue;
+      const A = byId.get(s.a.piece), B = byId.get(s.b.piece);
+      if (!A || !B) continue;
+      const wa = walkSide(A.piece.outline, s.a), wb = walkSide(B.piece.outline, s.b);
+      const count = Math.max(2, Math.round(Math.max(wa.total, wb.total) / 1.2));
+      if (s.type === "closure") {
+        // Buttoned: each front edge lies on the other front at the same flat point (both fronts share the
+        // centre-front frame), lifted by the overlap. Falls back to keeping today's distance.
+        for (const [P, side, w, Q] of [[A, s.a, wa, B], [B, s.b, wb, A]] as const) {
+          for (let i = 0; i <= count; i++) {
+            const pa = this.boundaryAt(P, side, w, i / count);
+            if (!pa) continue;
+            const off = this.offsets.get(P.piece.id)!;
+            const f = P.flat.flat;
+            const x = f[2 * (pa[0] - off)] * (1 - pa[2]) + f[2 * (pa[1] - off)] * pa[2];
+            const y = f[2 * (pa[0] - off) + 1] * (1 - pa[2]) + f[2 * (pa[1] - off) + 1] * pa[2];
+            const inQ = this.triangleAt(Q, x, y);
+            const link: SeamLink = inQ
+              ? { i: [pa[0], pa[1], ...inQ.i], w: [1 - pa[2], pa[2], ...inQ.w.map((v) => -v)], d0: 0, target: 0.4, k: 0.8, fixed: true }
+              : { i: [pa[0], pa[1]], w: [1 - pa[2], pa[2]], d0: 0, target: 0, k: 0, fixed: true };
+            if (!inQ) continue;
+            link.d0 = this.linkLen(link);
+            this.seams.push(link);
+          }
+        }
+        continue;
+      }
+      const ease = Math.abs(wa.total - wb.total) > 1.5;
+      for (let i = 0; i <= count; i++) {
+        const f = i / count;
+        const pa = this.boundaryAt(A, s.a, wa, f), pb = this.boundaryAt(B, s.b, wb, f);
+        if (!pa || !pb) continue;
+        const link: SeamLink = { i: [pa[0], pa[1], pb[0], pb[1]], w: [1 - pa[2], pa[2], -(1 - pb[2]), -pb[2]], d0: 0, target: 0, k: ease ? 0.9 : 1, fixed: false };
+        link.d0 = this.linkLen(link);
+        this.seams.push(link);
+      }
+    }
+
+    // topstitched pieces (pocket): ride on their host, not simulated
+    for (const a of attachedObjs) this.attach(a);
+  }
+
+  private boundaryAt(o: PieceObject, side: SeamSide, w: Walk, f: number): [number, number, number] | null {
+    const n = o.piece.outline.length;
+    const s = Math.max(0, Math.min(1, f)) * w.total;
+    let j = 0;
+    while (j < w.cum.length - 2 && w.cum[j + 1] < s) j++;
+    const seg = w.cum[j + 1] - w.cum[j];
+    const t = seg > 0 ? (s - w.cum[j]) / seg : 0;
+    let p = side.dir === 1 ? w.idx[j] + t : w.idx[j] - t;
+    p = ((p % n) + n) % n;
+    // bracket p between consecutive boundary vertices
+    const bp = o.flat.boundaryParam, nb = o.flat.nBoundary, off = this.offsets.get(o.piece.id)!;
+    for (let i = 0; i < nb; i++) {
+      const lo = bp[i];
+      let hi = i + 1 < nb ? bp[i + 1] : n;
+      if (hi < lo) hi += n;
+      if (p >= lo - 1e-9 && p <= hi + 1e-9) {
+        const u = hi > lo ? (p - lo) / (hi - lo) : 0;
+        return [off + o.flat.boundary[i], off + o.flat.boundary[(i + 1) % nb], u];
+      }
+    }
+    return null;
+  }
+
+  private linkLen(l: SeamLink): number {
+    const P = this.pos;
+    let x = 0, y = 0, z = 0;
+    for (let j = 0; j < l.i.length; j++) { const k = 3 * l.i[j], w = l.w[j]; x += P[k] * w; y += P[k + 1] * w; z += P[k + 2] * w; }
+    return Math.hypot(x, y, z);
+  }
+
+  /** Particles and barycentric weights of the flat point (x, y) inside piece o, or null if outside. */
+  private triangleAt(o: PieceObject, x: number, y: number): { i: number[]; w: number[] } | null {
+    const f = o.flat.flat, T = o.flat.tris, off = this.offsets.get(o.piece.id)!;
+    for (let t = 0; t < T.length; t += 3) {
+      const [p, q, r] = [T[t], T[t + 1], T[t + 2]];
+      const w = baryOf(x, y, f[2 * p], f[2 * p + 1], f[2 * q], f[2 * q + 1], f[2 * r], f[2 * r + 1]);
+      if (w[0] >= -1e-6 && w[1] >= -1e-6 && w[2] >= -1e-6) return { i: [off + p, off + q, off + r], w };
+    }
+    return null;
+  }
+
+  private attach(a: { obj: PieceObject; host: PieceObject; at: [number, number]; bboxMin: [number, number]; lift: number }) {
+    const f = a.obj.flat.flat, hf = a.host.flat.flat, HT = a.host.flat.tris;
+    const nv = f.length / 2;
+    const tri = new Int32Array(nv * 3), bary = new Float32Array(nv * 3);
+    for (let v = 0; v < nv; v++) {
+      const x = a.at[0] + f[2 * v] - a.bboxMin[0], y = a.at[1] + f[2 * v + 1] - a.bboxMin[1];
+      let best = -Infinity, bt = 0, bw = [1, 0, 0];
+      for (let i = 0; i < HT.length; i += 3) {
+        const [p, q, r] = [HT[i], HT[i + 1], HT[i + 2]];
+        const w = baryOf(x, y, hf[2 * p], hf[2 * p + 1], hf[2 * q], hf[2 * q + 1], hf[2 * r], hf[2 * r + 1]);
+        const m = Math.min(w[0], w[1], w[2]);
+        if (m > best) { best = m; bt = i; bw = w; }
+        if (m >= 0) break;
+      }
+      tri.set([HT[bt], HT[bt + 1], HT[bt + 2]], v * 3);
+      bary.set(bw, v * 3);
+    }
+    this.attached.push({ obj: a.obj, host: a.host, tri, bary, lift: a.lift });
+  }
+
+  /** Advances one frame. Returns the status. */
+  step(): ClothStatus {
+    if (this.status !== "running") return this.status;
+    const t0 = performance.now();
+    const P = this.pos, Q = this.prev, n = this.n;
+    let maxV = 0;
+    for (let s = 0; s < SUBSTEPS; s++) {
+      this.t += H;
+      const close = Math.min(1, this.t / SEAM_CLOSE_S);
+      // integrate
+      const g = GRAVITY * H * H;
+      for (let i = 0; i < n; i++) {
+        const k = 3 * i;
+        const x = P[k], y = P[k + 1], z = P[k + 2];
+        P[k] += (x - Q[k]) * DAMP;
+        P[k + 1] += (y - Q[k + 1]) * DAMP + g;
+        P[k + 2] += (z - Q[k + 2]) * DAMP;
+        Q[k] = x; Q[k + 1] = y; Q[k + 2] = z;
+      }
+      this.solveSeams(close);
+      this.solveEdges();
+      this.solveBends();
+      this.solveSeams(close);
+      this.solveEdges();
+      this.collide();
+    }
+    let sumV = 0;
+    for (let i = 0; i < n; i++) {
+      const k = 3 * i;
+      const v = Math.hypot(P[k] - Q[k], P[k + 1] - Q[k + 1], P[k + 2] - Q[k + 2]) / H;
+      if (v > maxV) maxV = v;
+      sumV += v;
+    }
+    this.meanV = sumV / n;
+    this.maxV = maxV;
+    const bad = this.check();
+    if (bad) { this.status = "failed"; this.failure = bad; this.settledAt = this.t; }
+    else if (this.t > SEAM_CLOSE_S && this.meanV < SETTLE_SPEED) { if (++this.calm >= SETTLE_FRAMES) { this.status = "settled"; this.settledAt = this.t; } }
+    else this.calm = 0;
+    if (this.status === "running" && this.t > MAX_TIME) { this.status = "settled"; this.settledAt = this.t; }
+    this.stepMs = performance.now() - t0;
+    return this.status;
+  }
+
+  private solveEdges() {
+    const P = this.pos, E = this.edges, R = this.edgeRest;
+    for (let e = 0, m = R.length; e < m; e++) {
+      const a = 3 * E[2 * e], b = 3 * E[2 * e + 1];
+      const dx = P[b] - P[a], dy = P[b + 1] - P[a + 1], dz = P[b + 2] - P[a + 2];
+      const d = Math.sqrt(dx * dx + dy * dy + dz * dz);
+      if (d < 1e-9) continue;
+      // fabric resists stretching, but buckles under compression (that is how seam ease becomes gathers)
+      const c = ((d > R[e] ? 0.5 : 0.5 * COMPRESS) * (d - R[e])) / d;
+      P[a] += dx * c; P[a + 1] += dy * c; P[a + 2] += dz * c;
+      P[b] -= dx * c; P[b + 1] -= dy * c; P[b + 2] -= dz * c;
+    }
+  }
+
+  private solveBends() {
+    const P = this.pos, E = this.bends, R = this.bendRest, K = this.bendK;
+    for (let e = 0, m = R.length; e < m; e++) {
+      const a = 3 * E[2 * e], b = 3 * E[2 * e + 1];
+      const dx = P[b] - P[a], dy = P[b + 1] - P[a + 1], dz = P[b + 2] - P[a + 2];
+      const d = Math.sqrt(dx * dx + dy * dy + dz * dz);
+      if (d < 1e-9) continue;
+      const c = (0.5 * K[e] * (d - R[e])) / d;
+      P[a] += dx * c; P[a + 1] += dy * c; P[a + 2] += dz * c;
+      P[b] -= dx * c; P[b + 1] -= dy * c; P[b + 2] -= dz * c;
+    }
+  }
+
+  private solveSeams(close: number) {
+    const P = this.pos;
+    for (const l of this.seams) {
+      const I = l.i, W = l.w;
+      let cx = 0, cy = 0, cz = 0, w2 = 0;
+      for (let j = 0; j < I.length; j++) { const k = 3 * I[j], w = W[j]; cx += P[k] * w; cy += P[k + 1] * w; cz += P[k + 2] * w; w2 += w * w; }
+      const d = Math.sqrt(cx * cx + cy * cy + cz * cz);
+      const target = l.fixed ? l.target : l.d0 * (1 - close);
+      if (d < 1e-9 || d <= target) continue;
+      const s = (l.k * (d - target)) / d / w2;
+      for (let j = 0; j < I.length; j++) {
+        const k = 3 * I[j], w = W[j] * s;
+        P[k] -= cx * w; P[k + 1] -= cy * w; P[k + 2] -= cz * w;
+      }
+    }
+  }
+
+  private collide() {
+    const P = this.pos, Q = this.prev, hit = this.collider;
+    for (let i = 0; i < this.n; i++) {
+      const k = 3 * i;
+      if (hit(P, k)) {
+        // friction: a particle in contact loses most of its velocity
+        Q[k] += (P[k] - Q[k]) * 0.6; Q[k + 1] += (P[k + 1] - Q[k + 1]) * 0.6; Q[k + 2] += (P[k + 2] - Q[k + 2]) * 0.6;
+      }
+    }
+  }
+
+  /** Why the drape must be thrown away, or "". */
+  private check(): string {
+    const P = this.pos;
+    for (let i = 0; i < P.length; i++) if (!Number.isFinite(P[i])) return "NaN in the cloth";
+    const E = this.edges, R = this.edgeRest;
+    for (let e = 0; e < R.length; e++) {
+      if (dist(P, E[2 * e], E[2 * e + 1]) > 3 * R[e] + 0.5) return `edge stretched past 3× its length (${R[e].toFixed(2)} cm)`;
+    }
+    return "";
+  }
+
+  /** Copies the simulated positions into each piece's array (and places topstitched pieces on their host). */
+  write(out: (o: PieceObject, pos: Float32Array) => void) {
+    for (const o of this.objs) {
+      const off = this.offsets.get(o.piece.id)! * 3;
+      out(o, this.pos.subarray(off, off + o.rest.length));
+    }
+    for (const a of this.attached) {
+      const hoff = this.offsets.get(a.host.piece.id)! * 3;
+      const H3 = this.pos.subarray(hoff);
+      const nv = a.obj.rest.length / 3;
+      const buf = new Float32Array(nv * 3);
+      for (let v = 0; v < nv; v++) {
+        const [p, q, r] = [a.tri[3 * v], a.tri[3 * v + 1], a.tri[3 * v + 2]];
+        const [u, w, z] = [a.bary[3 * v], a.bary[3 * v + 1], a.bary[3 * v + 2]];
+        // normal of the host triangle, outward from the body axis
+        const ax = H3[3 * q] - H3[3 * p], ay = H3[3 * q + 1] - H3[3 * p + 1], az = H3[3 * q + 2] - H3[3 * p + 2];
+        const bx = H3[3 * r] - H3[3 * p], by = H3[3 * r + 1] - H3[3 * p + 1], bz = H3[3 * r + 2] - H3[3 * p + 2];
+        let nx = ay * bz - az * by, ny = az * bx - ax * bz, nz = ax * by - ay * bx;
+        const nl = Math.hypot(nx, ny, nz) || 1;
+        nx /= nl; ny /= nl; nz /= nl;
+        const px = H3[3 * p] * u + H3[3 * q] * w + H3[3 * r] * z;
+        const py = H3[3 * p + 1] * u + H3[3 * q + 1] * w + H3[3 * r + 1] * z;
+        const pz = H3[3 * p + 2] * u + H3[3 * q + 2] * w + H3[3 * r + 2] * z;
+        if (nx * px + nz * pz < 0) { nx = -nx; ny = -ny; nz = -nz; }
+        buf[3 * v] = px + nx * a.lift; buf[3 * v + 1] = py + ny * a.lift; buf[3 * v + 2] = pz + nz * a.lift;
+      }
+      out(a.obj, buf);
+    }
+  }
+}
+
+function dist(P: Float32Array, i: number, j: number) {
+  return Math.hypot(P[3 * i] - P[3 * j], P[3 * i + 1] - P[3 * j + 1], P[3 * i + 2] - P[3 * j + 2]);
+}
+
+function baryOf(x: number, y: number, ax: number, ay: number, bx: number, by: number, cx: number, cy: number): [number, number, number] {
+  const d = (by - cy) * (ax - cx) + (cx - bx) * (ay - cy);
+  if (Math.abs(d) < 1e-12) return [-1, -1, -1];
+  const u = ((by - cy) * (x - cx) + (cx - bx) * (y - cy)) / d;
+  const v = ((cy - ay) * (x - cx) + (ax - cx) * (y - cy)) / d;
+  return [u, v, 1 - u - v];
+}
