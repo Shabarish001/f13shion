@@ -1,0 +1,78 @@
+{
+ "input": {
+  "v": 2,
+  "model": "gemini-4-argon",
+  "lang": "tr",
+  "design": {
+   "brief": "Light blue oxford shirt, long-point button-down collar, chest pocket",
+   "garment": "shirt",
+   "fit": "regular",
+   "fabric": "oxford",
+   "collar": "button-down",
+   "cuff": "barrel-2",
+   "sleeve": "long",
+   "pocket": "chest",
+   "colors": {
+    "body": "#9dbdeb",
+    "collar": "#000000",
+    "sleeve": "#c8102e",
+    "cuff": "#9dbdeb",
+    "pocket": "#9dbdeb",
+    "placket": "#9dbdeb",
+    "yoke": "#9dbdeb",
+    "hem": "#9dbdeb"
+   },
+   "prints": {},
+   "features": {}
+  },
+  "pattern": {
+   "seamAllowanceCm": [
+    1
+   ],
+   "seamNotes": [
+    "Pocket is topstitched on all sides except the top, at this point (its top-left corner) on the front.",
+    "Back is 6 cm longer here: a 3 cm box pleat at centre back.",
+    "Sleeve cap is up to 3 cm longer than the armhole: ease it in.",
+    "Sleeve hem is wider than the cuff: two 2.5 cm pleats near the placket.",
+    "Buttoned, not sewn: lay left over right with the centre-front lines (3.5 cm in from these edges) on top of each other."
+   ],
+   "fabricWidthCm": 150
+  }
+ },
+ "value": {
+  "construction": [
+   "Tüm parçalar 1 cm dikiş payı ile kesilmiştir. Yaka, yaka ayağı, manşetler (açık mavi) ve ön pat içine dokuma gömleklik tela (pres koşulları: 165°C, 12 sn, 3 bar) yapıştırın. Renk yerleşimine dikkat edin: beden, roba, cep, pat ve manşetler açık mavi; yaka siyah; kollar kırmızı.",
+   "Arka bedendeki 6 cm'lik fazlalığı arka ortasında 3 cm'lik kutu pili (box pleat) olarak katlayıp ütüleyin ve üstten 0.5 cm yardımcı dikişle sabitleyin. Çift kat roba arasına arka bedeni ve ön omuzları yerleştirip 1 cm dikiş payı ile (ISO 301, 3 cm'de 14-16 adım) gizli dikiş (burrito metodu) ile birleştirin, çevirip 0.1 cm çima çekin.",
+   "Ön patları kenardan 3.5 cm içerideki ön orta hattına göre katlayıp ütüleyin ve 0.6 cm'den üst dikiş çekin. Göğüs cebinin üst ağzını 1 cm + 2 cm katlayıp 0.1 cm'den dikin, diğer kenarlarını 1 cm içe ütüleyin; kalıptaki sol üst köşe işaret noktasına yerleştirip üst kenar hariç üç kenarından 0.1 cm çima dikişi (ISO 301) ile sol ön bedene monte edin ve cep ağzı köşelerine üçgen takviye/punteriz yapın.",
+   "Siyah yaka ve yaka ayağını 1 cm dikiş payı ile birleştirip çevirin, yaka uçlarına düğmeli yaka (button-down) iliği açın ve yakaya 0.5 cm'den spor dikiş çekin. Yaka ayağını yaka evine 1 cm payla takıp içeriden temizleyin ve 0.1 cm çima ile kapatın.",
+   "Kırmızı kolların yırtmaçlarına kol patını (fisto) çalışın. Kol tepesindeki 3 cm'lik yedirme payını (mola) kol evine büzgü kırmadan eşit dağıtarak kolu açıkta takın. Kol takma dikişini ve yan-kol altı dikişlerini 1 cm paylı çift iğne sarma dikiş (ISO 401/301, İğne aralığı 0.6 cm) ile kapatın.",
+   "Kol ağzı manşetten geniştir: kol patının yanına iki adet 2.5 cm'lik pili kırarak kol ağzını manşet ölçüsüne düşürün. Açık mavi çift düğmeli yuvarlak manşetleri 1 cm payla kola takıp 0.1 cm çima ve 0.5 cm gaze dikişi çekin.",
+   "Etek ucunu 0.5 cm + 0.5 cm çift katlayarak (kıvırma aparatı ile) ISO 301 dikişle temizleyin.",
+   "Sol ön pat üzerine (ön orta hattına, kenardan 3.5 cm içeriye) dikey, yaka ayağına ve manşetlere (2'şer adet) yatay, siyah yaka uçlarına küçük dikey ilik (ISO 304) açın. Karşılıklarına 18L (yaka ucu için 14L) dört delikli düğmeleri çapraz dikişle dikin; sol ön patı sağ ön patın üzerine ön orta hatları çakışacak şekilde kapatıp ilikleyin."
+  ],
+  "care": [
+   "40°C'de makinede benzer renklerle yıkayınız (kontrast renkler nedeniyle renk koruyucu mendil önerilir)",
+   "Ağartıcı / çamaşır suyu kullanmayınız",
+   "Düşük ısıda tamburlu kurutma yapılabilir",
+   "Orta ısıda (maksimum 150°C) hafif nemliyken ütüleyiniz",
+   "Kuru temizleme yapmayınız"
+  ],
+  "quality": [
+   "Renk ve parça kontrolü: Beden, manşet, cep ve patın açık mavi; kolların kırmızı; yakanın siyah olduğunu ve yıkama/buhar sonrası kırmızı-siyah parçalardan açık mavi bedene renk akması (bleeding) olmadığını doğrulayın.",
+   "Ölçü ve simetri: Yaka uçlarının eşitliğini, arka ortası 3 cm kutu pilinin ve her koldaki ikişer adet 2.5 cm'lik manşet pilisinin simetrisini kontrol edin.",
+   "Dikiş kalitesi: Kol evinde 3 cm'lik mola payının pili/kırışıklık yapmadan yedirildiğini, dikiş adım sıklığının 3 cm'de 14-16 adım olduğunu ve cep köşelerinde takviye bulunduğunu kontrol edin.",
+   "Kapanma ve ön orta: Sol ön bedenin sağ ön beden üzerine kapandığını, ön orta çizgilerinin (kenardan 3.5 cm içeride) tam üst üste geldiğini ve düğmeli yaka uçlarının bedene potluk yapmadan oturduğunu kontrol edin.",
+   "Son ütü ve temizlik: Tela kabarması, parlaması veya iplik artığı bulunmadığını kontrol edin."
+  ],
+  "careSymbols": [
+   "wash-40",
+   "no-bleach",
+   "tumble-low",
+   "iron-medium",
+   "no-dry-clean"
+  ],
+  "fibre": "%100 Pamuk (Oxford Dokuma)"
+ },
+ "ms": 21817,
+ "savedAt": "2026-11-28T23:03:40.518Z"
+}

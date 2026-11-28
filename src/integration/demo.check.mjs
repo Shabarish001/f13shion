@@ -45,7 +45,19 @@ async function waitFor(url, ms = 60_000) {
   throw new Error(`${url} did not come up in ${ms / 1000} s`);
 }
 
+/** A previous run may still be shutting down: wait until nothing answers on the port. */
+async function waitFree(port, ms = 20_000) {
+  const t0 = Date.now();
+  while (Date.now() - t0 < ms) {
+    try { await fetch(`http://localhost:${port}/`, { signal: AbortSignal.timeout(1000) }); } catch { return; }
+    await new Promise((r) => setTimeout(r, 500));
+  }
+  throw new Error(`port ${port} is still in use (another check:demo or dev server?). Stop it, or set PORT / APP_PORT.`);
+}
+
 if (!process.env.DEMO_URL) {
+  await waitFree(API_PORT);
+  await waitFree(APP_PORT);
   const net = ONLINE ? {} : { HTTPS_PROXY: DEAD, HTTP_PROXY: DEAD, https_proxy: DEAD, http_proxy: DEAD, NO_PROXY: "localhost,127.0.0.1" };
   start(process.execPath, ["--import", "tsx", "--env-file-if-exists=.env", "server/index.ts"], {
     PORT: API_PORT, CACHE_ONLY: ONLINE ? "0" : "1", NODE_USE_ENV_PROXY: "1", NODE_NO_WARNINGS: "1", ...net,
