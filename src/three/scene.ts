@@ -333,7 +333,7 @@ export class ShirtView {
       const g = input.spec.garment ?? "shirt";
       const next: Outfit = {
         slimHands: input.spec.sleeve === "long",
-        fitLegs: ["trousers", "shorts", "jumpsuit"].includes(g) ? true : ["skirt", "dress"].includes(g) ? "thighs" : false,
+        fitLegs: ["trousers", "shorts", "jumpsuit"].includes(g) ? true : ["skirt", "dress"].includes(g) ? "thighs" : "hips",
         base: ["skirt", "trousers", "shorts"].includes(g) ? "tee" : ["dress", "jumpsuit"].includes(g) ? "none" : "pants",
       };
       if (JSON.stringify(next) !== JSON.stringify(this.outfit)) { this.outfit = next; this.refreshPerson(); }

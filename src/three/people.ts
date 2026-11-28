@@ -39,7 +39,7 @@ export interface Pose {
 /** The base clothes worn under the garment (encargo 17): dark trousers and shoes under a top, a white T-shirt and
  *  shoes under a bottom, shoes alone with a dress. fitLegs: the garment covers the legs (trousers), so the leg skin
  *  is fitted inside the leg shapes; otherwise the legs keep the model's own shape. */
-export interface Outfit { slimHands?: boolean; fitLegs?: boolean | "thighs"; base?: "pants" | "tee" | "none" }
+export interface Outfit { slimHands?: boolean; fitLegs?: boolean | "thighs" | "hips"; base?: "pants" | "tee" | "none" }
 
 export function personGroup(gltf: GLTF, av: Avatar, pose: Pose = {}, opts: Outfit = {}): THREE.Group {
   const root = gltf.scene;
@@ -93,13 +93,13 @@ export function personGroup(gltf: GLTF, av: Avatar, pose: Pose = {}, opts: Outfi
   const meshes: THREE.SkinnedMesh[] = [];
   root.traverse((o) => { if ((o as THREE.SkinnedMesh).isSkinnedMesh) meshes.push(o as THREE.SkinnedMesh); });
   // free[i]: 0 = left as modelled, else the PART it is fitted into
-  const baked: { src: THREE.SkinnedMesh; pos: Float32Array; free: Uint8Array; zone: Uint8Array }[] = [];
+  const baked: { src: THREE.SkinnedMesh; pos: Float32Array; free: Uint8Array; zone: Uint8Array; fitW: Float32Array }[] = [];
   let zSum = 0, zN = 0;
   for (const m of meshes) {
     m.skeleton.update();
     const g = m.geometry, P = g.getAttribute("position"), n = P.count;
     const SI = g.getAttribute("skinIndex"), SW = g.getAttribute("skinWeight");
-    const pos = new Float32Array(n * 3), free = new Uint8Array(n), zone = new Uint8Array(n);
+    const pos = new Float32Array(n * 3), free = new Uint8Array(n), zone = new Uint8Array(n), fitW = new Float32Array(n).fill(1);
     const v = new THREE.Vector3();
     for (let i = 0; i < n; i++) {
       v.fromBufferAttribute(P, i);
@@ -116,10 +116,16 @@ export function personGroup(gltf: GLTF, av: Avatar, pose: Pose = {}, opts: Outfi
       zone[i] = /^(foot|ball)_/.test(jn) ? FOOT : FREE.test(jn) ? 0 : partOf(jn);
       // legs keep their own shape unless the garment covers them; under a skirt only the hips and thighs are fitted
       // (the skirt falls over them), the calves stay as modelled
-      if ((free[i] === LEG_L || free[i] === LEG_R) && (!opts.fitLegs || (opts.fitLegs === "thighs" && v.y < kneeY))) free[i] = 0;
+      // (under a top, only the seat and hips, which a shirt tail covers)
+      // the fit fades out over 10 cm below its line, so the leg has no step
+      if (free[i] === LEG_L || free[i] === LEG_R) {
+        const line = opts.fitLegs === true ? -Infinity : opts.fitLegs === "thighs" ? kneeY : opts.fitLegs === "hips" ? av.crotchY - 2 : Infinity;
+        fitW[i] = Math.max(0, Math.min(1, (v.y - (line - 10)) / 10));
+        if (fitW[i] <= 0) free[i] = 0;
+      }
       if (free[i] === TORSO && Math.abs(v.y - 127) < 6) { zSum += v.z; zN++; }
     }
-    baked.push({ src: m, pos, free, zone });
+    baked.push({ src: m, pos, free, zone, fitW });
   }
   // the chest centred on the dress form's (z = 0)
   const dz = zN ? -zSum / zN : 0;
@@ -161,7 +167,7 @@ export function personGroup(gltf: GLTF, av: Avatar, pose: Pose = {}, opts: Outfi
     }
     return [f, col];
   };
-  for (const { src, pos, free, zone } of baked) {
+  for (const { src, pos, free, zone, fitW } of baked) {
     const under = isBody(src) ? new Float32Array(free.length) : null;
     if (under) for (let i = 0; i < free.length; i++) under[i] = underwear(pos[3 * i], pos[3 * i + 1], zone[i]);
     const cover = isBody(src) ? new Float32Array(free.length) : null, coverColor = cover ? new Float32Array(free.length * 3) : null;
@@ -174,7 +180,10 @@ export function personGroup(gltf: GLTF, av: Avatar, pose: Pose = {}, opts: Outfi
       if (!free[i]) continue;
       p.x = pos[3 * i]; p.y = pos[3 * i + 1]; p.z = pos[3 * i + 2];
       if (free[i] === HAND_L || free[i] === HAND_R) { if (slimWrist(av, p, free[i] === HAND_L ? 1 : -1)) { pos[3 * i] = p.x; pos[3 * i + 1] = p.y; pos[3 * i + 2] = p.z; } continue; }
-      if (fitInside(av, p, free[i] as Part)) { pos[3 * i] = p.x; pos[3 * i + 1] = p.y; pos[3 * i + 2] = p.z; }
+      if (fitInside(av, p, free[i] as Part)) {
+        const w = fitW[i];
+        pos[3 * i] += (p.x - pos[3 * i]) * w; pos[3 * i + 1] += (p.y - pos[3 * i + 1]) * w; pos[3 * i + 2] += (p.z - pos[3 * i + 2]) * w;
+      }
     }
     const g = new THREE.BufferGeometry();
     g.setAttribute("position", new THREE.BufferAttribute(pos, 3));
