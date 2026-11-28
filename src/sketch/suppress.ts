@@ -2,7 +2,7 @@
 // which drawn groups the brief or spec rules out and hide them in the panel and the downloaded SVG.
 // Pure (no DOM), so check.ts tests it on real drawings.
 import type { Garment, PartName, Sketch, Spec } from "../contract";
-import { components } from "./indexParts";
+import { components, indexParts } from "./indexParts";
 import { negatedParts, type Suppressed } from "./request";
 
 /** Button-like names in any of our languages (indexParts deliberately leaves these unindexed). */
@@ -43,6 +43,8 @@ export function suppressedIds(sketch: Pick<Sketch, "svg" | "parts">, rules: Supp
       }
     } else {
       for (const id of sketch.parts[rule as PartName] ?? []) ids.add(id);
+      // A covered part (pocket) is no longer in the parts list (dropRuledOut), so find it in the drawing.
+      if (COVERED.has(rule)) for (const id of indexParts(sketch.svg)[rule as PartName] ?? []) ids.add(id);
     }
   }
   return [...ids];
@@ -55,12 +57,13 @@ export const RULE_LABEL: Record<Suppressed, string> = {
 /**
  * The parts list feeds the spec ("parts win"), so a part the brief rules out must not be in it: a sleeveless
  * brief whose drawing still shows sleeve-like groups would otherwise turn into long sleeves in the pattern.
- * Those groups fold into the body.
+ * Those groups fold into the body. A ruled-out pocket is dropped: the panel paints it over (COVERED).
  */
 export function dropRuledOut(parts: Sketch["parts"], brief: string, garment: Garment | null | undefined): Sketch["parts"] {
   const out = { ...parts };
   const torso = garment === "dress" ? "bodice" : "body";
   for (const rule of negatedParts(brief)) {
+    if (rule === "pocket") { delete out.pocket; continue; }
     if (rule !== "sleeve" && rule !== "cuff" && rule !== "hood" && rule !== "collar") continue;
     const ids = out[rule];
     if (!ids?.length) continue;

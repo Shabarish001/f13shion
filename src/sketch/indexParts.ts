@@ -113,6 +113,27 @@ export function components(svg: string): Component[] {
   return out;
 }
 
+/**
+ * F13 sometimes names the buttons on a placket "placket". A button-sized group with that name is a button, so
+ * we rename it in the drawing itself: the part chips, the "no buttons" safety net and every later stage then
+ * read the same thing.
+ */
+export function nameButtons(svg: string): string {
+  const all = components(svg);
+  const xs = all.flatMap((c) => (c.bbox ? [c.bbox[0], c.bbox[2]] : []));
+  const width = xs.length ? Math.max(...xs) - Math.min(...xs) : 1024;
+  const small = new Set(all.filter((c) => c.name && /\b(button )?placket\b/.test(c.name) && c.bbox
+    && Math.max(c.bbox[2] - c.bbox[0], c.bbox[3] - c.bbox[1]) < width * 0.04).map((c) => c.id));
+  if (!small.size) return svg;
+  const starts = [...svg.matchAll(/<g\b[^>]*\bid="(component-\d+)"/g)];
+  let out = svg.slice(0, starts[0]?.index ?? svg.length);
+  starts.forEach((m, i) => {
+    const frag = svg.slice(m.index!, i + 1 < starts.length ? starts[i + 1].index! : svg.length);
+    out += small.has(m[1]) ? frag.replace(/<!--[\s\S]*?-->/, "<!-- button -->") : frag;
+  });
+  return out;
+}
+
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const ALIAS_KEYS = Object.keys(ALIASES).sort((a, b) => b.length - a.length);
 
@@ -173,6 +194,8 @@ function byPosition(garment: Garment | null | undefined, x0: number, y0: number,
       if (w > 0.25 && h > 0.25) return garment === "dress" ? (cy < 0.45 ? "bodice" : "skirt") : (cy < 0.45 ? "body" : "leg");
       return null;
     default: // shirt, blouse, t-shirt, jacket, coat, hoodie, unknown
+      // A group spanning most of the drawing is the garment itself ("shirt"), not a sleeve at the edge.
+      if (w > 0.6 && h > 0.5) return "body";
       if (outer && y0 > 0.75 && h < 0.2) return "cuff";
       if ((x0 < 0.1 || x1 > 0.9) && h > 0.4) return "sleeve";
       if (topCentre) return garment === "hoodie" ? "hood" : "collar";
