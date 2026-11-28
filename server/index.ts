@@ -2,6 +2,7 @@
 import express from "express";
 import { execSync } from "node:child_process";
 import { geminiConfigured, MISSING_KEY } from "./ai.ts";
+import { checkKeys, liveState, startKeyChecks } from "./liveCheck.ts";
 import draw from "./routes/draw.ts";
 import spec from "./routes/spec.ts";
 import transcribe from "./routes/transcribe.ts";
@@ -18,6 +19,9 @@ app.use(express.json({ limit: "20mb" }));
 // The commit this server was started from, so the page can tell when an old server is still running.
 const COMMIT = (() => { try { return execSync("git rev-parse --short HEAD", { stdio: ["ignore", "pipe", "ignore"] }).toString().trim(); } catch { return "unknown"; } })();
 
+// POST /api/health/check: re-run the live key check now (the header pill's "check again").
+app.post("/api/health/check", async (_req, res) => { res.json(await checkKeys()); });
+
 app.get("/api/health", (_req, res) => {
   res.json({
     ok: true,
@@ -28,6 +32,8 @@ app.get("/api/health", (_req, res) => {
       astra: Boolean(process.env.ASTRA_API_KEY),
     },
     cacheOnly: process.env.CACHE_ONLY === "1",
+    // Does each key really work right now (a tiny real call at start and every 5 min)? See server/liveCheck.ts.
+    live: liveState(),
   });
 });
 
@@ -45,6 +51,7 @@ const port = Number(process.env.PORT ?? 8787);
 const server = app.listen(port, (err?: Error) => {
   if (err) return; // Express 5 also calls back on errors; server.on("error") below explains them
   console.log(`[server] http://localhost:${port}`);
+  startKeyChecks();
   const proxied = Boolean(process.env.HTTPS_PROXY || process.env.https_proxy);
   if (!geminiConfigured()) console.warn(`[server] WARNING ${MISSING_KEY} Voice, recipe, edits and import need it.`);
   if (!process.env.ESPRESSO_API_KEY && !proxied && process.env.CACHE_ONLY !== "1")

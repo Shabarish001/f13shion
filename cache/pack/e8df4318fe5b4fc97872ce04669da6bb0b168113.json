@@ -1,0 +1,79 @@
+{
+ "input": {
+  "v": 2,
+  "model": "gemini-4-argon",
+  "lang": "tr",
+  "design": {
+   "brief": "Light blue oxford shirt, button-down collar with longer points, chest pocket",
+   "garment": "shirt",
+   "fit": "regular",
+   "fabric": "oxford",
+   "collar": "button-down",
+   "cuff": "barrel-2",
+   "sleeve": "long",
+   "pocket": "chest",
+   "colors": {
+    "body": "#9dbdeb",
+    "collar": "#000000",
+    "sleeve": "#c8102e",
+    "cuff": "#9dbdeb",
+    "pocket": "#9dbdeb",
+    "placket": "#9dbdeb",
+    "yoke": "#9dbdeb",
+    "hem": "#9dbdeb"
+   },
+   "prints": {},
+   "features": {}
+  },
+  "pattern": {
+   "seamAllowanceCm": [
+    1
+   ],
+   "seamNotes": [
+    "Pocket is topstitched on all sides except the top, at this point (its top-left corner) on the front.",
+    "Back is 6 cm longer here: a 3 cm box pleat at centre back.",
+    "Sleeve cap is up to 3 cm longer than the armhole: ease it in.",
+    "Sleeve hem is wider than the cuff: two 2.5 cm pleats near the placket.",
+    "Buttoned, not sewn: lay left over right with the centre-front lines (3.5 cm in from these edges) on top of each other."
+   ],
+   "fabricWidthCm": 150
+  }
+ },
+ "value": {
+  "construction": [
+   "Yaka, yaka ayağı, manşetler ve ön pat parçalarına orta gramajlı dokuma yapışkan tela (150°C, 12 saniye, 3 bar) uygulayın. Tüm dikişlerde 1 cm dikiş payı ve 3 cm'de 15-16 adım (ISO 4915 301 düz dikiş) kullanın.",
+   "Ön patları kenarlardan 3.5 cm içerideki ön orta çizgileri baz alarak katlayıp ütüleyin ve çima dikişi ile sabitleyin. Sol ön bedende şablonda belirtilen üst sol köşe referans noktasına göğüs cebini yerleştirin; üst ağzı açık kalacak şekilde üç kenardan 1 mm çima dikişi ile tutturun ve cep ağız köşelerine üçgen takviye dikişi yapın.",
+   "Arka bedenin 6 cm'lik fazlalığını arka ortada 3 cm derinliğinde pili kaşe (kutu pili) olarak kırın ve ütüleyin. Çift kat roba arasına arka bedeni yerleştirerek (sandviç metodu) 1 cm dikiş payı ile birleştirin, çevirip roba kenarına çima dikişi çekin.",
+   "Ön beden omuzlarını çift kat roba arasına yatırarak 1 cm dikiş payı ile gizli dikişle (torba dikiş) birleştirin, çevirip ütüleyin ve roba omuz kenarına üst dikiş çekin.",
+   "Uzun uçlu düğmeli (button-down) yakayı dikin, çevirip ütüleyin ve kenarına 5 mm'den (gaze) üst dikiş çekin. Yaka uçlarına küçük düğme iliği açın. Yakayı yaka ayağı arasına yerleştirip yaka evine 1 cm dikiş payı ile takın ve yaka ayağını çima dikişi ile kapatın.",
+   "Kol tepe hattındaki 3 cm'ye kadar olan yedirme (mola) payını kol evine büzgü oluşturmadan eşit dağıtarak kolları bedene takın. Dikiş paylarını 5 mm'lik çift iğne zincir dikişli (ISO 4915 401) İngiliz dikişi (biye aparatı) ile bedene doğru yatırarak kapatın.",
+   "Kol altı ve yan dikişleri tek operasyonda 5 mm İngiliz dikişi ile birleştirin. Etek ucunu iki kez 5 mm kıvırarak (toplam 1 cm pay) tek iğne düz dikiş ile temizleyin.",
+   "Kol yırtmaçlarını patlı olarak hazırlayın. Kol ağzındaki genişlik fazlalığını pat yakınında iki adet 2.5 cm'lik pili kırarak yedirin. Çift düğmeli manşetleri kol ağzına 1 cm dikiş payı ile takın ve çima dikişi ile kapatın.",
+   "Sol ön pat üzerine dikey, yaka ayağına ve çift düğmeli manşetlere yatay ilik (304 zikzak kilit dikiş, 14-16 vuruş/cm) açın. Ön bedenler dikilmez, düğmelenir: kenarlardan 3.5 cm içerideki ön orta çizgileri üst üste gelecek şekilde sol önü sağ önün üzerine kapatarak düğmeleri ve yaka ucu düğmelerini karşılıklarına dikin."
+  ],
+  "care": [
+   "40°C'de makinede benzer renklerle yıkayınız (koyu renkli yaka ve kollar nedeniyle renk koruyucu kullanınız)",
+   "Ağartıcı (çamaşır suyu) kullanmayınız",
+   "Düşük ısıda tamburlu kurutma yapılabilir",
+   "Orta ısıda (maksimum 150°C) buharlı ütüleme yapınız",
+   "Tetrakloroetilen (Perkloretilen) ile profesyonel kuru temizleme yapılabilir"
+  ],
+  "quality": [
+   "Renk yerleşimi kontrolü: Beden, cep, roba, pat ve manşetler açık mavi (#9dbdeb); yaka siyah (#000000); kollar kırmızı (#c8102e) olmalı, yıkama/buhar sonrası renk akması veya leke olmamalıdır.",
+   "Dikiş yoğunluğu ve pay kontrolü: Düz dikişlerde 3 cm'de 15-16 dikiş adımı bulunmalı, İngiliz dikişlerinde ve çimalarda atlama, büzülme veya patlama olmamalıdır.",
+   "Kol evi ve manşet kontrolü: Kol tepesindeki 3 cm yedirme payında kırma/pili oluşmamalı; manşet birleşiminde pat yanında iki adet 2.5 cm'lik pili simetrik olmalı; arka ortada 3 cm kutu pili düzgün yatmalıdır.",
+   "Ön kapanış ve düğme kontrolü: Sol ön sağ ön üzerine kapandığında kenardan 3.5 cm içerideki ön orta çizgileri tam çakışmalı, yaka uçları ve pat düğmeleri çekme testine dayanıklı olmalıdır.",
+   "Cep ve ölçü kontrolü: Göğüs cebi şablon referans noktasına tam oturmuş, şakulünde ve ağız köşeleri sağlamlaştırılmış olmalı; bitmiş ürün ölçüleri tolerans tablosuna uygun olmalıdır."
+  ],
+  "careSymbols": [
+   "wash-40",
+   "no-bleach",
+   "tumble-low",
+   "iron-medium",
+   "dry-clean-p"
+  ],
+  "fibre": "%100 Pamuk"
+ },
+ "ms": 19384,
+ "savedAt": "2026-11-28T22:55:28.454Z"
+}

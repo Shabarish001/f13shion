@@ -32,6 +32,7 @@ import { PinLayer } from "../versions/PinLayer";
 import { VersionStage, VersionStrip } from "../versions/VersionView";
 import { setMode, useVersions } from "../versions/store";
 import "../versions/versions.css";
+import { KeysPill } from "./KeysPill";
 import "./glass.css";
 
 // ---------- routing (pushState, so the design in memory survives moving between screens) ----------
@@ -129,6 +130,7 @@ function Header({ route, onGaps, gapCount }: { route: Route; onGaps(): void; gap
           {PACK_LANGUAGES.map(([c, n]) => <option key={c} value={c}>{n}</option>)}
         </select>
         <button type="button" className="gl-hbtn gl-hbtn--inv" disabled={!brief || packing} onClick={pack}>{packing ? "Opening…" : "Factory pack"}</button>
+        <KeysPill />
         <button type="button" className="gl-hbtn gl-hbtn--gap" onClick={onGaps} title="What the design shows that is not built yet">Missing · {gapCount}</button>
         <NotBuilt id="projects" className="gl-hbtn">Projects</NotBuilt>
         <a className="gl-hbtn" href="/classic" title="The previous all-in-one test layout">Classic</a>

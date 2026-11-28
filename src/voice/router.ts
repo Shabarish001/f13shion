@@ -3,7 +3,7 @@
 //   applied (or answered); "new-design" = it reads as a brand-new garment, so the bar calls runDesign(text).
 //   dispatch(call): runs one command on the store. Buttons, voice and typed text all end up here.
 import type { Commands, PartName, Size } from "../contract";
-import { isStub, store } from "../store";
+import { isStub, store, useStore as useStoreRef } from "../store";
 import { setPartPrint } from "../sketch/actions";
 import { describeCall, type Call, type CommandState } from "./tools";
 import { toast, useToasts } from "./toast";
@@ -186,3 +186,6 @@ export async function routeText(text: string): Promise<RouteResult> {
   await runCalls(title, calls, t0, body.ms, body.model);
   return "handled";
 }
+
+// For the check scripts (src/integration/demo.check.mjs): read the store from Playwright.
+if (typeof window !== "undefined") (window as unknown as { __store?: typeof useStoreRef }).__store ??= useStoreRef;

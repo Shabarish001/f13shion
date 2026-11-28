@@ -1,0 +1,12 @@
+/* Header pill for the live key check (KeysPill.tsx). Sits in the header row like .gl-hbtn. */
+.gl-keys { display: flex; align-items: center; gap: 6px; padding: 0 11px; border: 0; border-left: 1px solid var(--ln, #ddd);
+  background: transparent; font: inherit; font-size: 12px; color: inherit; white-space: nowrap; cursor: pointer; }
+.gl-keys:focus-visible { outline: 2px solid #3b6fd8; outline-offset: -2px; }
+.gl-keys-dot { width: 8px; height: 8px; border-radius: 50%; background: #999; flex: none; }
+.gl-keys--ok .gl-keys-dot { background: #1f9d6b; }
+.gl-keys--warn .gl-keys-dot { background: #d9a400; }
+.gl-keys--bad { color: #b3261e; }
+.gl-keys--bad .gl-keys-dot { background: #d93025; }
+.gl-keys--wait .gl-keys-dot { background: #999; animation: gl-keys-pulse 1s ease-in-out infinite; }
+@keyframes gl-keys-pulse { 50% { opacity: .3; } }
+@media (prefers-reduced-motion: reduce) { .gl-keys--wait .gl-keys-dot { animation: none; } }
