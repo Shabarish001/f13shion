@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import type { Measurements, Seam, SeamSide, Spec } from "../../contract";
 import { generatePattern, type Pattern } from "./index";
 import { signedArea, walk } from "./geometry";
-import { DEFAULT_TOLERANCE, SEAM_TOLERANCE } from "./seamCheck";
+import { toleranceOf } from "./seamCheck";
 
 const root = new URL("../../../", import.meta.url);
 const json = (p: string) => JSON.parse(readFileSync(new URL(p, root), "utf8"));
@@ -73,7 +73,7 @@ function valid(label: string, p: Pattern) {
     if ("placeOn" in s.a && !ids.has(s.a.piece)) fail(`${label}: seam ${s.id} places missing ${s.a.piece}`);
     if (sides.length === 2 && s.type === "seam") {
       const d = sides[0].lengthCm - sides[1].lengthCm;
-      const max = SEAM_TOLERANCE[s.id] ?? DEFAULT_TOLERANCE;
+      const max = toleranceOf(s.id);
       if (Math.abs(d) > max) fail(`${label}: seam ${s.id} sides differ by ${d.toFixed(2)} cm (max ${max})`);
     }
   }
@@ -128,6 +128,49 @@ for (const v of variants) {
   }
 }
 console.log(`closure: ${variants.length} variants checked`);
+
+// Every other garment, with the options that change its draft. Outlines must not cross themselves either.
+function crosses(o: [number, number][]): boolean {
+  const d = (a: number[], b: number[], c: number[]) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+  const k = o.length;
+  for (let i = 0; i < k; i++) for (let j = i + 2; j < k; j++) {
+    if (i === 0 && j === k - 1) continue;
+    const p1 = o[i], p2 = o[(i + 1) % k], p3 = o[j], p4 = o[(j + 1) % k];
+    const d1 = d(p3, p4, p1), d2 = d(p3, p4, p2), d3 = d(p1, p2, p3), d4 = d(p1, p2, p4);
+    if (((d1 > 1e-9 && d2 < -1e-9) || (d1 < -1e-9 && d2 > 1e-9)) && ((d3 > 1e-9 && d4 < -1e-9) || (d3 < -1e-9 && d4 > 1e-9))) return true;
+  }
+  return false;
+}
+const GARMENTS: [Spec["garment"], Partial<Spec>[]][] = [
+  ["blouse", [{}, { collar: "mandarin" }, { collar: "spread", cuff: "barrel-1" }, { collar: "none", features: { neckline: "v-neck" } },
+    { collar: "none", sleeve: "none", features: { neckline: "scoop", closure: "pullover" } }, { sleeve: "three-quarter", cuff: "french" }, { pocket: "chest" }]],
+  ["t-shirt", [{}, { sleeve: "long" }, { sleeve: "none", features: { neckline: "scoop" } }, { features: { neckline: "v-neck", length: "cropped" } }, { pocket: "chest" }]],
+  ["hoodie", [{}, { pocket: "chest" }, { features: { closure: "zip" } }, { features: { closure: "zip" }, pocket: "chest" }, { features: { hood: "none" } }, { sleeve: "short" }]],
+  ["jacket", [{}, { pocket: "two-flap" }, { features: { closure: "double-breasted" } }, { collar: "mandarin" }, { sleeve: "three-quarter" }]],
+  ["coat", [{}, { features: { length: "maxi", closure: "double-breasted" }, pocket: "chest" }, { features: { length: "short" } }]],
+  ["dress", [{}, { features: { silhouette: "wrap", neckline: "v-neck", length: "midi" }, sleeve: "three-quarter" },
+    { features: { silhouette: "sheath", length: "knee" }, sleeve: "none" }, { features: { silhouette: "flare", length: "mini" }, sleeve: "short", pocket: "chest" },
+    { collar: "button-down", features: { closure: "buttons", length: "maxi" } }, { features: { neckline: "square", closure: "side zip" } }]],
+  ["skirt", [{}, { features: { silhouette: "pencil", length: "knee" } }, { features: { silhouette: "circle", length: "mini" } }, { features: { silhouette: "wrap", length: "midi" }, pocket: "chest" }]],
+  ["trousers", [{}, { features: { leg: "wide", rise: "high" } }, { features: { leg: "slim", rise: "low" }, pocket: "chest" }, { features: { leg: "flare" } }]],
+  ["shorts", [{}, { features: { length: "knee" } }, { features: { length: "mini", leg: "wide" }, pocket: "chest" }]],
+  ["jumpsuit", [{}, { sleeve: "none", features: { leg: "wide", neckline: "v-neck" } }, { sleeve: "short", collar: "spread", pocket: "chest" }]],
+];
+let gn = 0;
+for (const [garment, opts] of GARMENTS)
+  for (const size of Object.keys(grading))
+    for (const o of opts)
+      for (const fit of ["slim", "regular", "oversized"] as const) {
+        const v: Partial<Spec> = { collar: "none", pocket: "none", cuff: "none", sleeve: "long", ...o, garment, fit };
+        const label = `${garment} ${size} ${fit} ${JSON.stringify(o)}`;
+        let p: Pattern;
+        try { p = generatePattern(v, grading[size]); } catch (e) { fail(`${label}: threw ${(e as Error).message}`); continue; }
+        valid(label, p);
+        if (!p.pieces.length) fail(`${label}: no pieces`);
+        for (const pc of p.pieces) if (crosses(pc.outline)) fail(`${label}: ${pc.id} outline crosses itself`);
+        gn++;
+      }
+console.log(`garments: ${gn} patterns checked (${GARMENTS.map(([g]) => g).join(", ")})`);
 
 const t0 = performance.now();
 for (let i = 0; i < 200; i++) generatePattern(spec, grading.M);

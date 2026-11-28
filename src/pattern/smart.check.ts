@@ -1,0 +1,94 @@
+// Checks for smart reshaping (src/pattern/smart.ts) and edit history. Run: npx tsx src/pattern/smart.check.ts
+import { readFileSync } from "node:fs";
+import type { Measurements, Spec } from "../contract";
+import { applyEdits, edits } from "./edits";
+import { generatePattern } from "./engine";
+import { seamIssues } from "./engine/seamCheck";
+import { analyse, applyDeltas, fullMove, moveCorner, moveProblem, moveSpan, bendSpan, seamEnds } from "./smart";
+
+let failed = 0;
+const check = (ok: boolean, msg: string) => { console.log(`${ok ? "ok  " : "FAIL"} ${msg}`); if (!ok) failed++; };
+const spec = JSON.parse(readFileSync("mocks/spec.json", "utf8")) as Spec;
+const meas = JSON.parse(readFileSync("mocks/pieces_M.json", "utf8")).measurements as Measurements;
+const s = () => applyEdits(generatePattern(spec, meas), edits());
+const piece = (id: string) => s().pieces.find((p) => p.id === id)!;
+const shapeOf = (id: string) => analyse(piece(id).outline, seamEnds(id, s().seams));
+
+edits().resetAll();
+
+console.log("handles:");
+let total = 0, raw = 0;
+for (const p of s().pieces) {
+  const sh = shapeOf(p.id);
+  total += sh.keys.length + sh.spans.filter((x) => x.len >= 3).length;
+  raw += p.outline.length;
+  console.log(`     ${p.id}: ${p.outline.length} points -> ${sh.keys.length} corners, ${sh.spans.length} edges`);
+  check(sh.keys.length >= 3 && sh.keys.length <= 16, `${p.id} has a handful of corners (${sh.keys.length})`);
+  const ends = seamEnds(p.id, s().seams);
+  const missing = [...ends].filter((i) => !sh.keys.some((k) => Math.hypot(p.outline[k][0] - p.outline[i][0], p.outline[k][1] - p.outline[i][1]) < 0.7));
+  check(missing.length === 0, `${p.id}: every seam end has a corner handle`);
+}
+console.log(`     ${raw} raw points -> ${total} handles in all`);
+
+console.log("moves:");
+// Push the left front's hem down 2 cm: with seams kept matched, the back follows and the side seams still match.
+const fl = shapeOf("front_left");
+const hem = fl.spans.reduce((best, sp) => (sp.normal[1] > 0.9 && sp.len > (best?.len ?? 0) ? sp : best), null as null | (typeof fl.spans)[number]);
+check(!!hem, `found the front hem edge (${hem?.len.toFixed(1)} cm)`);
+const sideBefore = (s().seams.find((x) => x.id === "side_left")!.a as { lengthCm: number }).lengthCm;
+const mv = fullMove(s().pieces, s().seams, "front_left", moveSpan(fl, hem!.k, [0, 2]), true, true);
+check(mv.has("front_left") && mv.has("front_right") && mv.has("back"), `hem move reaches both fronts and the back: ${[...mv.keys()].join(", ")}`);
+check(moveProblem(s().pieces, mv) === null, "the hem move is a valid shape");
+edits().applyMove(s().pieces, mv);
+const sideAfter = (s().seams.find((x) => x.id === "side_left")!.a as { lengthCm: number }).lengthCm;
+check(Math.abs(sideAfter - sideBefore - 2) < 0.1, `side seam 2 cm longer: ${sideBefore} -> ${sideAfter} cm`);
+check(seamIssues(s().seams).length === 0, `seams still match: ${seamIssues(s().seams).map((x) => x.seamId).join(", ") || "none off"}`);
+const back = piece("back"), [bx0, , bx1] = back.bbox;
+check(back.outline.every(([x, y]) => back.outline.some(([x2, y2]) => Math.abs(x2 - (bx0 + bx1 - x)) < 0.05 && Math.abs(y2 - y) < 0.05)), "the back stays symmetric");
+
+// The same move with seams not followed leaves the back alone, and the side seams are flagged.
+edits().undo();
+check(seamIssues(s().seams).length === 0 && Math.abs((s().seams.find((x) => x.id === "side_left")!.a as { lengthCm: number }).lengthCm - sideBefore) < 0.01, "undo puts the hem back");
+edits().redo();
+check(Math.abs((s().seams.find((x) => x.id === "side_left")!.a as { lengthCm: number }).lengthCm - sideAfter) < 0.01, "redo moves it down again");
+edits().undo();
+const mv2 = fullMove(s().pieces, s().seams, "front_left", moveSpan(shapeOf("front_left"), hem!.k, [0, 2]), true, false);
+check(!mv2.has("back"), "without seam follow the back is untouched");
+
+// Corners stay put when one corner moves; a straight edge stays straight.
+const sh = shapeOf("front_left");
+const k = 0, d = moveCorner(sh, k, [1, 1]);
+const others = sh.keys.filter((_, j) => j !== k);
+check(others.every((i) => !d.has(i)), "moving a corner leaves the other corners where they are");
+const after = applyDeltas(piece("front_left").outline, d);
+const straight = sh.spans.filter((sp) => sp.straight && (sp.k === k || sp.k === (k - 1 + sh.spans.length) % sh.spans.length));
+const isStraight = (idx: number[]) => {
+  const a = after[idx[0]], b = after[idx[idx.length - 1]], L = Math.hypot(b[0] - a[0], b[1] - a[1]);
+  return idx.every((i) => Math.abs((b[0] - a[0]) * (a[1] - after[i][1]) - (a[0] - after[i][0]) * (b[1] - a[1])) / L < 0.02);
+};
+check(straight.every((sp) => isStraight(sp.idx)), `straight edges next to the corner stay straight (${straight.length})`);
+
+// Bending an edge moves its middle and keeps its ends.
+const sp = sh.spans.reduce((a, b) => (b.idx.length > a.idx.length ? b : a));
+const bd = bendSpan(sh, sp.k, [0, -1.5]);
+check(!bd.has(sp.a) && !bd.has(sp.b) && Math.max(...[...bd.values()].map((v) => Math.abs(v[1]))) > 1.4, "a bend moves the middle of the edge, not its ends");
+
+// Guards: dragging a corner across the piece is refused.
+const far = fullMove(s().pieces, s().seams, "front_left", moveCorner(sh, 0, [80, 80]), true, true);
+const bad = moveProblem(s().pieces, far);
+check(!!bad, `a corner dragged across the piece is refused: "${bad?.why}"`);
+
+// Notches ride with the outline.
+const sl = shapeOf("sleeve_left");
+const n0 = piece("sleeve_left").notches.map((x) => [...x]);
+const sp0 = piece("sleeve_left");
+const notchSpan = sl.spans.find((x) => x.idx.length >= 5 && sp0.notches.some((nt) => x.idx.slice(2, -2).some((i) => Math.hypot(sp0.outline[i][0] - nt[0], sp0.outline[i][1] - nt[1]) < 1.5)))!;
+check(!!notchSpan, "found a curved sleeve edge with a notch on it");
+edits().applyMove(s().pieces, fullMove(s().pieces, s().seams, "sleeve_left", bendSpan(sl, notchSpan.k, [0, -1]), true, true));
+const n1 = piece("sleeve_left").notches;
+check(n1.some((x, i) => x[0] !== n0[i][0] || x[1] !== n0[i][1]), "notches on a curved edge move with it");
+edits().resetAll();
+check(edits().past.length > 0, "clearing all edits can itself be undone");
+
+console.log(failed ? `${failed} failed` : "all smart checks pass");
+process.exit(failed ? 1 : 0);

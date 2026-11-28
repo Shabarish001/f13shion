@@ -13,15 +13,19 @@ import { isSide, seamIssues, type SeamIssue } from "../engine/seamCheck";
 import { exportMarkerSvg, exportPieceSvg } from "../export";
 import { pieceMarks, type Mark } from "../marks";
 import { drawPieceTexture, svgAspect, svgDataUrl } from "../texture";
+import { analyse, applyDeltas, type DeltaSet, type SeamChange, bendSpan, fullMove, moveCorner, moveProblem, moveSpan, seamChanges, seamEnds, snap, type Shape } from "../smart";
 import { seamName } from "./seamNames";
 import "./editor.css";
 
 type Mode = "pieces" | "fabric";
 type Box = { x: number; y: number; w: number; h: number };
 type PointPick = { pieceId: string; i: number };
+/** A smart drag: a corner (k = key number), the middle of an edge (bend) or a whole edge (k = span number). */
+type SmartDrag = { pieceId: string; kind: "corner" | "bend" | "edge"; k: number; sx: number; sy: number; dx: number; dy: number; shift: boolean; alt: boolean };
+const SNAP_CM = 0.5, FINE_CM = 0.1;
 const SIZES: Size[] = ["XS", "S", "M", "L", "XL"];
 const BOARD_W = 130;   // cm: width of the pieces board
-const REMOVABLE = /^(pocket|collar$|cuff_|sleeve_placket_|loop$|patch_)/;
+const REMOVABLE = /^(pocket|collar$|cuff_|sleeve_placket_|loop$|patch_|hood_)/;
 const JOIN_STEPS = [
   "Click the point where the first edge starts.",
   "Click the point where the first edge ends.",
@@ -31,6 +35,8 @@ const JOIN_STEPS = [
 
 const pathOf = (outline: Pt[]) => "M" + outline.map(([x, y]) => `${x},${y}`).join("L") + "Z";
 const sidePoints = (outline: Pt[], s: Pick<SeamSide, "start" | "end" | "dir">) => walk(outline.length, s.start, s.end, s.dir).map((i) => outline[i]);
+/** "That would make the edge cross itself." -> "would make the edge cross itself." */
+const lower = (why: string) => why.replace(/^That /, "");
 const fmt = (v: number) => (Math.round(v * 10) / 10).toLocaleString(undefined, { maximumFractionDigits: 1 });
 
 function download(name: string, svg: string) {
@@ -60,6 +66,11 @@ export function PatternEditor() {
   const [gDrag, setGDrag] = useState<{ pieceId: string; id: string; x: number; y: number; ox: number; oy: number } | null>(null);
   const [pDrag, setPDrag] = useState<{ pieceId: string; i: number; sx: number; sy: number; dx: number; dy: number; single: boolean } | null>(null);
   const [mDrag, setMDrag] = useState<{ key: string; sx: number; sy: number; dx0: number; dy0: number; dx: number; dy: number } | null>(null);
+  const [sDrag, setSDrag] = useState<SmartDrag | null>(null);
+  const [activeKey, setActiveKey] = useState<{ pieceId: string; k: number } | null>(null);
+  const [hoverSpan, setHoverSpan] = useState<number | null>(null);
+  const [allPoints, setAllPoints] = useState(false);
+  const [refused, setRefused] = useState<string | null>(null);
   const [userView, setUserView] = useState<Box | null>(null);
   const [, setResize] = useState(0);
   const svgRef = useRef<SVGSVGElement>(null);
@@ -72,7 +83,7 @@ export function PatternEditor() {
   const marks = useMemo(() => pieceMarks(pieces, seams, spec.collar, spec.features?.closure), [pieces, seams, spec.collar, spec.features?.closure]);
 
   // Pieces board: packed once per set of pieces and size, so hand edits don't make pieces jump around.
-  const boardKey = pieces.map((p) => p.id).join() + JSON.stringify(measurements) + spec.collar + spec.pocket + spec.sleeve + spec.cuff + spec.fit;
+  const boardKey = pieces.map((p) => p.id).join() + JSON.stringify(measurements) + spec.collar + spec.pocket + spec.sleeve + spec.cuff + spec.fit + spec.garment + JSON.stringify(spec.features);
   if (!boardRef.current || boardRef.current.key !== boardKey) {
     const b = shelfPack(pieces.map((p) => ({ key: p.id, pieceId: p.id, copy: 0, poly: p.outline, sa: p.seamAllowanceCm })), BOARD_W, 5);
     boardRef.current = { key: boardKey, ...b };
@@ -83,8 +94,46 @@ export function PatternEditor() {
   const problems = useMemo(() => layoutProblems(marker, pieces), [marker, pieces]);
   const placed = mode === "pieces" ? board.placements : marker.placements;
 
+  // Corners, seam ends and edges of the selected piece: the only handles a designer needs.
+  const smartShape = useMemo<Shape | null>(() => {
+    const p = selectedId ? byId.get(selectedId) : null;
+    return p ? analyse(p.outline, seamEnds(p.id, seams)) : null;
+  }, [selectedId, byId, seams]);
+
+  // The smart move being dragged: snapped, mirrored, with the seams that follow, and whether it can be cut.
+  // Past the point where the shape would break, the piece stops at its last good shape (`blocked` says why).
+  const lastGood = useRef<{ d: [number, number]; out: number; move: DeltaSet; changes: SeamChange[] } | null>(null);
+  const preview = useMemo(() => {
+    if (!sDrag || !smartShape || sDrag.pieceId !== selectedId) return null;
+    const step = sDrag.alt ? FINE_CM : SNAP_CM;
+    let d: [number, number];
+    if (sDrag.kind === "corner") d = snap([sDrag.dx, sDrag.dy], step, sDrag.shift);
+    else if (sDrag.shift) d = snap([sDrag.dx, sDrag.dy], step);
+    else {   // square to the edge
+      const n = smartShape.spans[sDrag.k].normal;
+      const t = Math.round((sDrag.dx * n[0] + sDrag.dy * n[1]) / step) * step;
+      d = [n[0] * t + 0, n[1] * t + 0];
+    }
+    const n = sDrag.kind === "corner" ? null : smartShape.spans[sDrag.k].normal;
+    const out = n ? d[0] * n[0] + d[1] * n[1] : 0;
+    if (d[0] === 0 && d[1] === 0) {
+      lastGood.current = { d, out, move: new Map(), changes: [] };
+      return { ...lastGood.current, blocked: null as string | null };
+    }
+    const own = sDrag.kind === "corner" ? moveCorner(smartShape, sDrag.k, d) : sDrag.kind === "bend" ? bendSpan(smartShape, sDrag.k, d) : moveSpan(smartShape, sDrag.k, d);
+    const move = fullMove(pieces, seams, sDrag.pieceId, own, ed.symmetric, ed.followSeams);
+    const problem = moveProblem(pieces, move);
+    if (problem) return { ...(lastGood.current ?? { d: [0, 0] as [number, number], out: 0, move: new Map() as DeltaSet, changes: [] }), blocked: problem.why };
+    const dragged = byId.get(sDrag.pieceId);
+    const pair = dragged && ed.symmetric ? pairOf(dragged, pieces) : null;
+    lastGood.current = { d, out, move, changes: seamChanges(pieces, seams, move, new Set([sDrag.pieceId, ...(pair ? [pair.id] : [])])) };
+    return { ...lastGood.current, blocked: null as string | null };
+  }, [sDrag, smartShape, selectedId, byId, pieces, seams, ed.symmetric, ed.followSeams]);
+
   // The outline as drawn: while a point is dragged, the live preview of the reshaped piece.
   const shape = (p: Piece): Pt[] => {
+    const pv = preview?.move.get(p.id);
+    if (pv) return applyDeltas(p.outline, pv);
     if (!pDrag || pDrag.pieceId !== p.id) return p.outline;
     const d = falloff(p.outline, pDrag.i, pDrag.dx, pDrag.dy, pDrag.single ? 0 : 2.5);
     return p.outline.map(([x, y], k) => { const v = d.get(k); return v ? [x + v[0], y + v[1]] : [x, y]; });
@@ -134,15 +183,32 @@ export function PatternEditor() {
     return () => svg.removeEventListener("wheel", onWheel);
   }, [content.w, content.h, content.x, content.y]);
 
-  // Escape cancels whatever is in progress.
+  // Escape cancels whatever is in progress. Ctrl+Z / Ctrl+Shift+Z (or Ctrl+Y) undo and redo hand edits.
+  // Arrow keys nudge the chosen corner by 0.5 cm (Alt: 1 mm).
+  const nudgeRef = useRef<(dx: number, dy: number) => boolean>(() => false);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return;
-      setJoin(null); setSelSeam(null); setPDrag(null); setGDrag(null); setMDrag(null); setGraphicSel(null);
+      const typing = e.target instanceof HTMLElement && (e.target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName));
+      if (e.key === "Escape") {
+        setJoin(null); setSelSeam(null); setPDrag(null); setGDrag(null); setMDrag(null); setGraphicSel(null); setSDrag(null); setActiveKey(null);
+        return;
+      }
+      if (typing) return;
+      const mod = e.ctrlKey || e.metaKey;
+      if (mod && e.key.toLowerCase() === "z") { e.preventDefault(); if (e.shiftKey) edits().redo(); else edits().undo(); return; }
+      if (mod && e.key.toLowerCase() === "y") { e.preventDefault(); edits().redo(); return; }
+      const arrows: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+      const a = arrows[e.key];
+      if (a && !mod) { const st = e.altKey ? FINE_CM : SNAP_CM; if (nudgeRef.current(a[0] * st, a[1] * st)) e.preventDefault(); }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, []);
+
+  // A refused move explains itself for a moment, then the message goes.
+  useEffect(() => { if (!refused) return; const t = setTimeout(() => setRefused(null), 3500); return () => clearTimeout(t); }, [refused]);
+  // A chosen corner belongs to the selected piece.
+  useEffect(() => { if (activeKey && activeKey.pieceId !== selectedId) setActiveKey(null); }, [selectedId, activeKey]);
 
   // Forget a selected seam that no longer exists (unpicked, or gone with a removed piece).
   useEffect(() => { if (selSeam && !seams.some((s) => s.id === selSeam)) setSelSeam(null); }, [seams, selSeam]);
@@ -229,6 +295,50 @@ export function PatternEditor() {
     setSelSeam(id);
   };
 
+  // Smart handles: corners, edge middles (bend) and whole edges. Written once on release, if the shape is valid.
+  const onSmartDown = (e: RPointerEvent<SVGElement>, pieceId: string, kind: SmartDrag["kind"], k: number) => {
+    e.stopPropagation();
+    if (join) return;
+    (e.target as Element).setPointerCapture(e.pointerId);
+    const p = toSvg(e);
+    lastGood.current = null;
+    setSDrag({ pieceId, kind, k, sx: p.x, sy: p.y, dx: 0, dy: 0, shift: e.shiftKey, alt: e.altKey });
+    if (kind === "corner") setActiveKey({ pieceId, k });
+    setRefused(null);
+  };
+  const onSmartMove = (e: RPointerEvent<SVGElement>) => {
+    if (!sDrag) return;
+    const p = toSvg(e);
+    setSDrag({ ...sDrag, dx: p.x - sDrag.sx, dy: p.y - sDrag.sy, shift: e.shiftKey, alt: e.altKey });
+  };
+  const onSmartUp = () => {
+    const drag = sDrag;
+    setSDrag(null);
+    if (!drag || !preview) return;
+    if (preview.move.size) {
+      edits().applyMove(pieces, preview.move);
+      if (preview.blocked) setRefused(`Stopped there: going further ${lower(preview.blocked)}`);
+      return;
+    }
+    if (preview.blocked) { setRefused(preview.blocked + " The piece was left as it was."); return; }
+    // A click on an edge without moving it: pick the seam sewn along that edge.
+    if (drag.kind === "edge" && smartShape) {
+      const sp = smartShape.spans[drag.k];
+      const at = sp.idx[Math.floor(sp.idx.length / 2)];
+      const n = byId.get(drag.pieceId)!.outline.length;
+      const hit = seams.find((s) => [s.a, s.b].some((x) => isSide(x) && x.piece === drag.pieceId && walk(n, x.start, x.end, x.dir).includes(at)));
+      if (hit) { setSelSeam(hit.id); setActiveKey(null); }
+    }
+  };
+  nudgeRef.current = (dx, dy) => {
+    if (!activeKey || !smartShape || activeKey.pieceId !== selectedId || mode !== "pieces") return false;
+    const move = fullMove(pieces, seams, activeKey.pieceId, moveCorner(smartShape, activeKey.k, [dx, dy]), ed.symmetric, ed.followSeams);
+    const bad = moveProblem(pieces, move);
+    if (bad) setRefused(bad.why + " The piece was left as it was.");
+    else edits().applyMove(pieces, move);
+    return true;
+  };
+
   // Fabric view: drag a piece to place it by hand; it is written once on release.
   const onPieceDown = (e: RPointerEvent<SVGGElement>, pl: Placement) => {
     if (mode !== "fabric") return;
@@ -305,7 +415,11 @@ export function PatternEditor() {
         )}
         {mode === "fabric" && problems.size > 0 && <span className="pe-bad">{problems.size} pieces overlap or hang off the fabric</span>}
         {mode === "fabric" && Object.keys(ed.moves).length > 0 && <button className="pe-ghost" onClick={() => ed.repack()}>Re-pack</button>}
-        {hasEdits(ed) && <button className="pe-ghost" onClick={() => ed.resetAll()}>Undo hand edits</button>}
+        <span className="pe-seg" role="group" aria-label="History">
+          <button disabled={!ed.past.length} onClick={() => ed.undo()} title="Undo (Ctrl+Z)">Undo</button>
+          <button disabled={!ed.future.length} onClick={() => ed.redo()} title="Redo (Ctrl+Shift+Z)">Redo</button>
+        </span>
+        {hasEdits(ed) && <button className="pe-ghost" onClick={() => ed.resetAll()}>Clear hand edits</button>}
         {userView && <button className="pe-ghost" onClick={() => setUserView(null)}>Fit</button>}
       </div>
 
@@ -392,13 +506,64 @@ export function PatternEditor() {
           return <polyline key={n} className="pe-join-edge" points={sidePoints(p.outline, side).map(([x, y]) => `${x + o.dx},${y + o.dy}`).join(" ")} />;
         })}
 
-        {mode === "pieces" && pieces.filter((p) => (join ? true : p.id === selectedId && !graphicSel)).map((p) => {
+        {mode === "pieces" && !join && !allPoints && selected && smartShape && !graphicSel && offset.get(selected.id) && (() => {
+          const o = offset.get(selected.id)!;
+          const live = shape(selected);
+          const pv = preview?.move.get(selected.id);
+          const hs = handleR * 1.1;
+          const dragging = (kind: SmartDrag["kind"], k: number) => sDrag?.kind === kind && sDrag.k === k;
+          const lenK = sDrag && sDrag.kind !== "corner" ? sDrag.k : hoverSpan;
+          const lenSpan = lenK !== null ? smartShape.spans[lenK] ?? null : null;
+          return (
+            <g className={"pe-smart" + (preview?.blocked ? " is-bad" : "")} transform={`translate(${o.dx} ${o.dy})`}>
+              {smartShape.spans.map((sp) => (
+                <polyline key={`e${sp.k}`} points={sp.idx.map((i) => `${live[i][0]},${live[i][1]}`).join(" ")}
+                  className={"pe-edge" + (hoverSpan === sp.k || dragging("edge", sp.k) || dragging("bend", sp.k) ? " is-hot" : "")}
+                  strokeWidth={12 * cmPerPx}
+                  onPointerEnter={() => setHoverSpan(sp.k)} onPointerLeave={() => setHoverSpan(null)}
+                  onPointerDown={(e) => onSmartDown(e, selected.id, "edge", sp.k)} onPointerMove={onSmartMove} onPointerUp={onSmartUp} />
+              ))}
+              {smartShape.spans.filter((sp) => sp.len >= 3 && sp.idx.length >= 5).map((sp) => {   // only edges with points to bend
+                // the bend handle rides on its edge: it moves with the offset of the outline point nearest to it
+                const near = sp.idx[Math.floor(sp.idx.length / 2)];
+                const off = pv?.get(near) ?? [0, 0];
+                return (
+                  <circle key={`b${sp.k}`} cx={sp.mid[0] + off[0]} cy={sp.mid[1] + off[1]} r={hs * 0.75}
+                    className={"pe-bend" + (dragging("bend", sp.k) ? " is-active" : "")}
+                    onPointerDown={(e) => onSmartDown(e, selected.id, "bend", sp.k)} onPointerMove={onSmartMove} onPointerUp={onSmartUp} />
+                );
+              })}
+              {smartShape.keys.map((i, k) => {
+                const [x, y] = live[i];
+                return (
+                  <rect key={`c${k}`} x={x - hs} y={y - hs} width={2 * hs} height={2 * hs} rx={hs * 0.3}
+                    className={"pe-corner" + (dragging("corner", k) ? " is-active" : "") + (activeKey?.k === k && activeKey.pieceId === selected.id ? " is-chosen" : "")}
+                    onPointerDown={(e) => onSmartDown(e, selected.id, "corner", k)} onPointerMove={onSmartMove} onPointerUp={onSmartUp} />
+                );
+              })}
+              {lenSpan && (() => {   // live length of the edge under the pointer or being moved
+                let L = 0;
+                for (let m = 1; m < lenSpan.idx.length; m++) {
+                  const a = live[lenSpan.idx[m - 1]], b = live[lenSpan.idx[m]];
+                  L += Math.hypot(b[0] - a[0], b[1] - a[1]);
+                }
+                const [mx, my] = live[lenSpan.idx[Math.floor(lenSpan.idx.length / 2)]];
+                const fsz = 13 * cmPerPx;
+                return <text x={mx + lenSpan.normal[0] * fsz * 1.8} y={my + lenSpan.normal[1] * fsz * 1.8} fontSize={fsz} className="pe-len">{fmt(L)} cm</text>;
+              })()}
+            </g>
+          );
+        })()}
+
+        {mode === "pieces" && (join || allPoints) && pieces.filter((p) => (join ? true : p.id === selectedId && !graphicSel)).map((p) => {
           const o = offset.get(p.id);
           if (!o) return null;
           const picked = new Set((join ?? []).filter((x) => x.pieceId === p.id).map((x) => x.i));
+          // While joining, only corners and seam ends are offered (unless every point is asked for).
+          const keys = allPoints ? null : new Set(analyse(p.outline, seamEnds(p.id, seams)).keys);
           return (
             <g key={`h-${p.id}`} className="pe-handles" transform={`translate(${o.dx} ${o.dy})`}>
-              {shape(p).map(([x, y], i) => (
+              {shape(p).map(([x, y], i) => keys && !keys.has(i) && !picked.has(i) ? null : (
                 <circle key={i} cx={x} cy={y} r={handleR} className={"pe-handle" + (picked.has(i) ? " is-picked" : "") + (pDrag?.pieceId === p.id && pDrag.i === i ? " is-active" : "")}
                   onPointerDown={(e) => onHandleDown(e, p.id, i)} onPointerMove={onHandleMove} onPointerUp={onHandleUp}
                   onClick={(e) => onHandleClick(e, p.id, i)} />
@@ -415,6 +580,18 @@ export function PatternEditor() {
             <span>{JOIN_STEPS[join.length]}</span>
             <button className="pe-ghost" onClick={() => setJoin(null)}>Cancel</button>
           </div>
+        ) : sDrag && preview ? (
+          <div className="pe-row">
+            <strong>{sDrag.kind === "corner" ? "Moving a corner" : sDrag.kind === "bend" ? "Curving an edge" : "Moving an edge"} of the {byId.get(sDrag.pieceId)?.name.toLowerCase()}</strong>
+            <span>{sDrag.kind === "corner" || sDrag.shift
+              ? `${fmt(Math.abs(preview.d[0]))} cm ${preview.d[0] < 0 ? "left" : "right"}, ${fmt(Math.abs(preview.d[1]))} cm ${preview.d[1] < 0 ? "up" : "down"}`
+              : `${fmt(Math.abs(preview.out))} cm ${preview.out >= 0 ? "out" : "in"}`}</span>
+            {preview.blocked && <span className="pe-bad">Stopped: going further {lower(preview.blocked)}</span>}
+            {preview.changes.map((c) => <SeamChangeNote key={c.seam.id} c={c} byId={byId} followed={preview.move.has(c.other.piece)} />)}
+            <span className="pe-hint">{sDrag.alt ? "Fine moves (1 mm)." : "Snaps to 0.5 cm; hold Alt for 1 mm."} {sDrag.kind === "corner" ? "Shift: straight across or down." : "Shift: move freely."}</span>
+          </div>
+        ) : refused ? (
+          <div className="pe-row"><span className="pe-bad">{refused}</span></div>
         ) : pDrag ? (
           <div className="pe-row">
             <strong>Reshaping {byId.get(pDrag.pieceId)?.name.toLowerCase()}</strong>
@@ -438,7 +615,10 @@ export function PatternEditor() {
           <div className="pe-row">
             <strong>{selected.name}</strong>
             <span>Cut {selected.cutInFabric}, {selected.grain} grain, {fmt(selected.areaCm2)} cm²</span>
-            {mode === "pieces" && <span className="pe-hint">Drag a point to reshape. Click a seam to edit it.</span>}
+            {mode === "pieces" && <span className="pe-hint">{allPoints
+              ? "Drag any point; nearby points follow. Shift moves one point."
+              : activeKey ? "Arrow keys nudge the chosen corner by 0.5 cm (Alt: 1 mm)."
+              : "Drag a corner to move it, a round dot to curve its edge, or an edge to push it in or out. Click an edge to edit its seam."}</span>}
             {pieceSeams.some((s) => issueOf.has(s.id)) && (
               <span className="pe-bad">{pieceSeams.filter((s) => issueOf.has(s.id)).map((s) => seamName(s)).join(", ")}: lengths don't match</span>
             )}
@@ -449,7 +629,11 @@ export function PatternEditor() {
               {REMOVABLE.test(selected.id) && <button className="pe-ghost" onClick={() => remove_piece(selected.id)}>Remove piece</button>}
             </span>
             {mode === "pieces" && (
-              <label className="pe-check"><input type="checkbox" checked={ed.symmetric} onChange={(e) => ed.setSymmetric(e.target.checked)} /> Mirror point moves to the other side</label>
+              <span className="pe-toggles">
+                <label className="pe-check"><input type="checkbox" checked={ed.symmetric} onChange={(e) => ed.setSymmetric(e.target.checked)} /> Mirror to the other side</label>
+                <label className="pe-check"><input type="checkbox" checked={ed.followSeams} onChange={(e) => ed.setFollowSeams(e.target.checked)} /> Keep seams matched</label>
+                <label className="pe-check"><input type="checkbox" checked={allPoints} onChange={(e) => setAllPoints(e.target.checked)} /> Show every point</label>
+              </span>
             )}
           </div>
         ) : (
@@ -482,6 +666,19 @@ function lengths(seam: Seam, byId: Map<string, Piece>) {
   const sides = [seam.a, seam.b].filter(isSide);
   if (sides.length !== 2) return null;
   return <span>{byId.get(sides[0].piece)?.name} {fmt(sides[0].lengthCm)} cm to {byId.get(sides[1].piece)?.name} {fmt(sides[1].lengthCm)} cm</span>;
+}
+
+/** One seam a smart move lengthens or shortens: whether the other side follows, or how far apart they end up. */
+function SeamChangeNote({ c, byId, followed }: { c: SeamChange; byId: Map<string, Piece>; followed: boolean }) {
+  const other = byId.get(c.other.piece)?.name.toLowerCase();
+  const otherBefore = c.other.lengthCm;
+  const drift = (c.after - c.otherAfter) - (c.before - otherBefore);   // change in the difference the seam had
+  const ok = Math.abs(drift) < 0.15;
+  return (
+    <span className={ok ? "pe-good" : "pe-bad"}>
+      {seamName(c.seam)} {fmt(c.before)} → {fmt(c.after)} cm{followed && ok ? `, the ${other} follows` : ok ? "" : `, ${fmt(Math.abs(drift))} cm off the ${other}`}
+    </span>
+  );
 }
 
 function Mismatch({ issue }: { issue?: SeamIssue }) {

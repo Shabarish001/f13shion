@@ -205,3 +205,33 @@ as the handoff asked. No change to `src/contract.ts`.
 
 **Next (section 3):** blouse and t-shirt first. They reuse this bodice and sleeve; a blouse needs `waist` and a bust
 point, so the first contract request to A will be optional `waist` and `hip` in `Measurements`.
+
+## Smart reshape in the 2D editor (28 Nov 2026)
+
+Dragging raw outline points was fiddly: the back had 70 handles and the collar 60, because every sampled curve point
+got one. Now a selected piece shows only what a pattern maker works with (`src/pattern/smart.ts`):
+
+- **Corners** (squares): real corners and seam ends only. The back, fronts, sleeves and yoke have 6 each; 409 raw
+  points become 138 handles across the whole shirt. Moving a corner stretches its two edges; other corners stay put,
+  straight edges stay straight, and curves keep their tangents.
+- **Curve handles** (round): one in the middle of each curved edge. Pulling it bends the edge; its ends stay put.
+- **Edges**: drag an edge to push it in or out, square to itself (Shift: any direction). Click an edge to edit its seam.
+- **Snapping**: moves snap to 0.5 cm (Alt: 1 mm). Corners: Shift locks to across or down. Arrow keys nudge the chosen
+  corner. The live length of the edge is shown beside it.
+- **Hard to break**: a move that would make the outline cross itself or fold over stops at the last good shape.
+- **Keep seams matched** (on by default): when an edge sewn to another piece changes length, that piece's seam end
+  slides along the seam by the same amount (lengthening the front hem lengthens the back's side seams too). Ease and
+  pleats keep their original difference. Split points in the middle of a curve (the sleeve cap) don't follow; the
+  readout names any seam left off and by how much.
+- **Undo / redo** for every hand edit (buttons, Ctrl+Z, Ctrl+Shift+Z or Ctrl+Y). Notches move with the outline.
+- "Show every point" brings back the old dense handles. Joining two edges now offers corners only.
+
+Checks: `src/pattern/smart.check.ts`, added to `npm run check:pattern`. No contract change.
+
+## Every garment has a pattern (28 Nov 2026)
+
+B drafts all 11 contract garments in `src/pattern/engine/garments.ts`, from three blocks: bodice + set-in sleeve,
+skirt, and trouser leg. The 2D panel shows them; `hasPattern` now uses B's own list (`DRAFTED`). Checks: 690
+garment patterns (all sizes, fits and main options) with matching seams and no self-crossing outlines; the shirt
+golden files are unchanged. Still to do on A's and C's side: see `docs/handoffs/b-all-garments.md`
+(`PATTERN_GARMENTS` for the pack, `canDrape` and placement for the 3D, optional waist and hip measurements).

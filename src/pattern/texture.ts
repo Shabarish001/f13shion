@@ -11,6 +11,10 @@ const PARTS_OF_PATTERN: Record<string, PartName[]> = {
   sleeve: ["sleeve", "body"], patch: ["sleeve", "body"], cuff: ["cuff", "sleeve", "body"],
   collar: ["collar", "body"], collar_stand: ["collar", "body"], pocket: ["pocket", "body"], pocket_flap: ["pocket", "body"],
   sleeve_placket: ["placket", "sleeve", "body"],
+  // other garments (engine/garments.ts): a dress's bodice and skirt, trouser legs, bands, hood, facings
+  bodice_front: ["bodice", "body"], bodice_back: ["bodice", "body"], skirt_front: ["skirt", "body"], skirt_back: ["skirt", "body"],
+  leg_front: ["leg", "body"], leg_back: ["leg", "body"], waistband: ["waistband", "belt", "body"], neckband: ["collar", "body"],
+  hood: ["hood", "body"], facing: ["lapel", "body"],
 };
 const FALLBACK = "#f5f5f2";
 

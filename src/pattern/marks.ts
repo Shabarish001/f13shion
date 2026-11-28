@@ -2,7 +2,6 @@
 // the loop are placed, buttons and buttonholes on the plackets, and the buttonholes on a button-down collar.
 // Derived from pieces + seams, so they follow sizes and hand edits; the shared contract stays unchanged.
 import type { Piece, Seam, Spec } from "../contract";
-import { closureOf } from "./engine/draft";
 import { dist } from "./engine/geometry";
 
 export type Mark =
@@ -19,9 +18,10 @@ function placket(p: Piece, side: "min" | "max"): { x: number; top: number; botto
   return ys.length >= 2 ? { x, top: Math.min(...ys), bottom: Math.max(...ys) } : null;
 }
 
-/** Marks per piece id. `closure` is spec.features.closure: buttons and buttonholes only on a buttoned front
- *  (a pullover has one front and no placket; a zipped front has no buttons). */
-export function pieceMarks(pieces: Piece[], seams: Seam[], collar: Spec["collar"], closure?: string): Map<string, Mark[]> {
+/** Marks per piece id. Buttons come from the closure seam itself: only a seam whose note says "Buttoned" gets them,
+ *  so a pullover (no closure seam) and a zipped front ("Zipped" / "Zip:") get none, for every garment.
+ *  `_closure` (spec.features.closure) is kept for callers; the seam already carries the answer. */
+export function pieceMarks(pieces: Piece[], seams: Seam[], collar: Spec["collar"], _closure?: string): Map<string, Mark[]> {
   const out = new Map<string, Mark[]>();
   const push = (id: string, m: Mark) => out.set(id, [...(out.get(id) ?? []), m]);
   const byId = new Map(pieces.map((p) => [p.id, p]));
@@ -36,15 +36,24 @@ export function pieceMarks(pieces: Piece[], seams: Seam[], collar: Spec["collar"
     push(base.id, { kind: "place", d, label: placed.name });
   }
 
-  // Plackets: buttonholes on the left front (it laps over), buttons on the right, 1.75 cm in from the edge.
-  const buttoned = closureOf(closure) === "buttons" && seams.some((s) => s.type === "closure");
-  for (const [id, side, kind] of buttoned ? [["front_left", "min", "hole"], ["front_right", "max", "button"]] as const : []) {
-    const p = byId.get(id);
-    const pl = p && placket(p, side);
-    if (!pl) continue;
-    const x = side === "min" ? pl.x + 1.75 : pl.x - 1.75;
-    for (let y = pl.top + 1.5; y <= pl.bottom - 6; y += BUTTON_SPACING) {
-      push(id, kind === "hole" ? { kind, x, y, vertical: true } : { kind, x, y });
+  // Buttoned closures (any garment: the closure seam's note says "Buttoned"): buttonholes on the left piece (it laps
+  // over), buttons on the right, 1.75 cm in from the straight front edge, from the top of the edge (or a jacket's
+  // break point) down.
+  for (const s of seams) {
+    if (s.type !== "closure" || !/^Buttoned/.test(s.note ?? "") || !s.b || !("start" in s.a)) continue;
+    for (const [side, kind] of [[s.a, "hole"], [s.b, "button"]] as const) {
+      const p = byId.get(side.piece);
+      if (!p) continue;
+      const n = p.outline.length;
+      const pts: [number, number][] = [];
+      for (let i = side.start; ; i = (i + side.dir + n) % n) { pts.push(p.outline[i]); if (i === side.end || pts.length > n) break; }
+      const xs = pts.map(([x]) => x), ys = pts.map(([, y]) => y);
+      const edgeX = side.piece.endsWith("_left") ? Math.min(...xs) : Math.max(...xs);
+      const inward = side.piece.endsWith("_left") ? 1 : -1;
+      const pl = placket(p, inward > 0 ? "min" : "max");
+      const top = Math.min(...ys), bottom = Math.max(...ys);
+      const x = (pl && Math.abs(pl.x - edgeX) < 0.05 ? pl.x : edgeX) + inward * 1.75;
+      for (let y = top + 1.5; y <= bottom - 6; y += BUTTON_SPACING) push(p.id, kind === "hole" ? { kind, x, y, vertical: true } : { kind, x, y });
     }
   }
 

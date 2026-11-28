@@ -5,7 +5,8 @@ import { useEffect, useState } from "react";
 import { describeSpecParts } from "../spec/describe";
 import { colorName } from "../spec/colors";
 import { submitText, newDesign, isBusy, importFile } from "../brief/submit";
-import { PATTERN_GARMENTS } from "../contract";
+import { hasPattern as patternFor } from "../pattern/actions";
+import { canDrape } from "../three/sync";
 import type { Spec } from "../contract";
 import { useStore } from "../store";
 import { useConflicts } from "../pipeline";
@@ -92,7 +93,8 @@ export function DesignPanel() {
   const health = useHealth();
   const parts = describeSpecParts(spec, lang);
   const assumed = new Set(spec.assumed ?? []);
-  const hasPattern = PATTERN_GARMENTS.includes(spec.garment);
+  const hasPattern = patternFor(spec);
+  const drapes = useStore((s) => canDrape(s.spec, s.pieces));
 
   const run = (text: string) => { if (!isBusy()) void submitText(text); };
   const importSample = async (name: string, url: string, type: string) => {
@@ -108,15 +110,15 @@ export function DesignPanel() {
           : <span className="dp-pill live">Live</span>}
         {health?.commit && __APP_COMMIT__ !== "unknown" && health.commit !== "unknown" && health.commit !== __APP_COMMIT__ && (
           <span className="dp-pill stale" title={`Page ${__APP_COMMIT__}, server ${health.commit}`}>
-            Old server still running: stop every npm run dev, then start it again
+            Old server running: restart npm run dev
           </span>
         )}
         {health && health.keys?.gemini === false && (
           <span className="dp-pill demo" title="Put GEMINI_API_KEY in .env and restart npm run dev">No Gemini key: voice, recipe and edits are off</span>
         )}
         <span className="dp-pill">{steps} undo step{steps === 1 ? "" : "s"}</span>
-        <span className="dp-pill" title="B's pattern and C's 3D support these garments">
-          Pattern & 3D: {hasPattern ? "yes" : "coming soon"}
+        <span className="dp-pill" title="Sewing pattern (B) and 3D drape (C) for this garment">
+          Pattern {hasPattern ? "ready" : "coming soon"}, 3D {drapes ? "ready" : "coming soon"}
         </span>
       </div>
 
@@ -157,7 +159,7 @@ export function DesignPanel() {
         {DESIGNS.map((d) => <button key={d} type="button" disabled={busy} onClick={() => { if (!isBusy()) void newDesign(d); }}>{d}</button>)}
       </div>
 
-      <h3>Try an edit <small>(same as speaking it)</small></h3>
+      <h3>Try an edit <small>or say it</small></h3>
       <div className="dp-chips">
         {EDITS.map((d) => <button key={d} type="button" disabled={busy || !brief} onClick={() => run(d)}>{d}</button>)}
       </div>

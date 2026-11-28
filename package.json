@@ -10,7 +10,7 @@
     "build": "tsc -b && vite build",
     "live": "node --import tsx server/live.ts",
     "typecheck": "tsc -b",
-    "check:pattern": "tsx src/pattern/engine/check.ts && tsx src/pattern/actions.check.ts",
+    "check:pattern": "tsx src/pattern/engine/check.ts && tsx src/pattern/actions.check.ts && tsx src/pattern/smart.check.ts",
     "check:3d": "node src/three/drape.check.mjs",
     "check:chain": "tsx src/integration/chain.check.ts"
   },

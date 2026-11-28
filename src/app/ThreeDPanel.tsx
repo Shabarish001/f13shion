@@ -39,11 +39,11 @@ export function ThreeDPanel({ onView, fill }: { onView?: (v: ShirtView | null) =
     return () => clearInterval(t);
   }, [busy]);
   return (
-    <div style={{ position: "relative", height: fill ? "100%" : "calc(100% - 26px)", minHeight: 320, borderRadius: 6, overflow: "hidden" }}>
+    <div style={{ position: "relative", height: fill ? "100%" : "calc(100% - 32px)", minHeight: 320, borderRadius: 8, overflow: "hidden" }}>
       <Shirt3D onView={onView} />
       {!drapes && (
         <div role="status" style={soon}>
-          <strong>3D coming soon for {garment}</strong>
+          <strong style={{ fontWeight: 500, color: "var(--ink)" }}>3D coming soon for {garment}</strong>
           <span>The sketch, spec and factory pack already work for it.</span>
         </div>
       )}
@@ -119,26 +119,34 @@ export function ThreeDPanel({ onView, fill }: { onView?: (v: ShirtView | null) =
   );
 }
 
-const tools: React.CSSProperties = { position: "absolute", left: 8, top: 48, display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 6, zIndex: 1 };
-const toolBtn: React.CSSProperties = { padding: "4px 8px", fontSize: 12, borderRadius: 4, border: "1px solid #c9c4bc", background: "rgba(255,255,255,0.9)", color: "#333" };
-const toolOn: React.CSSProperties = { background: "#333", color: "#fff", borderColor: "#333" };
-const legend: React.CSSProperties = { position: "absolute", left: "50%", transform: "translateX(-50%)", bottom: 76, display: "flex", gap: 8, alignItems: "center", fontSize: 12, color: "#333", background: "rgba(255,255,255,0.85)", padding: "4px 10px", borderRadius: 4 };
-const ghostNote: React.CSSProperties = { position: "absolute", left: "50%", transform: "translateX(-50%)", top: 12, fontSize: 12, color: "#333", background: "rgba(255,255,255,0.85)", padding: "3px 8px", borderRadius: 4 };
-const makeReal: React.CSSProperties = { position: "absolute", top: 8, left: 8, padding: "6px 12px" };
-const approx: React.CSSProperties = { position: "absolute", left: 8, bottom: 8, padding: "3px 8px", borderRadius: 4, background: "rgba(255,255,255,0.8)", color: "#555", fontSize: 12 };
-const bodySelect: React.CSSProperties = { position: "absolute", top: 8, right: 8, padding: "4px 6px", fontSize: 13, zIndex: 1 };
-const physicsBox: React.CSSProperties = { position: "absolute", top: 12, left: 120, fontSize: 13, color: "#444", background: "rgba(255,255,255,0.7)", padding: "2px 6px", borderRadius: 4 };
+// Styles follow the app tokens in src/app/app.css (quiet chrome, mat-green accent, 8 px controls, the dashed
+// sewing line under a pressed control).
+const tools: React.CSSProperties = { position: "absolute", left: 12, top: 52, display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 8, zIndex: 1 };
+const toolBtn: React.CSSProperties = { height: 28, padding: "0 8px", fontSize: 12, borderRadius: 8, border: "1px solid var(--line-strong)", background: "rgba(255,255,255,0.9)", color: "var(--ink)", cursor: "pointer" };
+const toolOn: React.CSSProperties = { background: "var(--raised) var(--stitch)", color: "var(--ink)" };
+const legend: React.CSSProperties = { position: "absolute", left: "50%", transform: "translateX(-50%)", bottom: 76, display: "flex", gap: 8, alignItems: "center", fontSize: 12, color: "var(--ink)", background: "rgba(255,255,255,0.85)", padding: "4px 12px", borderRadius: 8 };
+const ghostNote: React.CSSProperties = { position: "absolute", left: "50%", transform: "translateX(-50%)", top: 12, fontSize: 12, color: "var(--ink)", background: "rgba(255,255,255,0.85)", padding: "4px 8px", borderRadius: 6 };
+const makeReal: React.CSSProperties = {
+  position: "absolute", top: 12, left: 12, height: 32, padding: "0 12px", fontSize: 14, fontWeight: 500, cursor: "pointer",
+  border: "1px solid var(--accent)", borderRadius: 8, background: "var(--accent)", color: "var(--on-accent)",
+};
+const approx: React.CSSProperties = { position: "absolute", left: 12, bottom: 12, padding: "4px 8px", borderRadius: 6, background: "rgba(255,255,255,0.8)", color: "var(--ink-2)", fontSize: 12 };
+const bodySelect: React.CSSProperties = { position: "absolute", top: 12, right: 12, height: 32, padding: "0 8px", fontSize: 13, zIndex: 1, border: "1px solid var(--line-strong)", borderRadius: 8, background: "var(--surface)" };
+const physicsBox: React.CSSProperties = {
+  position: "absolute", top: 12, left: 132, height: 32, display: "inline-flex", alignItems: "center", gap: 8, fontSize: 13,
+  color: "var(--ink-2)", background: "rgba(255,255,255,0.8)", padding: "0 8px", borderRadius: 8,
+};
 const soon: React.CSSProperties = {
-  position: "absolute", inset: 0, display: "flex", flexDirection: "column", gap: 6, alignItems: "center", justifyContent: "center",
-  background: "#f3f1ed", color: "#555", fontSize: 14, textAlign: "center", padding: 16,
+  position: "absolute", inset: 0, display: "flex", flexDirection: "column", gap: 8, alignItems: "center", justifyContent: "center",
+  background: "var(--raised)", color: "var(--ink-2)", fontSize: 14, textAlign: "center", padding: 16,
 };
 const veil: React.CSSProperties = {
-  position: "absolute", inset: 0, display: "flex", flexDirection: "column", gap: 10, alignItems: "center", justifyContent: "center",
-  background: "rgba(243, 241, 237, 0.72)", color: "#333", fontSize: 14,
+  position: "absolute", inset: 0, display: "flex", flexDirection: "column", gap: 12, alignItems: "center", justifyContent: "center",
+  background: "rgba(244, 244, 242, 0.8)", color: "var(--ink)", fontSize: 14,
 };
 const spinner: React.CSSProperties = {
-  width: 28, height: 28, borderRadius: "50%", border: "3px solid #cfcac2", borderTopColor: "#555", animation: "f13spin 0.9s linear infinite",
+  width: 28, height: 28, borderRadius: "50%", border: "3px solid var(--line-strong)", borderTopColor: "var(--ink-2)", animation: "f13spin 0.9s linear infinite",
 };
 const badge: React.CSSProperties = {
-  position: "absolute", left: 8, bottom: 8, padding: "3px 8px", borderRadius: 4, background: "rgba(255,255,255,0.85)", color: "#444", fontSize: 12,
+  position: "absolute", left: 12, bottom: 12, padding: "4px 8px", borderRadius: 6, background: "rgba(255,255,255,0.85)", color: "var(--ink-2)", fontSize: 12,
 };

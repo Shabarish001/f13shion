@@ -256,7 +256,7 @@ export function SketchPanel() {
             onClick={() => setSketchUi({ view: "back", backError: null })}>Back</button>
         </div>
         <button aria-pressed={fit} onClick={() => setFit((f) => !f)} title="Zoom the drawing to fit the panel">
-          {fit ? "Fit ✓" : "Fit"}
+          Fit
         </button>
         <button onClick={download} disabled={!sketch} title="Download this view as SVG, with your colours">Download SVG</button>
         {rules.length > 0 && (
@@ -395,45 +395,46 @@ function PartMenu(props: {
 }
 
 const CSS_TEXT = `
-.sk { display: flex; flex-direction: column; gap: 6px; min-height: 0; }
+.sk { display: flex; flex-direction: column; gap: 12px; min-height: 0; }
 .sk button { font: inherit; }
-.sk button:focus-visible, .part-menu input:focus-visible { outline: 2px solid #ff4f00; outline-offset: 2px; }
-.sk-bar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 12px; }
-.sk-bar > button, .sk-seg button { padding: 3px 10px; border: 1px solid #ccc; background: #fff; border-radius: 6px; cursor: pointer; }
+.sk-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 13px; }
+.sk-bar > button, .sk-seg button { height: 28px; padding: 0 12px; border: 1px solid var(--line-strong, #ccc); background: var(--surface, #fff); color: var(--ink, #1b1d1b); border-radius: var(--r-control, 8px); cursor: pointer; transition: background-color 140ms var(--ease, ease-out); }
+.sk-bar > button:hover:not(:disabled), .sk-seg button:hover:not(:disabled) { background: var(--raised, #efefec); }
 .sk-bar button:disabled { opacity: .45; cursor: not-allowed; }
 .sk-seg { display: inline-flex; }
 .sk-seg button { border-radius: 0; }
-.sk-seg button:first-child { border-radius: 6px 0 0 6px; }
-.sk-seg button:last-child { border-radius: 0 6px 6px 0; border-left: 0; }
-.sk-seg button[aria-pressed=true], .sk-bar > button[aria-pressed=true] { background: #222; color: #fff; border-color: #222; }
-.sk-stage { position: relative; min-height: 240px; aspect-ratio: 4 / 3; max-height: 70vh; background: #fff; border-radius: 6px; }
-.sk-host { width: 100%; height: 100%; transition: opacity .2s; }
+.sk-seg button:first-child { border-radius: var(--r-control, 8px) 0 0 var(--r-control, 8px); }
+.sk-seg button:last-child { border-radius: 0 var(--r-control, 8px) var(--r-control, 8px) 0; border-left: 0; }
+.sk-seg button[aria-pressed=true], .sk-bar > button[aria-pressed=true] { background: var(--raised, #efefec) var(--stitch); color: var(--ink, #1b1d1b); }
+.sk-stage { position: relative; min-height: 240px; aspect-ratio: 4 / 3; max-height: 70vh; background: var(--surface, #fff); border-radius: var(--r-control, 8px); }
+.sk-host { width: 100%; height: 100%; transition: opacity 200ms var(--ease, ease-out); }
 .sk-host.is-drawing { opacity: .35; pointer-events: none; }
 .sk-host svg { width: 100%; height: 100%; display: block; }
 .sk-host g[data-part] { cursor: pointer; outline: none; }
-.sk-host g.hl path, .sk-host g.hl circle, .sk-host g.hl rect, .sk-host g.hl polygon, .sk-host g.hl ellipse { stroke: #ff4f00; stroke-width: 3; paint-order: stroke; }
-.sk-host g[data-part]:focus-visible path, .sk-host g[data-part]:focus-visible circle { stroke: #ff4f00; stroke-width: 4; paint-order: stroke; }
+.sk-host g.hl path, .sk-host g.hl circle, .sk-host g.hl rect, .sk-host g.hl polygon, .sk-host g.hl ellipse { stroke: var(--accent, #22443a); stroke-width: 3; stroke-dasharray: 6 4; paint-order: stroke; }
+.sk-host g[data-part]:focus-visible path, .sk-host g[data-part]:focus-visible circle { stroke: var(--accent, #22443a); stroke-width: 4; stroke-dasharray: 6 4; paint-order: stroke; }
 .sk-host g[data-part]:focus { outline: none; }
-.sk-empty { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; text-align: center; color: #555; padding: 16px; }
-.sk-progress { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-weight: 600; color: #333; pointer-events: none; }
-.sk-spin::before { content: ""; display: inline-block; width: 12px; height: 12px; margin-right: 8px; vertical-align: -1px; border: 2px solid #bbb; border-top-color: #333; border-radius: 50%; animation: sk-spin .8s linear infinite; }
+.sk-empty { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; text-align: center; color: var(--ink-2, #555); padding: 16px; }
+.sk-progress { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-weight: 500; color: var(--ink, #1b1d1b); pointer-events: none; }
+.sk-spin::before { content: ""; display: inline-block; width: 12px; height: 12px; margin-right: 8px; vertical-align: -1px; border: 2px solid var(--line-strong, #ccc); border-top-color: var(--ink-2, #555); border-radius: 50%; animation: sk-spin .8s linear infinite; }
 @keyframes sk-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .sk-spin::before { animation: none; } }
-.sk-tip { position: absolute; left: 8px; top: 8px; background: #222; color: #fff; font-size: 12px; padding: 2px 8px; border-radius: 4px; pointer-events: none; }
-.sk-original { position: absolute; right: 6px; top: 6px; width: 92px; padding: 3px; background: #fff; border: 1px solid #ddd; border-radius: 6px; box-shadow: 0 2px 8px rgba(0,0,0,.12); cursor: zoom-in; display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 10px; color: #666; transition: width .15s; z-index: 5; }
+.sk-tip { position: absolute; left: 8px; top: 8px; background: var(--ink, #1b1d1b); color: var(--surface, #fff); font-size: 12px; padding: 2px 8px; border-radius: 6px; pointer-events: none; }
+.sk-original { position: absolute; right: 8px; top: 8px; width: 92px; padding: 4px; background: var(--surface, #fff); border: 1px solid var(--line, #e6e6e3); border-radius: var(--r-control, 8px); box-shadow: 0 8px 24px rgba(0,0,0,.06); cursor: zoom-in; display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 11px; color: var(--ink-3, #767a75); z-index: 5; }
 .sk-original.big { width: min(60%, 360px); cursor: zoom-out; }
 .sk-original img { width: 100%; height: auto; max-height: 60vh; object-fit: contain; border-radius: 4px; }
-.sk-parts { display: flex; flex-wrap: wrap; gap: 4px; }
-.sk-parts .chip { display: inline-flex; align-items: center; gap: 5px; }
+.sk-parts { display: flex; flex-wrap: wrap; gap: 8px; }
+.sk-parts .chip { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; }
 .sk-parts .chip.off { opacity: .5; text-decoration: line-through; }
-.sk-parts .dot { width: 10px; height: 10px; border-radius: 50%; border: 1px solid rgba(0,0,0,.2); }
-.part-menu { position: absolute; z-index: 10; background: #fff; border: 1px solid #ddd; border-radius: 8px; box-shadow: 0 6px 24px rgba(0,0,0,.15); padding: 8px; width: 220px; transform: translate(-50%, 8px); }
-.part-menu-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
-.part-menu-head button { border: 0; background: none; font-size: 18px; cursor: pointer; line-height: 1; }
+.sk-parts .dot { width: 10px; height: 10px; border-radius: 50%; border: 1px solid var(--line-strong, rgba(0,0,0,.2)); }
+.part-menu { position: absolute; z-index: 10; background: var(--surface, #fff); border: 1px solid var(--line, #e6e6e3); border-radius: var(--r-card, 12px); box-shadow: 0 8px 24px rgba(0,0,0,.08); padding: 12px; width: 220px; transform: translate(-50%, 8px); }
+.part-menu-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+.part-menu-head button { border: 0; background: none; font-size: 18px; color: var(--ink-2, #555); cursor: pointer; line-height: 1; }
 .part-menu-row { display: flex; flex-wrap: wrap; gap: 4px; margin: 4px 0; align-items: center; }
-.swatch { width: 22px; height: 22px; border-radius: 50%; border: 1px solid #ccc; cursor: pointer; padding: 0; }
-.swatch.on { outline: 2px solid #ff4f00; outline-offset: 1px; }
-.part-menu input[type=color] { width: 30px; height: 24px; padding: 0; border: 0; background: none; cursor: pointer; }
-.chip { font-size: 12px; padding: 3px 9px; border-radius: 12px; border: 1px solid #ccc; background: #f7f7f5; cursor: pointer; }
-.chip.on { background: #222; color: #fff; border-color: #222; }
+.swatch { width: 24px; height: 24px; border-radius: 50%; border: 1px solid var(--line-strong, #ccc); cursor: pointer; padding: 0; }
+.swatch.on { outline: 1.5px dashed var(--accent, #22443a); outline-offset: 2px; }
+.part-menu input[type=color] { width: 32px; height: 24px; padding: 0; border: 0; background: none; cursor: pointer; }
+.chip { font-size: 12px; min-height: 28px; padding: 4px 12px; border-radius: var(--r-control, 8px); border: 1px solid var(--line-strong, #ccc); background: var(--surface, #fff); color: var(--ink, #1b1d1b); cursor: pointer; transition: background-color 140ms var(--ease, ease-out); }
+.chip:hover { background: var(--raised, #efefec); }
+.chip.on { background: var(--raised, #efefec) var(--stitch); }
 `;

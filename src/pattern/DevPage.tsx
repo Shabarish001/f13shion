@@ -20,14 +20,33 @@ const SPECS: Record<string, Spec> = {
   // contract v2 shirt options
   "Sleeveless, no collar, V-neck": { ...base, collar: "none", sleeve: "none", cuff: "none", pocket: "none", features: { neckline: "v-neck" } },
   "Three-quarter sleeves, scoop neck": { ...base, collar: "none", sleeve: "three-quarter", cuff: "none", features: { neckline: "scoop" } },
-  // a garment without a pattern yet: the editor must say so and show no shirt (example from b-and-c-v2.md)
-  "Wrap dress (no pattern yet)": {
+  // every other garment (engine/garments.ts); the wrap dress is the example from b-and-c-v2.md
+  "Wrap dress, V-neck, midi": {
     ...base, brief: "Emerald silk wrap dress, V-neck, midi length, three-quarter sleeves", garment: "dress", collar: "none",
     pocket: "none", cuff: "none", sleeve: "three-quarter", fabric: "silk crepe de chine",
     colors: { bodice: "#0F7B5F", skirt: "#0F7B5F", sleeve: "#0F7B5F", belt: "#0F7B5F" }, prints: {},
     features: { neckline: "v-neck", length: "midi", silhouette: "wrap", closure: "wrap tie", waist: "natural" },
   },
+  ...garmentSpecs(base),
 };
+
+function garmentSpecs(b: Spec): Record<string, Spec> {
+  const g = (garment: Spec["garment"], colors: Spec["colors"], o: Partial<Spec> = {}): Spec =>
+    ({ ...b, garment, collar: "none", pocket: "none", cuff: "none", sleeve: "long", prints: {}, features: {}, colors, ...o });
+  return {
+    "Sheath dress, sleeveless, back zip": g("dress", { bodice: "#1f2a44", skirt: "#1f2a44" }, { sleeve: "none", features: { silhouette: "sheath", length: "knee", neckline: "round" } }),
+    "Blouse, spread collar, cuffs": g("blouse", { body: "#f4efe6", collar: "#f4efe6" }, { collar: "spread", cuff: "barrel-1" }),
+    "T-shirt, crew neck, chest pocket": g("t-shirt", { body: "#c94f3d" }, { sleeve: "short", pocket: "chest" }),
+    "Hoodie, kangaroo pocket": g("hoodie", { body: "#7a8590", hood: "#7a8590" }, { pocket: "chest" }),
+    "Zip hoodie": g("hoodie", { body: "#2f4f3e" }, { features: { closure: "zip" } }),
+    "Jacket, patch pockets": g("jacket", { body: "#8a6a4a" }, { pocket: "two-flap" }),
+    "Double-breasted coat, midi": g("coat", { body: "#c4a77d" }, { features: { closure: "double-breasted", length: "midi" } }),
+    "A-line skirt, knee": g("skirt", { skirt: "#33416b", waistband: "#33416b" }, { features: { silhouette: "a-line", length: "knee" } }),
+    "Wide-leg trousers, high rise": g("trousers", { leg: "#8c8c8c", waistband: "#8c8c8c" }, { features: { leg: "wide", rise: "high" }, pocket: "chest" }),
+    "Shorts": g("shorts", { leg: "#c8b68a" }, { features: { length: "short" } }),
+    "Jumpsuit, sleeveless, V-neck": g("jumpsuit", { bodice: "#4b2e39", leg: "#4b2e39" }, { sleeve: "none", features: { neckline: "v-neck", leg: "wide" } }),
+  };
+}
 
 export function DevPattern() {
   const s = useStore();
