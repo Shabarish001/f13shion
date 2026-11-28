@@ -20,11 +20,15 @@ function placket(p: Piece, side: "min" | "max"): { x: number; top: number; botto
 
 /** Marks per piece id. Buttons come from the closure seam itself: only a seam whose note says "Buttoned" gets them,
  *  so a pullover (no closure seam) and a zipped front ("Zipped" / "Zip:") get none, for every garment.
+ *  Every button the garment needs is a "button" mark, so buttonCount() is the bill of materials figure: front
+ *  closure (both columns when double-breasted), collar stand, cuffs (`cuff`: barrel-1 one, barrel-2 two, french
+ *  none), sleeve plackets and a button-down collar's two points.
  *  `_closure` (spec.features.closure) is kept for callers; the seam already carries the answer. */
-export function pieceMarks(pieces: Piece[], seams: Seam[], collar: Spec["collar"], _closure?: string): Map<string, Mark[]> {
+export function pieceMarks(pieces: Piece[], seams: Seam[], collar: Spec["collar"], _closure?: string, cuff?: Spec["cuff"]): Map<string, Mark[]> {
   const out = new Map<string, Mark[]>();
   const push = (id: string, m: Mark) => out.set(id, [...(out.get(id) ?? []), m]);
   const byId = new Map(pieces.map((p) => [p.id, p]));
+  let buttoned = false;
 
   // Placement outlines: every topstitched piece, drawn where it goes on its base piece.
   for (const s of seams) {
@@ -41,6 +45,10 @@ export function pieceMarks(pieces: Piece[], seams: Seam[], collar: Spec["collar"
   // break point) down.
   for (const s of seams) {
     if (s.type !== "closure" || !/^Buttoned/.test(s.note ?? "") || !s.b || !("start" in s.a)) continue;
+    buttoned = true;
+    // the note gives the overlap ("centre fronts (7 cm in from these edges)"): 5 cm or more is double-breasted
+    const ext = Number(/\(([\d.]+) cm in/.exec(s.note ?? "")?.[1] ?? 0);
+    const lapel = byId.has("facing_left");   // jacket or coat: buttons from the break point, a few rows only
     for (const [side, kind] of [[s.a, "hole"], [s.b, "button"]] as const) {
       const p = byId.get(side.piece);
       if (!p) continue;
@@ -52,8 +60,45 @@ export function pieceMarks(pieces: Piece[], seams: Seam[], collar: Spec["collar"
       const inward = side.piece.endsWith("_left") ? 1 : -1;
       const pl = placket(p, inward > 0 ? "min" : "max");
       const top = Math.min(...ys), bottom = Math.max(...ys);
-      const x = (pl && Math.abs(pl.x - edgeX) < 0.05 ? pl.x : edgeX) + inward * 1.75;
-      for (let y = top + 1.5; y <= bottom - 6; y += BUTTON_SPACING) push(p.id, kind === "hole" ? { kind, x, y, vertical: true } : { kind, x, y });
+      const edge = pl && Math.abs(pl.x - edgeX) < 0.05 ? pl.x : edgeX;
+      const x = edge + inward * 1.75;
+      const rows: number[] = [];
+      if (lapel) {
+        const k = Math.max(2, Math.min(5, Math.round((bottom - top) / 15)));
+        for (let i = 0; i < k; i++) rows.push(top + 1.5 + i * 10);
+      } else for (let y = top + 1.5; y <= bottom - 6; y += BUTTON_SPACING) rows.push(y);
+      for (const y of rows) {
+        if (kind === "hole") { push(p.id, { kind, x, y, vertical: !lapel }); continue; }
+        push(p.id, { kind, x, y });
+        // double-breasted: a second column of buttons, mirrored about the centre front
+        if (ext >= 5) push(p.id, { kind, x: 2 * (edge + inward * ext) - x, y });
+      }
+    }
+  }
+
+  // Collar stand of a buttoned front: a buttonhole at the left end, its button at the right end.
+  const stand = byId.get("collar_stand");
+  if (stand && buttoned) {
+    const [x0, y0, x1, y1] = stand.bbox, ym = (y0 + y1) / 2 + 0.3;
+    push(stand.id, { kind: "hole", x: x1 - 1.5, y: ym, vertical: false });
+    push(stand.id, { kind: "button", x: x0 + 1.5, y: ym });
+  }
+
+  // Cuffs with a sleeve opening (a placket): buttons at the underlap end. Closed band cuffs have none; french cuffs
+  // take cufflinks. The sleeve plackets close with one small button each.
+  const opening = pieces.some((p) => p.pattern === "sleeve_placket");
+  const perCuff = !opening || cuff === "french" || cuff === "none" ? 0 : cuff === "barrel-2" ? 2 : 1;
+  for (const p of pieces) {
+    const [x0, y0, x1, y1] = p.bbox;
+    if (p.pattern === "cuff" && perCuff) {
+      const xb = p.side === "right" ? x1 - 1.6 : x0 + 1.6;
+      for (let i = 1; i <= perCuff; i++) push(p.id, { kind: "button", x: xb, y: y0 + ((y1 - y0) * i) / (perCuff + 1) });
+    }
+    if (p.pattern === "sleeve_placket") push(p.id, { kind: "button", x: (x0 + x1) / 2, y: y0 + (y1 - y0) * 0.55 });
+    // a waistband closes with one button over its 3 cm overlap: the hole in the overlap, the button under it
+    if (p.pattern === "waistband") {
+      push(p.id, { kind: "hole", x: x1 - 1.5, y: (y0 + y1) / 2, vertical: false });
+      push(p.id, { kind: "button", x: x0 + 1.5, y: (y0 + y1) / 2 });
     }
   }
 
@@ -70,8 +115,52 @@ export function pieceMarks(pieces: Piece[], seams: Seam[], collar: Spec["collar"
       const L = dist(tip, end) || 1;
       push("collar", { kind: "hole", x: tip[0] + ((end[0] - tip[0]) * 1.6) / L, y: tip[1] + ((end[1] - tip[1]) * 1.6) / L, vertical: false });
     }
+    // their buttons, on the fronts under the points: 9 cm below the neck point, 40% of the way to the front edge
+    for (const p of pieces) {
+      if (p.pattern !== "front" && p.pattern !== "bodice_front") continue;
+      const [x0, , x1] = p.bbox;
+      const halves = p.side === "center" ? ([[x0, 0], [0, x1]] as const) : ([[x0, x1]] as const);
+      for (const [a, b] of halves) {
+        const pts = p.outline.filter(([x]) => x >= a - 1e-6 && x <= b + 1e-6);
+        if (!pts.length) continue;
+        const hnp = pts.reduce((m, q) => (q[1] < m[1] ? q : m));
+        const cf = p.side === "center" ? 0 : p.side === "left" ? x0 : x1;
+        push(p.id, { kind: "button", x: hnp[0] + (cf - hnp[0]) * 0.4, y: hnp[1] + 9 });
+      }
+    }
   }
   return out;
+}
+
+/** Jacket and coat lapels, for the 3D: on each front the lapel is the part of the outline beyond the roll line, from
+ *  the gorge (where the collar meets it) down to the break point (the top button). The 3D folds that part outward
+ *  along the line, so the facing side shows. Found from the facing seam (lapel tip, via the break, to the hem). */
+export interface LapelRoll { pieceId: string; gorge: [number, number]; breakPt: [number, number]; tip: [number, number]; lapel: number[] }
+export function lapelRolls(pieces: Piece[], seams: Seam[]): LapelRoll[] {
+  const out: LapelRoll[] = [];
+  for (const s of seams) {
+    if (!/^facing_(left|right)$/.test(s.id) || !("start" in s.a) || !/^front_/.test(s.a.piece)) continue;
+    const side = s.a, p = pieces.find((x) => x.id === side.piece);
+    if (!p) continue;
+    const n = p.outline.length;
+    const ix: number[] = [];
+    for (let i = side.start; ; i = (i + side.dir + n) % n) { ix.push(i); if (i === side.end || ix.length > n) break; }
+    const hem = p.outline[side.end];
+    // the break: the highest point of the straight front edge (same x as the hem's front corner)
+    const straight = ix.filter((i) => Math.abs(p.outline[i][0] - hem[0]) < 0.05);
+    const brk = straight.reduce((a, b) => (p.outline[b][1] < p.outline[a][1] ? b : a), side.end);
+    const gorgeIdx = (side.start - side.dir + n) % n;   // the point before the tip, walking away from the facing
+    const lapel = ix.slice(0, ix.indexOf(brk) + 1);
+    out.push({ pieceId: p.id, gorge: p.outline[gorgeIdx], breakPt: p.outline[brk], tip: p.outline[side.start], lapel: [gorgeIdx, ...lapel] });
+  }
+  return out;
+}
+
+/** Buttons to buy for one garment: every "button" mark (spares are the pack's choice). */
+export function buttonCount(marks: Map<string, Mark[]>): number {
+  let n = 0;
+  for (const list of marks.values()) for (const m of list) if (m.kind === "button") n++;
+  return n;
 }
 
 /** SVG for the marks of one piece, offset by (dx, dy), at true scale (cm). */
