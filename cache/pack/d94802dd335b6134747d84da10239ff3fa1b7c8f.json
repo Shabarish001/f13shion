@@ -1,0 +1,76 @@
+{
+ "input": {
+  "v": 2,
+  "model": "gemini-4-argon",
+  "lang": "pt",
+  "design": {
+   "brief": "Light blue oxford shirt, button-down collar, one chest pocket, barrel cuffs with two buttons, regular fit.",
+   "garment": "shirt",
+   "fit": "regular",
+   "fabric": "oxford",
+   "collar": "button-down",
+   "cuff": "barrel-2",
+   "sleeve": "long",
+   "pocket": "chest",
+   "colors": {
+    "body": "#9dbdeb",
+    "collar": "#9dbdeb",
+    "sleeve": "#9dbdeb",
+    "cuff": "#9dbdeb",
+    "pocket": "#9dbdeb",
+    "placket": "#9dbdeb"
+   },
+   "prints": {},
+   "features": {}
+  },
+  "pattern": {
+   "seamAllowanceCm": [
+    1
+   ],
+   "seamNotes": [
+    "Pocket is topstitched on all sides except the top, at this point (its top-left corner) on the front.",
+    "Back is 6 cm longer here: a 3 cm box pleat at centre back.",
+    "Sleeve cap is up to 3 cm longer than the armhole: ease it in.",
+    "Sleeve hem is wider than the cuff: two 2.5 cm pleats near the placket.",
+    "Buttoned, not sewn: lay left over right with the centre-front lines (3.5 cm in from these edges) on top of each other."
+   ],
+   "fabricWidthCm": 150
+  }
+ },
+ "value": {
+  "construction": [
+   "Termocolar entretela tecida de algodão (110 g/m²) no colarinho superior, pé de colarinho exterior, punhos exteriores e carcela frontal esquerda a 165 °C durante 12 s com pressão média.",
+   "Formar as frentes com margem de 3,5 cm até à linha do meio da frente; pespontar a 0,6 cm (ponto corrido ISO 301, 16 pontos por 3 cm). Aplicar o bolso no peito esquerdo: bainha dupla de 1 + 2 cm no topo e pesponto a 0,15 cm nas três laterais e inferiores, com mosca de reforço nos cantos superiores.",
+   "Formar uma prega macho de 3 cm (absorvendo os 6 cm de excesso) no meio das costas e prender o escapulário duplo com técnica de embutido (costura de 1 cm) e pesponto a 0,15 cm.",
+   "Unir os ombros com o escapulário embutido (costura de 1 cm). Montar as mangas nas cavas com costura francesa ou inglesa de duas agulhas de 1 cm (ISO 401/301), distribuindo os até 3 cm de embebido na cabeça da manga sem formar pregas.",
+   "Fechar as ilhargas e o interior das mangas numa só operação com costura inglesa de duas agulhas a 0,6 cm (margem total de 1 cm, 16 pontos por 3 cm).",
+   "Acabar a abertura da manga com carcela capuchinho; formar duas pregas de 2,5 cm junto à carcela para ajustar a largura da manga ao punho. Montar os punhos redondos com costura de 1 cm e pespontar a toda a volta a 0,15 cm.",
+   "Montar o colarinho button-down no pé de colarinho com margem de 1 cm, aparar para 0,5 cm, virar, engomar e pespontar a 0,5 cm da orla; aplicar no decote embutindo a margem de 1 cm e fechar com pesponto a 0,15 cm.",
+   "Fazer bainha dupla estreita de 0,5 + 0,5 cm na base da camisa. Casear (ponto ISO 304) na carcela frontal, pé de colarinho (horizontal), pontas do colarinho (pequenas, para botão de 14L) e duas casas em cada punho; pregar botões correspondentes (18L na frente e punhos, 14L nas pontas do colarinho e carcela da manga) sobrepondo a frente esquerda sobre a direita alinhadas pelas linhas de meio frente."
+  ],
+  "care": [
+   "Lavar à máquina a 40 °C no ciclo normal com cores semelhantes.",
+   "Não utilizar lixívia nem branqueadores.",
+   "Secar na máquina a baixa temperatura; retirar de imediato.",
+   "Engomar a temperatura média (máx. 150 °C), de preferência com vapor.",
+   "Limpeza a seco profissional com percloroetileno no ciclo normal."
+  ],
+  "quality": [
+   "Verificar a densidade do ponto em todas as costuras visíveis: 15 a 17 pontos por 3 cm, sem pontos saltados ou tensão irregular.",
+   "Confirmar a simetria das pontas do colarinho button-down e o alinhamento exato dos botões de 14L sem repuxar o tecido da frente.",
+   "Inspecionar a cabeça da manga: o embebido de até 3 cm deve estar distribuído de forma lisa, sem pregas nem franzidos visíveis.",
+   "Conferir a largura da prega macho nas costas (3 cm centrada) e das duas pregas junto à carcela em cada punho (2,5 cm cada, viradas na mesma direção).",
+   "Testar a resistência de todos os botões (tração mínima de 70 N) e confirmar o alinhamento da frente esquerda sobre a direita na linha de meio frente a 3,5 cm da orla."
+  ],
+  "careSymbols": [
+   "wash-40",
+   "no-bleach",
+   "tumble-low",
+   "iron-medium",
+   "dry-clean-p"
+  ],
+  "fibre": "100% Algodão"
+ },
+ "ms": 11760,
+ "savedAt": "2026-11-28T15:11:25.871Z"
+}
