@@ -127,5 +127,15 @@
    "labels": true,
    "language": "es"
   }
+ },
+ {
+  "id": "23-cuff-dims",
+  "step": "Test medidas",
+  "request": "technical drawing of a shirt cuff sewing pattern piece: a rectangle 23.5 cm wide and 6.5 cm tall, with dimension lines showing 23.5 cm and 6.5 cm"
+ },
+ {
+  "id": "24-front-dims",
+  "step": "Test medidas",
+  "request": "technical drawing of a shirt front sewing pattern piece, 29 cm wide and 77 cm long, armhole depth 27 cm, with dimension lines"
  }
 ]

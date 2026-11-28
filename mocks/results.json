@@ -152,5 +152,19 @@
   "secs": 11.0,
   "bytes": 4276,
   "photo": false
+ },
+ {
+  "id": "23-cuff-dims",
+  "ok": true,
+  "secs": 11.1,
+  "bytes": 2273,
+  "photo": false
+ },
+ {
+  "id": "24-front-dims",
+  "ok": true,
+  "secs": 15.4,
+  "bytes": 12744,
+  "photo": false
  }
 ]
