@@ -1,0 +1,15 @@
+* { box-sizing: border-box; }
+html, body, #root { margin: 0; height: 100%; font-family: system-ui, sans-serif; background: #fafaf8; color: #111; }
+.app { display: grid; grid-template-rows: auto 1fr auto auto; height: 100%; }
+.app-header { display: flex; justify-content: space-between; padding: 8px 16px; border-bottom: 1px solid #ddd; }
+.app-header nav a { color: #555; }
+.panels { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; padding: 8px; min-height: 0; }
+.panel { background: #fff; border: 1px solid #e3e3e0; border-radius: 8px; padding: 8px; overflow: auto; min-height: 0; }
+.panel h2 { margin: 0 0 8px; font-size: 13px; text-transform: uppercase; letter-spacing: .05em; color: #777; }
+.placeholder { height: 100%; min-height: 200px; display: flex; flex-direction: column; align-items: center; justify-content: center; color: #999; border: 2px dashed #e3e3e0; border-radius: 6px; }
+.sketch svg { width: 100%; height: auto; }
+.command-bar { display: flex; gap: 8px; padding: 12px 16px; border-top: 1px solid #ddd; background: #fff; }
+.command-bar input { flex: 1; padding: 10px; font-size: 16px; }
+.progress { color: #666; align-self: center; }
+.error-banner { background: #fde8e8; color: #a00; padding: 8px 16px; }
+@media (max-width: 800px) { .panels { grid-template-columns: 1fr; } }

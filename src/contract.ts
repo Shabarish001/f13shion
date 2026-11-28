@@ -1,5 +1,5 @@
-// Shared data contract for f13shion. DRAFT from the mock pack: Person A owns this file,
-// and all three agree it in the first 30 minutes. Units are cm. See mocks/README.md.
+// Shared data contract for f13shion. Person A owns this file: subchats and B/C ask A for changes.
+// Units are cm. See mocks/README.md. v1 (Phase 0): added brief, busy, error to StoreState.
 
 export type Size = "XS" | "S" | "M" | "L" | "XL";
 export type PartName = "body" | "collar" | "sleeve" | "cuff" | "pocket" | "placket";
@@ -73,7 +73,12 @@ export interface Sketch {
 
 export interface Layout { fabricWidthCm: number; lengthCm: number; usage: number }
 
+export interface Busy { sketch: boolean; spec: boolean; transcribe: boolean }
+
 export interface StoreState {
+  brief: string;
+  busy: Busy;
+  error: string | null;
   sketch: Sketch | null;
   spec: Spec;
   measurements: Measurements;
