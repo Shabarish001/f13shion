@@ -1,0 +1,118 @@
+// The narrator: listens to what the app does and talks back. Installs once (installNarrator()), no other wiring:
+//   - every routed command (typed or spoken) ends in an edit-log entry -> a short confirmation, or the router's reply,
+//     or an honest failure ("The size change needs Person B's pattern, it's not ready yet.")
+//   - a new design (or an import) finishing -> "Here it is: emerald silk dress, V-neck, midi."
+//   - a design or redraw still running after 1.5 s -> "One moment, I'm drawing it." (once per run)
+// Everything it says goes into the chat log (src/assistant/chat.ts) next to what the user said and what the app did.
+import { store, useStore } from "../store";
+import { useEditLog, type LogEntry } from "../voice/router";
+import { useChat } from "./chat";
+import { BUSY, confirmation, designReady, errorPhrase, parseLabel, pick, WORKING, type Act } from "./confirm";
+import { detectLang, type Lang } from "./lang";
+import { say, type SayResult } from "./speaker";
+
+/** Last language the user used; confirmations follow it. */
+let lang: Lang = "en";
+export const currentLang = () => lang;
+export function noteUserText(text: string) { lang = detectLang(text, lang); }
+
+/** Speak and log one line from the assistant. */
+export async function speak(text: string): Promise<SayResult> {
+  if (!text.trim()) return { outcome: "spoken" };
+  useChat.getState().add({ who: "said", text });
+  const r = await say(text, lang);
+  // For the check script and /dev/assistant: what was said and how fast it started.
+  const w = window as unknown as { __says?: (SayResult & { text: string })[] };
+  (w.__says ??= []).push({ ...r, text });
+  return r;
+}
+
+/** The raw calls of a log entry, when the router provides them; otherwise parsed back from the labels. */
+function actsOf(e: LogEntry): Act[] {
+  const raw = (e as LogEntry & { raw?: Act[] }).raw;
+  if (Array.isArray(raw)) return raw;
+  return e.calls.map(parseLabel);
+}
+
+const unquote = (t: string) => t.replace(/^“(.*)”$/s, "$1");
+
+function onEntry(e: LogEntry) {
+  const text = unquote(e.text);
+  noteUserText(text);
+  const chat = useChat.getState();
+  if (!chat.hasRecentYou(text)) chat.add({ who: "you", text });
+  if (e.calls.length === 1 && e.calls[0] === "new_design") { pendingDesign = true; return; }  // the design speaks when done
+  if (e.reply) { void speak(e.reply); return; }
+  const acts = actsOf(e);
+  if (acts.length) chat.add({ who: "did", text: e.calls.join(" + "), ms: e.doneMs ?? e.appliedMs });
+  const extra = e as LogEntry & { nothingToUndo?: boolean };
+  const sentence = acts.length || e.error || e.notWired.length
+    ? confirmation({ acts, notWired: e.notWired, error: e.error, nothingToUndo: extra.nothingToUndo ?? (acts.length > 0 && acts.every((a) => a.name === "undo") && !poppedSinceEntry) }, lang)
+    : "";
+  if (sentence) void speak(sentence);
+  lastEntryAt = performance.now();
+  poppedSinceEntry = false;
+}
+
+// ---- design runs ----
+let pendingDesign = false;     // a new design is running (router said new_design, or busy started with a new brief)
+let lastEntryAt = 0;
+let busySince = 0;
+let briefAtIdle = "";
+let workingTimer: ReturnType<typeof setTimeout> | undefined;
+let poppedSinceEntry = false;   // an undo removed a history step since the last entry
+
+let installed = false;
+export function installNarrator() {
+  if (installed) return;
+  installed = true;
+  briefAtIdle = store().brief;
+
+  useEditLog.subscribe((s, prev) => {
+    const e = s.entries[0];
+    if (e && e !== prev.entries[0]) onEntry(e);
+  });
+
+  useStore.subscribe((s, prev) => {
+    if (s.history.length < prev.history.length) poppedSinceEntry = true;
+    const busy = s.busy.sketch || s.busy.spec;
+    const was = prev.busy.sketch || prev.busy.spec;
+    if (busy && !was && !busySince) {
+      busySince = performance.now();
+      if (s.brief && s.brief !== briefAtIdle) {
+        // runDesign sets the new brief before it starts: a brand-new design (typed, chip, or "new design" route).
+        pendingDesign = true;
+        noteUserText(s.brief);
+        const chat = useChat.getState();
+        if (!chat.hasRecentYou(s.brief)) chat.add({ who: "you", text: s.brief });
+      }
+      clearTimeout(workingTimer);
+      workingTimer = setTimeout(() => {
+        const now = store();
+        if (now.busy.sketch || now.busy.spec) void speak(pick(lang, WORKING));
+      }, 1500);
+    }
+    if (!busy && was) {
+      // runDesign flips sketch off and spec on in the same tick; wait a moment to be sure it is really idle.
+      setTimeout(() => {
+        const now = store();
+        if (now.busy.sketch || now.busy.spec || !busySince) return;
+        const started = busySince;
+        busySince = 0;
+        briefAtIdle = now.brief;
+        clearTimeout(workingTimer);
+        // A slow edit (change_design) logs its own entry right after it finishes: let onEntry speak for it.
+        if (!pendingDesign && lastEntryAt >= started) return;
+        setTimeout(() => {
+          if (!pendingDesign && lastEntryAt >= started) return;   // the edit's entry arrived: it spoke
+          pendingDesign = false;
+          const err = store().error;
+          void speak(err ? errorPhrase(err, lang) : designReady(store().spec, lang));
+        }, pendingDesign ? 0 : 250);
+      }, 50);
+    }
+  });
+}
+
+/** "Still working on the last one." when the user speaks while the app is busy. */
+export const sayBusy = () => speak(pick(lang, BUSY));
