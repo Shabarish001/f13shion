@@ -13,6 +13,7 @@
 //   npm run check:chain -- mandarin  # only briefs whose id or text contains "mandarin"
 import { createRequire } from "node:module";
 import { components } from "../sketch/indexParts";
+import { ruledOut, suppressedIds } from "../sketch/suppress";
 import type { Piece, Seam, Sketch, Spec } from "../contract";
 
 const { chromium } = createRequire(import.meta.url)("playwright");
@@ -50,11 +51,14 @@ interface Snapshot {
 
 const SLEEVE_CLASS = (lenCm: number) => (lenCm < 32 ? "short" : lenCm < 58 ? "three-quarter" : "long");
 
-function sketchFacts(sk: Sketch | null): Partial<Facts> & { notes: string[] } {
+/** What the sketch shows as the app shows it: Sketch.parts as stored (after dropRuledOut), and the named
+ *  components minus the ones the panel paints over for the brief ("no buttons"). */
+function sketchFacts(sk: Sketch | null, brief = "", spec: Spec | null = null): Partial<Facts> & { notes: string[] } {
   if (!sk) return { notes: ["no sketch"] };
+  const hidden = new Set(suppressedIds(sk, ruledOut(brief, sk.request, spec)));
   const parts = sk.parts ?? {};
   const comps = components(sk.svg);
-  const named = (re: RegExp) => comps.filter((c) => c.name && re.test(c.name));
+  const named = (re: RegExp) => comps.filter((c) => c.name && re.test(c.name) && !hidden.has(c.id));
   const buttons = named(/\b(button|buttons|buttonhole|knopf|knöpfe|knopfloch|bot[oó]n|botones|ojal)\b/);
   const notes: string[] = [];
   // sleeve length from the drawing: sleeve height over body height (rough; shown, compared loosely)
@@ -170,7 +174,7 @@ async function main() {
       continue;
     }
     const st: Record<Stage, Partial<Facts> | null> = {
-      sketch: sketchFacts(snap.sketch), recipe: recipeFacts(snap.spec), pattern: patternFacts(snap.pieces, snap.seams), "3d": drapeFacts(snap),
+      sketch: sketchFacts(snap.sketch, snap.brief, snap.spec), recipe: recipeFacts(snap.spec), pattern: patternFacts(snap.pieces, snap.seams), "3d": drapeFacts(snap),
     };
     const bad: string[] = [];
     if (snap.error) bad.push(`error: ${snap.error}`);
