@@ -1,0 +1,76 @@
+{
+ "input": {
+  "v": 2,
+  "model": "gemini-4-argon",
+  "lang": "zh",
+  "design": {
+   "brief": "Light blue oxford shirt, button-down collar, one chest pocket, barrel cuffs with two buttons, regular fit.",
+   "garment": "shirt",
+   "fit": "regular",
+   "fabric": "oxford",
+   "collar": "button-down",
+   "cuff": "barrel-2",
+   "sleeve": "long",
+   "pocket": "chest",
+   "colors": {
+    "body": "#9dbdeb",
+    "collar": "#9dbdeb",
+    "sleeve": "#9dbdeb",
+    "cuff": "#9dbdeb",
+    "pocket": "#9dbdeb",
+    "placket": "#9dbdeb"
+   },
+   "prints": {},
+   "features": {}
+  },
+  "pattern": {
+   "seamAllowanceCm": [
+    1
+   ],
+   "seamNotes": [
+    "Pocket is topstitched on all sides except the top, at this point (its top-left corner) on the front.",
+    "Back is 6 cm longer here: a 3 cm box pleat at centre back.",
+    "Sleeve cap is up to 3 cm longer than the armhole: ease it in.",
+    "Sleeve hem is wider than the cuff: two 2.5 cm pleats near the placket.",
+    "Buttoned, not sewn: lay left over right with the centre-front lines (3.5 cm in from these edges) on top of each other."
+   ],
+   "fabricWidthCm": 150
+  }
+ },
+ "value": {
+  "construction": [
+   "全件缝份均为1 cm，平缝线迹（ISO 301），针距控制在每3 cm 14-16针。在领面、领座、袖克夫表层及前门襟处高温压合机织粘合衬。",
+   "左前胸袋袋口先折边车缝。将口袋左上角对准前片定位点，除袋口外其余三边压0.15 cm明线固定，袋口两端打三角回针加固。",
+   "后片比过肩宽6 cm，在后中处折叠出3 cm工字褶。将双层过肩夹车于后片及前片肩缝处（卷逢车法），并在过肩边缘压0.15 cm明线。",
+   "制作纽扣领（Button-down collar）：车缝领面与领座，翻出烫平并压0.6 cm明线，两领尖处各锁一个横眼。将领座夹车至领圈，领座下口压0.15 cm明线闭合，前片对应领尖位置钉小号扣。",
+   "袖山弧线比袖窿长最多3 cm，上袖时需均匀吃势（容缩）车缝，不可产生死褶。采用双针埋夹车（ISO 401/301，针距0.6 cm）闭合袖隆及侧缝与袖底缝。",
+   "开袖叉并装宝剑头袖克夫。袖口比克夫宽，在靠近袖叉处打两个2.5 cm深的袖褶。装圆角袖克夫，每边克夫压0.15 cm明线，并锁两个平行扣眼及钉两粒扣。",
+   "前门襟无需缝合：将左门襟叠于右门襟之上，使两条距门襟边3.5 cm的前中线完全重合。左门襟锁竖向平头眼，右门襟对应钉扣。下摆卷边0.5 cm加0.5 cm双折车缝。"
+  ],
+  "care": [
+   "最高水温40°C常规机洗",
+   "不可漂白",
+   "可翻转干燥，低温排气最高60°C",
+   "熨斗底板最高温度200°C",
+   "不可干洗",
+   "请与同色系衣物一起洗涤"
+  ],
+  "quality": [
+   "检查所有接缝针距是否达到每3 cm 14-16针，埋夹缝及明线顺直无跳针、无断线、无起皱。",
+   "核对左胸袋位置与左上角定位点完全吻合，袋口三角加固牢靠，袋形方正对称。",
+   "检查袖山吃势（最多3 cm）是否均匀圆顺无死褶，后中3 cm工字褶及袖口两个2.5 cm袖褶深度准确、外观平整。",
+   "扣合前门襟，确认左搭右且距边3.5 cm的前中线完全重合，门襟无波浪起翘，领尖扣与双扣袖克夫扣位精准。",
+   "全件整烫平服，粘合衬部位无起泡、无脱胶，剪净所有线头，面料无油污及色差。"
+  ],
+  "careSymbols": [
+   "wash-40",
+   "no-bleach",
+   "tumble-low",
+   "iron-high",
+   "no-dry-clean"
+  ],
+  "fibre": "100% 棉 (牛津纺)"
+ },
+ "ms": 17396,
+ "savedAt": "2026-11-28T15:23:22.310Z"
+}

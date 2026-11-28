@@ -12,6 +12,7 @@ import mockSketchParts from "../mocks/sketch_parts.json";
 import mockPieces from "../mocks/pieces_M.json";
 import mockGrading from "../mocks/grading.json";
 import mockLayout from "../mocks/layout.json";
+import { openPack } from "./pack/snapshot";
 
 // mocks/sketch_parts.json uses F13's own part names; fold them into PartName for the starting sketch.
 const MOCK_ALIASES: Record<string, PartName | null> = {
@@ -100,7 +101,7 @@ export const useStore = create<Store>()((set, get) => ({
   set_measurement: stub("set_measurement"),
   add_piece: stub("add_piece"),
   remove_piece: stub("remove_piece"),
-  factory_pack: stub("factory_pack"),
+  factory_pack: (language: string) => openPack(get(), language),   // Factory pack subchat
   render: stub("render"),
   undo: stub("undo"),
 }));

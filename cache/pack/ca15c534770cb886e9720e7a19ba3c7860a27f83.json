@@ -1,0 +1,77 @@
+{
+ "input": {
+  "v": 2,
+  "model": "gemini-4-argon",
+  "lang": "tr",
+  "design": {
+   "brief": "Light blue oxford shirt, button-down collar, one chest pocket, barrel cuffs with two buttons, regular fit.",
+   "garment": "shirt",
+   "fit": "regular",
+   "fabric": "oxford",
+   "collar": "button-down",
+   "cuff": "barrel-2",
+   "sleeve": "long",
+   "pocket": "chest",
+   "colors": {
+    "body": "#9dbdeb",
+    "collar": "#9dbdeb",
+    "sleeve": "#9dbdeb",
+    "cuff": "#9dbdeb",
+    "pocket": "#9dbdeb",
+    "placket": "#9dbdeb"
+   },
+   "prints": {},
+   "features": {}
+  },
+  "pattern": {
+   "seamAllowanceCm": [
+    1
+   ],
+   "seamNotes": [
+    "Pocket is topstitched on all sides except the top, at this point (its top-left corner) on the front.",
+    "Back is 6 cm longer here: a 3 cm box pleat at centre back.",
+    "Sleeve cap is up to 3 cm longer than the armhole: ease it in.",
+    "Sleeve hem is wider than the cuff: two 2.5 cm pleats near the placket.",
+    "Buttoned, not sewn: lay left over right with the centre-front lines (3.5 cm in from these edges) on top of each other."
+   ],
+   "fabricWidthCm": 150
+  }
+ },
+ "value": {
+  "construction": [
+   "Tüm dikişlerde aksi belirtilmedikçe 1 cm dikiş payı ve 3 cm'de 15-16 adım (ISO 301 kilit dikiş) kullanın; üst yaka, yaka ayağı, manşetler ve ön patlara 120 g/m² dokuma gömleklik tela yapıştırın.",
+   "Ön patları hazırlayın; iliklenirken sol önü sağ önün üzerine, ön kenarlardan 3.5 cm içerideki ön orta çizgileri üst üste gelecek şekilde yerleştirin (bu kısımlar dikilmez, düğme ile kapanır).",
+   "Sol ön göğüs cebinin üst kenarını katlayıp dikin; cebi ön bedendeki sol üst köşe referans noktasına yerleştirip, üst kenar hariç diğer tüm kenarlardan 1.5 mm çima dikişi ile tutturun ve cep ağız köşelerine üçgen takviye dikişi yapın.",
+   "Arka bedendeki 6 cm'lik fazlalığı arka ortada 3 cm'lik kutu pili (box pleat) olarak katlayıp ütüleyin; çift kat roba arasında temiz dikiş (burrito yöntemi) ile arka ve ön omuzları birleştirin.",
+   "Düğmeli (button-down) yakayı ve yaka ayağını birleştirip çevirin; yaka uçlarına küçük ilik açın, yakayı yaka oyuntusuna takıp 1.5 mm çima ile kapatın ve yaka uçlarının karşılığına ön bedende düğme dikin.",
+   "Kol tepesindeki 3 cm'ye kadar olan fazlalığı kol evine büzgü yapmadan yedirin (mola verin) ve kolu bedene çift iğne sarma dikiş (ISO 401/301, 4.8 mm iğne aralığı) ile takın.",
+   "Yan dikişleri ve kol altı dikişlerini tek operasyonda çift iğne sarma dikiş ile kapatın.",
+   "Kol yırtmacını pat ile temizleyin; kol ağzındaki fazlalığı yırtmaç yakınında iki adet 2.5 cm'lik pili olarak kırın ve çift düğmeli yuvarlak (barrel) manşetleri takıp çima dikişi çekin.",
+   "Etek ucunu 1 cm içten 1 cm katlayarak temizleyin; ön pata, yaka ayağına, yaka uçlarına ve manşetlere (her manşete 2 adet) dikey gömlek iliği (ISO 304) açıp düğmeleri dikin ve son ütüyü yapın."
+  ],
+  "care": [
+   "Maksimum 40°C'de makinede benzer renklerle yıkayınız.",
+   "Ağartıcı (çamaşır suyu) kullanmayınız.",
+   "Düşük ısıda tamburlu kurutma yapılabilir.",
+   "Orta ısıda (maksimum 150°C) ütüleyiniz.",
+   "Tetrakloroetilen (PCE) ile profesyonel kuru temizleme yapılabilir."
+  ],
+  "quality": [
+   "Dikiş sıklığını kontrol edin (3 cm'de 15-16 adım); atlamış dikiş, iplik kopması veya büzülme olmamalıdır.",
+   "Yaka uçlarının simetrisini, yaka uç düğmelerinin konumunu ve ön orta çizgilerinin (kenardan 3.5 cm içeride) üst üste tam oturduğunu kontrol edin.",
+   "Kol evinde 3 cm'lik yedirme payının kırışıklık veya pili oluşturmadan pürüzsüz dikildiğini doğrulayın.",
+   "Arka ortadaki 3 cm'lik kutu pilinin ve her iki kol ağzındaki ikişer adet 2.5 cm'lik manşet pililerinin ölçüsünü ve simetrisini kontrol edin.",
+   "Göğüs cebinin referans noktasına göre yerleşimini, tüm kenarlardaki (üst hariç) çima dikişinin düzgünlüğünü ve her manşette 2 adet düğme/ilik bulunduğunu kontrol edin."
+  ],
+  "careSymbols": [
+   "wash-40",
+   "no-bleach",
+   "tumble-low",
+   "iron-medium",
+   "dry-clean-p"
+  ],
+  "fibre": "%100 Pamuk"
+ },
+ "ms": 15346,
+ "savedAt": "2026-11-28T15:22:37.109Z"
+}

@@ -1,0 +1,276 @@
+// Pure pack logic, no React: what the pack says, before translation. Runs in the browser and in check.ts.
+//   packModel(input) -> English strings to translate, spec rows, bill of materials, sewing steps, size table
+//   chartRequest / flowRequest -> F13 requests written in the factory's language (F13's `language` only
+//   translates drawing labels, not chart or flowchart text)
+import { PATTERN_GARMENTS, type Measurements, type Piece, type Seam, type Size } from "../contract";
+import { briefToRequest } from "../sketch/generate";
+import { SIZES, type PackInput } from "./snapshot";
+
+// ---------- the words of the pack (English source; /api/pack/text translates them) ----------
+
+export const UI = {
+  packTitle: "Factory pack", techPack: "Tech pack", style: "Style", garment: "Garment", baseSize: "Base size",
+  sizeRange: "Size range", date: "Date", language: "Language", units: "All measurements in cm",
+  cover: "Cover", coverRender: "Render", coverSketch: "Sketch",
+  aiImage: "AI image of the design (Gemini), not a photo of a sample",
+  sketch: "Technical sketch", front: "Front", back: "Back",
+  spec: "Design spec", field: "Field", value: "Value",
+  fit: "Fit", fabric: "Fabric", collar: "Collar", cuff: "Cuff", sleeve: "Sleeve", pocket: "Pocket",
+  colours: "Colours", prints: "Prints", features: "Features",
+  bom: "Bill of materials", item: "Item", quantity: "Quantity", notes: "Notes",
+  mainFabric: "Main fabric", interfacing: "Fusible interfacing", buttons: "Buttons", thread: "Sewing thread",
+  mainLabel: "Main label", sizeLabel: "Size label", careLabel: "Care label", zip: "Zip", drawcord: "Drawcord",
+  markerNote: "Marker length for size", usageNote: "usage", widthNote: "wide",
+  interfacingNote: "Collar, collar stand and cuffs, one layer each, +20% waste, 90 cm wide",
+  buttonsNote: "front, collar stand, collar points, cuffs, sleeve plackets, 2 spare",
+  threadNote: "From the pattern's seam lengths ×8 (lockstitch and chainstitch), topstitching ×2.5, buttonholes, +15%; hem and edge stitching not included",
+  cufflinks: "French cuffs: cufflinks, no cuff buttons",
+  estimate: "Estimate", toConfirm: "To confirm once the pattern exists",
+  sizeChart: "Size chart", measurement: "Measurement", sizeChartTitle: "Size chart",
+  chest: "Chest", neck: "Neck", backLength: "Back length", shoulder: "Shoulder", sleeveLength: "Sleeve length", wrist: "Wrist",
+  sewingOrder: "Sewing order", step: "Step",
+  construction: "Construction", care: "Care", quality: "Quality checks", careSymbols: "Care symbols",
+  pieces: "Pattern pieces", piece: "Piece", cut: "Cut", grain: "Grain", seamAllowance: "Seam allowance",
+  area: "Area", vertical: "Vertical", horizontal: "Horizontal", trueScale: "True scale SVG (sewing line)",
+  noPattern: "No pattern for this garment yet: size chart, pattern pieces, sewing order and fabric metres are left out. Sketch, spec, trims and construction notes are complete.",
+  patternOnly: "Pattern sections",
+  fromCache: "from cache",
+} as const;
+export type UIKey = keyof typeof UI;
+export type Strings = Record<UIKey, string>;
+
+// ---------- spec as words ----------
+
+const COLLAR: Record<string, string> = {
+  "button-down": "Button-down collar", spread: "Spread collar", cutaway: "Cutaway collar", mandarin: "Mandarin collar", none: "No collar",
+};
+const CUFF: Record<string, string> = {
+  "barrel-1": "Barrel cuff, 1 button", "barrel-2": "Barrel cuff, 2 buttons", french: "French cuff (cufflinks)", none: "No cuff",
+};
+const SLEEVE: Record<string, string> = { long: "Long sleeve", short: "Short sleeve", "three-quarter": "Three-quarter sleeve", none: "Sleeveless" };
+const POCKET: Record<string, string> = { none: "No pocket", chest: "One chest pocket", "two-flap": "Two flap pockets" };
+const FIT: Record<string, string> = { slim: "Slim fit", regular: "Regular fit", oversized: "Oversized fit" };
+const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
+export interface SpecRow { label: string; value: string; swatches?: { part: string; hex: string }[] }
+
+// ---------- the model ----------
+
+export interface BomRow { item: string; quantity: string; notes: string; estimate?: boolean }
+export interface SizeRow { key: keyof Omit<Measurements, "size">; label: string; values: Record<Size, number> }
+
+export interface PackModel {
+  hasPattern: boolean;
+  garment: string;
+  frontRequest: string;
+  baseSize: Size;
+  /** English source of every translatable string: UI labels first, then design values. Same order as `keys`. */
+  source: string[];
+  keys: string[];
+  specRows: { labelKey: UIKey | string; valueKey: string; swatches?: { partKey: string; hex: string }[] }[];
+  bom: { itemKey: string; quantity: string; noteKeys: string[]; noteRaw?: string; estimate?: boolean }[];
+  sizeRows: SizeRow[];
+  /** English sewing steps from the seams' `order`, one per order number. */
+  steps: string[];
+  seamNotes: string[];
+  seamAllowanceCm: number[];
+}
+
+/** Collects every string the pack shows so one translation call covers the page. */
+class Words {
+  keys: string[] = [];
+  source: string[] = [];
+  add(key: string, text: string) {
+    if (!this.keys.includes(key)) { this.keys.push(key); this.source.push(text); }
+    return key;
+  }
+}
+
+const MEAS: { key: keyof Omit<Measurements, "size">; ui: UIKey }[] = [
+  { key: "chest", ui: "chest" }, { key: "neck", ui: "neck" }, { key: "backLength", ui: "backLength" },
+  { key: "shoulder", ui: "shoulder" }, { key: "sleeve", ui: "sleeveLength" }, { key: "wrist", ui: "wrist" },
+];
+
+export function packModel(input: PackInput): PackModel {
+  const { spec } = input;
+  const w = new Words();
+  for (const [k, v] of Object.entries(UI)) w.add(k, v);
+  const hasPattern = PATTERN_GARMENTS.includes(spec.garment) && input.pieces.length > 0 && input.seams.length > 0;
+  const garmentKey = w.add("v:garment", cap(spec.garment));
+  w.add("v:style", (input.brief || spec.brief).trim());   // the designer's own words, for the cover and footer
+
+  // Spec rows: shirt fields only where they mean something for this garment.
+  const specRows: PackModel["specRows"] = [{ labelKey: "garment", valueKey: garmentKey }];
+  const val = (field: string, text: string) => w.add(`v:${field}:${text}`, text);
+  specRows.push({ labelKey: "fit", valueKey: val("fit", FIT[spec.fit] ?? cap(spec.fit)) });
+  specRows.push({ labelKey: "fabric", valueKey: val("fabric", cap(spec.fabric)) });
+  if (spec.collar !== "none" || spec.garment === "shirt") specRows.push({ labelKey: "collar", valueKey: val("collar", COLLAR[spec.collar] ?? spec.collar) });
+  if (spec.cuff !== "none" || spec.garment === "shirt") specRows.push({ labelKey: "cuff", valueKey: val("cuff", CUFF[spec.cuff] ?? spec.cuff) });
+  specRows.push({ labelKey: "sleeve", valueKey: val("sleeve", SLEEVE[spec.sleeve] ?? spec.sleeve) });
+  if (spec.pocket !== "none" || spec.garment === "shirt") specRows.push({ labelKey: "pocket", valueKey: val("pocket", POCKET[spec.pocket] ?? spec.pocket) });
+  for (const [k, v] of Object.entries(spec.features ?? {})) {
+    specRows.push({ labelKey: w.add(`f:${k}`, cap(k)), valueKey: val(`feature-${k}`, cap(v)) });
+  }
+  const colours = Object.entries(spec.colors ?? {}).filter(([, hex]) => typeof hex === "string");
+  if (colours.length) {
+    specRows.push({
+      labelKey: "colours", valueKey: w.add("v:colours", ""),
+      swatches: colours.map(([part, hex]) => ({ partKey: w.add(`p:${part}`, cap(part)), hex: hex as string })),
+    });
+  }
+  for (const [part, pr] of Object.entries(spec.prints ?? {})) {
+    if (!pr) continue;
+    specRows.push({
+      labelKey: "prints",
+      valueKey: val(`print-${part}`, `${cap(part)}: ${pr.type}, ${pr.widthCm} cm, ${pr.colors.join(" / ")}`),
+    });
+  }
+
+  const baseSize = input.measurements.size ?? "M";
+  const bom = hasPattern ? patternBom(input, w, baseSize) : trimsBom(input, w);
+  const sizeRows: SizeRow[] = hasPattern
+    ? MEAS.map((m) => ({ key: m.key, label: m.ui, values: Object.fromEntries(SIZES.map((s) => [s, input.grading[s]?.[m.key]])) as Record<Size, number> }))
+    : [];
+  const steps = hasPattern ? sewingSteps(input.seams, input.pieces) : [];
+  const seamNotes = hasPattern ? [...new Set(input.seams.map((s) => s.note).filter((n): n is string => Boolean(n)))] : [];
+  const seamAllowanceCm = [...new Set(input.pieces.map((p) => p.seamAllowanceCm))].sort();
+  if (hasPattern) for (const p of input.pieces) w.add(`piece:${p.id}`, p.name);
+
+  return {
+    hasPattern, garment: spec.garment, frontRequest: frontRequest(input), baseSize,
+    source: w.source, keys: w.keys, specRows, bom, sizeRows, steps, seamNotes, seamAllowanceCm,
+  };
+}
+
+/** The drawing request of the sketch the designer sees, so the labelled pack sketch is the same design. */
+export function frontRequest(input: PackInput): string {
+  if (input.sketch?.request) return input.sketch.request;
+  const brief = (input.brief || input.spec.brief).trim();
+  if (input.spec.garment === "shirt") return briefToRequest(brief);
+  // Not a shirt: keep the brief's own garment words (the v1 briefToRequest would append "shirt").
+  return `a ${brief.replace(/[.!?\s]+$/, "").toLowerCase()}, front view, laid flat`;
+}
+
+// ---------- bill of materials ----------
+
+const round = (n: number, d = 2) => Math.round(n * 10 ** d) / 10 ** d;
+
+function perimeter(outline: [number, number][], skipLast = false) {
+  let p = 0;
+  const n = outline.length;
+  for (let i = 0; i < n - (skipLast ? 1 : 0); i++) {
+    const [x0, y0] = outline[i], [x1, y1] = outline[(i + 1) % n];
+    p += Math.hypot(x1 - x0, y1 - y0);
+  }
+  return p;
+}
+
+/** Front buttons from the front's length: about one every 9 cm below the collar stand. */
+export function buttonCount(input: PackInput) {
+  const { spec, pieces } = input;
+  const front = pieces.find((p) => p.pattern === "front" || p.id.startsWith("front"));
+  const frontH = front ? front.bbox[3] - front.bbox[1] : input.measurements.backLength;
+  const frontButtons = Math.max(5, Math.round((frontH - 16) / 9));
+  const stand = pieces.some((p) => p.id.includes("stand")) ? 1 : 0;
+  const points = spec.collar === "button-down" ? 2 : 0;
+  const cuffPieces = pieces.filter((p) => p.id.startsWith("cuff")).length;
+  const perCuff = spec.cuff === "barrel-2" ? 2 : spec.cuff === "barrel-1" ? 1 : 0;
+  const cuffs = cuffPieces * perCuff;
+  const plackets = pieces.filter((p) => p.id.includes("placket")).length;
+  const spare = 2;
+  return { frontButtons, stand, points, cuffs, plackets, spare, total: frontButtons + stand + points + cuffs + plackets + spare };
+}
+
+function patternBom(input: PackInput, w: Words, size: Size): PackModel["bom"] {
+  const { spec, pieces, seams, layout } = input;
+  const rows: PackModel["bom"] = [];
+  const fabricName = w.add(`v:fabric:${cap(spec.fabric)}`, cap(spec.fabric));
+  if (layout) {
+    rows.push({
+      itemKey: "mainFabric",
+      quantity: `${round(layout.lengthCm / 100)} m × ${layout.fabricWidthCm} cm`,
+      noteKeys: [fabricName, "markerNote"], noteRaw: `${size} · ${Math.round(layout.usage * 100)}% ·`,
+    });
+  }
+  const interfaced = pieces.filter((p) => /collar|stand|cuff/.test(p.id));
+  if (interfaced.length) {
+    // areaCm2 is the sewing area; add the seam allowance strip, one layer per pair of cut pieces.
+    const area = interfaced.reduce((a, p) => a + (p.areaCm2 + perimeter(p.outline) * p.seamAllowanceCm) * Math.max(1, p.cutInFabric / 2), 0);
+    rows.push({ itemKey: "interfacing", quantity: `${round((area * 1.2) / 90 / 100)} m × 90 cm`, noteKeys: ["interfacingNote"] });
+  }
+  const b = buttonCount(input);
+  rows.push({
+    itemKey: "buttons", quantity: `${b.total}`,
+    noteKeys: ["buttonsNote", ...(spec.cuff === "french" ? ["cufflinks"] : [])],
+    noteRaw: `${b.frontButtons} + ${b.stand} + ${b.points} + ${b.cuffs} + ${b.plackets} + ${b.spare}`,
+  });
+  // Thread: a seam sewn and topstitched / chainstitched ≈ 8× its length; single topstitching ≈ 2.5×.
+  let seamCm = 0, topCm = 0;
+  for (const s of seams) {
+    if (s.type === "closure") continue;
+    if ("lengthCm" in s.a) seamCm += s.a.lengthCm;
+    else {
+      const p = pieces.find((x) => x.id === s.a.piece);
+      if (p) topCm += perimeter(p.outline, true);
+    }
+  }
+  const holes = b.total - b.spare;
+  const threadM = ((seamCm * 8 + topCm * 2.5) / 100 + holes * 0.9) * 1.15;
+  rows.push({ itemKey: "thread", quantity: `≈ ${Math.ceil(threadM / 10) * 10} m`, noteKeys: ["threadNote"], estimate: true });
+  for (const k of ["mainLabel", "sizeLabel", "careLabel"]) rows.push({ itemKey: k, quantity: "1", noteKeys: [] });
+  return rows;
+}
+
+function trimsBom(input: PackInput, w: Words): PackModel["bom"] {
+  const { spec } = input;
+  const f = spec.features ?? {};
+  const rows: PackModel["bom"] = [{
+    itemKey: "mainFabric", quantity: "—", noteKeys: [w.add(`v:fabric:${cap(spec.fabric)}`, cap(spec.fabric)), "toConfirm"],
+  }];
+  const closure = `${f.closure ?? ""} ${spec.brief}`.toLowerCase();
+  if (/zip|reißverschluss|cremallera/.test(closure)) rows.push({ itemKey: "zip", quantity: "1", noteKeys: [w.add("v:closure", cap(f.closure ?? "zip"))], estimate: true });
+  if (/button|knopf|botón|double-breasted|zweireih/.test(closure)) rows.push({ itemKey: "buttons", quantity: "—", noteKeys: [w.add("v:closure", cap(f.closure ?? "buttons")), "toConfirm"], estimate: true });
+  if (/drawcord|drawstring|kordel|cord[oó]n/.test(closure + JSON.stringify(f))) rows.push({ itemKey: "drawcord", quantity: "1", noteKeys: [], estimate: true });
+  if (spec.collar !== "none" || spec.cuff !== "none" || /lapel|collar|kragen|revers/.test(closure)) rows.push({ itemKey: "interfacing", quantity: "—", noteKeys: ["toConfirm"], estimate: true });
+  rows.push({ itemKey: "thread", quantity: "—", noteKeys: ["toConfirm"] });
+  for (const k of ["mainLabel", "sizeLabel", "careLabel"]) rows.push({ itemKey: k, quantity: "1", noteKeys: [] });
+  return rows;
+}
+
+// ---------- sewing order from the seams ----------
+
+const sideless = (name: string) => name.replace(/\s*\((left|right)\)\s*/i, "").trim();
+
+/** One English step per seam `order`, e.g. "Sew Yoke to Front; both sides". Gemini rewrites them per language. */
+export function sewingSteps(seams: Seam[], pieces: Piece[]): string[] {
+  const name = (id: string) => sideless(pieces.find((p) => p.id === id)?.name ?? id.replace(/_/g, " "));
+  const byOrder = new Map<number, Seam[]>();
+  for (const s of seams) byOrder.set(s.order, [...(byOrder.get(s.order) ?? []), s]);
+  return [...byOrder.keys()].sort((a, b) => a - b).map((order) => {
+    const group = byOrder.get(order)!;
+    const parts = new Set<string>();
+    for (const s of group) {
+      const a = name(s.a.piece);
+      if (s.type === "topstitch") parts.add(`Topstitch ${a} onto ${"placeOn" in s.a ? name(s.a.placeOn) : "body"}`);
+      else if (s.type === "closure") parts.add(`Buttonholes and buttons: ${a} over ${s.b ? name(s.b.piece) : ""}`.trim());
+      else if (s.b && s.b.piece === s.a.piece) parts.add(`Close ${a} (underarm)`);
+      else parts.add(`Sew ${a} to ${s.b ? name(s.b.piece) : "?"}`);
+    }
+    const sides = group.some((s) => /left/.test(s.id)) && group.some((s) => /right/.test(s.id));
+    const note = group.find((s) => s.note)?.note;
+    return `${[...parts].join("; ")}${sides ? " (both sides)" : ""}${note ? `. Note: ${note}` : ""}`;
+  });
+}
+
+// ---------- F13 requests in the factory's language ----------
+
+const quote = (s: string) => s.replace(/["\n]/g, " ").trim();
+
+export function chartRequest(title: string, rows: { label: string; values: number[] }[]) {
+  return `grouped bar chart titled "${quote(title)} (cm)" by size ${SIZES.join(", ")}: ` +
+    rows.map((r) => `${quote(r.label)} ${r.values.join(", ")}`).join("; ");
+}
+
+export function flowRequest(title: string, steps: string[]) {
+  return `flowchart titled "${quote(title)}": ` + steps.map((s, i) => `${i + 1} ${quote(s)}`).join(" → ");
+}

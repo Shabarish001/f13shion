@@ -1,0 +1,68 @@
+{
+ "input": {
+  "v": 2,
+  "model": "gemini-4-argon",
+  "lang": "es",
+  "design": {
+   "brief": "Emerald silk wrap dress, V-neck, midi length, three-quarter sleeves",
+   "garment": "dress",
+   "fit": "regular",
+   "fabric": "silk",
+   "collar": "none",
+   "cuff": "none",
+   "sleeve": "three-quarter",
+   "pocket": "none",
+   "colors": {
+    "bodice": "#0f7b5a",
+    "skirt": "#0f7b5a",
+    "sleeve": "#0f7b5a",
+    "belt": "#0f7b5a"
+   },
+   "prints": {},
+   "features": {
+    "neckline": "v-neck",
+    "length": "midi",
+    "silhouette": "wrap",
+    "closure": "wrap tie"
+   }
+  },
+  "pattern": null
+ },
+ "value": {
+  "construction": [
+   "Ajustar las máquinas con aguja de punta fina (Nm 65/9 o 70/10) y tensión reducida para evitar fruncidos en la seda; utilizar una densidad de 14 a 16 puntadas por 3 cm (ISO 4915 clase 301) en todas las costuras.",
+   "Fusionar entretela tejida ultraligera (25-30 g/m²) en las vistas del escote en V y cantos delanteros de cruce, aplicando cinta estabilizadora al bies de 6 mm en la línea de quiebre del escote para evitar que ceda.",
+   "Cerrar pinzas de busto y espalda vaciando la punta sin remate (anudar hilos manualmente) y planchar los fondos hacia abajo y hacia el centro respectivamente.",
+   "Unir hombros y costados del cuerpo y de la falda mediante costura francesa (ISO 4915 clase 401/301 combinada) con un margen total de 1.5 cm (primera pasada a 0.5 cm del derecho, refilar y segunda pasada a 0.7 cm por el revés).",
+   "Confeccionar los lazos de cierre doblados a lo largo con margen de 0.7 cm, voltear al derecho, planchar cantos y fijar en los extremos de la cintura delantera; abrir un ojal ribeteado o abertura reforzada con presillas en la costura lateral derecha a la altura de la cintura para el paso del lazo interior.",
+   "Unir el cuerpo a la falda por la línea de cintura con margen de 1 cm, insertando los lazos en sus posiciones correspondientes; sobrehilar los márgenes juntos con remalladora de 3 hilos (ISO 4915 clase 504) con puntada estrecha y planchar hacia arriba.",
+   "Unir las vistas del escote y delanteros con margen de 0.7 cm, descargar esquinas, realizar pespunte de carga (retenida) a 1.5 mm hacia la vista y rematar el canto libre de la vista con dobladillo enrollado u overlock fino; fijar la vista en las costuras de hombro y cintura con puntada invisible.",
+   "Cerrar costuras inferiores de las mangas tres cuartos con costura francesa, embeber la copa con doble pespunte flojo y montar en la sisa con margen de 1 cm; rematar el margen de sisa con bies de la misma seda o sobrehilado denso de 3 hilos.",
+   "Terminar las bocamangas y el bajo midi del vestido mediante dobladillo pañuelo (doble pliegue estrecho de 3 mm + 3 mm) con pespunte a 2 mm del borde; realizar planchado final con vapor a baja temperatura utilizando paño protector para evitar brillos."
+  ],
+  "care": [
+   "Lavar a mano en agua fría (máximo 30 °C) con detergente neutro para prendas delicadas",
+   "No usar lejía ni blanqueadores",
+   "No secar en secadora; secar en plano a la sombra sin retorcer",
+   "Planchar a baja temperatura (máximo 110 °C) por el revés y sin vapor directo",
+   "Limpieza en seco profesional con percloroetileno en ciclo delicado"
+  ],
+  "quality": [
+   "Verificar ausencia total de fruncidos (puckering), deslizamiento de costura o hilos tirados en toda la superficie de la seda.",
+   "Comprobar que el escote en V asiente completamente plano sobre el maniquí sin abrirse ni presentar ondas, y que las vistas no asomen hacia el exterior.",
+   "Inspeccionar la resistencia de los lazos de cierre y de la abertura lateral de paso del cinturón, verificando que las presillas de refuerzo estén firmes sin dañar las fibras del tejido.",
+   "Controlar que el dobladillo pañuelo del bajo midi y de las mangas tres cuartos tenga un ancho uniforme de 3 mm en todo su recorrido, sin torsiones o roscado.",
+   "Revisar que la prenda esté libre de brillos de plancha, marcas de agua, manchas de aceite de máquina e hilos sueltos."
+  ],
+  "careSymbols": [
+   "hand-wash",
+   "no-bleach",
+   "no-tumble",
+   "iron-low",
+   "dry-clean-p"
+  ],
+  "fibre": "100% Seda"
+ },
+ "ms": 15533,
+ "savedAt": "2026-11-28T15:24:18.987Z"
+}
