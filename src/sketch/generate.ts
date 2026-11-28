@@ -2,7 +2,7 @@
 // The server rewrites the brief (any language, any garment) into an English drawing request with Gemini.
 import type { Garment, Sketch } from "../contract";
 import { store } from "../store";
-import { indexParts } from "./indexParts";
+import { indexParts, nameButtons } from "./indexParts";
 import { detectGarment, type View } from "./request";
 import { dropRuledOut } from "./suppress";
 import { setOriginal, setSketchUi, sketchUi } from "./state";
@@ -38,7 +38,8 @@ export async function postDraw(body: Record<string, unknown>): Promise<DrawRespo
 }
 
 export function toSketch(r: Pick<DrawResponse, "svg" | "request" | "garment">, source: Sketch["source"] = "f13", brief = ""): Sketch {
-  return { svg: r.svg, parts: dropRuledOut(indexParts(r.svg, r.garment), brief, r.garment), source, request: r.request };
+  const svg = nameButtons(r.svg);
+  return { svg, parts: dropRuledOut(indexParts(svg, r.garment), brief, r.garment), source, request: r.request };
 }
 
 

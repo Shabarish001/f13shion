@@ -6,8 +6,8 @@
 //  3. Unit checks: garment detection (en/es/de), German compounds, view swap.
 import { readFileSync } from "node:fs";
 import type { Garment, PartName } from "../contract.ts";
-import { ALIASES, components, indexParts, partOf } from "./indexParts.ts";
-import { detectGarment, negatedParts, positivePhrasing, withView } from "./request.ts";
+import { ALIASES, components, indexParts, nameButtons, partOf } from "./indexParts.ts";
+import { detectGarment, negatedParts, positivePhrasing, withClosure, withView } from "./request.ts";
 import { dropRuledOut, ruledOut, suppressedIds } from "./suppress.ts";
 
 const API = process.env.API ?? `http://localhost:${process.env.PORT ?? 8787}`;
@@ -49,11 +49,25 @@ const negs: [string, string[]][] = [
   ["Short sleeve black shirt, men. no buttons", ["buttons"]], ["Hemd ohne Knöpfe und ohne Brusttasche", ["buttons", "pocket"]],
   ["Camisa sin botones, sin bolsillos", ["buttons", "pocket"]], ["Collarless linen shirt", ["collar"]],
   ["Sleeveless red dress", ["sleeve"]], ["A buttonless overshirt", ["buttons"]], ["Light blue oxford shirt, chest pocket", []],
+  // typos from real briefs
+  ["sleveless shirt, no colar, no pocket", ["pocket", "collar", "sleeve"]], ["no buton shirt", ["buttons"]],
+  ["sleevless top without pockit", ["pocket", "sleeve"]], ["light blu oxfrd shrit, buton-down colar, chest pockit", []],
 ];
 for (const [text, want] of negs) {
   const got = negatedParts(text);
   ok(JSON.stringify(got) === JSON.stringify(want), `negatedParts("${text}") = [${got.join(", ")}]`);
 }
+// F13 named the six buttons of this shirt "placket" (chain check "short-mandarin"): they become buttons.
+{
+  const svg = nameButtons(readFileSync("src/sketch/samples/placket-buttons.svg", "utf8"));
+  const names = components(svg).map((c) => c.name);
+  ok(names.filter((n) => n === "button").length === 6 && names.filter((n) => n === "placket").length === 1,
+    `nameButtons: ${names.filter((n) => n === "button").length} buttons, ${names.filter((n) => n === "placket").length} placket`);
+}
+// "a clean plain chest" made F13 leave the buttons off a shirt, so shirt requests name their closure.
+ok(withClosure("a black shirt with a clean plain chest", "Black shirt, no pocket", "shirt").endsWith("with buttons down the front"), "withClosure adds a placket to a shirt");
+ok(withClosure("a navy shirt with a plain pullover front", "Navy shirt, no buttons", "shirt") === "a navy shirt with a plain pullover front", "withClosure leaves a no-buttons shirt alone");
+ok(withClosure("a red dress", "Red dress", "dress") === "a red dress", "withClosure leaves a dress alone");
 ok(!/\bno buttons\b/i.test(positivePhrasing("black shirt, no buttons")), `positivePhrasing: "${positivePhrasing("black shirt, no buttons")}"`);
 ok(ruledOut("plain shirt", undefined, { features: { closure: "pullover" } }).includes("buttons"), "spec closure pullover rules out buttons");
 
