@@ -112,10 +112,10 @@ export function ThreeDPanel({ onView, fill }: { onView?: (v: ShirtView | null) =
   );
 }
 
-const tools: React.CSSProperties = { position: "absolute", right: 8, bottom: 8, display: "flex", gap: 6, zIndex: 1 };
+const tools: React.CSSProperties = { position: "absolute", left: 8, top: 48, display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 6, zIndex: 1 };
 const toolBtn: React.CSSProperties = { padding: "4px 8px", fontSize: 12, borderRadius: 4, border: "1px solid #c9c4bc", background: "rgba(255,255,255,0.9)", color: "#333" };
 const toolOn: React.CSSProperties = { background: "#333", color: "#fff", borderColor: "#333" };
-const legend: React.CSSProperties = { position: "absolute", left: "50%", transform: "translateX(-50%)", bottom: 44, display: "flex", gap: 8, alignItems: "center", fontSize: 12, color: "#333", background: "rgba(255,255,255,0.85)", padding: "4px 10px", borderRadius: 4 };
+const legend: React.CSSProperties = { position: "absolute", left: "50%", transform: "translateX(-50%)", bottom: 76, display: "flex", gap: 8, alignItems: "center", fontSize: 12, color: "#333", background: "rgba(255,255,255,0.85)", padding: "4px 10px", borderRadius: 4 };
 const ghostNote: React.CSSProperties = { position: "absolute", left: "50%", transform: "translateX(-50%)", top: 12, fontSize: 12, color: "#333", background: "rgba(255,255,255,0.85)", padding: "3px 8px", borderRadius: 4 };
 const makeReal: React.CSSProperties = { position: "absolute", top: 8, left: 8, padding: "6px 12px" };
 const approx: React.CSSProperties = { position: "absolute", left: 8, bottom: 8, padding: "3px 8px", borderRadius: 4, background: "rgba(255,255,255,0.8)", color: "#555", fontSize: 12 };
