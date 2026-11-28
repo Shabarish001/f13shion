@@ -109,6 +109,10 @@ export const CASES: Case[] = [
   c("en", S.shirt, "make it navy", { name: "recolor", args: { part: "all", color: "#1f2a44" } }),
   c("en", S.hoodie, "hood and pockets in mustard yellow", { name: "recolor", args: { part: "hood", color: "#e1ad01" } },
     { name: "recolor", args: { part: "pocket", color: "#e1ad01" } }),
+  // speech-to-text homophones: "a B" is a bee unless the user says "letter"
+  c("en", S.shirt, "Put a B on the chest.", { name: "place_graphic", args: { pieceId: "front_left", prompt: "~bee" } }),
+  c("de", S.shirt, "Setz ein B auf die Brust", { name: "place_graphic", args: { pieceId: "front_left", prompt: "~bee" } }),
+  c("en", S.shirt, "put the letter B on the back", { name: "place_graphic", args: { pieceId: "back", prompt: "~B" } }),
 ];
 
 /** Colours count as right when they are close to the expected one (RGB distance), since names are fuzzy. */
@@ -128,6 +132,7 @@ function matches(got: Call[], want: Expect[]): boolean {
         const a = (g.args as Record<string, unknown>)[k];
         if (typeof v === "number") return Math.abs(Number(a) - v) < 0.6;
         if (k === "color") return near(a, String(v));
+        if (typeof v === "string" && v.startsWith("~")) return String(a).includes(v.slice(1)); // substring match
         return String(a).toLowerCase() === String(v).toLowerCase();
       }));
     if (i < 0) return false;

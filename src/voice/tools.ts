@@ -181,3 +181,23 @@ export function describeCall(c: Call): string {
     }
   }
 }
+
+// Speech-to-text writes "a B" for "a bee". For graphics, a lone letter that sounds like a word means the word,
+// unless the user said "letter" (Buchstabe, letra).
+const HOMOPHONES: Record<string, string> = { b: "bee", c: "sea wave", i: "eye", t: "cup of tea" };
+const SAYS_LETTER = /\b(letter|buchstaben?|letra|initial|monogram)\b/i;
+
+export function fixHomophones(text: string, calls: Call[]): Call[] {
+  if (SAYS_LETTER.test(text)) return calls;
+  const lone = text.match(/(?:^|\s)(?:a|an|ein(?:e|en)?|un|una)\s+([bcit])(?=[\s.,!?]|$)/i);
+  if (!lone) return calls;
+  const word = HOMOPHONES[lone[1].toLowerCase()];
+  return calls.map((c) => {
+    if (c.name !== "place_graphic") return c;
+    const L = lone[1].toUpperCase();
+    const prompt = /\bletter\b/i.test(c.args.prompt) || new RegExp(`(^|\\s)${L}(\\s|$)`).test(c.args.prompt)
+      ? `a small embroidered ${word}`
+      : c.args.prompt;
+    return { ...c, args: { ...c.args, prompt } };
+  });
+}

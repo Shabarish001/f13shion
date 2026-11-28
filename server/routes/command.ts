@@ -8,7 +8,7 @@
 // runs while the user is already waiting 10-30 s on F13. Both switchable by env var.
 import { Router } from "express";
 import { ai, FAST } from "../ai.ts";
-import { TOOL_DEFS, validateCalls, type Call, type CommandState } from "../../src/voice/tools.ts";
+import { fixHomophones, TOOL_DEFS, validateCalls, type Call, type CommandState } from "../../src/voice/tools.ts";
 
 // "model@effort". Measured 28 Nov 2026 on src/voice/check.ts (60 commands x2, en/de/es, 7 garments):
 //   gemini-3.5-flash-lite@low  99%  p50 648 ms  p90 846 ms   <- pick (best that stays well under 1.5 s)
@@ -29,6 +29,8 @@ Rules:
 - Relative measurements use state.measurements ("2 cm longer sleeves" with sleeve 64 -> 66).
 - new_design only when the text clearly describes a different garment from scratch (a new garment type or a full
   description such as "a red silk dress with puff sleeves"), not when it edits the current one.
+- The text may come from speech-to-text: a lone letter that sounds like a motif word means the word (B = bee, C = sea,
+  I = eye, T = tea) unless the user clearly says "letter" / "Buchstabe" / "letra".
 - Undo requests ("undo", "undo that", "go back", "rückgängig", "deshacer") -> undo.
 - If nothing fits, use reply, in the user's language. Never invent piece ids: use state.pieceIds.`;
 
@@ -61,7 +63,8 @@ export async function routeCommand(text: string, state: unknown, model = COMMAND
     try { args = JSON.parse(tc.function.arguments || "{}"); } catch { /* dropped by validation */ }
     return [{ name: tc.function.name, args }];
   });
-  const { calls, dropped } = validateCalls(raw);
+  const { calls: validated, dropped } = validateCalls(raw);
+  const calls = fixHomophones(text, validated);
   const out: RouteOut = { calls, dropped, model, ms: Date.now() - started };
   if (!calls.length) out.reply = msg?.content?.trim() || "Sorry, I didn't catch an edit in that. Try \"sleeves red\" or \"size L\".";
   return out;
