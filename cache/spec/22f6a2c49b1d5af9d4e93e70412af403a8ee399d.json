@@ -1,0 +1,28 @@
+{
+ "input": "gemini-3.1-flash-lite\nKhaki cargo trousers\nleg,placket,pocket,waistband",
+ "value": {
+  "brief": "Khaki cargo trousers",
+  "garment": "trousers",
+  "collar": "none",
+  "pocket": "none",
+  "cuff": "none",
+  "sleeve": "none",
+  "fit": "regular",
+  "fabric": "cotton",
+  "colors": {
+   "pocket": "#c3b091",
+   "placket": "#c3b091",
+   "waistband": "#c3b091",
+   "leg": "#c3b091"
+  },
+  "prints": {},
+  "features": {
+   "pocket_style": "cargo"
+  },
+  "assumed": [
+   "fabric",
+   "fit"
+  ]
+ },
+ "savedAt": "2026-11-28T15:49:43.071Z"
+}

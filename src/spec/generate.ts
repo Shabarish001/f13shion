@@ -5,7 +5,7 @@ import { SpecSchema } from "./schema";
 
 export { describeSpec } from "./describe";
 
-export interface SpecResponse { spec: Spec; model: string; ms: number; attempts: number; warning?: string }
+export interface SpecResponse { spec: Spec; model: string; ms: number; attempts: number; cached?: boolean; warning?: string }
 
 export async function requestSpec(brief: string, parts: Sketch["parts"]): Promise<SpecResponse> {
   let res: Response;

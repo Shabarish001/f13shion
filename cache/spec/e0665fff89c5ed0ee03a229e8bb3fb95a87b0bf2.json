@@ -1,0 +1,36 @@
+{
+ "input": "gemini-3.1-flash-lite\nBurgundy velvet blazer with peak lapels\nbody,collar,lapel,lining,pocket,sleeve,yoke",
+ "value": {
+  "brief": "Burgundy velvet blazer with peak lapels",
+  "garment": "jacket",
+  "collar": "none",
+  "pocket": "none",
+  "cuff": "none",
+  "sleeve": "long",
+  "fit": "regular",
+  "fabric": "velvet",
+  "colors": {
+   "body": "#6d1f2f",
+   "collar": "#6d1f2f",
+   "sleeve": "#6d1f2f",
+   "pocket": "#6d1f2f",
+   "lapel": "#6d1f2f",
+   "yoke": "#6d1f2f",
+   "lining": "#6d1f2f"
+  },
+  "prints": {},
+  "features": {
+   "style": "blazer",
+   "lapel": "peak",
+   "pocket_style": "flap",
+   "lining": "full"
+  },
+  "assumed": [
+   "features.lining",
+   "features.pocket_style",
+   "fit",
+   "sleeve"
+  ]
+ },
+ "savedAt": "2026-11-28T15:50:09.517Z"
+}

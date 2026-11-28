@@ -1,0 +1,9 @@
+{
+ "input": "gemini-3.1-flash-lite\nFalda midi plisada color burdeos",
+ "value": {
+  "garment": "skirt",
+  "description": "a burgundy pleated midi skirt",
+  "model": "gemini-3.1-flash-lite"
+ },
+ "savedAt": "2026-11-28T15:47:21.014Z"
+}

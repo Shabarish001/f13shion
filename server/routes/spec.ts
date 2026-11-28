@@ -2,7 +2,11 @@
 // Brief (any language, any garment) + the sketch's part names -> a valid contract Spec, via Gemini strict
 // structured outputs. Validated with zod; one retry on failure; then the last good spec (or the defaults)
 // with a warning (the pipeline keeps the current design and shows the warning).
+import { createHash } from "node:crypto";
+import { mkdir, writeFile } from "node:fs/promises";
+import path from "node:path";
 import { Router } from "express";
+import { CACHE_DIR, cachedJson } from "../f13.ts";
 import { FAST, MODELS, ai } from "../ai.ts";
 import type { Sketch, Spec } from "../../src/contract.ts";
 import { ModelSpecSchema, PART_NAMES, SpecSchema, defaultSpec, modelJsonSchema, toSpec } from "../../src/spec/schema.ts";
@@ -143,6 +147,50 @@ export async function generateSpecServer(brief: string, parts: Sketch["parts"], 
   };
 }
 
+// ---------- cache: the demo replays offline ----------
+// Key: model + brief + the sorted part names (the parts change the spec; their component ids do not).
+// File: cache/spec/<sha1 of key>.json, the same format as cachedJson in server/f13.ts.
+//   CACHE_ONLY=1: serve from the cache; on a miss try a live call (and cache it), else defaults + a warning.
+//   otherwise:    always call live, and refresh the cache with every good answer.
+export function specCacheInput(brief: string, parts: Sketch["parts"], model = SPEC_MODEL) {
+  const names = Object.entries(parts ?? {})
+    .filter(([p, ids]) => (PART_NAMES as readonly string[]).includes(p) && ids && ids.length)
+    .map(([p]) => p).sort();
+  return `${model}\n${brief.trim()}\n${names.join(",")}`;
+}
+
+async function writeSpecCache(input: string, spec: Spec) {
+  const file = path.join(CACHE_DIR, "spec", `${createHash("sha1").update(input).digest("hex")}.json`);
+  await mkdir(path.dirname(file), { recursive: true });
+  await writeFile(file, JSON.stringify({ input, value: spec, savedAt: new Date().toISOString() }, null, 1));
+}
+
+export async function specWithCache(brief: string, parts: Sketch["parts"]) {
+  const input = specCacheInput(brief, parts);
+  if (process.env.CACHE_ONLY === "1") {
+    const t0 = Date.now();
+    try {
+      const { value, cached } = await cachedJson<Spec>("spec", input, async () => {
+        const r = await generateSpecServer(brief, parts);
+        if (r.warning) throw new Error(r.warning); // never cache a fallback
+        return r.spec;
+      });
+      const ok = SpecSchema.safeParse(value);
+      if (ok.success) return { spec: ok.data, model: SPEC_MODEL, ms: Date.now() - t0, attempts: cached ? 0 : 1, cached };
+      console.warn("[spec] cached spec no longer valid; asking live:", ok.error.issues[0]?.message);
+    } catch (e) {
+      console.warn("[spec] offline miss and no live answer:", e instanceof Error ? e.message : e);
+      return {
+        spec: defaultSpec(brief), model: SPEC_MODEL, ms: Date.now() - t0, attempts: 0, cached: false,
+        warning: "This design isn't in the offline cache and the AI service can't be reached, so its details couldn't be read.",
+      };
+    }
+  }
+  const r = await generateSpecServer(brief, parts);
+  if (!r.warning) await writeSpecCache(input, r.spec).catch((e) => console.warn("[spec] cache write failed:", e));
+  return { ...r, cached: false };
+}
+
 const router = Router();
 
 router.post("/spec", async (req, res) => {
@@ -156,7 +204,7 @@ router.post("/spec", async (req, res) => {
     return;
   }
   const p = parts && typeof parts === "object" && !Array.isArray(parts) ? (parts as Sketch["parts"]) : {};
-  res.json(await generateSpecServer(brief.trim(), p));
+  res.json(await specWithCache(brief.trim(), p));
 });
 
 /** GET /api/spec/vocab: the controlled vocabulary, for dev pages and other stages. */

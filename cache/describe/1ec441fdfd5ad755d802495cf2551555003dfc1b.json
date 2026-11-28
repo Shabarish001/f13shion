@@ -1,0 +1,9 @@
+{
+ "input": "gemini-3.1-flash-lite\nblak lether biker jaket w/ zip, slim fitt",
+ "value": {
+  "garment": "jacket",
+  "description": "a black leather biker jacket with a zip closure and a slim fit",
+  "model": "gemini-3.1-flash-lite"
+ },
+ "savedAt": "2026-11-28T15:47:14.680Z"
+}

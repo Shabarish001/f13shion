@@ -1,0 +1,49 @@
+{
+ "input": "gemini-3.1-flash-lite\njust make it look expensive\nbody,collar,cuff,lapel,pocket,sleeve,yoke",
+ "value": {
+  "brief": "just make it look expensive",
+  "garment": "jacket",
+  "collar": "none",
+  "pocket": "none",
+  "cuff": "none",
+  "sleeve": "long",
+  "fit": "regular",
+  "fabric": "wool",
+  "colors": {
+   "body": "#1c1c1c",
+   "collar": "#1c1c1c",
+   "sleeve": "#1c1c1c",
+   "cuff": "#1c1c1c",
+   "pocket": "#1c1c1c",
+   "lapel": "#1c1c1c",
+   "yoke": "#1c1c1c"
+  },
+  "prints": {},
+  "features": {
+   "style": "blazer",
+   "lapel": "notch",
+   "breasted": "single",
+   "pocket_style": "flap",
+   "lining": "full"
+  },
+  "assumed": [
+   "colors.body",
+   "colors.collar",
+   "colors.cuff",
+   "colors.lapel",
+   "colors.pocket",
+   "colors.sleeve",
+   "colors.yoke",
+   "fabric",
+   "features.breasted",
+   "features.lapel",
+   "features.lining",
+   "features.pocket_style",
+   "features.style",
+   "fit",
+   "garment",
+   "sleeve"
+  ]
+ },
+ "savedAt": "2026-11-28T15:48:53.447Z"
+}
