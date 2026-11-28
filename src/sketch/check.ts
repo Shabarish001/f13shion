@@ -7,7 +7,8 @@
 import { readFileSync } from "node:fs";
 import type { Garment, PartName } from "../contract.ts";
 import { ALIASES, components, indexParts, partOf } from "./indexParts.ts";
-import { detectGarment, withView } from "./request.ts";
+import { detectGarment, negatedParts, positivePhrasing, withView } from "./request.ts";
+import { ruledOut, suppressedIds } from "./suppress.ts";
 
 const API = process.env.API ?? `http://localhost:${process.env.PORT ?? 8787}`;
 let failures = 0;
@@ -42,6 +43,19 @@ const names: [string, PartName][] = [
 ];
 for (const [n, p] of names) ok(partOf(n) === p, `partOf("${n}") = ${partOf(n)}`);
 ok(withView("a red dress, front view, laid flat", "back") === "a red dress, back view, laid flat", "withView front -> back");
+
+// Negations: F13 ignores "no X", so we detect them, phrase them positively, and hide what it draws anyway.
+const negs: [string, string[]][] = [
+  ["Short sleeve black shirt, men. no buttons", ["buttons"]], ["Hemd ohne Knöpfe und ohne Brusttasche", ["buttons", "pocket"]],
+  ["Camisa sin botones, sin bolsillos", ["buttons", "pocket"]], ["Collarless linen shirt", ["collar"]],
+  ["Sleeveless red dress", ["sleeve"]], ["A buttonless overshirt", ["buttons"]], ["Light blue oxford shirt, chest pocket", []],
+];
+for (const [text, want] of negs) {
+  const got = negatedParts(text);
+  ok(JSON.stringify(got) === JSON.stringify(want), `negatedParts("${text}") = [${got.join(", ")}]`);
+}
+ok(!/\bno buttons\b/i.test(positivePhrasing("black shirt, no buttons")), `positivePhrasing: "${positivePhrasing("black shirt, no buttons")}"`);
+ok(ruledOut("plain shirt", undefined, { features: { closure: "pullover" } }).includes("buttons"), "spec closure pullover rules out buttons");
 
 // 2. Drawings ---------------------------------------------------------------------------------------------------
 const BRIEFS: [string, Garment, PartName[]][] = [
@@ -86,6 +100,19 @@ async function main() {
       `${indexed.size}/${groups.length} groups indexed  ${Object.keys(parts).join(",")}` +
       `${j.garment !== garment ? `  garment=${j.garment}` : ""}${need.length ? `  MISSING ${need.join(",")}` : ""}`);
   })));
+  // The real case Luc hit: "no buttons" must yield a positive request and hide every button F13 still draws.
+  {
+    const brief = "Short sleeve black shirt, men. no buttons";
+    const { status, j, ms } = await post({ brief });
+    if (status !== 200) ok(false, `no-buttons brief: ${status} ${j.error}`);
+    else {
+      const parts = indexParts(j.svg, j.garment);
+      const buttons = components(j.svg).filter((c) => /button(?! placket)|buttonhole|botón|knopf/i.test(c.name ?? "")).map((c) => c.id);
+      const hidden = suppressedIds({ svg: j.svg, parts }, ruledOut(brief, j.request, null));
+      ok(!/\b(no|without)\b/i.test(j.request), `no-buttons request is positive (${ms} ms): "${j.request}"`);
+      ok(buttons.every((id) => hidden.includes(id)), `no-buttons: ${buttons.length} button groups drawn, ${hidden.length} hidden`);
+    }
+  }
   if (times.length) {
     times.sort((a, b) => a - b);
     console.log(`cache: ${times.length} answers, median ${times[Math.floor(times.length / 2)]} ms, max ${times.at(-1)} ms`);
