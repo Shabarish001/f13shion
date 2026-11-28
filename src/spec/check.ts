@@ -7,7 +7,7 @@
 import { generateSpecServer, parseModelAnswer } from "../../server/routes/spec.ts";
 import { negations, specConflicts } from "./schema";
 import type { Garment, PartName, Sketch, Spec } from "../contract";
-import { colorName } from "./colors";
+import { colorName, colorsNamedIn } from "./colors";
 import { describeSpec, describeSpecParts } from "./describe";
 import type { ModelSpec } from "./schema";
 
@@ -107,14 +107,16 @@ const CASES: Case[] = [
   { name: "es: flared jeans", lang: "es", brief: "Pantalón vaquero acampanado de tiro alto", parts: NONE, garment: "trousers",
     checks: [fabric("denim"), feat("leg", "flared", "bootcut"), feat("rise", "high"), hue("blue")] },
   // contradictions with the sketch's parts (parts win)
-  { name: "parts: pocket asked, not drawn", lang: "en", brief: "Light blue oxford shirt, button-down collar, chest pocket", parts: SHIRT, garment: "shirt",
-    checks: [is("pocket", "none"), noColor("pocket")] },
+  { name: "parts: pocket asked, not drawn (brief wins)", lang: "en", brief: "Light blue oxford shirt, button-down collar, chest pocket", parts: SHIRT, garment: "shirt",
+    checks: [is("pocket", "chest"), (s) => "pocket" in s.colors || "pocket not coloured"] },
   { name: "parts: pocket drawn, not asked", lang: "en", brief: "White poplin shirt with a spread collar", parts: SHIRT_POCKET, garment: "shirt",
     checks: [is("pocket", "chest"), (s) => "pocket" in s.colors || "pocket colour missing"] },
-  { name: "parts: sleeves asked, none drawn", lang: "en", brief: "Black evening dress with long sleeves", parts: P("bodice", "skirt"), garment: "dress",
-    checks: [is("sleeve", "none"), noColor("sleeve")] },
-  { name: "parts: hood asked, none drawn", lang: "en", brief: "Grey hoodie with a drawstring hood and kangaroo pocket", parts: P("body", "sleeve", "pocket", "cuff"), garment: "hoodie",
-    checks: [noFeat("hood"), feat("pocket_style", "kangaroo"), (s) => s.colors.hood === undefined || "hood coloured but not drawn"] },
+  { name: "parts: sleeves asked, none drawn (brief wins)", lang: "en", brief: "Black evening dress with long sleeves", parts: P("bodice", "skirt"), garment: "dress",
+    checks: [is("sleeve", "long"), (s) => "sleeve" in s.colors || "sleeve not coloured"] },
+  { name: "parts: hood asked, none drawn (brief wins)", lang: "en", brief: "Grey hoodie with a drawstring hood and kangaroo pocket", parts: P("body", "sleeve", "pocket", "cuff"), garment: "hoodie",
+    checks: [feat("hood", "drawstring"), feat("pocket_style", "kangaroo"), (s) => "hood" in s.colors || "hood not coloured"] },
+  { name: "parts: nothing said, drawing fills (pocket drawn)", lang: "en", brief: "White poplin shirt with a spread collar", parts: SHIRT_POCKET, garment: "shirt",
+    checks: [is("pocket", "chest")] },
   // harder ones
   { name: "two-tone shirt", lang: "en", brief: "Blue poplin shirt with a white contrast collar and white cuffs", parts: SHIRT, garment: "shirt",
     checks: [hue("blue", "body"), hue("white", "collar"), hue("white", "cuff"), noPrints] },
@@ -331,12 +333,24 @@ function offline() {
   });
   t("typos negate too: 'no sleve', 'sleevless', 'no pockt', 'colarless'", () =>
     negations("no sleve shirt").has("sleeves") && negations("sleevless top").has("sleeves") && negations("no pockt").has("pocket") && negations("colarless shirt").has("collar"));
-  t("conflict: pocket asked but not drawn -> reported, spec follows the drawing", () => {
+  t("conflict: pocket asked but not drawn -> the brief wins, conflict reported", () => {
     const brief = "Light blue oxford shirt, chest pocket";
     const s = parseModelAnswer(brief, JSON.stringify({ ...base, pocket: "chest" }), SHIRT);
     const c = specConflicts(brief, s, SHIRT);
-    return s.pocket === "none" && c.length === 1 && c[0].path === "pocket" && c[0].sketch === "not drawn";
+    return s.pocket === "chest" && "pocket" in s.colors && c.length === 1 && c[0].path === "pocket" && c[0].sketch === "not drawn"
+      && c[0].message.includes("follows your brief");
   });
+  t("a print the brief names is never lost (tartan, Karo, rayas, lunares)", () =>
+    [["Red and green tartan wool mini skirt", "skirt", "check"], ["Rock mit Karo-Muster", "skirt", "check"], ["Camisa de rayas", "shirt", "stripes"], ["Vestido de lunares", "dress", "dots"]]
+      .every(([b, g, type]) => { const sp = parseModelAnswer(b, JSON.stringify({ ...base, garment: g, collar: "none", cuff: "none",
+        prints: [{ type, colors: ["#b3262e", "#1f7a5a"], widthCm: 5, parts: ["body"] }] }), NONE);
+        const main = sp.prints.body ?? sp.prints.skirt ?? sp.prints.bodice; return main?.type === type && main.colors.length === 2; }));
+  t("colours named in a brief, longest first at a position", () =>
+    JSON.stringify(colorsNamedIn("Falda de cuadros azul marino y blanco")) === JSON.stringify(["#1f2a44", "#f5f5f2"])
+    && JSON.stringify(colorsNamedIn("Red and green tartan")) === JSON.stringify(["#b3262e", "#3f8f3f"]));
+  t("brief silent: the drawing still decides (no pocket part -> none; pocket part -> chest)", () =>
+    parseModelAnswer("White shirt", JSON.stringify({ ...base, pocket: "chest" }), SHIRT).pocket === "none"
+    && parseModelAnswer("White shirt", JSON.stringify({ ...base, pocket: "none" }), SHIRT_POCKET).pocket === "chest");
   t("no conflicts when brief and drawing agree, or with no drawing", () =>
     specConflicts("Light blue oxford shirt, chest pocket", parse({ ...base, pocket: "chest" }, SHIRT_POCKET), SHIRT_POCKET).length === 0
     && specConflicts("no sleeves", parse({ ...base, sleeve: "none" }, NONE), NONE).length === 0);
