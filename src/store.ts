@@ -98,7 +98,7 @@ export const useStore = create<Store>()((set, get) => ({
   // B: set_size, set_measurement, add_piece, remove_piece, addGraphic, updateGraphic, removeGraphic, selectPiece, makePattern
   ...patternActions(set, get),
   factory_pack: (language: string) => openPack(get(), language),   // Factory pack subchat
-  render: stub("render"),
+  render: async () => set({ renderImage: await (await import("./render/renderNow")).renderNow() }),   // C: src/render/renderNow.ts
 
   history: [],
   beginStep: (withPieces = false) => {

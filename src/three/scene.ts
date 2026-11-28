@@ -28,7 +28,7 @@ export interface UpdateInput {
   texturesOnly?: boolean;
 }
 
-const HIGHLIGHT = new THREE.Color(0x3d7bff);
+const HIGHLIGHT = new THREE.Color(0xff9a1f);
 
 export class ShirtView {
   readonly renderer: THREE.WebGLRenderer;
@@ -57,7 +57,7 @@ export class ShirtView {
     this.renderer.setPixelRatio(Math.min(2, window.devicePixelRatio));
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
-    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMapping = THREE.NeutralToneMapping;
     this.renderer.toneMappingExposure = 1.0;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     host.appendChild(this.renderer.domElement);
@@ -144,6 +144,30 @@ export class ShirtView {
     this.camera.position.set(...pos);
     this.controls.target.set(...target);
     this.controls.update();
+  }
+
+  /** Product shot for the realistic render: fixed front three-quarter view, 768×1024, no selection glow. */
+  captureProduct(): string {
+    const size = new THREE.Vector2();
+    this.renderer.getSize(size);
+    const pos = this.camera.position.clone(), target = this.controls.target.clone(), aspect = this.camera.aspect;
+    const sel = this.selectedId;
+    this.selectedId = null; this.applySelection();
+    this.renderer.setSize(768, 1024, false);
+    this.camera.aspect = 768 / 1024;
+    this.camera.position.set(55, 140, 235);
+    this.camera.lookAt(0, 117, 0);
+    this.camera.updateProjectionMatrix();
+    this.renderer.render(this.scene, this.camera);
+    const url = this.renderer.domElement.toDataURL("image/png");
+    this.renderer.setSize(size.x, size.y, false);
+    this.camera.aspect = aspect;
+    this.camera.position.copy(pos);
+    this.controls.target.copy(target);
+    this.camera.updateProjectionMatrix();
+    this.controls.update();
+    this.selectedId = sel; this.applySelection();
+    return url;
   }
 
   /** Renders a frame now and returns it as a PNG data URL. */
@@ -261,11 +285,24 @@ export class ShirtView {
     this.applySelection();
   }
 
+  private outline: THREE.LineLoop | null = null;
+
   private applySelection() {
+    if (this.outline) { this.outline.removeFromParent(); this.outline.geometry.dispose(); this.outline = null; }
     for (const [id, o] of this.objects) {
       const on = id === this.selectedId;
       o.material.emissive.copy(on ? HIGHLIGHT : new THREE.Color(0));
-      o.material.emissiveIntensity = on ? 0.35 : 0;
+      o.material.emissiveIntensity = on ? 0.3 : 0;
+      if (on) {
+        // contour: the piece's own boundary loop, sharing its position buffer (so it follows the cloth)
+        const g = new THREE.BufferGeometry();
+        g.setAttribute("position", o.mesh.geometry.getAttribute("position"));
+        g.setIndex(Array.from(o.flat.boundary));
+        this.outline = new THREE.LineLoop(g, new THREE.LineBasicMaterial({ color: HIGHLIGHT, depthTest: false, transparent: true, opacity: 0.9 }));
+        this.outline.renderOrder = 10;
+        this.outline.raycast = () => {};
+        this.garment.add(this.outline);
+      }
     }
   }
 
@@ -275,7 +312,7 @@ export class ShirtView {
     const ndc = new THREE.Vector2(((clientX - r.left) / r.width) * 2 - 1, -((clientY - r.top) / r.height) * 2 + 1);
     const ray = new THREE.Raycaster();
     ray.setFromCamera(ndc, this.camera);
-    const hit = ray.intersectObjects([...this.garment.children], false)[0];
+    const hit = ray.intersectObjects(this.garment.children.filter((c) => (c as THREE.Mesh).isMesh), false)[0];
     return (hit?.object.userData.pieceId as string | undefined) ?? null;
   }
 

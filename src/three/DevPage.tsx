@@ -7,7 +7,7 @@ import { MockCommandBar } from "../../mocks/commands";
 import piecesM from "../../mocks/pieces_M.json";
 import piecesL from "../../mocks/pieces_L.json";
 import beeSvg from "../../mocks/graphics/bee.svg?raw";
-import { Shirt3D } from "./Shirt3D";
+import { ThreeDPanel } from "../app/ThreeDPanel";
 import { setDebugTexture, textureSource } from "./texture";
 import type { ShirtView } from "./scene";
 
@@ -47,7 +47,7 @@ export function Dev3D() {
       </div>
       <MockCommandBar actions={s} />
       <div style={{ position: "relative", minHeight: 0 }}>
-        <Shirt3D onView={onView} />
+        <ThreeDPanel onView={onView} fill />
       </div>
     </div>
   );

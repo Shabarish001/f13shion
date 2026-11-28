@@ -7,6 +7,7 @@ import transcribe from "./routes/transcribe.ts";
 import importRoute from "./routes/import.ts";
 import command from "./routes/command.ts";
 import pack from "./routes/pack.ts";
+import render from "./routes/render.ts";
 
 const app = express();
 app.use(express.json({ limit: "20mb" }));
@@ -29,6 +30,7 @@ app.use("/api", transcribe); // POST /api/transcribe  Brief subchat
 app.use("/api", importRoute); // POST /api/import     Sketch subchat
 app.use("/api", command);    // POST /api/command     Edit loop subchat
 app.use("/api", pack);       // POST /api/pack        Factory pack subchat
+app.use("/api", render);     // POST /api/render      Person C (3D)
 
 const port = Number(process.env.PORT ?? 8787);
 app.listen(port, () => {
