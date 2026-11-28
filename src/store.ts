@@ -59,9 +59,16 @@ export interface Setters {
 
 export type Store = StoreState & Setters & Commands;
 
-const stub = (name: keyof Commands) => (...args: unknown[]) => {
-  console.warn(`[store] ${name} is a stub, not wired yet`, args);
+const STUB = Symbol("stub");
+const stub = <K extends keyof Commands>(name: K): Commands[K] => {
+  const fn = (...args: unknown[]) => {
+    console.warn(`[store] ${name} is a stub, not wired yet`, args);
+    return Promise.resolve();
+  };
+  return Object.assign(fn, { [STUB]: true }) as unknown as Commands[K];
 };
+/** True while an action is still a placeholder (e.g. B's set_size before B lands). Survives minification. */
+export const isStub = (fn: unknown): boolean => typeof fn === "function" && STUB in fn;
 
 export const useStore = create<Store>()((set, get) => ({
   ...initialState,
@@ -87,16 +94,16 @@ export const useStore = create<Store>()((set, get) => ({
     return g.id;
   },
 
-  change_design: async (text: string) => stub("change_design")(text),
-  recolor: (part: PartName, color: string) => stub("recolor")(part, color),
-  place_graphic: async (prompt: string, pieceId: string) => stub("place_graphic")(prompt, pieceId),
-  set_size: (size: Size) => stub("set_size")(size),
-  set_measurement: (name, cm) => stub("set_measurement")(name, cm),
-  add_piece: (type) => stub("add_piece")(type),
-  remove_piece: (id) => stub("remove_piece")(id),
+  change_design: stub("change_design"),
+  recolor: stub("recolor"),
+  place_graphic: stub("place_graphic"),
+  set_size: stub("set_size"),
+  set_measurement: stub("set_measurement"),
+  add_piece: stub("add_piece"),
+  remove_piece: stub("remove_piece"),
   factory_pack: (language: string) => openPack(get(), language),   // Factory pack subchat
-  render: async () => stub("render")(),
-  undo: () => stub("undo")(),
+  render: stub("render"),
+  undo: stub("undo"),
 }));
 
 /** Non-React access: `store().setBrief(...)`, always the current state. */
