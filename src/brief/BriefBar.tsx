@@ -105,7 +105,7 @@ export function BriefBar() {
           className="brief-input"
           value={text}
           onChange={(e) => setText(e.target.value)}
-          placeholder="Describe a garment, or hold the mic and say it…"
+          placeholder="Describe a garment…"
           aria-label="Describe a garment"
           enterKeyHint="send"
         />
