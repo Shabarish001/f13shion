@@ -8,6 +8,7 @@ import { type Avatar, type Body, avatarMesh, makeAvatar } from "./avatar";
 import { loadPerson, type Pose, personGroup } from "./people";
 import { fitMaterial, paintFit } from "./fitmap";
 import { disposeGhost, sizeGhost } from "./compare";
+import { Hems } from "./hem";
 import { disposeGraphicMesh, type GraphicMode, graphicMeshes } from "./graphics";
 import { buildFlatMesh, type FlatMesh } from "./mesh";
 import { makePieceTexture } from "./texture";
@@ -97,6 +98,7 @@ export class ShirtView {
   autoTurn = true;
   private weld: SeamWeld | null = null;
   private stitches: Stitches | null = null;
+  private hems: Hems | null = null;
   buttons: Buttons | null = null;
 
   constructor(private host: HTMLElement, measurementsM: Omit<Measurements, "size">) {
@@ -412,6 +414,10 @@ export class ShirtView {
     this.stitches?.dispose();
     this.stitches = new Stitches([...this.objects.values()].filter((o) => o.mesh.visible), seams);
     this.garment.add(this.stitches.lines);
+    this.hems?.dispose();
+    this.hems = new Hems(this.objects.values(), seams);
+    this.hems.setVisible(!this.fitMat);
+    this.garment.add(this.hems.group);
     this.buttons?.dispose();
     this.buttons = new Buttons(this.objects, pieces, seams, spec);
     this.garment.add(this.buttons.group);
@@ -462,6 +468,7 @@ export class ShirtView {
       o.mesh.geometry.computeBoundingSphere();
     }
     this.stitches?.update();
+    this.hems?.update();
     this.buttons?.update();
     if (this.fitMat && this.fitTick++ % 3 === 0) this.paintFitMap();
   }
@@ -500,6 +507,7 @@ export class ShirtView {
   setFitMap(on: boolean) {
     if (on === !!this.fitMat) return;
     for (const m of this.decals) m.visible = !on;
+    this.hems?.setVisible(!on);
     if (on) { this.fitMat = fitMaterial(); this.paintFitMap(); return; }
     for (const o of this.objects.values()) o.mesh.material = o.material;
     this.fitMat?.dispose();
@@ -629,6 +637,7 @@ export class ShirtView {
     this.disposed = true;
     this.buttons?.dispose();
     this.stitches?.dispose();
+    this.hems?.dispose();
     cancelAnimationFrame(this.raf);
     this.ro.disconnect();
     this.controls.dispose();

@@ -28,7 +28,7 @@ const FREE = /^(head|hand_|thumb_|index_|middle_|ring_|pinky_|foot_|ball_)/i;
 /** The body's own skin (and the underwear painted on it): the only meshes fitted to the shapes. */
 const isBody = (m: THREE.Mesh) => /_(skin|underwear)$/.test((m.material as THREE.Material).name);
 /** How far inside the collision shapes the clamped skin ends (cm). */
-const INSET = 0.4;
+const INSET = 1.0;
 
 export interface Pose {
   /** Extra rotation of each named bone (local, applied after the A pose), in radians: [x, y, z]. */
@@ -192,10 +192,18 @@ function shapesOf(av: Avatar, part: Part): { torso: boolean; caps: Capsule[] } {
  */
 function fitInside(av: Avatar, p: { x: number; y: number; z: number }, part: Part): boolean {
   const { torso, caps } = shapesOf(av, part);
+  // round the armpits the cloth bridges from the body to the sleeve and can dip a little into the shapes there:
+  // the skin keeps up to 2.5 cm further in
+  let pit = 0;
+  for (const arm of av.arms) {
+    const d = Math.hypot(p.x - arm.joint[0], p.y - (arm.joint[1] - 4), p.z - arm.joint[2]);
+    pit = Math.max(pit, 2.5 * Math.max(0, Math.min(1, (16 - d) / 8)));
+  }
+  const INS = INSET + pit;
   let best = Infinity, fix: (() => void) | null = null;
   const s = torso ? sectionAt(av.torso, p.y) : null;
   if (s) {
-    const A = Math.max(0.5, s.a - INSET), B = Math.max(0.5, s.b - INSET), dz = p.z - s.zc;
+    const A = Math.max(0.5, s.a - INS), B = Math.max(0.5, s.b - INS), dz = p.z - s.zc;
     const q = Math.sqrt((p.x / A) ** 2 + (dz / B) ** 2);
     if (q <= 1) return false;
     const d = (q - 1) * Math.sqrt(A * B);
@@ -208,7 +216,7 @@ function fitInside(av: Avatar, p: { x: number; y: number; z: number }, part: Par
     const L2 = ab[0] ** 2 + ab[1] ** 2 + ab[2] ** 2;
     const t = Math.max(0, Math.min(1, ((p.x - c.a[0]) * ab[0] + (p.y - c.a[1]) * ab[1] + (p.z - c.a[2]) * ab[2]) / L2));
     const cx = c.a[0] + ab[0] * t, cy = c.a[1] + ab[1] * t, cz = c.a[2] + ab[2] * t;
-    const r = Math.max(0.5, c.ra + (c.rb - c.ra) * t - INSET);
+    const r = Math.max(0.5, c.ra + (c.rb - c.ra) * t - INS);
     const L = Math.hypot(p.x - cx, p.y - cy, p.z - cz);
     if (L <= r) return false;
     if (L - r < best) { best = L - r; fix = () => { const k = r / L; p.x = cx + (p.x - cx) * k; p.y = cy + (p.y - cy) * k; p.z = cz + (p.z - cz) * k; }; }
@@ -228,11 +236,11 @@ function slimWrist(av: Avatar, p: { x: number; y: number; z: number }, side: 1 |
   const d = arm.dir, L = arm.length;
   const wx = arm.joint[0] + d[0] * L, wy = arm.joint[1] + d[1] * L, wz = arm.joint[2] + d[2] * L;
   const t = (p.x - wx) * d[0] + (p.y - wy) * d[1] + (p.z - wz) * d[2];
-  if (t > 12) return false;
+  if (t > 15) return false;
   const cx = wx + d[0] * t, cy = wy + d[1] * t, cz = wz + d[2] * t;
   const rx = p.x - cx, ry = p.y - cy, rz = p.z - cz, r = Math.hypot(rx, ry, rz);
   const R0 = arm.radius(L) - INSET;
-  const R = t <= 7 ? R0 : R0 + ((t - 7) / 5) * Math.max(0, r - R0);   // eases back to the modelled hand by 12 cm
+  const R = t <= 9 ? R0 : R0 + ((t - 9) / 6) * Math.max(0, r - R0);   // eases back to the modelled hand by 12 cm
   if (r <= R || r < 1e-6) return false;
   const k = R / r;
   p.x = cx + rx * k; p.y = cy + ry * k; p.z = cz + rz * k;

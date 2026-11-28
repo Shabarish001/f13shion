@@ -363,8 +363,13 @@ function neckRing(av: Avatar, piece: Piece, kind: "stand" | "collar", standHeigh
     const t = (x - edge[i][0]) / Math.max(1e-6, edge[i + 1][0] - edge[i][0]);
     return edge[i][1] + (edge[i + 1][1] - edge[i][1]) * t;
   };
-  return (x, y) => {
-    const s = seamY(x) - y;            // distance up from the sewn edge, in the flat
+  // the collar points (past the ends of the seam to the stand) turn down onto the chest instead of carrying on
+  // round the neck: past the end, the flat x becomes distance down the front
+  const xa = ang.length >= 2 ? ang[0][0] : -Infinity, xb = ang.length >= 2 ? ang[ang.length - 1][0] : Infinity;
+  return (x0_, y) => {
+    const over = kind === "collar" ? Math.max(0, xa - x0_, x0_ - xb) : 0;
+    const x = over > 0 ? Math.max(xa, Math.min(xb, x0_)) : x0_;
+    const s = seamY(x) - y + over * 0.85;   // distance up from the sewn edge, in the flat (points: further down)
     const alpha = Math.max(-Math.PI * 1.08, Math.min(Math.PI * 1.08, angleOf(x)));
     const ynl = ycb - (drop * (1 - Math.cos(alpha))) / 2;
     const out = new THREE.Vector3(Math.sin(alpha), 0, -Math.cos(alpha));   // away from the neck
@@ -377,7 +382,7 @@ function neckRing(av: Avatar, piece: Piece, kind: "stand" | "collar", standHeigh
       if (s <= sf) { r = R + 0.35 + Math.max(0, s) * 0.5; Y = ynl + standHeight + Math.max(0, s); }
       else {
         const e = s - sf, front = smooth(1.3, 2.9, Math.abs(alpha));
-        const beta = ((16 + 14 * front) * Math.PI) / 180;    // leaf angle from vertical: it falls down the chest
+        const beta = ((10 + 12 * front) * Math.PI) / 180;    // leaf angle from vertical: it falls down the chest
         r = R + 0.75 + e * Math.sin(beta);
         Y = ynl + standHeight + sf - e * Math.cos(beta);
         // the folded leaf lies on a wider circle (covers less angle), and at the front the points open sideways
