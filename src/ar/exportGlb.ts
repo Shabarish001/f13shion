@@ -6,6 +6,8 @@
 //   - cloth: one outward mesh and one darker inward mesh per piece (glTF cannot darken a back face)
 //   - buttons: the instanced meshes baked into ordinary geometry
 //   - topstitching: drawn into the piece textures (phones do not draw lines)
+//   - the person: the underwear the 3D paints with a shader becomes real geometry (never export without it), and
+//     two-sided hair and lashes get a second face (Quick Look draws one side only)
 // The 3D view offers itself through registerGarmentExport(), like renderNow.ts's registerCapture().
 import * as THREE from "three";
 import { GLTFExporter } from "three/examples/jsm/exporters/GLTFExporter.js";
@@ -72,7 +74,7 @@ export async function exportView(view: ShirtView, opts: ExportOptions = {}): Pro
 /** The realistic person arrives a moment after the view or a body change; until then there is the dress form. */
 async function personLoaded(view: ShirtView) {
   const until = Date.now() + PERSON_WAIT_MS;
-  while (view.showPerson && !view.scene.getObjectByName("person") && Date.now() < until) await new Promise((r) => setTimeout(r, 100));
+  while (!view.personReady && Date.now() < until) await new Promise((r) => setTimeout(r, 100));
 }
 
 /** Resolves when physics is off, settled or failed (or after a timeout: then the cloth is exported as it is). */
@@ -100,6 +102,8 @@ function buildExportScene(view: ShirtView, opts: ExportOptions): { scene: THREE.
   view.garment.traverseVisible((node) => {
     const mesh = node as THREE.Mesh;
     if (!mesh.isMesh) return;                       // lines (stitches, selection outline) are handled elsewhere
+    // the sharp graphic patches lie exactly on the cloth (they would flicker); the piece texture has the graphic too
+    if (mesh.name.startsWith("graphic:")) return;
     const piece = pieces.get(mesh);
     if (piece) addPiece(root, view, piece, textures, owned);
     else if ((mesh as THREE.InstancedMesh).isInstancedMesh) addInstances(root, mesh as THREE.InstancedMesh, textures, owned);
@@ -107,9 +111,12 @@ function buildExportScene(view: ShirtView, opts: ExportOptions): { scene: THREE.
   });
   if (!root.children.length) throw new Error("The 3D view shows no garment yet");
   if (opts.includeBody) {
-    // the realistic person once it has loaded; the dress form (hidden then) until that
+    // the realistic person once it has loaded and only if it comes out dressed; otherwise the dress form
     const light = opts.compact ? new TextureCopies(owned, COMPACT_TEXTURE, "image/jpeg") : textures;
-    (view.scene.getObjectByName("person") ?? view.scene.getObjectByName("avatar"))?.traverseVisible((node) => {
+    const person = view.scene.getObjectByName("person");
+    const body = person && hasUnderwear(person) ? person : view.scene.getObjectByName("avatar");
+    if (person && body !== person) console.warn("[ar] cannot tell how this person's underwear is drawn: exporting the dress form");
+    body?.traverse((node) => {
       if ((node as THREE.Mesh).isMesh) addPlain(root, node as THREE.Mesh, light, owned);
     });
   }
@@ -211,34 +218,117 @@ function addInstances(root: THREE.Group, inst: THREE.InstancedMesh, textures: Te
   }
 }
 
-/** Any other mesh (the dress form, or whatever the 3D adds later): copied in world space. */
+/** Any other mesh (the person, the dress form, or whatever the 3D adds later): copied in world space. */
 function addPlain(root: THREE.Group, source: THREE.Mesh, textures: TextureCopies, owned: { dispose(): void }[]) {
   const g = source.geometry;
-  const position = g.getAttribute("position") as THREE.BufferAttribute | undefined;
-  if (!position) return;
+  if (!g.getAttribute("position")) return;
   if (!g.getAttribute("normal")) g.computeVertexNormals();
+  const materials = Array.isArray(source.material) ? source.material : [source.material];
+  if (g.getAttribute("under") && !Array.isArray(source.material)) {
+    // painted underwear (people.ts): cut it out as real geometry, in the colours its skin shader uses
+    const [skin, edge, cloth] = underwearBands(g);
+    const dark = (k: number) => new THREE.MeshStandardMaterial({ name: "underwear", color: new THREE.Color().setRGB(0.055 * k, 0.055 * k, 0.06 * k), roughness: 0.85 });
+    for (const [part, material] of [[skin, plainCopy(materials[0], textures)], [edge, dark(0.75)], [cloth, dark(1)]] as const) {
+      if (part) { addCopy(root, source, part, [material], false, owned); part.dispose(); }
+      else material.dispose();
+    }
+    return;
+  }
+  addCopy(root, source, g, materials.map((m) => plainCopy(m, textures)), materials.some((m) => m.side === THREE.DoubleSide), owned);
+}
+
+/** One geometry of a mesh, in world space, with its export materials; a second face when it shows both sides. */
+function addCopy(root: THREE.Group, source: THREE.Mesh, g: THREE.BufferGeometry, materials: THREE.Material[], twoSided: boolean, owned: { dispose(): void }[]) {
+  const position = g.getAttribute("position") as THREE.BufferAttribute;
   const uv = g.getAttribute("uv") as THREE.BufferAttribute | undefined;
   const index = g.index ? g.index.array : Uint32Array.from({ length: position.count }, (_, i) => i);
   const mirrored = source.matrixWorld.determinant() < 0;
+  const grouped = materials.length > 1;
   let out = geometry(
     new THREE.BufferAttribute(world(position, source.matrixWorld), 3),
     new THREE.BufferAttribute(normals(g.getAttribute("normal") as THREE.BufferAttribute, source.matrixWorld), 3),
     uv ? uv.clone() : null,
     mirrored ? reversed(index) : index,
   );
-  if (!g.index && !Array.isArray(source.material)) {
+  if (!g.index && !grouped) {
     // every triangle brought its own corners (the person's creased normals): write each shared corner once
     const shared = mergeVertices(out);
     out.dispose();
     out = geometry(shared.getAttribute("position") as THREE.BufferAttribute, shared.getAttribute("normal") as THREE.BufferAttribute,
       (shared.getAttribute("uv") as THREE.BufferAttribute | undefined) ?? null, shared.index!.array);
   }
-  const materials = (Array.isArray(source.material) ? source.material : [source.material]).map((m) => plainCopy(m, textures));
-  if (Array.isArray(source.material)) for (const gr of g.groups) out.addGroup(gr.start, gr.count, gr.materialIndex);
-  const mesh = new THREE.Mesh(out, Array.isArray(source.material) ? materials : materials[0]);
-  mesh.name = source.name || "part";
-  root.add(mesh);
-  owned.push(out, ...materials);
+  if (grouped) for (const gr of g.groups) out.addGroup(gr.start, gr.count, gr.materialIndex);
+  const faces = [out];
+  if (twoSided && !grouped) {
+    const P = (out.getAttribute("position") as THREE.BufferAttribute).array as Float32Array;
+    const N = (out.getAttribute("normal") as THREE.BufferAttribute).array as Float32Array;
+    const backP = new Float32Array(P.length), backN = new Float32Array(N.length);
+    for (let i = 0; i < P.length; i++) { backP[i] = P[i] - N[i] * INSIDE_GAP; backN[i] = -N[i]; }
+    faces.push(geometry(new THREE.BufferAttribute(backP, 3), new THREE.BufferAttribute(backN, 3),
+      (out.getAttribute("uv") as THREE.BufferAttribute | undefined) ?? null, reversed(out.index!.array)));
+  }
+  for (const face of faces) {
+    const mesh = new THREE.Mesh(face, grouped ? materials : materials[0]);
+    mesh.name = source.name || "part";
+    root.add(mesh);
+    owned.push(face);
+  }
+  owned.push(...materials);
+}
+
+/** True when we know the person comes out dressed: painted underwear we can cut out, or a mesh of its own. */
+function hasUnderwear(person: THREE.Object3D): boolean {
+  let found = false;
+  person.traverse((o) => {
+    const m = o as THREE.Mesh;
+    if (!m.isMesh) return;
+    const under = m.geometry.getAttribute("under") as THREE.BufferAttribute | undefined;
+    if (under && (under.array as Float32Array).some((v) => v >= 1)) found = true;
+    if (/_underwear$/.test((m.material as THREE.Material).name)) found = true;
+  });
+  return found;
+}
+
+/**
+ * The skin cut along the underwear's edge (the "under" level set of people.ts): bare skin below 0, the edge band
+ * from 0 to 1, the cloth from 1. Triangles that cross a level are cut there, so the edges stay clean curves.
+ */
+function underwearBands(source: THREE.BufferGeometry): (THREE.BufferGeometry | null)[] {
+  const g = source.index ? source.toNonIndexed() : source;
+  const P = g.getAttribute("position"), N = g.getAttribute("normal"), U = g.getAttribute("uv"), F = g.getAttribute("under");
+  const bands: number[][] = [[], [], []];                       // 9 numbers a corner: x y z, nx ny nz, u v, under
+  const cut = (polygon: number[][], level: number, above: boolean) => {
+    const out: number[][] = [];
+    polygon.forEach((a, i) => {
+      const b = polygon[(i + 1) % polygon.length];
+      const da = (a[8] - level) * (above ? 1 : -1), db = (b[8] - level) * (above ? 1 : -1);
+      if (da >= 0) out.push(a);
+      if (da >= 0 !== db >= 0) { const t = da / (da - db); out.push(a.map((x, k) => x + (b[k] - x) * t)); }
+    });
+    return out;
+  };
+  for (let i = 0; i + 2 < P.count; i += 3) {
+    const triangle = [i, i + 1, i + 2].map((v) =>
+      [P.getX(v), P.getY(v), P.getZ(v), N.getX(v), N.getY(v), N.getZ(v), U ? U.getX(v) : 0, U ? U.getY(v) : 0, F.getX(v)]);
+    [cut(triangle, 0, false), cut(cut(triangle, 0, true), 1, false), cut(triangle, 1, true)].forEach((polygon, band) => {
+      for (let k = 1; k + 1 < polygon.length; k++) bands[band].push(...polygon[0], ...polygon[k], ...polygon[k + 1]);
+    });
+  }
+  if (g !== source) g.dispose();
+  return bands.map((data) => {
+    if (!data.length) return null;
+    const n = data.length / 9, position = new Float32Array(n * 3), normal = new Float32Array(n * 3), uv = new Float32Array(n * 2);
+    for (let v = 0; v < n; v++) {
+      for (let k = 0; k < 3; k++) { position[3 * v + k] = data[9 * v + k]; normal[3 * v + k] = data[9 * v + 3 + k]; }
+      uv[2 * v] = data[9 * v + 6];
+      uv[2 * v + 1] = data[9 * v + 7];
+    }
+    const out = new THREE.BufferGeometry();
+    out.setAttribute("position", new THREE.BufferAttribute(position, 3));
+    out.setAttribute("normal", new THREE.BufferAttribute(normal, 3));
+    if (U) out.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
+    return out;
+  });
 }
 
 /** A geometry with nothing but what the viewer reads; 16-bit indices when they fit. */
@@ -290,14 +380,18 @@ function fabricCopy(m: THREE.MeshPhysicalMaterial, map: THREE.Texture | null, te
   return out;
 }
 
-/** Buttons, holes, the dress form: colour, shine and picture, nothing else. */
+/** Buttons, the person, the dress form: colour, shine, picture, and the holes the picture cuts. */
 function plainCopy(source: THREE.Material, textures: TextureCopies): THREE.MeshStandardMaterial {
   const m = source as THREE.MeshPhysicalMaterial;
-  const map = m.map ? textures.copy(m.map) : null;
-  const base = { side: THREE.FrontSide, color: m.color?.clone() ?? new THREE.Color(0xffffff), map, roughness: m.roughness ?? 0.8, metalness: m.metalness ?? 0 };
+  const cutout = m.transparent || m.alphaTest > 0;      // hair, lashes, eyes: the picture's holes must survive
+  const map = m.map ? textures.copy(m.map, cutout) : null;
+  const base = {
+    side: THREE.FrontSide, color: m.color?.clone() ?? new THREE.Color(0xffffff), map, roughness: m.roughness ?? 0.8, metalness: m.metalness ?? 0,
+    transparent: m.transparent, opacity: m.opacity, alphaTest: m.alphaTest,
+  };
   if (!m.isMeshPhysicalMaterial) return new THREE.MeshStandardMaterial(base);
   return new THREE.MeshPhysicalMaterial({
-    ...base, clearcoat: m.clearcoat, clearcoatRoughness: m.clearcoatRoughness,
+    ...base, clearcoat: m.clearcoat, clearcoatRoughness: m.clearcoatRoughness, specularIntensity: m.specularIntensity,
     sheen: m.sheen > 0 ? 1 : 0, sheenColor: m.sheenColor.clone().multiplyScalar(m.sheen), sheenRoughness: m.sheenRoughness,
   });
 }
@@ -308,11 +402,11 @@ class TextureCopies {
   private flipped = new Map<unknown, HTMLCanvasElement>();
   constructor(private owned: { dispose(): void }[], private max = MAX_TEXTURE, private mimeType?: string) {}
 
-  copy(source: THREE.Texture): THREE.Texture {
+  copy(source: THREE.Texture, keepAlpha = false): THREE.Texture {
     let t = this.plain.get(source);
     if (!t) {
       t = this.keep(source, canvasOf(source.image as CanvasImageSource & Size, this.max));
-      if (this.mimeType) t.userData.mimeType = this.mimeType;
+      if (this.mimeType && !keepAlpha) t.userData.mimeType = this.mimeType;
       this.plain.set(source, t);
     }
     return t;
