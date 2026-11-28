@@ -28,6 +28,12 @@ export function registerCamera(view: ShirtView) {
     if (turn !== undefined) { view.autoTurn = turn; turnBefore.delete(view); }
     useViewState.setState({ active: null });
   });
+  // pressing on the garment pulls the cloth and the controls stay silent (three/interact.ts): a move stops too
+  view.renderer.domElement.addEventListener("pointerdown", () => {
+    if (!release) return;
+    stopMove();
+    useViewState.setState({ active: null });
+  }, { capture: true });
 }
 
 function openView(): ShirtView {
@@ -85,15 +91,16 @@ export function showView(name: ViewName) {
   step();
 }
 
-/** The 3D as it is seen now, at twice the size, on a plain background: no selection glow, only a soft shadow. */
+/** The 3D as it is seen now, at twice the size, on a plain background: no selection or hover glow, only a soft shadow. */
 export function captureView(): string {
   const view = openView();
   const { renderer, scene, camera } = view;
-  const ratio = renderer.getPixelRatio(), selected = view.selectedId;
+  const ratio = renderer.getPixelRatio(), selected = view.selectedId, hovered = view.hoveredId;
   const floor = scene.children.find((o) => (o as THREE.Mesh).isMesh && (o as THREE.Mesh).geometry.type === "CircleGeometry") as THREE.Mesh | undefined;
   const floorMaterial = floor?.material;
   const shadowOnly = new THREE.ShadowMaterial({ opacity: 0.14 });
   try {
+    view.setHovered(null);
     view.setSelected(null);
     if (floor) floor.material = shadowOnly;
     renderer.setPixelRatio(IMAGE_SCALE);
@@ -104,6 +111,7 @@ export function captureView(): string {
     if (floor && floorMaterial) floor.material = floorMaterial;
     renderer.setPixelRatio(ratio);
     view.setSelected(selected);
+    view.setHovered(hovered);
     renderer.render(scene, camera);
     shadowOnly.dispose();
   }

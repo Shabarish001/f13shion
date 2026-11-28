@@ -50,6 +50,8 @@ export function exportCurrentGarment(opts?: ExportOptions): Promise<ArrayBuffer>
 
 /** Waits for the cloth to stop falling, then writes what the view shows. */
 export async function exportView(view: ShirtView, opts: ExportOptions = {}): Promise<ArrayBuffer> {
+  // a change of design first blends into its new shape; only then does the cloth start to fall
+  await new Promise((resolve) => setTimeout(resolve, view.morphSeconds * 1000 + 100));
   await settled();
   if (!view.renderer.domElement.isConnected) throw new Error("The 3D view is not open");
   const { scene, dispose } = buildExportScene(view, opts);
