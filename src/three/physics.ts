@@ -19,7 +19,8 @@ export function attachPhysics(view: ShirtView): () => void {
     cloth = null;
     if (!usePhysics.getState().on) { view.showRest(); usePhysics.setState({ status: "off", info: "" }); return; }
     const objs = [...view.objects.values()];
-    const sim = objs.filter((o) => o.piece.drape && o.mesh.visible);
+    // the collar is interfaced: it keeps its folded shape (no sim) and stays sewn to the stand by the seam weld
+    const sim = objs.filter((o) => o.piece.drape && o.mesh.visible && o.piece.pattern !== "collar");
     if (!sim.length) { usePhysics.setState({ status: "off", info: "nothing to drape" }); return; }
     const attached = [];
     for (const s of view.seams) {
