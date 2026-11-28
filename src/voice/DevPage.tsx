@@ -43,6 +43,7 @@ const buttonActions: Partial<Commands> = {
 export function DevEdit() {
   const [text, setText] = useState("");
   const input = useRef<HTMLInputElement>(null);
+  const micButton = useRef<HTMLButtonElement>(null);
   const [sending, setSending] = useState(false);
   const busy = useStore((s) => s.busy);
   const error = useStore((s) => s.error);
@@ -69,7 +70,7 @@ export function DevEdit() {
   const { mic, press, release } = usePushToTalk((t) => {
     setText(t);
     void send(t); // spoken edits apply straight away; the transcript stays in the toast
-  });
+  }, micButton);
 
   const status =
     mic === "recording" ? "Listening… release to stop"
@@ -90,7 +91,7 @@ export function DevEdit() {
         <h2>Say or type an edit</h2>
         <form onSubmit={(e) => { e.preventDefault(); void send(text); }}>
           <button
-            type="button" className="mic" aria-label="Hold to talk" title="Hold to talk (or hold the space bar)"
+            ref={micButton} type="button" className="mic" aria-label="Hold to talk" title="Hold to talk (or hold the space bar)"
             aria-pressed={mic !== "idle"} disabled={busy.transcribe}
             onPointerDown={(e) => { if (e.button !== 0) return; e.currentTarget.setPointerCapture(e.pointerId); void press(); }}
             onPointerUp={() => void release()} onPointerCancel={() => void release()}
