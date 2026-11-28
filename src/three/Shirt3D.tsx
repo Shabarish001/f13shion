@@ -15,6 +15,7 @@ export function Shirt3D({ onView }: { onView?: (v: ShirtView | null) => void }) 
     const view = new ShirtView(el, useStore.getState().grading.M);
     const detach = attachSync(view);
     const unregister = registerCapture(() => view.captureProduct());
+    void import("../ar/exportGlb").then((ar) => ar.registerView(view)); // QR / AR (src/ar)
     const detachPhysics = attachPhysics(view);
     // man or woman dress form, from the panel's choice and the garment
     const applyBody = () => view.setBody(bodyFor(useBody.getState().choice, useStore.getState().spec.garment));
