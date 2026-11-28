@@ -61,9 +61,12 @@ export class Hems {
         let cx = ey * nz - ez * ny, cy = ez * nx - ex * nz, cz = ex * ny - ey * nx;
         const cl = Math.hypot(cx, cy, cz) || 1; cx /= cl; cy /= cl; cz /= cl;
         const q = 12 * e;
+        // where the cloth crumples (a hem pooled on the floor) its two normals disagree: no band there, or it
+        // would stick out as a spike
+        const agree = N[a] * N[b] + N[a + 1] * N[b + 1] + N[a + 2] * N[b + 2] > 0.85 ? 1 : 0;
         for (let d = 0; d < 3; d++) {
           out[q + d] = P[a + d]; out[q + 3 + d] = P[b + d];
-          out[q + 6 + d] = P[b + d] - N[b + d] * THICK; out[q + 9 + d] = P[a + d] - N[a + d] * THICK;
+          out[q + 6 + d] = P[b + d] - N[b + d] * THICK * agree; out[q + 9 + d] = P[a + d] - N[a + d] * THICK * agree;
         }
         for (let k = 0; k < 4; k++) { on[q + 3 * k] = cx; on[q + 3 * k + 1] = cy; on[q + 3 * k + 2] = cz; }
       }

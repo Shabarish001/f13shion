@@ -102,6 +102,12 @@ export class Cloth {
       const off = this.offsets.get(o.piece.id)!;
       const f = o.flat.flat, T = o.flat.tris;
       const kb = STIFF_PATTERNS.has(o.piece.pattern) ? BEND_STIFF : this.phys.bend;
+      // a trouser leg longer than waist to floor (laid shorter by the wrap) rests at that length: otherwise the
+      // extra length buckles all along the leg in small zigzag folds
+      // (only below the knee-high line, so the seat and crotch keep their own lengths)
+      const bb = o.piece.bbox, hgt = Math.max(1, bb[3] - bb[1]), yLow = bb[1] + 0.4 * hgt;
+      const extra = /^leg_/.test(o.piece.pattern) ? Math.max(0, hgt - (av.waistY - 2.5)) : 0;
+      const kY = extra > 0 ? Math.max(0.6, (0.6 * hgt - extra) / (0.6 * hgt)) : 1;
       const seen = new Map<string, number>();     // edge -> opposite vertex of the first triangle
       for (let i = 0; i < T.length; i += 3) {
         const tri = [T[i], T[i + 1], T[i + 2]];
@@ -112,7 +118,8 @@ export class Cloth {
           if (other === undefined) {
             seen.set(key, c);
             edges.push(off + a, off + b);
-            rest.push(Math.hypot(f[2 * a] - f[2 * b], f[2 * a + 1] - f[2 * b + 1]));
+            const ky = f[2 * a + 1] > yLow && f[2 * b + 1] > yLow ? kY : 1;
+            rest.push(Math.hypot(f[2 * a] - f[2 * b], (f[2 * a + 1] - f[2 * b + 1]) * ky));
           } else {
             bends.push(off + c, off + other);
             // the wrapped shape is the bending target, but never longer than the flat cloth allows: a wrap that
