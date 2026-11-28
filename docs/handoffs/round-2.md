@@ -7,23 +7,33 @@ this file says otherwise).
 
 ## How the loop works
 
-1. Start by merging the integration branch into your branch:
-   `git fetch origin claude/pensive-brahmagupta-v319ct && git merge origin/claude/pensive-brahmagupta-v319ct`.
+**Team rule (from 28 Nov, 15:30): `main` is the one integration branch.** `claude/pensive-brahmagupta-v319ct`
+is retired. Work on a short-lived local branch, keep it current with `git pull --rebase origin main`, and before
+every push run `npm run build`; it must pass. Never force-push `main`. Don't delete the old branches yet.
+
+1. Start from `main`: `git fetch origin main && git rebase origin/main` (or merge it in, if your branch has
+   merge commits you need to keep).
 2. Build your round-2 list. Push your branch (`a/<name>`) and report to the orchestrator with `send_message`
    to `session_01QQjXZiU7Yj8PZ84U7vPgbp`: commit, each "done when" with pass or fail and evidence (timings,
    real outputs), what is weak, any contract change you need.
-3. The orchestrator reviews, runs it, and sends a critique. Fix it, push, report again. Repeat until the
+3. The orchestrator reviews, runs it, merges it into `main` as soon as it works, and sends a critique. Fix it, push, report again. Repeat until the
    orchestrator says **approved**. Expect two or three rounds; it is normal, not a failure.
 4. Never wait on another subchat: keep your `/dev/...` page working with mocks and stubs.
 
 ## What changed since Phase 1
 
-- **AI provider: Google Gemini, not OpenAI.** Use `server/ai.ts` (`ai()`, `MODELS`, `FAST`). It is the OpenAI SDK
-  pointed at Gemini's OpenAI-compatible endpoint, so code barely changes.
-  - Works (tested): chat, strict `json_schema` structured outputs, tool calling, image input, audio input
-    (`{ type: "input_audio", input_audio: { data: <base64>, format: "wav" | "mp3" | "webm"... } }`).
-  - Not available yet: image generation, text-to-speech, Live API (they need Google's native API key header,
-    which is not set up). Don't build on them; ask the orchestrator.
+- **AI provider: Google Gemini, not OpenAI.** Use `server/ai.ts` (`ai()`, `MODELS`, `FAST`, `geminiFetch`).
+  `ai().chat.completions.create(params, { timeout })` takes and returns OpenAI shapes, but since 28 Nov 15:40 it
+  calls Google's **native** API with the `x-goog-api-key` header (the only Gemini auth the cloud proxy injects now;
+  the OpenAI-compatible endpoint no longer works here). Never create your own Gemini client.
+  - Works (tested natively): chat, strict `json_schema` output, tool calling (several calls per answer), image input
+    (`image_url` data URLs), audio input (`input_audio`, wav or mp3), **speech out** (gemini-2.5-flash-preview-tts,
+    24 kHz PCM) and **image out** (gemini-3.1-flash-image, JPEG) via `geminiFetch("<model>:generateContent", body)`.
+    Live API: not tested yet.
+  - `reasoning_effort` maps to each model's accepted thinking setting automatically (some models reject "none" or
+    "minimal"; the client falls back and remembers). Not supported: streaming.
+  - Keys: the proxy injects the Gemini key; set `GEMINI_API_KEY=proxy-injected` in your local `.env`.
+    Start the server with `npm run dev` (it already sets `NODE_USE_ENV_PROXY=1`).
   - Models: `MODELS.fast` gemini-3.1-flash-lite (~1 s), `MODELS.smart` gemini-3.8-flash (~1.6 s),
     `MODELS.audio`, `MODELS.vision`, `MODELS.best` gemini-4-neon (Google's strongest, 3.5-6 s even with
     `reasoning_effort: "none"`: too slow for the live loop, right for import, factory pack text and checks).

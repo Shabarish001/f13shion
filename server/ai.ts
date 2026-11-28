@@ -1,21 +1,29 @@
-// The one AI client for the whole server (owned by A, orchestrator). Google Gemini through its
-// OpenAI-compatible endpoint, so routes use the `openai` SDK unchanged: ai().chat.completions.create(...).
+// The one AI client for the whole server (owned by A, orchestrator): Google Gemini.
 //
-// Verified on 28 Nov 2026 through this endpoint:
-//   works: chat, strict json_schema structured outputs, tool/function calling, image input (vision),
-//          audio input (content part { type: "input_audio", input_audio: { data: base64, format: "wav"|"mp3"|... } })
-//   NOT available here: image generation, text-to-speech, Live API. Those need Google's native API
-//          (x-goog-api-key header), which is not configured yet. Ask the orchestrator before using them.
-// Keys: in a Claude cloud session the network proxy injects the Gemini key (send any placeholder);
-// on a laptop put the real key in GEMINI_API_KEY.
-// Auth header: Google's API key header `x-goog-api-key`, and NO Authorization header (Google's native API reads a
-// Bearer value as an OAuth token and rejects it). GEMINI_AUTH=bearer switches back to `Authorization: Bearer`. Model names: override with the env vars below.
+// Routes call it exactly like the OpenAI SDK, `ai().chat.completions.create(params, { timeout })`, and get an
+// OpenAI-shaped ChatCompletion back. Underneath it calls Google's NATIVE API (`:generateContent`) with the
+// `x-goog-api-key` header, because that is the one auth the cloud proxy injects (Google's OpenAI-compatible
+// endpoint insists on `Authorization: Bearer`, and the native API rejects a Bearer API key). Translated:
+//   messages: system -> systemInstruction; user/assistant text, image_url (data: URLs), input_audio (wav/mp3)
+//   response_format json_schema -> responseMimeType + responseJsonSchema; json_object -> responseMimeType
+//   tools / tool_choice -> functionDeclarations (parametersJsonSchema) + functionCallingConfig; tool_calls back
+//   temperature, top_p, max_tokens; reasoning_effort -> thinkingConfig (see thinkingFor)
+// Native-only features (speech out, image out, Live) use geminiFetch() / geminiAuthHeaders() directly.
+// Escape hatch: AI_TRANSPORT=openai-compat uses Google's OpenAI-compatible endpoint with Authorization: Bearer
+// (needs a Bearer network secret or GEMINI_API_KEY on a laptop).
+//
+// Keys: in a Claude cloud session the network proxy injects the key (send any placeholder);
+// on a laptop put the real key in GEMINI_API_KEY. Never log it.
 // Rule (Person A): the best model for each task regardless of cost, as long as it is fast enough for that
 // moment. Live-loop calls take the best model that meets their time target; one-off or already-slow steps
 // (import, factory pack, checks) take the strongest model. Add a MODELS entry per task if it needs its own.
 import OpenAI from "openai";
+import type {
+  ChatCompletion, ChatCompletionCreateParamsNonStreaming, ChatCompletionMessageParam,
+} from "openai/resources/chat/completions";
 
-export const GEMINI_OPENAI_BASE = "https://generativelanguage.googleapis.com/v1beta/openai/";
+export const GEMINI_BASE = "https://generativelanguage.googleapis.com/v1beta";
+export const GEMINI_OPENAI_BASE = `${GEMINI_BASE}/openai/`;
 
 export const MODELS = {
   /** Fast structured output and tool calls (~0.8-1.1 s). Spec, command router. */
@@ -30,28 +38,211 @@ export const MODELS = {
   best: process.env.AI_MODEL_BEST ?? "gemini-4-neon",
 } as const;
 
-let client: OpenAI | null = null;
+/** Fastest answers: no thinking (the client maps this to each model's lowest accepted thinking setting). */
+export const FAST = { reasoning_effort: "none" } as const;
 
 const geminiKey = () => process.env.GEMINI_API_KEY || "proxy-injected";
 
-/** Auth headers for any call to generativelanguage.googleapis.com (also for native REST calls). */
+/** Auth header for any direct call to generativelanguage.googleapis.com. */
 export function geminiAuthHeaders(): Record<string, string> {
   return process.env.GEMINI_AUTH === "bearer"
     ? { Authorization: `Bearer ${geminiKey()}` }
     : { "x-goog-api-key": geminiKey() };
 }
 
-export function ai(): OpenAI {
-  const bearer = process.env.GEMINI_AUTH === "bearer";
-  return (client ??= new OpenAI({
-    apiKey: geminiKey(),
-    baseURL: process.env.AI_BASE_URL ?? GEMINI_OPENAI_BASE,
-    // null removes the SDK's own Authorization header, so only x-goog-api-key goes out.
-    defaultHeaders: bearer ? {} : { "x-goog-api-key": geminiKey(), Authorization: null },
-    timeout: 30_000,
-    maxRetries: 1,
-  }));
+export class GeminiError extends Error {
+  constructor(message: string, public status: number, public code?: string) {
+    super(message);
+    this.name = "GeminiError";
+  }
 }
 
-/** Gemini 3.x accepts reasoning_effort "none" for the fastest answers. */
-export const FAST = { reasoning_effort: "none" } as const;
+/** POST to a native Gemini method, e.g. geminiFetch("gemini-2.5-flash-preview-tts:generateContent", body). */
+export async function geminiFetch<T = any>(
+  path: string, body: unknown, opts: { timeout?: number; maxRetries?: number; signal?: AbortSignal } = {},
+): Promise<T> {
+  const tries = 1 + (opts.maxRetries ?? 1);
+  let last: unknown;
+  for (let i = 0; i < tries; i++) {
+    if (i > 0) await new Promise((r) => setTimeout(r, 400 * i));
+    try {
+      const signal = opts.signal ?? AbortSignal.timeout(opts.timeout ?? 30_000);
+      const r = await fetch(`${GEMINI_BASE}/models/${path}`, {
+        method: "POST", signal,
+        headers: { "Content-Type": "application/json", ...geminiAuthHeaders() },
+        body: JSON.stringify(body),
+      });
+      const j: any = await r.json().catch(() => ({}));
+      if (r.ok) return j as T;
+      const err = new GeminiError(`${r.status} ${j?.error?.status ?? ""}: ${j?.error?.message ?? r.statusText}`, r.status, j?.error?.status);
+      if (r.status !== 429 && r.status < 500) throw err;   // 4xx (except 429) won't get better on retry
+      last = err;
+    } catch (e) {
+      if (e instanceof GeminiError && e.status !== 429 && e.status < 500) throw e;
+      last = e;
+    }
+  }
+  throw last instanceof Error ? last : new Error(String(last));
+}
+
+// ---- reasoning_effort -> thinkingConfig ----
+// Models differ: gemini-3.5-flash-lite rejects thinkingBudget 0; 3.8-flash and 4-neon reject level "minimal".
+// Try the closest setting first, fall back on a 400, and remember what each model accepted.
+type Effort = "none" | "minimal" | "low" | "medium" | "high";
+const LADDER: Record<Effort, object[]> = {
+  none: [{ thinkingBudget: 0 }, { thinkingLevel: "minimal" }, { thinkingLevel: "low" }],
+  minimal: [{ thinkingLevel: "minimal" }, { thinkingBudget: 0 }, { thinkingLevel: "low" }],
+  low: [{ thinkingLevel: "low" }],
+  medium: [{ thinkingLevel: "medium" }, { thinkingLevel: "high" }],
+  high: [{ thinkingLevel: "high" }],
+};
+const accepted = new Map<string, object>();   // `${model}|${effort}` -> thinkingConfig that worked
+
+// ---- OpenAI messages -> Gemini contents ----
+function partsOf(content: unknown): any[] {
+  if (content == null) return [];
+  if (typeof content === "string") return content ? [{ text: content }] : [];
+  return (content as any[]).flatMap((c): any[] => {
+    if (c.type === "text") return [{ text: c.text }];
+    if (c.type === "image_url") {
+      const url: string = c.image_url?.url ?? "";
+      const m = /^data:([^;,]+);base64,(.*)$/s.exec(url);
+      return m ? [{ inlineData: { mimeType: m[1], data: m[2] } }] : [{ fileData: { fileUri: url } }];
+    }
+    if (c.type === "input_audio") {
+      const f = c.input_audio?.format ?? "wav";
+      return [{ inlineData: { mimeType: f === "mp3" ? "audio/mp3" : `audio/${f}`, data: c.input_audio.data } }];
+    }
+    return [];
+  });
+}
+
+function toGemini(p: ChatCompletionCreateParamsNonStreaming) {
+  const system: string[] = [];
+  const contents: any[] = [];
+  const toolNames = new Map<string, string>();
+  for (const m of p.messages as ChatCompletionMessageParam[]) {
+    if (m.role === "system" || m.role === "developer") {
+      system.push(typeof m.content === "string" ? m.content : partsOf(m.content).map((x) => x.text ?? "").join("\n"));
+    } else if (m.role === "user") {
+      contents.push({ role: "user", parts: partsOf(m.content) });
+    } else if (m.role === "assistant") {
+      const parts = partsOf(m.content);
+      for (const tc of m.tool_calls ?? []) {
+        if (tc.type !== "function") continue;
+        toolNames.set(tc.id, tc.function.name);
+        parts.push({ functionCall: { name: tc.function.name, args: JSON.parse(tc.function.arguments || "{}") } });
+      }
+      contents.push({ role: "model", parts });
+    } else if (m.role === "tool") {
+      const text = typeof m.content === "string" ? m.content : partsOf(m.content).map((x) => x.text ?? "").join("");
+      let response: unknown; try { response = JSON.parse(text); } catch { response = { result: text }; }
+      contents.push({ role: "user", parts: [{ functionResponse: { name: toolNames.get(m.tool_call_id) ?? "tool", response } }] });
+    }
+  }
+
+  const generationConfig: any = {};
+  if (p.temperature != null) generationConfig.temperature = p.temperature;
+  if (p.top_p != null) generationConfig.topP = p.top_p;
+  const maxTokens = p.max_completion_tokens ?? p.max_tokens;
+  if (maxTokens != null) generationConfig.maxOutputTokens = maxTokens;
+  const rf: any = p.response_format;
+  if (rf?.type === "json_schema") {
+    generationConfig.responseMimeType = "application/json";
+    generationConfig.responseJsonSchema = rf.json_schema.schema;
+  } else if (rf?.type === "json_object") {
+    generationConfig.responseMimeType = "application/json";
+  }
+
+  const body: any = { contents, generationConfig };
+  if (system.length) body.systemInstruction = { parts: [{ text: system.join("\n\n") }] };
+  if (p.tools?.length) {
+    body.tools = [{
+      functionDeclarations: p.tools.filter((t: any) => t.type === "function").map((t: any) => ({
+        name: t.function.name,
+        ...(t.function.description ? { description: t.function.description } : {}),
+        ...(t.function.parameters ? { parametersJsonSchema: t.function.parameters } : {}),
+      })),
+    }];
+    const tc: any = p.tool_choice;
+    const fc: any =
+      tc === "required" ? { mode: "ANY" }
+      : tc === "none" ? { mode: "NONE" }
+      : tc?.type === "function" ? { mode: "ANY", allowedFunctionNames: [tc.function.name] }
+      : { mode: "AUTO" };
+    body.toolConfig = { functionCallingConfig: fc };
+  }
+  return body;
+}
+
+const FINISH: Record<string, ChatCompletion.Choice["finish_reason"]> = {
+  STOP: "stop", MAX_TOKENS: "length", SAFETY: "content_filter", RECITATION: "content_filter",
+  BLOCKLIST: "content_filter", PROHIBITED_CONTENT: "content_filter", SPII: "content_filter",
+};
+
+function fromGemini(model: string, j: any): ChatCompletion {
+  const cand = j.candidates?.[0];
+  const parts: any[] = cand?.content?.parts ?? [];
+  const text = parts.filter((x) => typeof x.text === "string" && !x.thought).map((x) => x.text).join("");
+  const calls = parts.filter((x) => x.functionCall).map((x, i) => ({
+    id: x.functionCall.id ?? `call_${i}`,
+    type: "function" as const,
+    function: { name: x.functionCall.name, arguments: JSON.stringify(x.functionCall.args ?? {}) },
+  }));
+  if (!cand) {
+    const why = j.promptFeedback?.blockReason;
+    if (why) throw new GeminiError(`Gemini blocked the request (${why}).`, 400, why);
+  }
+  return {
+    id: j.responseId ?? `gemini-${Date.now()}`,
+    object: "chat.completion",
+    created: Math.floor(Date.now() / 1000),
+    model,
+    choices: [{
+      index: 0,
+      logprobs: null,
+      finish_reason: calls.length ? "tool_calls" : FINISH[cand?.finishReason] ?? "stop",
+      message: { role: "assistant", content: text || (calls.length ? null : ""), refusal: null, ...(calls.length ? { tool_calls: calls } : {}) },
+    }],
+    usage: {
+      prompt_tokens: j.usageMetadata?.promptTokenCount ?? 0,
+      completion_tokens: j.usageMetadata?.candidatesTokenCount ?? 0,
+      total_tokens: j.usageMetadata?.totalTokenCount ?? 0,
+    },
+  } as ChatCompletion;
+}
+
+async function createNative(
+  p: ChatCompletionCreateParamsNonStreaming, opts: { timeout?: number; maxRetries?: number; signal?: AbortSignal } = {},
+): Promise<ChatCompletion> {
+  if ((p as any).stream) throw new Error("ai(): streaming is not supported");
+  const body = toGemini(p);
+  const effort = (p as any).reasoning_effort as Effort | undefined;
+  if (!effort) return fromGemini(p.model, await geminiFetch(`${p.model}:generateContent`, body, opts));
+  const key = `${p.model}|${effort}`;
+  const ladder = accepted.has(key) ? [accepted.get(key)!] : LADDER[effort] ?? [];
+  let last: unknown;
+  for (const thinkingConfig of ladder) {
+    try {
+      const j = await geminiFetch(`${p.model}:generateContent`, { ...body, generationConfig: { ...body.generationConfig, thinkingConfig } }, opts);
+      accepted.set(key, thinkingConfig);
+      return fromGemini(p.model, j);
+    } catch (e) {
+      last = e;
+      if (!(e instanceof GeminiError && e.status === 400)) throw e;   // only a rejected setting moves down the ladder
+    }
+  }
+  throw last instanceof Error ? last : new Error(String(last));
+}
+
+let client: OpenAI | null = null;
+
+/** The shared AI client. OpenAI-SDK-shaped; only chat.completions.create is supported. */
+export function ai(): OpenAI {
+  if (process.env.AI_TRANSPORT === "openai-compat") {
+    return (client ??= new OpenAI({
+      apiKey: geminiKey(), baseURL: process.env.AI_BASE_URL ?? GEMINI_OPENAI_BASE, timeout: 30_000, maxRetries: 1,
+    }));
+  }
+  return (client ??= { chat: { completions: { create: createNative } } } as unknown as OpenAI);
+}
