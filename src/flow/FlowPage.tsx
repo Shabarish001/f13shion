@@ -11,7 +11,7 @@ import { ThreeDPanel } from "../app/ThreeDPanel";
 import { describeSpecParts } from "../spec/describe";
 import { colorName } from "../spec/colors";
 import { newDesign, submitText, isBusy } from "../brief/submit";
-import { DESIGNS, EDITS } from "../app/DesignPanel";
+import { DESIGNS, EDITS, Conflicts } from "../app/DesignPanel";
 import "./flow.css";
 
 type Stage = "transcribe" | "sketch" | "spec";
@@ -139,6 +139,7 @@ export function FlowPage() {
 
         <Step n={4} title="The recipe" who="Spec · Gemini" explain="Gemini reads your words plus the parts in the drawing and writes the exact design. What you did not say, it guesses and marks as assumed. Parts in the drawing win over words."
           badge={<Badge timing={t.spec} running={s.busy.spec} />}>
+          <Conflicts />
           <p className="fl-summary">{summary.map((p, i) => <span key={i}>{p.sep}<span className={p.assumed ? "assumed" : ""}>{p.text}</span></span>)}</p>
           <table className="fl-table"><tbody>
             {fields.map(([k, v, path]) => (
