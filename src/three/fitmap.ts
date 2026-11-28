@@ -98,3 +98,34 @@ export function paintFit(geo: THREE.BufferGeometry, flat: FlatMesh, av: Avatar) 
 export function fitMaterial(): THREE.MeshStandardMaterial {
   return new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, metalness: 0, side: THREE.DoubleSide });
 }
+
+/**
+ * How hard the garment pulls across the chest, as the 90th percentile of the stretch of its horizontal edges in a
+ * band round the chest line (front and back pieces), from the cloth on screen. Measured on shirts in node: with
+ * room to spare it stays at 0.7-2.3 %; a chest 6-10 cm too small for the body gives 3.5-11 %. Over CHEST_PULL (2.5 %) the
+ * panel suggests more ease. null when the garment has no torso pieces.
+ */
+export const CHEST_PULL = 0.025;
+export function chestPull(objs: Iterable<{ piece: { pattern: string }; flat: FlatMesh; mesh: THREE.Mesh }>, av: Avatar): number | null {
+  // the chest line: the widest torso section between waist and shoulders
+  let chestY = 127, wide = 0;
+  for (const s of av.torso.sections) if (s.y > av.waistY + 10 && s.y < av.neckPointY - 16 && s.a > wide) { wide = s.a; chestY = s.y; }
+  const strains: number[] = [];
+  for (const o of objs) {
+    if (!o.mesh.visible || !/^(bodice_)?(front|back)$/.test(o.piece.pattern)) continue;
+    const P = o.mesh.geometry.getAttribute("position").array as Float32Array;
+    const { e, rest } = edgesOf(o.flat);
+    const rim = new Set(o.flat.boundary);   // seam edges are welded to their neighbour: not the cloth's own stretch
+    for (let k = 0; k < rest.length; k++) {
+      if (rest[k] < 0.5 || rim.has(e[2 * k]) || rim.has(e[2 * k + 1])) continue;
+      const a = 3 * e[2 * k], b = 3 * e[2 * k + 1];
+      if (Math.abs((P[a + 1] + P[b + 1]) / 2 - chestY) > 8) continue;
+      const dx = P[b] - P[a], dy = P[b + 1] - P[a + 1], dz = P[b + 2] - P[a + 2], L = Math.hypot(dx, dy, dz);
+      if (Math.abs(dy) > 0.5 * L) continue;   // across the body, not down it
+      strains.push(L / rest[k] - 1);
+    }
+  }
+  if (strains.length < 20) return null;
+  strains.sort((x, y) => x - y);
+  return strains[Math.floor(strains.length * 0.9)];
+}

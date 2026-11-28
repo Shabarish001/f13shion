@@ -1,6 +1,6 @@
 // Person C's 3D drape: the shirt sewn on the mannequin, synced with the store. While "Make it real" runs, a
 // progress veil; when a realistic render exists it shows on top, full panel, with its source and a close button.
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useStore } from "../store";
 import { Shirt3D } from "../three/Shirt3D";
 import { useRenderState, type RenderSource } from "../render/renderNow";
@@ -12,7 +12,7 @@ import { ArButton } from "../ar/ArButton";
 import { ViewControls } from "../ar/ViewControls";
 import { useView3D } from "../three/viewOptions";
 import { POSES, type PoseName } from "../three/scene";
-import { FIT_LOOSE } from "../three/fitmap";
+import { CHEST_PULL, FIT_LOOSE, chestPull } from "../three/fitmap";
 import type { Size } from "../contract";
 
 const SOURCE_LABEL: Record<RenderSource, string> = {
@@ -29,8 +29,19 @@ export function ThreeDPanel({ onView, fill }: { onView?: (v: ShirtView | null) =
   const drapes = drape !== null;
   const { busy, source, startedAt } = useRenderState();
   const physics = usePhysics();
-  const choice = useBody((b) => b.choice);
   const opts = useView3D();
+  // the view, for the ease suggestion (the panel's own onView is passed on)
+  const [view, setView] = useState<ShirtView | null>(null);
+  const viewRef = useCallback((v: ShirtView | null) => { setView(v); onView?.(v); }, [onView]);
+  // ease suggestion (fit map on): measured once the cloth settles (or right away without physics)
+  const [pull, setPull] = useState<number | null>(null);
+  const version = useStore((s) => s.version);
+  useEffect(() => {
+    if (!view || !opts.fitMap || (physics.on && physics.status === "running")) { setPull(null); return; }
+    setPull(chestPull(view.objects.values(), view.avatar));
+  }, [view, opts.fitMap, physics.on, physics.status, version]);
+  const buttons = useStore((s) => (s.spec.features?.closure ?? (["shirt", "blouse", "jacket", "coat"].includes(s.spec.garment) ? "buttons" : "")) === "buttons");
+  const choice = useBody((b) => b.choice);
   const size = useStore((s) => s.measurements.size);
   const [, tick] = useState(0);
   useEffect(() => {
@@ -40,7 +51,7 @@ export function ThreeDPanel({ onView, fill }: { onView?: (v: ShirtView | null) =
   }, [busy]);
   return (
     <div style={{ position: "relative", height: fill ? "100%" : "calc(100% - 32px)", minHeight: 320, borderRadius: 8, overflow: "hidden" }}>
-      <Shirt3D onView={onView} />
+      <Shirt3D onView={viewRef} />
       {!drapes && (
         <div role="status" style={soon}>
           <strong style={{ fontWeight: 500, color: "var(--ink)" }}>3D coming soon for {garment}</strong>
@@ -91,6 +102,12 @@ export function ThreeDPanel({ onView, fill }: { onView?: (v: ShirtView | null) =
           <span style={{ color: "#777" }}>(tight: pressed on the body or stretched · loose: {FIT_LOOSE} cm or more of ease)</span>
         </div>
       )}
+      {drapes && opts.fitMap && pull !== null && pull > CHEST_PULL && (
+        <div role="status" style={easeNote}>
+          <span>Chest pulls{buttons ? " at the buttons" : ""} (+{Math.round(pull * 100)}%). Add 2 cm ease?</span>
+          <button style={toolBtn} onClick={() => { const s = useStore.getState(); s.set_measurement("chest", s.measurements.chest + 2); }}>Add 2 cm</button>
+        </div>
+      )}
       {drapes && opts.compare && opts.compare !== size && (
         <span style={ghostNote}><span style={{ display: "inline-block", width: 10, height: 10, background: "#ff6a1a", opacity: 0.6, marginRight: 6, borderRadius: 2 }} />{opts.compare} over {size}</span>
       )}
@@ -125,6 +142,7 @@ const tools: React.CSSProperties = { position: "absolute", left: 12, top: 52, di
 const toolBtn: React.CSSProperties = { height: 28, padding: "0 8px", fontSize: 12, borderRadius: 8, border: "1px solid var(--line-strong)", background: "rgba(255,255,255,0.9)", color: "var(--ink)", cursor: "pointer" };
 const toolOn: React.CSSProperties = { background: "var(--raised) var(--stitch)", color: "var(--ink)" };
 const legend: React.CSSProperties = { position: "absolute", left: "50%", transform: "translateX(-50%)", bottom: 76, display: "flex", gap: 8, alignItems: "center", fontSize: 12, color: "var(--ink)", background: "rgba(255,255,255,0.85)", padding: "4px 12px", borderRadius: 8 };
+const easeNote: React.CSSProperties = { position: "absolute", left: "50%", transform: "translateX(-50%)", bottom: 112, display: "flex", gap: 8, alignItems: "center", fontSize: 13, color: "#222", background: "rgba(255,255,255,0.92)", padding: "6px 10px", borderRadius: 6, boxShadow: "0 1px 4px rgba(0,0,0,0.12)", zIndex: 2 };
 const ghostNote: React.CSSProperties = { position: "absolute", left: "50%", transform: "translateX(-50%)", top: 12, fontSize: 12, color: "var(--ink)", background: "rgba(255,255,255,0.85)", padding: "4px 8px", borderRadius: 6 };
 const makeReal: React.CSSProperties = {
   position: "absolute", top: 12, left: 12, height: 32, padding: "0 12px", fontSize: 14, fontWeight: 500, cursor: "pointer",

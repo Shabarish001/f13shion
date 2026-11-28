@@ -41,6 +41,7 @@ function applyQuery(view: ShirtView) {
   if (Q.get("size") === "L") loadSize(piecesL);
   else if (Q.get("size")) useStore.getState().set_size(Q.get("size") as Size);   // B's engine (XS, S, XL)
   if (Q.has("fit")) useView3D.setState({ fitMap: true });
+  if (Q.get("chest")) useStore.getState().set_measurement("chest", Number(Q.get("chest")));
   if (Q.get("compare")) useView3D.setState({ compare: Q.get("compare") as Size });
   if (Q.get("graphics") === "embroidery") useView3D.setState({ graphics: "embroidery" });
   if (Q.get("pose") === "down" || Q.get("pose") === "turn") useView3D.setState({ pose: Q.get("pose") as "down" | "turn" });
@@ -98,7 +99,7 @@ function demo(view: ShirtView, kind: string) {
   };
   // the cloth is stepped here, not by the screen: a headless GPU draws only a few frames a second. Every new drape
   // (the page's set-up may drop the cloth again: a fabric, a size, a body) is settled and pinned again.
-  let tries = 0, done: ReturnType<typeof currentCloth> | undefined, shot: HTMLImageElement | null = null;
+  let tries = 0, done: ReturnType<typeof currentCloth> | undefined, shot: HTMLImageElement | null = null, eased = false;
   const go = () => {
     if (++tries > 120) return;
     view.finishMorph();
@@ -119,6 +120,14 @@ function demo(view: ShirtView, kind: string) {
       if (kind === "release") { ev("pointerup", screen(to), 0); runFrames(view, 600); }
     }
     if (kind === "morph") { view.morphSeconds = 3; loadSize(piecesL); return; }
+    // ease suggestion: press "Add 2 cm" once it shows (the new drape is then settled and pinned like any other)
+    if (kind === "ease" && !eased) {
+      const press = (n = 0) => {
+        const b = [...document.querySelectorAll("button")].find((x) => x.textContent === "Add 2 cm");
+        if (b) { eased = true; b.click(); } else if (n < 30) setTimeout(() => press(n + 1), 200);
+      };
+      setTimeout(press, 300);
+    }
     // draw now and pin that frame over the canvas: a headless GPU may present no new frame before the screenshot
     shot?.remove();
     shot = new Image();
