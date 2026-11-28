@@ -5,7 +5,7 @@ import { store } from "../store";
 import { indexParts, nameButtons } from "./indexParts";
 import { detectGarment, type View } from "./request";
 import { dropRuledOut, markRuledOut } from "./suppress";
-import { setOriginal, setSketchUi, sketchUi } from "./state";
+import { setOriginal, setPhoto, setSketchUi, sketchUi } from "./state";
 
 export { briefToRequest } from "./request";
 
@@ -17,8 +17,8 @@ export interface SketchOptions {
 
 export interface DrawResponse {
   svg: string; request: string; garment: Garment | null; cached: boolean; ms: number;
+  png?: string;                // base64 PNG, only when asked with photo: true
   description?: string; describeMs?: number; describeModel?: string;
-  png?: string;                // base64, only with photo: true
 }
 
 /** POST /api/draw with a human error on failure. `body` is { brief } or { request }, plus options. */
@@ -48,12 +48,13 @@ export async function generateSketch(brief: string, opts: SketchOptions = {}): P
   if (!brief.trim()) throw new Error("Describe the garment first.");
   setSketchUi({ stage: "Drawing your design…" });
   try {
+    // photo: true makes F13 send a photorealistic PNG that lines up with this very SVG (the photo slider).
     const r = await drawWithPhoto({ brief, labels: opts.labels, language: opts.language, view: opts.view });
     // A new design: front view, no stale back view, no imported original.
     setOriginal(null);
     setSketchUi({ view: "front", back: null, backError: null, importDescription: null, garment: r.garment ?? detectGarment(brief) });
     const sketch = toSketch(r, "f13", brief);
-    if (r.png) setSketchUi({ photos: { ...sketchUi().photos, [sketch.svg]: `data:image/png;base64,${r.png}` } });
+    setPhoto(r.request, { png: r.png ? dataUrl(r.png) : null, svg: sketch.svg, exact: true });
     return sketch;
   } finally {
     setSketchUi({ stage: null });
@@ -88,5 +89,29 @@ export async function drawBackView(front: Sketch): Promise<Sketch> {
     throw e;
   } finally {
     setSketchUi({ backBusy: false });
+  }
+}
+
+const dataUrl = (b64: string) => (b64.startsWith("data:") ? b64 : `data:image/png;base64,${b64}`);
+
+/**
+ * The photo for a drawing that came without one (an edit, the back view, an import redraw): one extra F13
+ * request with the same full request text and photo: true. F13 draws afresh, so the slider shows F13's
+ * SVG from that answer, which lines up with its PNG. Demo mode without a cached photo: no slider.
+ */
+export async function fetchPhoto(sketch: Sketch): Promise<void> {
+  const request = sketch.request;
+  const ui = sketchUi();
+  if (!request || ui.photos[request] || ui.photoBusy === request) return;
+  setSketchUi({ photoBusy: request, photoError: null });
+  try {
+    const r = await postDraw({ request, photo: true });
+    setPhoto(request, { png: r.png ? dataUrl(r.png) : null, svg: r.svg, exact: false });
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : String(e);
+    if (/isn't cached|cache/i.test(msg)) setPhoto(request, { png: null, svg: "", exact: false });
+    else setSketchUi({ photoError: msg });
+  } finally {
+    if (sketchUi().photoBusy === request) setSketchUi({ photoBusy: null });
   }
 }
