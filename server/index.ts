@@ -1,5 +1,6 @@
 // f13shion API server (Express, port 8787). Vite proxies /api here. All keys stay server-side.
 import express from "express";
+import { execSync } from "node:child_process";
 import { geminiConfigured, MISSING_KEY } from "./ai.ts";
 import draw from "./routes/draw.ts";
 import spec from "./routes/spec.ts";
@@ -12,9 +13,13 @@ import render from "./routes/render.ts";
 const app = express();
 app.use(express.json({ limit: "20mb" }));
 
+// The commit this server was started from, so the page can tell when an old server is still running.
+const COMMIT = (() => { try { return execSync("git rev-parse --short HEAD", { stdio: ["ignore", "pipe", "ignore"] }).toString().trim(); } catch { return "unknown"; } })();
+
 app.get("/api/health", (_req, res) => {
   res.json({
     ok: true,
+    commit: COMMIT,
     keys: {
       espresso: Boolean(process.env.ESPRESSO_API_KEY),
       gemini: geminiConfigured(),
@@ -33,10 +38,19 @@ app.use("/api", pack);       // POST /api/pack        Factory pack subchat
 app.use("/api", render);     // POST /api/render      Person C (3D)
 
 const port = Number(process.env.PORT ?? 8787);
-app.listen(port, () => {
+const server = app.listen(port, () => {
   console.log(`[server] http://localhost:${port}`);
   const proxied = Boolean(process.env.HTTPS_PROXY || process.env.https_proxy);
   if (!geminiConfigured()) console.warn(`[server] WARNING ${MISSING_KEY} Voice, recipe, edits and import need it.`);
   if (!process.env.ESPRESSO_API_KEY && !proxied && process.env.CACHE_ONLY !== "1")
     console.warn("[server] WARNING no F13 key: put ESPRESSO_API_KEY=... in .env, or set CACHE_ONLY=1 for the saved demo drawings.");
+});
+
+server.on("error", (e: NodeJS.ErrnoException) => {
+  if (e.code === "EADDRINUSE") {
+    console.error(`\n[server] Port ${port} is already in use: an older f13shion server is probably still running.`);
+    console.error(`[server] Stop it, then run npm run dev again. On macOS or Linux:  lsof -ti:${port} | xargs kill\n`);
+    process.exit(1);
+  }
+  throw e;
 });

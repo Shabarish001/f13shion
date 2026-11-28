@@ -39,9 +39,10 @@ const SAMPLES: [string, string, string][] = [
 ];
 
 const label = (k: string) => k.replace(/_/g, " ");
+declare const __APP_COMMIT__: string;
 
 function useHealth() {
-  const [h, setH] = useState<{ cacheOnly?: boolean; keys?: Record<string, boolean> } | null>(null);
+  const [h, setH] = useState<{ cacheOnly?: boolean; commit?: string; keys?: Record<string, boolean> } | null>(null);
   useEffect(() => {
     fetch("/api/health").then((r) => r.json()).then(setH).catch(() => setH(null));
   }, []);
@@ -93,6 +94,11 @@ export function DesignPanel() {
       <div className="dp-status">
         {health?.cacheOnly ? <span className="dp-pill demo" title="CACHE_ONLY=1: only cached drawings work">Demo mode</span>
           : <span className="dp-pill live">Live</span>}
+        {health?.commit && __APP_COMMIT__ !== "unknown" && health.commit !== "unknown" && health.commit !== __APP_COMMIT__ && (
+          <span className="dp-pill stale" title={`Page ${__APP_COMMIT__}, server ${health.commit}`}>
+            Old server still running: stop every npm run dev, then start it again
+          </span>
+        )}
         {health && health.keys?.gemini === false && (
           <span className="dp-pill demo" title="Put GEMINI_API_KEY in .env and restart npm run dev">No Gemini key: voice, recipe and edits are off</span>
         )}

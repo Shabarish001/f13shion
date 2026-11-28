@@ -80,3 +80,4 @@ html, body, #root { margin: 0; height: 100%; font-family: system-ui, sans-serif;
   .panel-stack .panel { min-height: 180px; }
   .brief-bar { position: sticky; bottom: 0; z-index: 5; }
 }
+.dp-pill.stale { background: #fde8e8; color: #a00; font-weight: 600; }
