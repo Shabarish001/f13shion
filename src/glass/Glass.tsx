@@ -28,6 +28,10 @@ import { useBody, type BodyChoice } from "../three/body";
 import { useRenderState } from "../render/renderNow";
 import type { CoreMeasurement, Size } from "../contract";
 import { GAPS, gap, gapsFor, type Screen } from "./gaps";
+import { PinLayer } from "../versions/PinLayer";
+import { VersionStage, VersionStrip } from "../versions/VersionView";
+import { setMode, useVersions } from "../versions/store";
+import "../versions/versions.css";
 import "./glass.css";
 
 // ---------- routing (pushState, so the design in memory survives moving between screens) ----------
@@ -241,6 +245,9 @@ function Reply({ placeholder = "Say or type what to change…" }: { placeholder?
 function SketchScreen() {
   const brief = useStore((s) => s.brief);
   const busy = useStore((s) => s.busy.sketch || s.busy.spec);
+  const hasSketch = useStore((s) => !!s.sketch);
+  const mode = useVersions((s) => s.mode);
+  const body = useRef<HTMLDivElement>(null);
   return (
     <div className="gl-grid gl-grid--sketch">
       <aside className="gl-panel gl-chat" aria-label="Conversation">
@@ -258,15 +265,15 @@ function SketchScreen() {
       <section className="gl-panel gl-sketch" aria-label="Sketch">
         <div className="gl-toolbar">
           <div role="toolbar" aria-label="Tools" className="gl-seg">
+            <button type="button" className="gl-btn" aria-pressed={mode === "select"} aria-keyshortcuts="V" title="Click a part of the drawing to recolour it or give it a print (V)" onClick={() => setMode("select")}>Recolour</button>
+            <button type="button" className="gl-btn" aria-pressed={mode === "comment"} aria-keyshortcuts="C" disabled={!hasSketch} title="Click a part and leave a comment: F13 draws a new version with it (C)" onClick={() => setMode(mode === "comment" ? "select" : "comment")}>Comment</button>
             <NotBuilt id="tool-modes">Select</NotBuilt>
-            <NotBuilt id="pins">Comment</NotBuilt>
-            <button type="button" className="gl-btn" aria-pressed="true" title="Click a part of the drawing to recolour it or give it a print">Recolour</button>
           </div>
-          <div className="gl-seg"><NotBuilt id="versions">V1 · V2 · V3</NotBuilt></div>
+          <VersionStrip />
         </div>
-        <div className="gl-sketch-body"><SketchPanel /></div>
+        <div className="gl-sketch-body vr-host" ref={body}><SketchPanel /><PinLayer root={body} /><VersionStage /></div>
         <div className="gl-foot">
-          <span className="gl-label">Click a part to recolour it · front/back and SVG download are in the sketch bar</span>
+          <span className="gl-label">{mode === "comment" ? "Click a part to pin a comment · F13 redraws the whole garment with it as a new version" : "Click a part to recolour it · press C to comment on a part · front/back and SVG download are in the sketch bar"}</span>
           <button type="button" className="gl-cta" onClick={() => go("pattern")}>Continue to pattern <Arrow /></button>
         </div>
       </section>

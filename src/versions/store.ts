@@ -1,0 +1,219 @@
+// Versions by comment (owns src/versions/). A list of the drawings this design went through (V1, V2, V3…), the
+// numbered comments pinned on the drawing, and which version is on screen or compared. Not part of the contract.
+//
+// F13 does not edit a drawing: every comment becomes a change_design call that re-sends the whole revised request,
+// and F13 redraws the whole garment. So a version is "a new drawing with your comment", never "only X changed".
+//
+// Versions are recorded by watching the shared store, so every redraw counts, wherever it came from:
+//   - a new design (brief typed, chip, import)  -> the list starts over at V1
+//   - a comment from the pin layer               -> Vn+1, linked to its pin
+//   - a chat / voice design change               -> Vn+1, "From the chat"
+//   - undo or "Use this version"                 -> no new version; the matching one becomes current
+import { create } from "zustand";
+import type { PartName, Sketch, Spec } from "../contract";
+import { store, useStore } from "../store";
+import { briefUi } from "../brief/ui";
+import { PART_LABEL } from "../sketch/SketchPanel";
+
+export interface Version {
+  n: number;
+  brief: string;
+  sketch: Sketch;
+  spec: Spec;
+  /** The comment that made this version (null for V1 or a chat edit). */
+  comment: { pin: number; part: PartName; text: string } | null;
+  label: string;
+  at: number;
+}
+
+export interface Pin {
+  n: number;
+  part: PartName;
+  text: string;
+  /** Where on the part it was dropped, as a fraction of the part's box (survives redraws and zoom). */
+  fx: number;
+  fy: number;
+  /** The version it was placed on, and the version it made. */
+  on: number;
+  made: number | null;
+  status: "drawing" | "done" | "failed";
+  error?: string;
+  at: number;
+}
+
+export type Mode = "select" | "comment";
+
+interface VersionsState {
+  versions: Version[];
+  /** The version the live store shows (null after an undo past the first version, say). */
+  current: number | null;
+  /** An old version shown read-only instead of the live sketch (null = the live sketch). */
+  viewing: number | null;
+  /** Two versions side by side. */
+  compare: [number, number] | null;
+  pins: Pin[];
+  mode: Mode;
+  /** The pin whose comment card is open. */
+  open: number | null;
+}
+
+export const useVersions = create<VersionsState>()(() => ({
+  versions: [], current: null, viewing: null, compare: null, pins: [], mode: "select", open: null,
+}));
+const vs = () => useVersions.getState();
+const setVs = (p: Partial<VersionsState> | ((s: VersionsState) => Partial<VersionsState>)) => useVersions.setState(p);
+
+export const partLabel = (p: PartName) => PART_LABEL[p] ?? p;
+/** The change sent to the edit loop for a comment: "On the collar: points a little longer". */
+export function commentToChange(part: PartName, text: string): string {
+  const t = text.trim().replace(/\s+/g, " ");
+  return `On the ${partLabel(part).toLowerCase()}: ${t.charAt(0).toLowerCase()}${t.slice(1)}`;
+}
+
+// ---------- actions ----------
+
+export function setMode(mode: Mode) {
+  setVs({ mode, open: mode === "comment" ? vs().open : null });
+}
+
+export function openPin(n: number | null) { setVs({ open: n }); }
+
+/** Drop a numbered pin on a part and turn its comment into a design change (F13 redraws the whole garment). */
+export async function comment(part: PartName, text: string, fx: number, fy: number): Promise<void> {
+  const t = text.trim();
+  const s = store();
+  if (!t || !s.brief || s.busy.sketch || s.busy.spec) return;
+  if (vs().current == null) ensureV1();
+  const n = (vs().pins.at(-1)?.n ?? 0) + 1;
+  const pin: Pin = { n, part, text: t, fx, fy, on: vs().current ?? 1, made: null, status: "drawing", at: Date.now() };
+  pending = n;
+  setVs((st) => ({ pins: [...st.pins, pin], open: n, viewing: null, compare: null }));
+  await s.change_design(commentToChange(part, t));
+  // The redraw lands through the store subscription below; if nothing new was drawn, the comment failed.
+  if (pending === n) {
+    pending = null;
+    updatePin(n, { status: "failed", error: store().error ?? "F13 didn't draw a new version. Try again." });
+  }
+}
+
+export function retryPin(n: number) {
+  const p = vs().pins.find((x) => x.n === n);
+  if (!p) return;
+  setVs((st) => ({ pins: st.pins.filter((x) => x.n !== n) }));
+  void comment(p.part, p.text, p.fx, p.fy);
+}
+
+export function removePin(n: number) {
+  setVs((st) => ({ pins: st.pins.filter((x) => x.n !== n), open: st.open === n ? null : st.open }));
+}
+
+export function view(n: number | null) {
+  setVs({ viewing: n == null || n === vs().current ? null : n, compare: null });
+}
+
+export function compare(a: number, b: number) { setVs({ compare: [a, b], viewing: null }); }
+export function closeCompare() { setVs({ compare: null }); }
+
+/** Make a version the live design again (one undo step, so "undo" goes back). */
+export function restoreVersion(n: number) {
+  const v = vs().versions.find((x) => x.n === n);
+  const s = store();
+  if (!v || s.busy.sketch || s.busy.spec) return;
+  s.beginStep();
+  s.setBrief(v.brief);
+  s.setSketch(v.sketch);
+  s.setSpec(v.spec);
+  s.endStep();
+  setVs({ current: n, viewing: null, compare: null });
+}
+
+// ---------- recording versions from the shared store ----------
+
+let pending: number | null = null;      // pin whose comment is being drawn
+let step: { kind: "new" | "comment" | "edit"; sketch: Sketch | null } | null = null;
+
+function updatePin(n: number, patch: Partial<Pin>) {
+  setVs((st) => ({ pins: st.pins.map((p) => (p.n === n ? { ...p, ...patch } : p)) }));
+}
+
+function addVersion(v: Omit<Version, "n" | "at">): number {
+  const n = (vs().versions.at(-1)?.n ?? 0) + 1;
+  setVs((st) => ({ versions: [...st.versions, { ...v, n, at: Date.now() }], current: n }));
+  return n;
+}
+
+/** The live design becomes V1 if nothing is recorded yet (a design that existed before this module watched). */
+function ensureV1() {
+  const s = store();
+  if (vs().versions.length || !s.sketch || !s.brief) return; // the placeholder sketch is not a version
+  addVersion({ brief: s.brief, sketch: s.sketch, spec: s.spec, comment: null, label: "First drawing" });
+}
+
+function settle() {
+  const s = store();
+  const st = step;
+  step = null;
+  if (!st) return;
+  const drew = s.sketch && s.sketch !== st.sketch;
+  if (st.kind === "comment") {
+    const n = pending;
+    pending = null;
+    if (n == null) return;
+    if (!drew) { updatePin(n, { status: "failed", error: s.error ?? "F13 didn't draw a new version. Try again." }); return; }
+    const pin = vs().pins.find((p) => p.n === n)!;
+    const prev = vs().current;
+    const v = addVersion({ brief: s.brief, sketch: s.sketch!, spec: s.spec, comment: { pin: n, part: pin.part, text: pin.text }, label: `Comment ${n}` });
+    updatePin(n, { status: "done", made: v });
+    // Show the new version next to the one the comment was made on.
+    setVs({ compare: [pin.on ?? prev ?? v - 1, v], viewing: null });
+    return;
+  }
+  if (!drew) return;
+  if (st.kind === "new" || !vs().versions.length) {
+    setVs({ versions: [], pins: [], current: null, viewing: null, compare: null, open: null });
+    addVersion({ brief: s.brief, sketch: s.sketch!, spec: s.spec, comment: null, label: "First drawing" });
+  } else {
+    addVersion({ brief: s.brief, sketch: s.sketch!, spec: s.spec, comment: null, label: "From the chat" });
+  }
+}
+
+useStore.subscribe((s, prev) => {
+  const busy = s.busy.sketch || s.busy.spec;
+  const wasBusy = prev.busy.sketch || prev.busy.spec;
+  if (busy && !wasBusy) {
+    if (step) return; // sketch done -> spec starts: the same step
+    const cur = vs().versions.find((v) => v.n === vs().current);
+    const importing = briefUi().task === "importing";
+    // runDesign sets the new brief just before it starts drawing; a design change keeps it until the redraw.
+    const kind = pending != null ? "comment" : importing || !cur || s.brief !== cur.brief ? "new" : "edit";
+    step = { kind, sketch: prev.sketch };
+    return;
+  }
+  if (!busy && wasBusy && step) {
+    // The pipeline turns busy.sketch off and busy.spec on in the same tick: settle only if still idle after it.
+    queueMicrotask(() => { const now = store(); if (!now.busy.sketch && !now.busy.spec) settle(); });
+    return;
+  }
+  if (busy || step) return;
+  // Idle changes: undo / "Use this version" bring back an older drawing; recolours update the current version.
+  if (s.sketch !== prev.sketch) {
+    const match = vs().versions.find((v) => v.sketch === s.sketch);
+    setVs({ current: match?.n ?? null, viewing: null });
+    if (match && s.spec !== match.spec) patchCurrent(s.brief, s.spec);
+  } else if (s.spec !== prev.spec && s.brief === prev.brief) {
+    // (A brief change while idle is runDesign about to start a new design: not a change to this version.)
+    patchCurrent(s.brief, s.spec);
+  }
+});
+
+function patchCurrent(brief: string, spec: Spec) {
+  const n = vs().current;
+  if (n == null) return;
+  setVs((st) => ({ versions: st.versions.map((v) => (v.n === n ? { ...v, brief, spec } : v)) }));
+}
+
+// A design that is already on screen when this module loads (hot reload) becomes V1.
+ensureV1();
+
+/** For tests and the console. */
+if (typeof window !== "undefined") (window as unknown as { __versions?: unknown }).__versions = { useVersions, comment, restoreVersion, compare, view };
