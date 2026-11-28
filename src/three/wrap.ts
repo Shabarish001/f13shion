@@ -15,35 +15,37 @@ export const SKIN_GAP = 0.8;       // cm between the mannequin and the fabric
 const POCKET_LIFT = 0.2;
 
 type Kind = "front" | "back" | "yoke" | "sleeve" | "cuff" | "stand" | "collar";
-interface Entry { kind: Kind; arm?: 1 | -1; snapR?: number; lift?: number }
+interface Entry { kind: Kind; snapR?: number; lift?: number }
 
-/** Where each piece goes. Pieces missing here fall back to their pattern name, a topstitch host, or are skipped. */
-export const WRAP_TABLE: Record<string, Entry> = {
-  front_left: { kind: "front", lift: 0.35 },          // buttoned left over right
-  front_right: { kind: "front" },
+/**
+ * Where each piece goes, by its function (Piece.pattern, names from docs/handoffs/b-and-c-v2.md) and side,
+ * so pieces B adds later place themselves. null = known but not draped (yet): skipped with a console note.
+ * Topstitched pieces (pocket, flap, patch, loop) ride on their host instead, whatever their name.
+ */
+export const WRAP_TABLE: Record<string, Entry | null> = {
+  front: { kind: "front" },
+  bodice_front: { kind: "front" },
   back: { kind: "back", snapR: 5 },
+  bodice_back: { kind: "back", snapR: 5 },
   yoke: { kind: "yoke", snapR: 5 },
-  sleeve_left: { kind: "sleeve", arm: 1, snapR: 9 },
-  sleeve_right: { kind: "sleeve", arm: -1, snapR: 9 },
-  cuff_left: { kind: "cuff", arm: 1, snapR: 30 },
-  cuff_right: { kind: "cuff", arm: -1, snapR: 30 },
+  sleeve: { kind: "sleeve", snapR: 9 },
+  cuff: { kind: "cuff", snapR: 30 },
   collar_stand: { kind: "stand", snapR: 30 },
+  neckband: { kind: "stand", snapR: 30 },
   collar: { kind: "collar", snapR: 30 },
+  pocket: null,          // topstitched on a front
+  facing: null,          // inside the garment: never visible
+  skirt_front: null, skirt_back: null, waistband: null, leg_front: null, leg_back: null,   // task 5, when B drafts them
 };
+const LIFT_LEFT_FRONT = 0.35;   // buttoned left over right
 const ORDER: Kind[] = ["front", "back", "yoke", "sleeve", "cuff", "stand", "collar"];
 
-const PATTERN_KIND: Record<string, Kind> = {
-  front: "front", back: "back", yoke: "yoke", sleeve: "sleeve", cuff: "cuff", collar_stand: "stand", collar: "collar",
-};
-
 function entryFor(p: Piece): Entry | null {
-  const e = WRAP_TABLE[p.id];
-  if (e) return e;
-  const kind = PATTERN_KIND[p.pattern];
-  if (!kind || !p.drape) return null;
-  const arm = p.side === "right" ? -1 : 1;
-  return { kind, arm, snapR: kind === "front" ? undefined : WRAP_TABLE[`${kind}`]?.snapR ?? 9 };
+  const e = WRAP_TABLE[p.pattern];
+  if (!e) return null;
+  return e.kind === "front" && p.side === "left" ? { ...e, lift: LIFT_LEFT_FRONT } : e;
 }
+const armOf = (p: Piece): 1 | -1 => (p.side === "right" ? -1 : 1);
 
 // ---------- garment frame from the pattern ----------
 
@@ -359,22 +361,23 @@ export function placePieces(pieceList: Piece[], seams: Seam[], av: Avatar): Plac
   const withEntry = pieceList.map((p) => ({ p, e: entryFor(p) }));
   withEntry.sort((a, b) => (a.e ? ORDER.indexOf(a.e.kind) : 99) - (b.e ? ORDER.indexOf(b.e.kind) : 99));
 
+  const topstitched = new Set(seams.filter((s) => s.type === "topstitch" && !isSide(s.a)).map((s) => s.a.piece));
   for (const { p, e } of withEntry) {
-    if (!p.drape) continue;
+    if (!p.drape || topstitched.has(p.id)) continue;
     if (!e) { skipped.push(p.id); continue; }
     let base: Mapper;
     switch (e.kind) {
       case "front": case "back": case "yoke":
         base = torsoMap(fr, e.kind, p, e.lift ?? 0); break;
       case "sleeve": {
-        const arm = e.arm ?? 1;
+        const arm = armOf(p);
         const sf = sleeveFrame(p, seams, av, arm, cuffHeight || 6);
         sleeveFrames.set(arm, sf);
         base = (x, y) => tubePoint(av, arm, sf.t(y), sf.theta(x, y), sf.radius(y), sf.frontSign);
         break;
       }
       case "cuff": {
-        const arm = e.arm ?? 1;
+        const arm = armOf(p);
         const sf = sleeveFrames.get(arm);
         const [x0, y0, x1, y1] = p.bbox;
         const r = (x1 - x0) / (2 * Math.PI);

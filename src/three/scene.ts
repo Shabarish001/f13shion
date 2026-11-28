@@ -152,22 +152,25 @@ export class ShirtView {
     this.renderer.getSize(size);
     const pos = this.camera.position.clone(), target = this.controls.target.clone(), aspect = this.camera.aspect;
     const sel = this.selectedId;
-    this.selectedId = null; this.applySelection();
-    this.renderer.setSize(768, 1024, false);
-    this.camera.aspect = 768 / 1024;
-    this.camera.position.set(55, 140, 235);
-    this.camera.lookAt(0, 117, 0);
-    this.camera.updateProjectionMatrix();
-    this.renderer.render(this.scene, this.camera);
-    const url = this.renderer.domElement.toDataURL("image/png");
-    this.renderer.setSize(size.x, size.y, false);
-    this.camera.aspect = aspect;
-    this.camera.position.copy(pos);
-    this.controls.target.copy(target);
-    this.camera.updateProjectionMatrix();
-    this.controls.update();
-    this.selectedId = sel; this.applySelection();
-    return url;
+    try {
+      this.selectedId = null; this.applySelection();
+      this.renderer.setSize(768, 1024, false);
+      this.camera.aspect = 768 / 1024;
+      this.camera.position.set(55, 140, 235);
+      this.camera.lookAt(0, 117, 0);
+      this.camera.updateProjectionMatrix();
+      this.renderer.render(this.scene, this.camera);
+      return this.renderer.domElement.toDataURL("image/png");
+    } finally {
+      // always put the view back, even if the export throws
+      this.renderer.setSize(size.x, size.y, false);
+      this.camera.aspect = aspect;
+      this.camera.position.copy(pos);
+      this.controls.target.copy(target);
+      this.camera.updateProjectionMatrix();
+      this.controls.update();
+      this.selectedId = sel; this.applySelection();
+    }
   }
 
   /** Renders a frame now and returns it as a PNG data URL. */
@@ -207,7 +210,10 @@ export class ShirtView {
 
     const placement = placePieces(pieces, seams, this.avatar);
     this.maps = placement.maps;
-    for (const id of placement.skipped) console.warn(`[3d] no place for piece "${id}" on the mannequin: skipped`);
+    for (const id of placement.skipped) {
+      const pc = pieces.find((q) => q.id === id);
+      console.warn(`[3d] piece "${id}" (${pc?.pattern}) has no place on the mannequin yet: skipped`);
+    }
 
     for (const p of pieces) {
       if (!shown.has(p.id)) continue;
@@ -288,7 +294,10 @@ export class ShirtView {
   private outline: THREE.LineLoop | null = null;
 
   private applySelection() {
-    if (this.outline) { this.outline.removeFromParent(); this.outline.geometry.dispose(); this.outline = null; }
+    if (this.outline) {
+      this.outline.removeFromParent(); this.outline.geometry.dispose(); (this.outline.material as THREE.Material).dispose();
+      this.outline = null;
+    }
     for (const [id, o] of this.objects) {
       const on = id === this.selectedId;
       o.material.emissive.copy(on ? HIGHLIGHT : new THREE.Color(0));
@@ -321,7 +330,16 @@ export class ShirtView {
     cancelAnimationFrame(this.raf);
     this.ro.disconnect();
     this.controls.dispose();
-    for (const o of this.objects.values()) { o.mesh.geometry.dispose(); o.material.map?.dispose(); o.material.dispose(); }
+    this.scene.traverse((obj) => {
+      const m = obj as THREE.Mesh;
+      if (!m.geometry) return;
+      m.geometry.dispose();
+      for (const mat of Array.isArray(m.material) ? m.material : [m.material]) {
+        const mm = mat as THREE.MeshStandardMaterial;
+        mm.map?.dispose(); mm.normalMap?.dispose(); mm.dispose();
+      }
+    });
+    this.scene.environment?.dispose();
     this.renderer.dispose();
     this.renderer.domElement.remove();
   }

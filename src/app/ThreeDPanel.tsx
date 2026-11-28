@@ -6,6 +6,7 @@ import { Shirt3D } from "../three/Shirt3D";
 import { useRenderState, type RenderSource } from "../render/renderNow";
 import type { ShirtView } from "../three/scene";
 import { setPhysics, usePhysics } from "../three/physics";
+import { canDrape } from "../three/sync";
 
 const SOURCE_LABEL: Record<RenderSource, string> = {
   astra: "Astra",
@@ -16,6 +17,8 @@ const SOURCE_LABEL: Record<RenderSource, string> = {
 
 export function ThreeDPanel({ onView, fill }: { onView?: (v: ShirtView | null) => void; fill?: boolean } = {}) {
   const renderImage = useStore((s) => s.renderImage);
+  const garment = useStore((s) => s.spec.garment ?? "shirt");
+  const drapes = useStore((s) => canDrape(s.spec, s.pieces));
   const { busy, source, startedAt } = useRenderState();
   const physics = usePhysics();
   const [, tick] = useState(0);
@@ -27,10 +30,16 @@ export function ThreeDPanel({ onView, fill }: { onView?: (v: ShirtView | null) =
   return (
     <div style={{ position: "relative", height: fill ? "100%" : "calc(100% - 26px)", minHeight: 320, borderRadius: 6, overflow: "hidden" }}>
       <Shirt3D onView={onView} />
-      <button onClick={() => void useStore.getState().render()} disabled={busy} style={makeReal}>Make it real</button>
-      <label style={physicsBox} title={physics.info}>
+      {!drapes && (
+        <div role="status" style={soon}>
+          <strong>3D coming soon for {garment}</strong>
+          <span>The sketch, spec and factory pack already work for it.</span>
+        </div>
+      )}
+      <button onClick={() => void useStore.getState().render()} disabled={busy || !drapes} style={makeReal}>Make it real</button>
+      {drapes && <label style={physicsBox} title={physics.info}>
         <input type="checkbox" checked={physics.on} onChange={(e) => setPhysics(e.target.checked)} /> Physics {physics.on ? (physics.status === "running" ? "· settling…" : physics.status === "failed" ? "· failed, showing the shirt without physics" : "") : "off"}
-      </label>
+      </label>}
       {busy && (
         <div role="status" aria-live="polite" style={veil}>
           <div style={spinner} />
@@ -55,6 +64,10 @@ export function ThreeDPanel({ onView, fill }: { onView?: (v: ShirtView | null) =
 
 const makeReal: React.CSSProperties = { position: "absolute", top: 8, left: 8, padding: "6px 12px" };
 const physicsBox: React.CSSProperties = { position: "absolute", top: 12, left: 120, fontSize: 13, color: "#444", background: "rgba(255,255,255,0.7)", padding: "2px 6px", borderRadius: 4 };
+const soon: React.CSSProperties = {
+  position: "absolute", inset: 0, display: "flex", flexDirection: "column", gap: 6, alignItems: "center", justifyContent: "center",
+  background: "#f3f1ed", color: "#555", fontSize: 14, textAlign: "center", padding: 16,
+};
 const veil: React.CSSProperties = {
   position: "absolute", inset: 0, display: "flex", flexDirection: "column", gap: 10, alignItems: "center", justifyContent: "center",
   background: "rgba(243, 241, 237, 0.72)", color: "#333", fontSize: 14,

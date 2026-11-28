@@ -5,6 +5,8 @@
 //                  gemini-nano-banana-2.1 as recommended on aistudio.google.com/docs/image-generation, 28 Nov 2026).
 //                  server/ai.ts only covers the OpenAI-compatible endpoint, so the native call lives here.
 //   3. F13 photo   draw({ request, photo: true }) from server/f13.ts with a description of the garment.
+//                  Known limit: draw() takes no abort signal, so after our deadline F13 may still finish in the
+//                  background (its answer then lands in F13's own cache).
 //   4. mocks/render.png.
 // Every answer is cached in cache/render-<sha1 of prompt + image>.json; CACHE_ONLY=1 serves only from it
 // (and the mock on a miss). The whole chain stays under ~28 s.
@@ -17,6 +19,8 @@ import { CACHE_DIR, draw } from "../f13.ts";
 
 export const RENDER_MODEL = process.env.AI_MODEL_RENDER ?? "gemini-nano-banana-2.1";
 const BUDGET_MS = 28_000;
+/** Last resort if mocks/render.png cannot be read: a 1×1 light pixel. */
+const TINY_PNG = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
 const MOCK = path.resolve(import.meta.dirname, "../../mocks/render.png");
 
 type Source = "astra" | "gemini" | "f13" | "mock";
@@ -58,10 +62,13 @@ router.post("/render", async (req, res) => {
   } else tried.push("CACHE_ONLY=1: cache miss");
 
   if (result) {
-    await mkdir(CACHE_DIR, { recursive: true });
-    await writeFile(file, JSON.stringify({ ...result, prompt, savedAt: new Date().toISOString() }));
+    try {
+      await mkdir(CACHE_DIR, { recursive: true });
+      await writeFile(file, JSON.stringify({ ...result, prompt, savedAt: new Date().toISOString() }));
+    } catch (e) { console.warn(`[render] could not cache the answer: ${(e as Error).message}`); }
   } else {
-    result = { png: `data:image/png;base64,${(await readFile(MOCK)).toString("base64")}`, source: "mock" };
+    try { result = { png: `data:image/png;base64,${(await readFile(MOCK)).toString("base64")}`, source: "mock" }; }
+    catch { result = { png: TINY_PNG, source: "mock" }; }
   }
   console.log(`[render] ${result.source} in ${Date.now() - t0} ms${tried.length ? ` (${tried.join("; ")})` : ""}`);
   res.json({ ...result, cached: false, ms: Date.now() - t0, tried });

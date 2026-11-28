@@ -5,6 +5,7 @@
 import { create } from "zustand";
 import type { Spec } from "../contract";
 import { store } from "../store";
+import { canDrape } from "../three/sync";
 import mockRenderUrl from "../../mocks/render.png";
 
 export type RenderSource = "astra" | "gemini" | "f13" | "mock";
@@ -48,13 +49,18 @@ export function renderPrompt(spec: Spec): string {
   ].filter(Boolean).join(" ");
 }
 
-export async function renderNow(): Promise<string> {
+/** The photo as a data URL; null for a garment the 3D does not drape yet (the factory pack then uses the sketch). */
+export async function renderNow(): Promise<string | null> {
+  const s0 = store();
+  if (!canDrape(s0.spec, s0.pieces)) { useRenderState.setState({ busy: false, source: null }); return null; }
   const t0 = performance.now();
   useRenderState.setState({ busy: true, source: null, ms: null, startedAt: Date.now() });
   try {
     let image = "";
     try { image = capture?.() ?? ""; } catch (e) { console.warn("[render] capture failed", e); }
     const prompt = renderPrompt(store().spec);
+    const design = (st: ReturnType<typeof store>) => [st.spec, st.pieces, st.version];
+    const before = design(store());
     try {
       const r = await fetch("/api/render", {
         method: "POST",
@@ -65,6 +71,12 @@ export async function renderNow(): Promise<string> {
       const j = await r.json();
       if (!r.ok || typeof j.png !== "string") throw new Error(j.error ?? `HTTP ${r.status}`);
       console.info(`[render] ${j.source}${j.cached ? " (cache)" : ""} in ${j.ms} ms`, j.tried ?? "");
+      // the design changed while we waited: this photo shows the old one, so drop it
+      if (design(store()).some((v, i) => v !== before[i])) {
+        console.info("[render] the design changed during the render: photo discarded");
+        useRenderState.setState({ source: null });
+        return null;
+      }
       useRenderState.setState({ source: j.source });
       return j.png;
     } catch (e) {

@@ -20,6 +20,7 @@ export function attachPhysics(view: ShirtView): () => void {
     if (!usePhysics.getState().on) { view.showRest(); usePhysics.setState({ status: "off", info: "" }); return; }
     const objs = [...view.objects.values()];
     const sim = objs.filter((o) => o.piece.drape);
+    if (!sim.length) { usePhysics.setState({ status: "off", info: "nothing to drape" }); return; }
     const attached = [];
     for (const s of view.seams) {
       if (s.type !== "topstitch" || isSide(s.a)) continue;
@@ -40,17 +41,20 @@ export function attachPhysics(view: ShirtView): () => void {
   };
 
   view.onRebuilt = () => start();
-  // Simulated time follows wall time: on a slow or throttled frame, run up to 4 cloth frames (within ~30 ms).
+  // On a slow or throttled frame, run up to 4 cloth frames (within ~30 ms); on a fast display, skip frames.
   let debt = 0;
   view.onFrame = (dt) => {
     if (!cloth || cloth.status !== "running") return;
+    // simulated time follows wall time: whole 60 Hz cloth frames only, the fraction carries over
     debt = Math.min(debt + dt * 60, 4);
+    if (debt < 1) return;
     const tStart = performance.now();
     let st: ClothStatus = cloth.status;
-    do {
+    while (debt >= 1) {
       st = cloth.step();
       frames++; msSum += cloth.stepMs; debt -= 1;
-    } while (st === "running" && debt >= 1 && performance.now() - tStart < 30);
+      if (st !== "running" || performance.now() - tStart > 30) break;
+    }
     if (st === "failed") {
       console.warn(`[3d] cloth failed (${cloth.failure}): back to the drape without physics`);
       view.showRest();

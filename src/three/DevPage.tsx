@@ -1,28 +1,65 @@
 // /dev/3d: the 3D drape on its own, with test buttons. Size M / L load the mock patterns straight into the
 // store (B's real set_size replaces this outside the dev page).
 import { useCallback, useState } from "react";
-import type { Piece, Seam } from "../contract";
+import type { Piece, Seam, Spec } from "../contract";
 import { useStore } from "../store";
 import { MockCommandBar } from "../../mocks/commands";
 import piecesM from "../../mocks/pieces_M.json";
 import piecesL from "../../mocks/pieces_L.json";
 import beeSvg from "../../mocks/graphics/bee.svg?raw";
 import { ThreeDPanel } from "../app/ThreeDPanel";
+import { setPhysics } from "./physics";
 import { setDebugTexture, textureSource } from "./texture";
 import type { ShirtView } from "./scene";
 
 type PieceFile = { pieces: unknown; seams: unknown };
+/** Spec variants (B's engine rebuilds the pieces from the spec). */
+function variant(patch: Partial<Spec>) {
+  const st = useStore.getState();
+  st.setSpec({ ...st.spec, ...patch });
+}
+(window as unknown as { __store?: typeof useStore }).__store = useStore;
+
 function loadSize(file: PieceFile) {
   const v = useStore.getState().version;
   useStore.setState({ pieces: file.pieces as Piece[], seams: file.seams as Seam[], version: v + 1, changedPieceIds: [] });
 }
 
+/**
+ * Query parameters set up a state for screenshots: ?size=L&grid=0&physics=0&sleeve=red&stripes&fabric=linen
+ * &variant=sleeveless|three-quarter|no-cuff|no-collar|dress&select=sleeve_left&bee&view=front|back|close
+ */
+const Q = new URLSearchParams(window.location.search);
+function applyQuery(view: ShirtView) {
+  if (Q.get("size") === "L") loadSize(piecesL);
+  const v = Q.get("variant");
+  if (v === "sleeveless") variant({ sleeve: "none", cuff: "none" });
+  if (v === "three-quarter") variant({ sleeve: "three-quarter", cuff: "none" });
+  if (v === "no-cuff") variant({ cuff: "none" });
+  if (v === "no-collar") variant({ collar: "none" });
+  if (v === "dress") variant({ garment: "dress" });
+  if (Q.get("fabric")) variant({ fabric: Q.get("fabric")! });
+  if (Q.has("sleeve")) useStore.setState((st) => ({ spec: { ...st.spec, colors: { ...st.spec.colors, sleeve: "#d33" } } }));
+  if (Q.has("stripes")) variant({ prints: { body: { type: "stripes", colors: ["#ffffff", "#2f5fa8"], widthCm: 1 } } });
+  if (Q.has("bee")) useStore.getState().addGraphic("front_left", beeSvg);
+  if (Q.get("select")) useStore.setState({ selectedPieceId: Q.get("select") });
+  if (Q.get("physics") === "0") setPhysics(false);
+  const cam = Q.get("view");
+  if (cam === "back") view.setView([-70, 145, -200], [0, 120, 0]);
+  if (cam === "close") view.setView([40, 160, 85], [0, 145, 0]);
+}
+
 export function Dev3D() {
   const s = useStore();
   const [t, setT] = useState<string>("");
-  const [grid, setGrid] = useState(true);
+  const [grid, setGrid] = useState(Q.get("grid") !== "0");
   const [view, setView] = useState<ShirtView | null>(null);
-  const onView = useCallback((v: ShirtView | null) => { setDebugTexture(!!v); v?.refreshTextures(); setView(v); }, []);
+  const onView = useCallback((v: ShirtView | null) => {
+    setDebugTexture(!!v && Q.get("grid") !== "0");
+    v?.refreshTextures();
+    setView(v);
+    if (v) applyQuery(v);
+  }, []);
   const timed = (label: string, fn: () => void) => () => {
     const t0 = performance.now();
     fn();
@@ -39,6 +76,13 @@ export function Dev3D() {
         <button style={btn} onClick={timed("Bee", () => s.addGraphic("front_left", beeSvg))}>Bee on front_left</button>
         <button style={btn} onClick={() => useStore.setState({ selectedPieceId: "sleeve_left" })}>Select sleeve_left</button>
         <button style={btn} onClick={() => useStore.setState({ selectedPieceId: null })}>Clear selection</button>
+        <button style={btn} onClick={() => variant({ sleeve: "none", cuff: "none" })}>Sleeveless</button>
+        <button style={btn} onClick={() => variant({ sleeve: "three-quarter", cuff: "none" })}>3/4 sleeve</button>
+        <button style={btn} onClick={() => variant({ cuff: "none" })}>No cuff</button>
+        <button style={btn} onClick={() => variant({ collar: "none" })}>No collar</button>
+        <button style={btn} onClick={() => variant({ prints: { body: { type: "stripes", colors: ["#ffffff", "#2f5fa8"], widthCm: 1 } } })}>Stripes</button>
+        <button style={btn} onClick={() => variant({ garment: "dress" })}>Dress spec</button>
+        <button style={btn} onClick={() => variant({ garment: "shirt", sleeve: "long", cuff: "barrel-1", collar: "button-down", prints: {} })}>Plain shirt</button>
         <label><input type="checkbox" checked={grid} onChange={(e) => { setGrid(e.target.checked); setDebugTexture(e.target.checked); view?.refreshTextures(); }} /> Grid texture</label>
         <span style={{ color: "#666", fontSize: 13 }}>
           pattern {(s.pieces as unknown) === piecesM.pieces ? "M" : (s.pieces as unknown) === piecesL.pieces ? "L" : "store"} · v{s.version} ·
