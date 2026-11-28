@@ -35,7 +35,7 @@ export function attachPhysics(view: ShirtView): () => void {
       attached.push({ obj, host, at: s.a.at, bboxMin: [obj.piece.bbox[0], obj.piece.bbox[1]] as [number, number], lift: 0.2 });
     }
     try {
-      cloth = current = new Cloth(view.avatar, sim, view.seams, attached, (o) => o.piece.pattern === "waistband");
+      cloth = current = new Cloth(view.avatar, sim, view.seams, attached, clothPins);
       frames = 0; msSum = 0; t0 = performance.now(); debt = 0;
       (window as unknown as { __cloth?: Cloth }).__cloth = cloth;
       usePhysics.setState({ status: "running", info: `${cloth.n} particles`, eased: 0 });
@@ -139,3 +139,9 @@ function closeSeams(view: ShirtView, o: ShirtView["objects"] extends Map<string,
     out[3 * v] += ax * k; out[3 * v + 1] += ay * k; out[3 * v + 2] += az * k;
   }
 }
+/** What the body holds in place in the cloth: a waistband all round (a skirt or trousers hang from it). */
+export function clothPins(o: { piece: { pattern: string; bbox: [number, number, number, number] } }): boolean | ((x: number, y: number) => boolean) {
+  if (o.piece.pattern === "waistband") return true;
+  return false;
+}
+

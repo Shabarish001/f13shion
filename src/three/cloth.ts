@@ -76,8 +76,10 @@ export class Cloth {
   /** Particles held in place (a waistband gripping the waist), and where. */
   private pinned: Int32Array = new Int32Array(0);
   private pinnedAt: Float32Array = new Float32Array(0);
+  /** Inverse mass per particle: 0 for a pinned one. */
+  private w: Float32Array = new Float32Array(0);
 
-  constructor(private av: Avatar, private objs: PieceObject[], seams: Seam[], attachedObjs: { obj: PieceObject; host: PieceObject; at: [number, number]; bboxMin: [number, number]; lift: number }[], pin: (o: PieceObject) => boolean = () => false) {
+  constructor(private av: Avatar, private objs: PieceObject[], seams: Seam[], attachedObjs: { obj: PieceObject; host: PieceObject; at: [number, number]; bboxMin: [number, number]; lift: number }[], pin: (o: PieceObject) => boolean | ((x: number, y: number) => boolean) = () => false) {
     this.collider = makeCollider(av, MARGIN);
     let n = 0;
     for (const o of objs) { this.offsets.set(o.piece.id, n); n += o.rest.length / 3; }
@@ -179,8 +181,15 @@ export class Cloth {
 
     // pinned pieces
     const pins: number[] = [];
-    for (const o of objs) if (pin(o)) { const off = this.offsets.get(o.piece.id)!; for (let v = 0; v < o.rest.length / 3; v++) pins.push(off + v); }
+    for (const o of objs) {
+      const pv = pin(o);
+      if (!pv) continue;
+      const off = this.offsets.get(o.piece.id)!, f = o.flat.flat;
+      for (let v = 0; v < o.rest.length / 3; v++) if (pv === true || pv(f[2 * v], f[2 * v + 1])) pins.push(off + v);
+    }
     this.pinned = Int32Array.from(pins);
+    this.w = new Float32Array(this.n).fill(1);
+    for (const i of pins) this.w[i] = 0;
     this.pinnedAt = new Float32Array(pins.length * 3);
     pins.forEach((i, k) => { this.pinnedAt.set(this.pos.subarray(3 * i, 3 * i + 3), 3 * k); });
 
@@ -277,6 +286,7 @@ export class Cloth {
       this.collide();
       this.limitStrain();   // collisions push the neck and shoulders out: keep those edges in limit too
       this.holdPins();
+      this.pull();
     }
     let sumV = 0;
     for (let i = 0; i < n; i++) {
@@ -291,38 +301,43 @@ export class Cloth {
     // overstretch: soften the seams pulling on it (per seam), up to MAX_RELAX rounds, before giving up
     if (bad.startsWith("edge") && this.relaxed < MAX_RELAX && this.relaxAround()) { this.relaxed++; bad = ""; }
     if (bad) { this.status = "failed"; this.failure = bad; this.settledAt = this.t; }
-    else if (this.t > SEAM_CLOSE_S && this.meanV < SETTLE_SPEED) { if (++this.calm >= SETTLE_FRAMES) { this.status = "settled"; this.settledAt = this.t; } }
+    else if (!this.grab && this.t > SEAM_CLOSE_S && this.meanV < SETTLE_SPEED) { if (++this.calm >= SETTLE_FRAMES) { this.status = "settled"; this.settledAt = this.t; } }
     else this.calm = 0;
-    if (this.status === "running" && this.t > MAX_TIME) { this.status = "settled"; this.settledAt = this.t; }
+    if (this.status === "running" && !this.grab && this.t > MAX_TIME) { this.status = "settled"; this.settledAt = this.t; }
     this.stepMs = performance.now() - t0;
     return this.status;
   }
 
   private solveEdges() {
-    const P = this.pos, E = this.edges, R = this.edgeRest;
+    const P = this.pos, E = this.edges, R = this.edgeRest, W = this.w;
     for (let e = 0, m = R.length; e < m; e++) {
       const a = 3 * E[2 * e], b = 3 * E[2 * e + 1];
       const dx = P[b] - P[a], dy = P[b + 1] - P[a + 1], dz = P[b + 2] - P[a + 2];
       const d = Math.sqrt(dx * dx + dy * dy + dz * dz);
       if (d < 1e-9) continue;
       // fabric resists stretching, but buckles under compression (that is how seam ease becomes gathers)
-      const c = ((d > R[e] ? 0.5 : 0.5 * COMPRESS) * (d - R[e])) / d;
-      P[a] += dx * c; P[a + 1] += dy * c; P[a + 2] += dz * c;
-      P[b] -= dx * c; P[b + 1] -= dy * c; P[b + 2] -= dz * c;
+      const wa = W[a / 3], wb = W[b / 3], ws = wa + wb;
+      if (ws === 0) continue;
+      // fabric resists stretching, but buckles under compression (that is how seam ease becomes gathers)
+      const c = ((d > R[e] ? 1 : COMPRESS) * (d - R[e])) / d / ws;
+      P[a] += dx * c * wa; P[a + 1] += dy * c * wa; P[a + 2] += dz * c * wa;
+      P[b] -= dx * c * wb; P[b + 1] -= dy * c * wb; P[b + 2] -= dz * c * wb;
     }
   }
 
   /** Strain limiting: no edge ends a substep longer than MAX_STRETCH × its flat length. */
   private limitStrain() {
-    const P = this.pos, E = this.edges, R = this.edgeRest;
+    const P = this.pos, E = this.edges, R = this.edgeRest, W = this.w;
     for (let e = 0, m = R.length; e < m; e++) {
       const a = 3 * E[2 * e], b = 3 * E[2 * e + 1];
       const dx = P[b] - P[a], dy = P[b + 1] - P[a + 1], dz = P[b + 2] - P[a + 2];
       const d = Math.sqrt(dx * dx + dy * dy + dz * dz), max = MAX_STRETCH * R[e];
       if (d <= max || d < 1e-9) continue;
-      const c = (0.5 * (d - max)) / d;
-      P[a] += dx * c; P[a + 1] += dy * c; P[a + 2] += dz * c;
-      P[b] -= dx * c; P[b + 1] -= dy * c; P[b + 2] -= dz * c;
+      const wa = W[a / 3], wb = W[b / 3], ws = wa + wb;
+      if (ws === 0) continue;
+      const c = (d - max) / d / ws;       // a pinned end (weight 0) stays, the free end does the moving
+      P[a] += dx * c * wa; P[a + 1] += dy * c * wa; P[a + 2] += dz * c * wa;
+      P[b] -= dx * c * wb; P[b + 1] -= dy * c * wb; P[b + 2] -= dz * c * wb;
     }
   }
 
@@ -373,6 +388,36 @@ export class Cloth {
         const k = 3 * I[j], w = W[j] * s;
         P[k] -= cx * w; P[k + 1] -= cy * w; P[k + 2] -= cz * w;
       }
+    }
+  }
+
+  /** A point held by the mouse: pulled (softly, so nothing tears) towards its target each substep. */
+  private grab: { i: number; x: number; y: number; z: number } | null = null;
+
+  /** Particle index of vertex `v` of a simulated piece, or -1. */
+  particleOf(pieceId: string, v: number): number {
+    const off = this.offsets.get(pieceId);
+    return off === undefined ? -1 : off + v;
+  }
+
+  /** Holds particle i towards (x, y, z) until release(); wakes the cloth so it moves. */
+  setGrab(i: number, x: number, y: number, z: number) { this.grab = { i, x, y, z }; this.wake(); }
+  release() { this.grab = null; this.wake(); }
+
+  /** Starts a settled cloth moving again (seams already sewn). */
+  wake() {
+    if (this.status === "failed") return;
+    this.status = "running";
+    this.calm = 0;
+    this.t = Math.max(SEAM_CLOSE_S + 0.01, Math.min(this.t, MAX_TIME - 4));
+  }
+
+  private pull() {
+    if (!this.grab) return;
+    const P = this.pos, Q = this.prev, k = 3 * this.grab.i;
+    for (const [d, v] of [[0, this.grab.x], [1, this.grab.y], [2, this.grab.z]] as const) {
+      P[k + d] += (v - P[k + d]) * 0.5;
+      Q[k + d] = P[k + d];
     }
   }
 

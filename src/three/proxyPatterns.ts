@@ -64,7 +64,7 @@ function derived(m: M, spec: Partial<Spec>) {
   const woman = ["blouse", "dress", "skirt"].includes(spec.garment ?? "");
   const waist = m.chest * (woman ? 0.78 : 0.86);
   const hip = m.chest * (woman ? 1.04 : 0.98);
-  return { waist, hip, waistDepth: m.backLength * 0.63, rise: 26, inseam: 78 };
+  return { waist, hip, waistDepth: m.backLength * 0.63, rise: 32, inseam: 78 };
 }
 
 // ---------- blocks ----------

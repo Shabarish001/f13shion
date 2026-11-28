@@ -44,9 +44,9 @@ export function makeAvatar(m: Omit<Measurements, "size">, body: Body = "man"): A
   const s = (y: number, a: number, b: number, zc = 0): Section => ({ y, a: a * k, b: b * k, zc });
   const neckR = (m.neck / (2 * Math.PI)) * (body === "woman" ? 0.9 : 0.98);
   const sections: Section[] = body === "woman" ? [
-    s(62, 10.5, 8.0),
-    s(66, 17.0, 12.8),
-    s(72, 19.0, 14.2),        // hips
+    s(68.5, 10.5, 8.0),
+    s(71, 17.0, 12.8),
+    s(75, 19.0, 14.2),        // hips
     s(84, 18.6, 13.4),
     s(100, 14.4, 10.4),       // waist
     s(114, 15.6, 11.8),
@@ -58,9 +58,9 @@ export function makeAvatar(m: Omit<Measurements, "size">, body: Body = "man"): A
     s(149.4, 8.0, 6.6, -0.3),
     { y: 150.6, a: neckR * 0.95 * kn, b: neckR * 0.92 * kn, zc: -0.5 },
   ] : [
-    s(63, 10.5, 8.0),
-    s(68, 16.5, 12.0),
-    s(72, 18.0, 13.0),
+    s(69, 10.5, 8.0),
+    s(72, 16.5, 12.0),
+    s(76, 18.0, 13.0),
     s(86, 17.8, 12.6),
     s(100, 16.2, 11.4),
     s(114, 17.2, 12.2),

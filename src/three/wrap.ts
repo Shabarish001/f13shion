@@ -16,7 +16,7 @@ const MAX_GAP = 7;                 // cm: no point of the no-physics drape stand
 const POCKET_LIFT = 0.2;
 
 type Kind = "front" | "back" | "yoke" | "sleeve" | "cuff" | "stand" | "collar" | "skirt" | "waistband" | "leg" | "hood";
-interface Entry { kind: Kind; snapR?: number; lift?: number; /** cm off the body (default SKIN_GAP) */ gap?: number }
+interface Entry { kind: Kind; snapR?: number; lift?: number; /** cm off the body (default SKIN_GAP) */ gap?: number; /** cm a point may stand off the body (default MAX_GAP) */ maxGap?: number }
 
 /**
  * Where each piece goes, by its function (Piece.pattern, names from docs/handoffs/b-and-c-v2.md) and side,
@@ -35,8 +35,8 @@ export const WRAP_TABLE: Record<string, Entry | null> = {
   neckband: { kind: "stand", snapR: 30 },
   collar: { kind: "collar", snapR: 2.5 },
   hood: { kind: "hood" },                            // a hood down, lying on the upper back
-  skirt_front: { kind: "skirt", snapR: 80 },
-  skirt_back: { kind: "skirt", snapR: 80 },
+  skirt_front: { kind: "skirt", snapR: 80, maxGap: 60 },   // a full skirt stands well off the legs
+  skirt_back: { kind: "skirt", snapR: 80, maxGap: 60 },
   waistband: { kind: "waistband" },
   leg_front: { kind: "leg", snapR: 6 },
   leg_back: { kind: "leg", snapR: 6 },
@@ -452,7 +452,7 @@ function legMap(av: Avatar, p: Piece): Mapper {
   const leg = av.legs.find((q) => q.side === s)!;
   // crotch: the outline point furthest inside (towards the other leg)
   let rise = p.bbox[1] + 26;
-  { let best = Infinity; for (const [x, y] of p.outline) { if (s * x < best && y > p.bbox[1] + 10) { best = s * x; rise = y; } } }
+  { let best = Infinity; for (const [x, y] of p.outline) { if (s * x < best && y > p.bbox[1] + 10 && y < p.bbox[3] - 3) { best = s * x; rise = y; } } }   // not the hem's inner corner
   const y0 = p.bbox[1], y1 = p.bbox[3] - 0.5;   // a trouser hem is straight
   const yw = av.waistY;
   const H = new THREE.Vector3(...leg.hip), K = new THREE.Vector3(...leg.knee), A = new THREE.Vector3(...leg.ankle);
@@ -542,9 +542,9 @@ function snapPoints(piece: Piece, base: Mapper, seams: Seam[], placed: Map<strin
   return out;
 }
 
-function withPushOut(av: Avatar, m: Mapper, gap = SKIN_GAP): Mapper {
+function withPushOut(av: Avatar, m: Mapper, gap = SKIN_GAP, maxGap = MAX_GAP): Mapper {
   // never further than MAX_GAP off the body (spikes lie down), never inside it
-  return (x, y) => { const p = m(x, y); pullIn(av, p, MAX_GAP); pushOut(av, p, gap); return p; };
+  return (x, y) => { const p = m(x, y); pullIn(av, p, maxGap); pushOut(av, p, gap); return p; };
 }
 
 /** A needle in an outline: a corner sharper than 25° between two edges longer than 6 cm (no drafted piece has one). */
@@ -648,8 +648,8 @@ export function placePieces(pieceList: Piece[], seams: Seam[], av: Avatar, opts:
       case "collar": base = neckRing(av, p, "collar", standH, seams, pieces); break;
     }
     const pts = e.snapR ? snapPoints(p, base, seams, maps, pieces) : [];
-    maps.set(p.id, withPushOut(av, snapped(base, pts, e.snapR ?? 1), e.gap));
-    plain.set(p.id, withPushOut(av, base, e.gap));
+    maps.set(p.id, withPushOut(av, snapped(base, pts, e.snapR ?? 1), e.gap, e.maxGap));
+    plain.set(p.id, withPushOut(av, base, e.gap, e.maxGap));
   }
 
   // A right trouser leg is the mirror image of its left twin: use the left leg's final placement, mirrored, so

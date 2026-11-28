@@ -11,8 +11,8 @@ import { applyWeave, makeFabricMaterial } from "./fabric";
 import { SeamWeld } from "./weld";
 import { Stitches } from "./stitch";
 import { Buttons } from "./buttons";
-import { type Mapper, onHost, placePieces, shownPieceIds } from "./wrap";
-import { isSide } from "./seams";
+import { type Mapper, shownPieceIds } from "./wrap";
+import { layoutGarment } from "./layout";
 
 export interface PieceObject {
   piece: Piece;
@@ -244,7 +244,7 @@ export class ShirtView {
 
   update(input: UpdateInput): string[] {
     if (!input.texturesOnly) this.lastInput = input;
-    let { pieces } = input;
+    const { pieces } = input;
     const { seams, spec, changed, texturesOnly } = input;
     const t0 = performance.now();
     this.seams = seams;
@@ -272,23 +272,18 @@ export class ShirtView {
       return [];
     }
 
-    const placement = placePieces(pieces, seams, this.avatar, { cuff: spec.cuff });
-    this.maps = placement.maps;
-    this.hidden = [...placement.skipped];
-    /** The map each piece ended up with (null = hidden), for pieces that ride on it. */
-    const accepted = new Map<string, Mapper | null>(placement.maps);
-    // hosts first, so a pocket sees whether its front was re-placed or hidden
-    pieces = [...pieces].sort((a, b) => Number(!!topstitchHost(seams, a.id)) - Number(!!topstitchHost(seams, b.id)));
-    for (const id of placement.skipped) {
-      const pc = pieces.find((q) => q.id === id);
-      console.warn(`[3d] piece "${id}" (${pc?.pattern}) has no place on the mannequin yet: skipped`);
-    }
+    // the whole no-physics drape (placement, fallbacks, hidden pieces, relaxation) comes from layout.ts
+    const reuse = new Map([...this.objects].map(([id, o]) => [id, o]));
+    const lay = layoutGarment(pieces, seams, this.avatar, { cuff: spec.cuff },
+      (p) => { const o = reuse.get(p.id); return o && o.piece.outline === p.outline ? o.flat : buildFlatMesh(p.outline, 2); });
+    this.maps = lay.maps;
+    this.hidden = lay.hidden;
+    for (const n of lay.notes) console.warn(`[3d] ${n}`);
 
     for (const p of pieces) {
-      if (!shown.has(p.id)) continue;
-      let map = placement.maps.get(p.id);
-      if (!map) {
-        // no place on the mannequin (skipped or hidden): never leave an old mesh of it on screen
+      const L = lay.laid.get(p.id);
+      if (!L) {
+        // not draped (no place yet, or hidden): never leave an old mesh of it on screen
         const old = this.objects.get(p.id);
         if (old) {
           this.garment.remove(old.mesh);
@@ -297,18 +292,10 @@ export class ShirtView {
         }
         continue;
       }
-      // a piece topstitched on a host rides on the host's accepted map (snapped or not) and hides with it
-      const host = topstitchHost(seams, p.id);
-      if (host) {
-        const hm = accepted.get(host.placeOn);
-        if (hm === null) { map = undefined; }
-        else if (hm) map = onHost(hm, host.at, p.bbox, 0.2);
-      }
-      if (!map) { const o = this.objects.get(p.id); if (o) o.mesh.visible = false; this.hidden.push(p.id); continue; }
       let o = this.objects.get(p.id);
-      const geomChanged = all || changed.includes(p.id) || !o || o.piece !== p;
+      const geomChanged = all || changed.includes(p.id) || !o || o.piece !== p || o.flat !== L.flat;
       if (!o || geomChanged) {
-        const flat = !o || o.piece.outline !== p.outline ? buildFlatMesh(p.outline, 2) : o.flat;
+        const flat = L.flat;
         if (o) { this.garment.remove(o.mesh); o.mesh.geometry.dispose(); }
         const geo = new THREE.BufferGeometry();
         const nv = flat.flat.length / 2;
@@ -326,40 +313,16 @@ export class ShirtView {
         mesh.castShadow = true; mesh.receiveShadow = true;
         mesh.name = p.id;
         mesh.userData.pieceId = p.id;
-        o = { piece: p, flat, mesh, material, rest: new Float32Array(nv * 3) };
+        o = { piece: p, flat, mesh, material, rest: L.rest };
         this.objects.set(p.id, o);
         this.garment.add(mesh);
         this.setTexture(o, spec);
         rebuilt.push(p.id);
       }
-      // wrap positions (always: a changed neighbour moves seams)
-      const pos = o.rest, f = o.flat.flat;
-      for (let i = 0; i < f.length / 2; i++) {
-        const v = map(f[2 * i], f[2 * i + 1]);
-        pos[3 * i] = v.x; pos[3 * i + 1] = v.y; pos[3 * i + 2] = v.z;
-      }
-      // A piece that comes out torn or spiky (edges stretched past 2.2x or crushed under 0.3x): place it again
-      // without seam snapping; if it is still distorted, hide it with a warning rather than show a spike.
+      o.rest = L.rest;
       o.mesh.visible = true;
-      // trouser legs fold round the crotch: a few more squeezed edges there are normal
-      const limit = /^leg_/.test(p.pattern) ? 0.04 : 0.02;
-      if (distorted(o.flat, pos, limit)) {
-        const alt = placement.plain.get(p.id);
-        if (alt) accepted.set(p.id, alt);
-        if (alt) for (let i = 0; i < f.length / 2; i++) {
-          const v = alt(f[2 * i], f[2 * i + 1]);
-          pos[3 * i] = v.x; pos[3 * i + 1] = v.y; pos[3 * i + 2] = v.z;
-        }
-        // the collar is folded on purpose (its leaf is squeezed into a smaller angle): never hidden for that
-        if (distorted(o.flat, pos, limit) && p.pattern !== "collar") {
-          console.warn(`[3d] piece "${p.id}" (${p.pattern}) cannot be draped cleanly: hidden`);
-          this.hidden.push(p.id);
-          o.mesh.visible = false;
-          accepted.set(p.id, null);
-        } else console.info(`[3d] piece "${p.id}" placed without seam snapping (its seams do not match)`);
-      }
       if (rebuilt.includes(p.id)) this.orient(o);
-      this.setPositions(o, pos);
+      this.setPositions(o, o.rest);
     }
     this.weld = new SeamWeld(this.objects, seams);   // visible pieces only
     this.finishFrame();
@@ -502,25 +465,4 @@ export class ShirtView {
   }
 }
 
-/** True when a placed piece is torn or spiky: more than 2 % of its edges stretched past 2.2x or crushed under 0.3x. */
-export function distorted(flat: FlatMesh, pos: Float32Array, limit = 0.02): boolean {
-  const f = flat.flat, T = flat.tris;
-  let bad = 0, n = 0;
-  for (let i = 0; i < T.length; i += 3)
-    for (let k = 0; k < 3; k++) {
-      const a = T[i + k], b = T[i + ((k + 1) % 3)];
-      const L0 = Math.hypot(f[2 * a] - f[2 * b], f[2 * a + 1] - f[2 * b + 1]);
-      if (L0 < 1e-6) continue;
-      const L = Math.hypot(pos[3 * a] - pos[3 * b], pos[3 * a + 1] - pos[3 * b + 1], pos[3 * a + 2] - pos[3 * b + 2]);
-      const r = L / L0;
-      n++;
-      if (!(r < 2.2 && r > 0.3)) bad++;
-    }
-  return n > 0 && bad / n > limit;
-}
 
-/** The topstitch seam that lays this piece on a host, if any. */
-function topstitchHost(seams: Seam[], id: string): { placeOn: string; at: [number, number] } | null {
-  for (const s of seams) if (s.type === "topstitch" && !isSide(s.a) && s.a.piece === id) return { placeOn: s.a.placeOn, at: s.a.at };
-  return null;
-}
