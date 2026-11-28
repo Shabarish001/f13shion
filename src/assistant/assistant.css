@@ -10,7 +10,8 @@
 .as-talk[data-phase="hearing"] .as-dot { background: #e33; }
 .as-talk[data-phase="thinking"] .as-dot { background: #f0a020; }
 .as-talk[data-phase="speaking"] .as-dot { background: #2a9d4a; }
-.as-status { font-size: 12px; color: #666; min-width: 7em; }
+.as-status { font-size: 12px; color: #666; min-width: 7.5em; }
+.as-status:empty { display: none; }
 
 .as-log { display: flex; flex-direction: column; gap: 4px; font-size: 14px; overflow: auto; max-height: 100%; }
 .as-line { display: grid; grid-template-columns: 3.6em 1fr auto; gap: 8px; align-items: baseline; padding: 4px 8px; border-radius: 6px; }
