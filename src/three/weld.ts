@@ -4,7 +4,7 @@
 import * as THREE from "three";
 import type { Seam } from "../contract";
 import type { PieceObject } from "./scene";
-import { isSide, sideFraction, sidePoint, walkSide, type Walk } from "./seams";
+import { isSide, seamMatches, sideFraction, sidePoint, walkSide, type Walk } from "./seams";
 
 interface Pair {
   a: PieceObject; va: number;            // the vertex we move
@@ -18,9 +18,9 @@ export class SeamWeld {
     for (const s of seams) {
       if (s.type !== "seam" || !s.b || !isSide(s.a)) continue;
       const A = objs.get(s.a.piece), B = objs.get(s.b.piece);
-      if (!A || !B) continue;
+      if (!A || !B || !A.mesh.visible || !B.mesh.visible) continue;
       const wa = walkSide(A.piece.outline, s.a), wb = walkSide(B.piece.outline, s.b);
-      if (Math.abs(wa.total - wb.total) > Math.max(7, 0.25 * Math.max(wa.total, wb.total))) continue;   // does not match: leave it open
+      if (!seamMatches(wa.total, wb.total)) continue;   // does not match: leave it open
       this.pairSide(A, s.a, wa, B, s.b, wb);
       this.pairSide(B, s.b, wb, A, s.a, wa);
     }

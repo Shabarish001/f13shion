@@ -58,6 +58,11 @@ export function sideFraction(outline: [number, number][], w: Walk, side: SeamSid
   return null;
 }
 
+/** Two sides close enough in length to be sewn shut (deliberate ease is far below this; a hand edit may not be). */
+export function seamMatches(la: number, lb: number): boolean {
+  return Math.abs(la - lb) <= Math.max(7, 0.25 * Math.max(la, lb));
+}
+
 export interface SideRef { seam: Seam; side: SeamSide; other: SeamSide; isA: boolean }
 
 /** Every sewn seam side (type "seam" or "closure") that belongs to this piece. */

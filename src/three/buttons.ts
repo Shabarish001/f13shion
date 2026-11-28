@@ -87,7 +87,9 @@ export class Buttons {
     this.group.removeFromParent();
     for (const m of [this.buttons, this.slits]) {
       m.geometry.dispose();
-      for (const mat of Array.isArray(m.material) ? m.material : [m.material]) { (mat as THREE.MeshStandardMaterial).map?.dispose(); mat.dispose(); }
+      // the shared button face texture lives on (other views and the next rebuild use it)
+      for (const mat of Array.isArray(m.material) ? m.material : [m.material]) mat.dispose();
+      m.dispose();
     }
   }
 }

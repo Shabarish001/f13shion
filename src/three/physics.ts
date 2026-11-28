@@ -30,7 +30,7 @@ export function attachPhysics(view: ShirtView): () => void {
     for (const s of view.seams) {
       if (s.type !== "topstitch" || isSide(s.a)) continue;
       const obj = view.objects.get(s.a.piece), host = view.objects.get(s.a.placeOn);
-      if (!obj || !host || obj.piece.drape || !host.mesh.visible) continue;
+      if (!obj || !host || obj.piece.drape || !sim.includes(host)) continue;
       attached.push({ obj, host, at: s.a.at, bboxMin: [obj.piece.bbox[0], obj.piece.bbox[1]] as [number, number], lift: 0.2 });
     }
     try {
@@ -68,6 +68,7 @@ export function attachPhysics(view: ShirtView): () => void {
       return;
     }
     cloth.write((o, pos) => view.setPositions(o, pos));
+    followStand(view);
     view.finishFrame();
     if (st === "settled") {
       const wall = (performance.now() - t0) / 1000;
@@ -81,3 +82,19 @@ export function attachPhysics(view: ShirtView): () => void {
   start();
   return () => { off(); view.onRebuilt = null; view.onFrame = null; };
 }
+
+/** The interfaced collar is not simulated: it moves rigidly with the stand it is sewn to (mean displacement). */
+function followStand(view: ShirtView) {
+  const collar = [...view.objects.values()].find((o) => o.piece.pattern === "collar" && o.mesh.visible);
+  const stand = [...view.objects.values()].find((o) => o.piece.pattern === "collar_stand" && o.mesh.visible);
+  if (!collar || !stand) return;
+  const P = (stand.mesh.geometry.getAttribute("position") as { array: Float32Array }).array, R = stand.rest;
+  let dx = 0, dy = 0, dz = 0;
+  const n = R.length / 3;
+  for (let i = 0; i < n; i++) { dx += P[3 * i] - R[3 * i]; dy += P[3 * i + 1] - R[3 * i + 1]; dz += P[3 * i + 2] - R[3 * i + 2]; }
+  dx /= n; dy /= n; dz /= n;
+  const out = new Float32Array(collar.rest.length);
+  for (let i = 0; i < out.length; i += 3) { out[i] = collar.rest[i] + dx; out[i + 1] = collar.rest[i + 1] + dy; out[i + 2] = collar.rest[i + 2] + dz; }
+  view.setPositions(collar, out);
+}
+

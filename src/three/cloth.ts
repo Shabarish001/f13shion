@@ -13,7 +13,7 @@
 import type { Seam, SeamSide } from "../contract";
 import { type Avatar, makeCollider } from "./avatar";
 import type { PieceObject } from "./scene";
-import { isSide, walkSide, type Walk } from "./seams";
+import { isSide, seamMatches, walkSide, type Walk } from "./seams";
 import { DEFAULT_TOLERANCE, SEAM_TOLERANCE } from "../pattern/engine/seamCheck";
 
 const GRAVITY = -981;           // cm/s²
@@ -115,6 +115,11 @@ export class Cloth {
       const A = byId.get(s.a.piece), B = byId.get(s.b.piece);
       if (!A || !B) continue;
       const wa = walkSide(A.piece.outline, s.a), wb = walkSide(B.piece.outline, s.b);
+      // far apart (a hand edit, an unpicked join): left open, as in the wrap and the weld; listed as eased
+      if (s.type === "seam" && !seamMatches(wa.total, wb.total)) {
+        this.eased.push({ id: s.id, diffCm: Math.round(Math.abs(wa.total - wb.total) * 10) / 10, reason: "mismatch" });
+        continue;
+      }
       const count = Math.max(2, Math.round(Math.max(wa.total, wb.total) / 1.2));
       const si = this.seamIds.push(s.id) - 1;
       if (s.type === "closure") {

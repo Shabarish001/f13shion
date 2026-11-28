@@ -7,7 +7,7 @@
 import * as THREE from "three";
 import type { Piece, Seam, SeamSide } from "../contract";
 import { type Avatar, pullIn, pushOut } from "./avatar";
-import { isSide, sidePoint, walkSide } from "./seams";
+import { isSide, seamMatches, sidePoint, walkSide } from "./seams";
 
 export type Mapper = (x: number, y: number) => THREE.Vector3;
 
@@ -411,7 +411,7 @@ function snapPoints(piece: Piece, base: Mapper, seams: Seam[], placed: Map<strin
     const wo = walkSide(piece.outline, own), wt = walkSide(op.outline, other);
     // A seam whose sides differ far beyond normal ease (a hand edit, an unpicked join) is not pulled shut:
     // the piece keeps its own place instead of being dragged into a spike.
-    if (Math.abs(wo.total - wt.total) > Math.max(7, 0.25 * Math.max(wo.total, wt.total))) {
+    if (!seamMatches(wo.total, wt.total)) {
       console.info(`[3d] seam ${s.id}: sides ${wo.total.toFixed(1)} / ${wt.total.toFixed(1)} cm do not match, not snapped`);
       continue;
     }
@@ -461,7 +461,7 @@ export interface Placement {
 }
 
 /** Builds the (x, y) → 3D map of every drape piece, in sewing-friendly order. */
-export function placePieces(pieceList: Piece[], seams: Seam[], av: Avatar): Placement {
+export function placePieces(pieceList: Piece[], seams: Seam[], av: Avatar, opts: { cuff?: string } = {}): Placement {
   const pieces = new Map(pieceList.map((p) => [p.id, p]));
   const fr = buildFrame(pieces, seams, av);
   const maps = new Map<string, Mapper>();
@@ -517,7 +517,7 @@ export function placePieces(pieceList: Piece[], seams: Seam[], av: Avatar): Plac
           }
         }
         // A double-height cuff (French) folds back on itself at half height, the turned-back half outside.
-        const H = y1 - y0, folded = H > 10;
+        const H = y1 - y0, folded = opts.cuff ? opts.cuff === "french" : H > 10;
         base = (x, y) => {
           const f = Math.abs(xb - xa) > 1e-6 ? (x - xa) / (xb - xa) : 0;
           let u = Math.abs(y - edgeY), rr = r;
@@ -548,7 +548,7 @@ export function placePieces(pieceList: Piece[], seams: Seam[], av: Avatar): Plac
 }
 
 /** A piece laid on its host: local (x, y) → host (at + (x, y) - bbox origin), lifted along the host normal. */
-function onHost(host: Mapper, at: [number, number], bbox: Piece["bbox"], lift: number): Mapper {
+export function onHost(host: Mapper, at: [number, number], bbox: Piece["bbox"], lift: number): Mapper {
   return (x, y) => {
     const hx = at[0] + x - bbox[0], hy = at[1] + y - bbox[1];
     const p = host(hx, hy);
