@@ -26,6 +26,14 @@ this file says otherwise).
     which is not set up). Don't build on them; ask the orchestrator.
   - Models: `MODELS.fast` gemini-3.1-flash-lite (~1 s), `MODELS.smart` gemini-3.8-flash (~1.6 s),
     `MODELS.audio`, `MODELS.vision`. Measure before you pick; `gemini-2.5-*` is retired.
+  - **Model rule from Person A: use the best model for each task, whatever it costs, as long as it is fast
+    enough for that moment.** Cost is not a factor; quality and speed are. Pick per task by measuring:
+    - in the live loop (voice → transcript, command → action, brief → spec) the answer must feel instant,
+      so take the best model that meets that stage's time target;
+    - where the user is already waiting on F13 (10-30 s) or the step runs once (import, factory pack text,
+      accuracy checks), take the strongest model available (Pro-class, more reasoning) if it is better.
+    - Every model name stays switchable by env var (see `server/ai.ts`), so it can go up or down without code.
+    Report which model you chose for each call, its quality and its time, and the runner-up.
   - Keys: the proxy injects the Gemini key; set `GEMINI_API_KEY=proxy-injected` in your local `.env`.
     Start the server with `npm run dev` (it already sets `NODE_USE_ENV_PROXY=1`).
   - Remove OpenAI usage from your files. `OPENAI_API_KEY` goes away.

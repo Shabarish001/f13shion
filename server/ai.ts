@@ -8,6 +8,9 @@
 //          (x-goog-api-key header), which is not configured yet. Ask the orchestrator before using them.
 // Keys: in a Claude cloud session the network proxy injects the Gemini key (send any placeholder);
 // on a laptop put the real key in GEMINI_API_KEY. Model names: override with the env vars below.
+// Rule (Person A): the best model for each task regardless of cost, as long as it is fast enough for that
+// moment. Live-loop calls take the best model that meets their time target; one-off or already-slow steps
+// (import, factory pack, checks) take the strongest model. Add a MODELS entry per task if it needs its own.
 import OpenAI from "openai";
 
 export const GEMINI_OPENAI_BASE = "https://generativelanguage.googleapis.com/v1beta/openai/";
