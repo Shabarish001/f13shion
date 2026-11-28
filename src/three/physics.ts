@@ -3,7 +3,8 @@
 import { create } from "zustand";
 import { Cloth, type ClothStatus } from "./cloth";
 import type { ShirtView } from "./scene";
-import { isSide } from "./seams";
+import { isSide, sidePoint, walkSide } from "./seams";
+import { boundaryPoint } from "./report";
 
 export const usePhysics = create<{ on: boolean; status: ClothStatus | "off"; info: string; eased: number }>(() => ({
   on: true, status: "off", info: "", eased: 0,
@@ -100,6 +101,41 @@ function followHosts(view: ShirtView) {
     dx /= n; dy /= n; dz /= n;
     const out = new Float32Array(o.rest.length);
     for (let i = 0; i < out.length; i += 3) { out[i] = o.rest[i] + dx; out[i + 1] = o.rest[i + 1] + dy; out[i + 2] = o.rest[i + 2] + dz; }
+    closeSeams(view, o, host, out, P);
     view.setPositions(o, out);
+  }
+}
+
+/** Integration fix: a rigidly moved piece keeps its seam to the host shut. The gap along each seam between them
+ *  (sampled every ~1.5 cm) is spread into the piece with a falloff, so the edge meets the host and the rest of
+ *  the piece (the collar leaf) follows smoothly. Without it the collar stood 4.4 cm off a button-down stand. */
+function closeSeams(view: ShirtView, o: ShirtView["objects"] extends Map<string, infer T> ? T : never, host: typeof o, out: Float32Array, hostPos: Float32Array) {
+  const pts: { x: number; y: number; d: [number, number, number] }[] = [];
+  for (const s of view.seams) {
+    if (s.type !== "seam" || !s.b || !isSide(s.a)) continue;
+    const [own, other] = s.a.piece === o.piece.id && s.b.piece === host.piece.id ? [s.a, s.b]
+      : s.b.piece === o.piece.id && s.a.piece === host.piece.id ? [s.b, s.a] : [null, null];
+    if (!own || !other) continue;
+    const wo = walkSide(o.piece.outline, own), wh = walkSide(host.piece.outline, other);
+    const n = Math.max(4, Math.ceil(wo.total / 1.5));
+    for (let i = 0; i <= n; i++) {
+      const [x, y] = sidePoint(o.piece.outline, wo, i / n), [hx, hy] = sidePoint(host.piece.outline, wh, i / n);
+      const p = boundaryPoint(o, out, x, y), q = boundaryPoint(host, hostPos, hx, hy);
+      if (p && q) pts.push({ x, y, d: [q[0] - p[0], q[1] - p[1], q[2] - p[2]] });
+    }
+  }
+  if (!pts.length) return;
+  const f = o.flat.flat, R2 = 6 * 6;
+  for (let v = 0; v < f.length / 2; v++) {
+    const x = f[2 * v], y = f[2 * v + 1];
+    let sw = 0, dmin = Infinity, ax = 0, ay = 0, az = 0;
+    for (const q of pts) {
+      const d2 = (q.x - x) ** 2 + (q.y - y) ** 2;
+      dmin = Math.min(dmin, d2);
+      const w = 1 / (d2 * d2 + 0.01);
+      sw += w; ax += q.d[0] * w; ay += q.d[1] * w; az += q.d[2] * w;
+    }
+    const k = Math.exp(-dmin / R2) / sw;
+    out[3 * v] += ax * k; out[3 * v + 1] += ay * k; out[3 * v + 2] += az * k;
   }
 }

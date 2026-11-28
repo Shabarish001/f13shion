@@ -33,6 +33,8 @@ const MAX_STRETCH = 1.3;        // strain limit: an edge never ends a substep lo
 const EASED_K = 0.35;           // stiffness of a seam whose sides differ by more than their ease
 const OVERSTRETCH = 2.5;        // an edge past this × its length: soften the seams around it
 const MAX_RELAX = 3;            // softening rounds before giving up
+const MIN_SEAM_K = 0.15;        // a softened seam still holds its piece
+const FAR_K = 0.2;              // a seam whose sides are far apart (> 7 cm or 25%): held, not closed
 
 export type ClothStatus = "running" | "settled" | "failed";
 
@@ -103,7 +105,9 @@ export class Cloth {
             rest.push(Math.hypot(f[2 * a] - f[2 * b], f[2 * a + 1] - f[2 * b + 1]));
           } else {
             bends.push(off + c, off + other);
-            bendRest.push(dist(this.pos, off + c, off + other));
+            // the wrapped shape is the bending target, but never longer than the flat cloth allows: a wrap that
+            // stretches a piece (a short pullover stand round the neck) would otherwise fight the edges and jitter
+            bendRest.push(Math.min(dist(this.pos, off + c, off + other), Math.hypot(f[2 * c] - f[2 * other], f[2 * c + 1] - f[2 * other + 1])));
             bendK.push(kb);
           }
         }
@@ -119,13 +123,24 @@ export class Cloth {
       const A = byId.get(s.a.piece), B = byId.get(s.b.piece);
       if (!A || !B) continue;
       const wa = walkSide(A.piece.outline, s.a), wb = walkSide(B.piece.outline, s.b);
-      // far apart (a hand edit, an unpicked join): left open, as in the wrap and the weld; listed as eased
-      if (s.type === "seam" && !seamMatches(wa.total, wb.total)) {
-        this.eased.push({ id: s.id, diffCm: Math.round(Math.abs(wa.total - wb.total) * 10) / 10, reason: "mismatch" });
-        continue;
-      }
+      // Far apart (a hand edit): the wrap and the weld leave it open, but the cloth still sews it, very softly
+      // (FAR_K): a seam left open here lets its piece fall (a sleeve hanging off the shoulder). Listed as eased.
+      const far = s.type === "seam" && !seamMatches(wa.total, wb.total);
       const count = Math.max(2, Math.round(Math.max(wa.total, wb.total) / 1.2));
       const si = this.seamIds.push(s.id) - 1;
+      if (s.type === "closure" && Math.abs(wa.total - wb.total) > DEFAULT_TOLERANCE + 0.5) {
+        // fronts of different lengths (a hand edit): the same-flat-point overlap would drag one front down the
+        // other; button them softly along their length instead, edge to edge at the overlap distance
+        this.eased.push({ id: s.id, diffCm: Math.round(Math.abs(wa.total - wb.total) * 10) / 10, reason: "mismatch" });
+        for (let i = 0; i <= count; i++) {
+          const pa = this.boundaryAt(A, s.a, wa, i / count), pb = this.boundaryAt(B, s.b, wb, i / count);
+          if (!pa || !pb) continue;
+          const link: SeamLink = { i: [pa[0], pa[1], pb[0], pb[1]], w: [1 - pa[2], pa[2], -(1 - pb[2]), -pb[2]], d0: 0, target: 3.5, k: EASED_K, fixed: true, seam: si };
+          link.d0 = this.linkLen(link);
+          this.seams.push(link);
+        }
+        continue;
+      }
       if (s.type === "closure") {
         // Buttoned: each front edge lies on the other front at the same flat point (both fronts share the
         // centre-front frame), lifted by the overlap. Falls back to keeping today's distance.
@@ -156,7 +171,7 @@ export class Cloth {
         const f = i / count;
         const pa = this.boundaryAt(A, s.a, wa, f), pb = this.boundaryAt(B, s.b, wb, f);
         if (!pa || !pb) continue;
-        const link: SeamLink = { i: [pa[0], pa[1], pb[0], pb[1]], w: [1 - pa[2], pa[2], -(1 - pb[2]), -pb[2]], d0: 0, target: 0, k: mismatch ? EASED_K : ease ? 0.9 : 1, fixed: false, seam: si };
+        const link: SeamLink = { i: [pa[0], pa[1], pb[0], pb[1]], w: [1 - pa[2], pa[2], -(1 - pb[2]), -pb[2]], d0: 0, target: 0, k: far ? FAR_K : mismatch ? EASED_K : ease ? 0.9 : 1, fixed: false, seam: si };
         link.d0 = this.linkLen(link);
         this.seams.push(link);
       }
@@ -260,6 +275,7 @@ export class Cloth {
       this.solveEdges();
       this.limitStrain();
       this.collide();
+      this.limitStrain();   // collisions push the neck and shoulders out: keep those edges in limit too
       this.holdPins();
     }
     let sumV = 0;
@@ -318,7 +334,8 @@ export class Cloth {
     const seams = new Set<number>();
     for (const l of this.seams) if (l.i.some((i) => hot.has(i))) seams.add(l.seam);
     if (!seams.size) return false;
-    for (const l of this.seams) if (seams.has(l.seam)) l.k *= 0.3;
+    // softer, never off: a seam that lets go would drop its piece (a sleeve hanging off the shoulder)
+    for (const l of this.seams) if (seams.has(l.seam)) l.k = Math.max(MIN_SEAM_K, l.k * 0.3);
     for (const si of seams) {
       const id = this.seamIds[si];
       if (!this.eased.some((x) => x.id === id)) this.eased.push({ id, diffCm: 0, reason: "overstretch" });
@@ -401,6 +418,19 @@ export class Cloth {
     const off = this.offsets.get(id);
     const o = this.objs.find((x) => x.piece.id === id);
     return off === undefined || !o ? null : this.pos.subarray(off * 3, off * 3 + o.rest.length);
+  }
+
+  /** The most stretched edge: its strain and piece. */
+  worstEdge(): { strain: number; piece: string } {
+    let m = 0, at = -1;
+    for (let e = 0; e < this.edgeRest.length; e++) {
+      const r = this.edgeRest[e];
+      const k = r > 1e-6 ? dist(this.pos, this.edges[2 * e], this.edges[2 * e + 1]) / r : 0;
+      if (k > m) { m = k; at = this.edges[2 * e]; }
+    }
+    let piece = "";
+    for (const [id, off] of this.offsets) if (at >= off && at < off + (this.objs.find((o) => o.piece.id === id)!.rest.length / 3)) piece = id;
+    return { strain: m, piece };
   }
 
   /** Largest edge length over its flat (rest) length. */
