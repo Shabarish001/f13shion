@@ -1,0 +1,26 @@
+{
+ "input": "gemini-3.1-flash-lite\nSleeveless white cotton shirt with a spread collar\nbody,collar,placket,pocket,yoke",
+ "value": {
+  "brief": "Sleeveless white cotton shirt with a spread collar",
+  "garment": "shirt",
+  "collar": "spread",
+  "pocket": "chest",
+  "cuff": "none",
+  "sleeve": "none",
+  "fit": "regular",
+  "fabric": "cotton",
+  "colors": {
+   "body": "#f5f5f2",
+   "collar": "#f5f5f2",
+   "pocket": "#f5f5f2",
+   "placket": "#f5f5f2",
+   "yoke": "#f5f5f2"
+  },
+  "prints": {},
+  "features": {},
+  "assumed": [
+   "fit"
+  ]
+ },
+ "savedAt": "2026-11-28T17:08:28.027Z"
+}
