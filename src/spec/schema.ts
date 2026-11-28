@@ -39,6 +39,7 @@ export const SpecSchema = z.object({
   colors: partial(hex),
   prints: partial(PrintSchema),
   features: z.record(z.string(), z.string()),
+  assumed: z.array(z.string()).optional(), // contract v2.1 (orchestrator); filled by the Spec subchat
 }).superRefine((s, ctx) => {
   // features must come from the vocabulary and belong to the garment
   const allowed = GARMENT_RULES[s.garment].features as readonly string[];
