@@ -7,12 +7,16 @@ this file says otherwise).
 
 ## How the loop works
 
-1. Start by merging the integration branch into your branch:
-   `git fetch origin claude/pensive-brahmagupta-v319ct && git merge origin/claude/pensive-brahmagupta-v319ct`.
+**Team rule (from 28 Nov, 15:30): `main` is the one integration branch.** `claude/pensive-brahmagupta-v319ct`
+is retired. Work on a short-lived local branch, keep it current with `git pull --rebase origin main`, and before
+every push run `npm run build`; it must pass. Never force-push `main`. Don't delete the old branches yet.
+
+1. Start from `main`: `git fetch origin main && git rebase origin/main` (or merge it in, if your branch has
+   merge commits you need to keep).
 2. Build your round-2 list. Push your branch (`a/<name>`) and report to the orchestrator with `send_message`
    to `session_01QQjXZiU7Yj8PZ84U7vPgbp`: commit, each "done when" with pass or fail and evidence (timings,
    real outputs), what is weak, any contract change you need.
-3. The orchestrator reviews, runs it, and sends a critique. Fix it, push, report again. Repeat until the
+3. The orchestrator reviews, runs it, merges it into `main` as soon as it works, and sends a critique. Fix it, push, report again. Repeat until the
    orchestrator says **approved**. Expect two or three rounds; it is normal, not a failure.
 4. Never wait on another subchat: keep your `/dev/...` page working with mocks and stubs.
 
