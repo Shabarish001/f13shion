@@ -1,0 +1,53 @@
+// The safety net for negations F13 ignores: "no buttons" still comes back with six buttons. We work out
+// which drawn groups the brief or spec rules out and hide them in the panel and the downloaded SVG.
+// Pure (no DOM), so check.ts tests it on real drawings.
+import type { PartName, Sketch, Spec } from "../contract";
+import { components } from "./indexParts";
+import { negatedParts, type Suppressed } from "./request";
+
+/** Button-like names in any of our languages (indexParts deliberately leaves these unindexed). */
+const BUTTONISH = /\b(button|buttons|buttonhole|button hole|botón|botones|ojal|knopf|knöpfe|knopfloch|botão|botões|snap|rivet)\b/i;
+
+const NOT_BUTTONS = /\b(placket|stand|tab|leiste|tapeta|pala|vista)\b/i;
+
+/** Rules whose groups are painted over in the fabric colour instead of removed: F13 cuts holes for them
+ *  into the part underneath, so removing them would leave holes. */
+export const COVERED: ReadonlySet<Suppressed> = new Set<Suppressed>(["buttons", "pocket"]);
+
+/** Closures that mean "no visible buttons". */
+const BUTTONLESS_CLOSURES = /\b(pullover|popover|slip-?on|none|plain front|zip|zipper|hidden placket|concealed)\b/i;
+
+/** What to rule out, from the brief, the drawing request and the spec. */
+export function ruledOut(brief: string, request: string | undefined, spec: Pick<Spec, "features"> | null): Suppressed[] {
+  const out = new Set<Suppressed>(negatedParts(`${brief} ${request ?? ""}`));
+  const closure = spec?.features?.closure;
+  if (closure && BUTTONLESS_CLOSURES.test(closure)) out.add("buttons");
+  return [...out];
+}
+
+/** The component ids to hide for those rules, in this drawing. */
+export function suppressedIds(sketch: Pick<Sketch, "svg" | "parts">, rules: Suppressed[], only?: "covered" | "removed"): string[] {
+  if (only) rules = rules.filter((r) => COVERED.has(r) === (only === "covered"));
+  const ids = new Set<string>();
+  for (const rule of rules) {
+    if (rule === "buttons") {
+      // Buttons only: the placket and the button-down collar tab stay. F13 sometimes names a button
+      // "button placket", so a button-sized group counts as a button whatever its name says.
+      const all = components(sketch.svg);
+      const xs = all.flatMap((c) => (c.bbox ? [c.bbox[0], c.bbox[2]] : []));
+      const width = xs.length ? Math.max(...xs) - Math.min(...xs) : 1024;
+      for (const c of all) {
+        if (!c.name || !BUTTONISH.test(c.name)) continue;
+        const small = c.bbox ? Math.max(c.bbox[2] - c.bbox[0], c.bbox[3] - c.bbox[1]) < width * 0.04 : false;
+        if (!NOT_BUTTONS.test(c.name) || small) ids.add(c.id);
+      }
+    } else {
+      for (const id of sketch.parts[rule as PartName] ?? []) ids.add(id);
+    }
+  }
+  return [...ids];
+}
+
+export const RULE_LABEL: Record<Suppressed, string> = {
+  buttons: "buttons", pocket: "pockets", collar: "collar", sleeve: "sleeves", cuff: "cuffs", hood: "hood", belt: "belt",
+};

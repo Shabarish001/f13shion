@@ -11,6 +11,8 @@ import { drawBackView } from "./generate";
 import { redrawImported } from "./import";
 import { colorDistance, hexToRgb, patternId, patternSvg, rgbToHex, SWATCHES } from "./prints";
 import { setSketchUi, useSketchUi } from "./state";
+import { RULE_LABEL, ruledOut, suppressedIds } from "./suppress";
+const COVER_FROM: PartName[] = ["body", "bodice", "skirt", "leg", "placket"];
 
 const SHAPES = "path,circle,rect,polygon,ellipse,polyline,line";
 /** A spec colour this far (RGB distance) from what F13 drew replaces it; closer keeps F13's own shading. */
@@ -42,6 +44,9 @@ export function SketchPanel() {
   const drawing = useStore((s) => s.busy.sketch);
   const colors = useStore((s) => s.spec.colors);
   const prints = useStore((s) => s.spec.prints);
+  const brief = useStore((s) => s.brief);
+  const features = useStore((s) => s.spec.features);
+  const [showRuledOut, setShowRuledOut] = useState(false);
   const { view, back, backBusy, backError, original, stage, importDescription } = useSketchUi();
   const [hidden, setHidden] = useState<PartName[]>([]);
   const [hover, setHover] = useState<PartName | null>(null);
@@ -69,9 +74,21 @@ export function SketchPanel() {
     for (const [part, ids] of Object.entries(sketch?.parts ?? {})) for (const id of ids ?? []) m.set(id, part as PartName);
     return m;
   }, [sketch]);
+  // F13 ignores "no X": hide what the brief or spec rules out (buttons on a "no buttons" shirt), unless the
+  // user asks to see them. Kept out of the download too.
+  const rules = useMemo(() => ruledOut(brief, front?.request, { features }), [brief, front, features]);
+  const ruledIds = useMemo(
+    () => new Set(sketch && !showRuledOut ? suppressedIds(sketch, rules, "removed") : []),
+    [sketch, rules, showRuledOut],
+  );
+  const coveredIds = useMemo(
+    () => new Set(sketch && !showRuledOut ? suppressedIds(sketch, rules, "covered") : []),
+    [sketch, rules, showRuledOut],
+  );
   const partList = useMemo(
-    () => (Object.keys(sketch?.parts ?? {}) as PartName[]).filter((p) => sketch?.parts[p]?.length),
-    [sketch],
+    () => (Object.keys(sketch?.parts ?? {}) as PartName[])
+      .filter((p) => sketch?.parts[p]?.some((id) => !ruledIds.has(id) && !coveredIds.has(id))),
+    [sketch, ruledIds, coveredIds],
   );
 
   // The spec colours when this design arrived. Only a colour changed since then repaints a part, so a new
@@ -116,7 +133,8 @@ export function SketchPanel() {
       }
       groups.forEach((g, i) => {
         g.setAttribute("data-part", part);
-        g.style.display = hidden.includes(part) ? "none" : "";
+        g.style.display = hidden.includes(part) || ruledIds.has(g.id) ? "none" : "";
+        if (g.hasAttribute("data-covered") && !coveredIds.has(g.id)) g.removeAttribute("data-covered");
         g.classList.toggle("hl", hover === part || menu?.part === part);
         // One tab stop per part (its first group); the part list below the drawing offers the same.
         if (i === 0) {
@@ -128,6 +146,37 @@ export function SketchPanel() {
     }
 
     setShown((prev) => (JSON.stringify(prev) === JSON.stringify(nowShown) ? prev : nowShown));
+
+    // Ruled out: removed (sleeves, collar...) or painted over in the fabric colour (buttons, pockets: F13 cuts
+    // holes for them into the part underneath, so removing them would leave white dots).
+    const cover = COVER_FROM.map((p) => nowShown[p]).find(Boolean) ?? null;
+    for (const g of svg.querySelectorAll<SVGGElement>('g[id^="component-"]')) {
+      const shapes = [...g.querySelectorAll<SVGElement>(SHAPES)];
+      if (ruledIds.has(g.id)) {
+        g.style.display = "none"; g.setAttribute("data-ruled-out", "");
+      } else if (coveredIds.has(g.id) && cover) {
+        g.style.display = ""; g.setAttribute("data-covered", "");
+        for (const el of shapes) {
+          if (!el.hasAttribute("data-orig-fill")) el.setAttribute("data-orig-fill", el.getAttribute("fill") ?? "");
+          el.setAttribute("fill", cover);
+          // F13 cuts the hole a little larger than the button: a stroke in the same colour closes the ring.
+          if (!el.hasAttribute("data-orig-stroke")) el.setAttribute("data-orig-stroke", el.getAttribute("stroke") ?? "");
+          el.setAttribute("stroke", cover);
+          el.setAttribute("stroke-width", "9");
+        }
+      } else {
+        if (g.hasAttribute("data-ruled-out") && !idToPart.has(g.id)) g.style.display = "";
+        if (g.hasAttribute("data-covered") && !idToPart.has(g.id)) {
+          for (const el of shapes) {
+            const o = el.getAttribute("data-orig-fill"); if (o) el.setAttribute("fill", o);
+            const st = el.getAttribute("data-orig-stroke");
+            if (st) el.setAttribute("stroke", st); else el.removeAttribute("stroke");
+            el.removeAttribute("stroke-width");
+          }
+        }
+        g.removeAttribute("data-ruled-out"); g.removeAttribute("data-covered");
+      }
+    }
 
     // Zoom to fit: crop the viewBox to the drawing itself (F13 leaves wide margins), with a small border.
     if (!svg.hasAttribute("data-orig-viewbox")) svg.setAttribute("data-orig-viewbox", svg.getAttribute("viewBox") ?? "");
@@ -141,7 +190,7 @@ export function SketchPanel() {
         }
       } catch { /* not rendered yet */ }
     } else if (orig) svg.setAttribute("viewBox", orig);
-  }, [html, sketch, view, baseline, colors, prints, hidden, hover, menu, fit]);
+  }, [html, sketch, view, baseline, colors, prints, hidden, hover, menu, fit, ruledIds, coveredIds, idToPart]);
 
   const partAt = (target: EventTarget | null): PartName | null => {
     const g = (target as Element | null)?.closest?.('g[id^="component-"]');
@@ -162,6 +211,7 @@ export function SketchPanel() {
     if (!svg) return;
     const copy = svg.cloneNode(true) as SVGSVGElement;
     copy.querySelectorAll(".hl").forEach((g) => g.classList.remove("hl"));
+    copy.querySelectorAll("[data-ruled-out]").forEach((g) => g.remove());
     copy.querySelectorAll("[tabindex],[role]").forEach((g) => { g.removeAttribute("tabindex"); g.removeAttribute("role"); g.removeAttribute("aria-label"); });
     copy.setAttribute("xmlns", "http://www.w3.org/2000/svg");
     const blob = new Blob([new XMLSerializer().serializeToString(copy)], { type: "image/svg+xml" });
@@ -209,6 +259,12 @@ export function SketchPanel() {
           {fit ? "Fit ✓" : "Fit"}
         </button>
         <button onClick={download} disabled={!sketch} title="Download this view as SVG, with your colours">Download SVG</button>
+        {rules.length > 0 && (
+          <button aria-pressed={showRuledOut} onClick={() => setShowRuledOut((v) => !v)}
+            title="F13 sometimes draws parts the brief rules out; they are hidden here and in the download">
+            {showRuledOut ? "Hide" : "Hidden:"} {rules.map((r) => RULE_LABEL[r]).join(", ")}{showRuledOut ? "" : " (show)"}
+          </button>
+        )}
         {canRedraw && (
           <button onClick={redraw} disabled={busy} title="Let F13 redraw your SVG as a clean vector with editable parts and a back view">
             Redraw with F13

@@ -37,7 +37,7 @@ export function detectGarment(text: string): Garment | null {
  * "a light blue oxford shirt with button-down collar and chest pocket"
  */
 export function briefToDescription(brief: string): string {
-  const chunks = brief
+  const chunks = positivePhrasing(brief)
     .replace(/\s+/g, " ")
     .replace(/[.!?]+$/g, "")
     .split(/[,;]| with /i)
@@ -69,4 +69,40 @@ export function withView(request: string, view: View): string {
 export function briefToRequest(brief: string): string {
   const d = briefToDescription(brief);
   return d ? requestFor(d, "front") : "";
+}
+
+// ---------- negations ----------
+// F13 ignores "no X" (asked for "no buttons" it still draws six). So we (1) phrase requests positively and
+// (2) hide the parts the brief or spec rules out, as a safety net (see SketchPanel).
+
+/** What a brief or spec rules out. "buttons" covers buttons and buttonholes; the rest are PartNames. */
+export type Suppressed = "buttons" | "pocket" | "collar" | "sleeve" | "cuff" | "hood" | "belt";
+
+const NO = String.raw`(?:no|without|w\/o|zero|sin|ohne|sem|keine?n?)`;
+const NEGATIONS: [Suppressed, RegExp][] = [
+  ["buttons", new RegExp(String.raw`\b${NO}\s+(?:\w+\s+){0,2}(?:buttons?|botones?|knöpfe|knopf|botões|botão)\b|\bbutton-?less\b|\bknopflos\w*|\bbutton-?free\b`, "i")],
+  ["pocket", new RegExp(String.raw`\b${NO}\s+(?:\w+\s+){0,2}(?:pockets?|bolsillos?|taschen?|bolsos?)\b|\bpocketless\b|\bohne\s+brusttasche\b`, "i")],
+  ["collar", new RegExp(String.raw`\b${NO}\s+(?:\w+\s+){0,2}(?:collar|cuello|kragen|gola)\b|\bcollarless\b|\bkragenlos\w*`, "i")],
+  ["sleeve", new RegExp(String.raw`\b${NO}\s+(?:\w+\s+){0,2}(?:sleeves?|mangas?|ärmel|ärmeln)\b|\bsleeveless\b|\bärmellos\w*|\bsin\s+mangas\b`, "i")],
+  ["cuff", new RegExp(String.raw`\b${NO}\s+(?:\w+\s+){0,2}(?:cuffs?|puños?|manschetten?|bündchen)\b`, "i")],
+  ["hood", new RegExp(String.raw`\b${NO}\s+(?:\w+\s+){0,2}(?:hood|capucha|kapuze)\b`, "i")],
+  ["belt", new RegExp(String.raw`\b${NO}\s+(?:\w+\s+){0,2}(?:belt|tie|cinturón|gürtel)\b`, "i")],
+];
+
+/** The parts a brief explicitly rules out ("no buttons", "sin bolsillos", "ohne Knöpfe", "collarless"...). */
+export function negatedParts(text: string): Suppressed[] {
+  return NEGATIONS.filter(([, re]) => re.test(text)).map(([p]) => p);
+}
+
+// Positive phrasing F13 does follow, for the deterministic fallback (Gemini is told the same rule).
+const POSITIVE: [RegExp, string][] = [
+  [new RegExp(String.raw`\b${NO}\s+(?:\w+\s+){0,2}(?:buttons?|botones?|knöpfe|knopf|botões|botão)\b|\bbutton-?less\b`, "gi"), "a plain pullover front"],
+  [new RegExp(String.raw`\b${NO}\s+(?:\w+\s+){0,2}(?:pockets?|bolsillos?|taschen?|bolsos?)\b|\bpocketless\b`, "gi"), "a clean plain chest"],
+  [new RegExp(String.raw`\b${NO}\s+(?:\w+\s+){0,2}(?:sleeves?|mangas?|ärmel|ärmeln)\b`, "gi"), "sleeveless"],
+  [new RegExp(String.raw`\b${NO}\s+(?:\w+\s+){0,2}(?:collar|cuello|kragen|gola)\b|\bcollarless\b`, "gi"), "a simple round neckline"],
+];
+
+/** Rewrite "no X" phrases as what IS there, so F13 draws the right thing. */
+export function positivePhrasing(text: string): string {
+  return POSITIVE.reduce((s, [re, rep]) => s.replace(re, rep), text);
 }

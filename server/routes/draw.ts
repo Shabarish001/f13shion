@@ -9,7 +9,7 @@ import { Router } from "express";
 import { ai, FAST, MODELS } from "../ai.ts";
 import { cachedJson, draw, F13Error } from "../f13.ts";
 import type { Garment } from "../../src/contract.ts";
-import { briefToDescription, detectGarment, GARMENTS, requestFor, withView, type View } from "../../src/sketch/request.ts";
+import { briefToDescription, detectGarment, negatedParts, GARMENTS, requestFor, withView, type View } from "../../src/sketch/request.ts";
 
 /** Brief -> drawing request. Simple translation + rewrite: flash-lite matched Pro-class quality at ~0.8 s. */
 export const DESCRIBE_MODEL = process.env.AI_MODEL_SKETCH_REQUEST ?? MODELS.fast;
@@ -17,7 +17,14 @@ export const DESCRIBE_MODEL = process.env.AI_MODEL_SKETCH_REQUEST ?? MODELS.fast
 const DESCRIBE_SYSTEM = `You turn a fashion brief (any language) into an English drawing request for a flat technical fashion sketch.
 Return the garment type and a description: one English noun phrase starting with "a" or "an" that names the garment, its colour, fabric and every design detail in the brief (collar, neckline, sleeves, length, closure, pockets, cuffs, fit, print, trims).
 Keep the brief's garment. Translate, don't embellish: never add details the brief does not give. No view, no background, no person, no model.
-If the brief names no garment, pick the garment it most likely means.`;
+If the brief names no garment, pick the garment it most likely means.
+The drawing model ignores negations: never write "no X", "without X" or "X-less". Describe what IS there instead:
+"no buttons" -> "a plain pullover front" (a popover/pullover style with a plain front), "no pockets" -> "a clean plain chest",
+"no collar" -> "a simple round neckline" or "a band neckline", "no sleeves" -> "sleeveless". Leave the ruled-out part out entirely.`;
+
+// Briefs with a negation ("no buttons") were rewritten by an older prompt that kept the negation, which F13
+// ignores; key them afresh. Other briefs keep their cached rewrites (and so the demo cache still hits).
+const NEGATION_KEY = "v2-positive\n";
 
 const DESCRIBE_SCHEMA = {
   type: "object", additionalProperties: false, required: ["garment", "description"],
@@ -34,7 +41,7 @@ export async function describeBrief(brief: string): Promise<Described & { ms: nu
   const t0 = Date.now();
   const key = brief.trim().replace(/\s+/g, " ");
   try {
-    const { value, cached } = await cachedJson<Described>("describe", `${DESCRIBE_MODEL}\n${key}`, async () => {
+    const { value, cached } = await cachedJson<Described>("describe", `${DESCRIBE_MODEL}\n${negatedParts(key).length ? NEGATION_KEY : ""}${key}`, async () => {
       const r = await ai().chat.completions.create({
         model: DESCRIBE_MODEL,
         temperature: 0,
