@@ -110,7 +110,7 @@ input:focus-visible,textarea:focus-visible,a:focus-visible,button:focus-visible{
   </div>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["black","graphite","paper","glass"],"default":"black"},"$preview":{"width":1440,"height":900}}'>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["glass","black","graphite","paper"],"default":"glass"},"$preview":{"width":1440,"height":900}}'>
 class Component extends DCLogic {
   renderVals() {
     const T = {
@@ -143,7 +143,7 @@ class Component extends DCLogic {
         grid: "rgba(11,12,14,0.14)", ink: "#0b0c0e",
       },
     };
-    return { ...(T[this.props.theme ?? "black"] ?? T.black) };
+    return { ...(T[this.props.theme ?? "glass"] ?? T.glass) };
   }
 }
 </script>
