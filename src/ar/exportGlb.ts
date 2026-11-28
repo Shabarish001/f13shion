@@ -9,19 +9,24 @@
 // The 3D view offers itself through registerGarmentExport(), like renderNow.ts's registerCapture().
 import * as THREE from "three";
 import { GLTFExporter } from "three/examples/jsm/exporters/GLTFExporter.js";
+import { mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { usePhysics } from "../three/physics";
 import type { PieceObject, ShirtView } from "../three/scene";
 import { Stitches } from "../three/stitch";
 
 export interface ExportOptions {
-  /** Include the dress form (default: the garment alone). */
+  /** Include the person (default: the garment alone). */
   includeBody?: boolean;
+  /** Lighter body textures, for sending to phones over and over. */
+  compact?: boolean;
 }
 
 export type GarmentExport = (opts?: ExportOptions) => Promise<ArrayBuffer>;
 
 const CM = 0.01;                 // scene units are cm, glTF units are metres
 const MAX_TEXTURE = 1024;        // px, longest side
+const COMPACT_TEXTURE = 512;     // px, the body's textures when the file is sent to phones
+const PERSON_WAIT_MS = 5000;
 const INSIDE_SHADE = 0.74;       // the same darkening fabric.ts gives the inside face
 const INSIDE_GAP = 0.02;         // cm between the two faces, so a viewer that draws both sides does not flicker
 const SETTLE_TIMEOUT_MS = 30_000;
@@ -53,6 +58,7 @@ export async function exportView(view: ShirtView, opts: ExportOptions = {}): Pro
   // a change of design first blends into its new shape; only then does the cloth start to fall
   await new Promise((resolve) => setTimeout(resolve, view.morphSeconds * 1000 + 100));
   await settled();
+  if (opts.includeBody) await personLoaded(view);
   if (!view.renderer.domElement.isConnected) throw new Error("The 3D view is not open");
   const { scene, dispose } = buildExportScene(view, opts);
   try {
@@ -61,6 +67,12 @@ export async function exportView(view: ShirtView, opts: ExportOptions = {}): Pro
   } finally {
     dispose();
   }
+}
+
+/** The realistic person arrives a moment after the view or a body change; until then there is the dress form. */
+async function personLoaded(view: ShirtView) {
+  const until = Date.now() + PERSON_WAIT_MS;
+  while (view.showPerson && !view.scene.getObjectByName("person") && Date.now() < until) await new Promise((r) => setTimeout(r, 100));
 }
 
 /** Resolves when physics is off, settled or failed (or after a timeout: then the cloth is exported as it is). */
@@ -96,8 +108,9 @@ function buildExportScene(view: ShirtView, opts: ExportOptions): { scene: THREE.
   if (!root.children.length) throw new Error("The 3D view shows no garment yet");
   if (opts.includeBody) {
     // the realistic person once it has loaded; the dress form (hidden then) until that
+    const light = opts.compact ? new TextureCopies(owned, COMPACT_TEXTURE, "image/jpeg") : textures;
     (view.scene.getObjectByName("person") ?? view.scene.getObjectByName("avatar"))?.traverseVisible((node) => {
-      if ((node as THREE.Mesh).isMesh) addPlain(root, node as THREE.Mesh, textures, owned);
+      if ((node as THREE.Mesh).isMesh) addPlain(root, node as THREE.Mesh, light, owned);
     });
   }
 
@@ -207,12 +220,19 @@ function addPlain(root: THREE.Group, source: THREE.Mesh, textures: TextureCopies
   const uv = g.getAttribute("uv") as THREE.BufferAttribute | undefined;
   const index = g.index ? g.index.array : Uint32Array.from({ length: position.count }, (_, i) => i);
   const mirrored = source.matrixWorld.determinant() < 0;
-  const out = geometry(
+  let out = geometry(
     new THREE.BufferAttribute(world(position, source.matrixWorld), 3),
     new THREE.BufferAttribute(normals(g.getAttribute("normal") as THREE.BufferAttribute, source.matrixWorld), 3),
     uv ? uv.clone() : null,
     mirrored ? reversed(index) : index,
   );
+  if (!g.index && !Array.isArray(source.material)) {
+    // every triangle brought its own corners (the person's creased normals): write each shared corner once
+    const shared = mergeVertices(out);
+    out.dispose();
+    out = geometry(shared.getAttribute("position") as THREE.BufferAttribute, shared.getAttribute("normal") as THREE.BufferAttribute,
+      (shared.getAttribute("uv") as THREE.BufferAttribute | undefined) ?? null, shared.index!.array);
+  }
   const materials = (Array.isArray(source.material) ? source.material : [source.material]).map((m) => plainCopy(m, textures));
   if (Array.isArray(source.material)) for (const gr of g.groups) out.addGroup(gr.start, gr.count, gr.materialIndex);
   const mesh = new THREE.Mesh(out, Array.isArray(source.material) ? materials : materials[0]);
@@ -286,11 +306,15 @@ function plainCopy(source: THREE.Material, textures: TextureCopies): THREE.MeshS
 class TextureCopies {
   private plain = new Map<THREE.Texture, THREE.Texture>();
   private flipped = new Map<unknown, HTMLCanvasElement>();
-  constructor(private owned: { dispose(): void }[]) {}
+  constructor(private owned: { dispose(): void }[], private max = MAX_TEXTURE, private mimeType?: string) {}
 
   copy(source: THREE.Texture): THREE.Texture {
     let t = this.plain.get(source);
-    if (!t) { t = this.keep(source, canvasOf(source.image as CanvasImageSource & Size)); this.plain.set(source, t); }
+    if (!t) {
+      t = this.keep(source, canvasOf(source.image as CanvasImageSource & Size, this.max));
+      if (this.mimeType) t.userData.mimeType = this.mimeType;
+      this.plain.set(source, t);
+    }
     return t;
   }
 
@@ -333,8 +357,8 @@ class TextureCopies {
 
 type Size = { width: number; height: number };
 
-function canvasOf(image: CanvasImageSource & Size): HTMLCanvasElement {
-  const k = Math.min(1, MAX_TEXTURE / Math.max(image.width, image.height));
+function canvasOf(image: CanvasImageSource & Size, max = MAX_TEXTURE): HTMLCanvasElement {
+  const k = Math.min(1, max / Math.max(image.width, image.height));
   const c = document.createElement("canvas");
   c.width = Math.max(1, Math.round(image.width * k));
   c.height = Math.max(1, Math.round(image.height * k));

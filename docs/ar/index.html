@@ -12,7 +12,7 @@
           integrity="sha384-wjsPzEO+lXOf7d9csIDfAQpPt2OKuUU3m0K9qsdKIuzX4N8czSF6hdh23eAbZa3p" crossorigin="anonymous"></script>
   <style>
     /* four type sizes, each step at least 1.25x: 13 notes, 17 text and controls, 22 name, 28 brand */
-    :root { --paper: #f5f3ee; --card: #fff; --ink: #17161a; --soft: #5f5c66; --line: #e4e0d8; }
+    :root { --paper: #f5f3ee; --card: #fff; --ink: #17161a; --soft: #5f5c66; --line: #e4e0d8; --live: #c81e13; }
     * { box-sizing: border-box; }
     html { -webkit-text-size-adjust: 100%; }
     body { margin: 0; background: var(--paper); color: var(--ink); font: 17px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
@@ -33,7 +33,7 @@
     .card span { padding: 2px 12px 12px; font-size: 13px; line-height: 1.35; color: var(--soft); }
 
     .top { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
-    .back { display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; border: 1px solid var(--line); border-radius: 999px; background: var(--card); text-decoration: none; }
+    .back { display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; border: 1px solid var(--line); border-radius: 999px; background: var(--card); color: var(--ink); font: inherit; text-decoration: none; cursor: pointer; }
     model-viewer { display: block; width: 100%; height: min(66vh, 640px); height: min(66svh, 640px); min-height: 320px; background: #ece9e2; border-radius: 16px; --poster-color: transparent; --progress-bar-color: var(--ink); }
     .ar { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); min-height: 48px; padding: 0 24px; border: 0; border-radius: 999px; background: var(--ink); color: #fff; font: 600 17px/1 system-ui, sans-serif; white-space: nowrap; box-shadow: 0 6px 18px rgba(23, 22, 26, .25); }
     h1 { margin: 14px 0 0; font: 600 22px/1.25 Georgia, "Times New Roman", serif; }
@@ -42,11 +42,54 @@
     .file { display: inline-block; margin-top: 12px; padding: 8px 0; }
     .problem { margin: 12px 0 0; padding: 10px 12px; border-radius: 10px; background: #fdecea; color: #8f1d12; }
     .foot { margin-top: 28px; padding-top: 14px; border-top: 1px solid var(--line); font-size: 13px; color: var(--soft); }
-    @media (prefers-reduced-motion: reduce) { .card { transition: none; } .card:active { transform: none; } }
+
+    /* live: two viewers on top of each other, the new garment fades in over the old one */
+    .badge { display: inline-flex; align-items: center; gap: 7px; min-height: 32px; padding: 0 14px; border-radius: 999px; background: var(--live); color: #fff; font-size: 13px; font-weight: 700; letter-spacing: .08em; }
+    .badge i, .watch i { width: 9px; height: 9px; border-radius: 50%; background: #fff; animation: beat 1.6s ease-in-out infinite; }
+    @keyframes beat { 50% { opacity: .35; } }
+    .stage { position: relative; height: min(66vh, 640px); height: min(66svh, 640px); min-height: 320px; background: #ece9e2; border-radius: 16px; overflow: hidden; }
+    .stage model-viewer { position: absolute; inset: 0; height: 100%; min-height: 0; background: transparent; opacity: 0; pointer-events: none; transition: opacity .6s ease; }
+    .stage model-viewer.on { opacity: 1; pointer-events: auto; }
+    .live-actions { margin-top: 16px; }
+    .watch { position: fixed; left: 50%; bottom: max(16px, env(safe-area-inset-bottom)); transform: translateX(-50%); display: inline-flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 22px; border: 0; border-radius: 999px; background: var(--live); color: #fff; font: 600 17px/1 system-ui, sans-serif; white-space: nowrap; box-shadow: 0 6px 18px rgba(23, 22, 26, .3); cursor: pointer; }
+    @media (prefers-reduced-motion: reduce) { .card, .stage model-viewer { transition: none; } .card:active { transform: none; } .badge i, .watch i { animation: none; } }
   </style>
 </head>
 <body>
   <main class="page">
+    <section id="boot" hidden>
+      <span class="brand">f13shion</span>
+      <p class="lead">Opening…</p>
+    </section>
+
+    <section id="live" hidden>
+      <div class="top">
+        <a class="brand" href="./" data-browse>f13shion</a>
+        <span class="badge">LIVE<i aria-hidden="true"></i></span>
+      </div>
+      <div class="stage">
+        <model-viewer loading="eager" alt="The garment on stage, worn by a person. 3D model."
+          ar ar-modes="webxr scene-viewer quick-look" ar-scale="auto"
+          camera-controls auto-rotate auto-rotate-delay="1200" rotation-per-second="18deg"
+          camera-orbit="20deg 82deg auto" touch-action="pan-y"
+          shadow-intensity="1" shadow-softness="0.8" environment-image="neutral" exposure="0.9"
+          interaction-prompt="none">
+          <button slot="ar-button" class="ar" type="button">See it in your room</button>
+        </model-viewer>
+        <model-viewer loading="eager" alt="The garment on stage, worn by a person. 3D model."
+          ar ar-modes="webxr scene-viewer quick-look" ar-scale="auto"
+          camera-controls auto-rotate auto-rotate-delay="1200" rotation-per-second="18deg"
+          camera-orbit="20deg 82deg auto" touch-action="pan-y"
+          shadow-intensity="1" shadow-softness="0.8" environment-image="neutral" exposure="0.9"
+          interaction-prompt="none">
+          <button slot="ar-button" class="ar" type="button">See it in your room</button>
+        </model-viewer>
+      </div>
+      <h1>On stage now</h1>
+      <p class="hint">It changes here when it changes on stage. Drag to turn, pinch to zoom.</p>
+      <div class="live-actions"><button type="button" class="back" data-browse>Browse the collection</button></div>
+    </section>
+
     <section id="collection" hidden>
       <a class="brand" href="./">f13shion</a>
       <p class="lead">Garments designed by talking. Pick one to turn it in 3D and place it on your table.</p>
@@ -75,14 +118,36 @@
     </section>
 
     <p class="problem" id="listProblem" role="alert" hidden></p>
+    <button type="button" class="watch" id="watch" hidden><i aria-hidden="true"></i>Watch live</button>
     <noscript><p>This gallery needs JavaScript to show the garments in 3D.</p></noscript>
   </main>
 
   <script>
-    // Static gallery: the list is models.json, each piece is models/<id>.glb with thumbs/<id>.jpg. ?m=<id> opens one.
+    // Static files only. Two ways to see a garment:
+    //  - LIVE: live.json holds the address of a read-only relay on the presenter's laptop. While it answers, the page
+    //    shows the garment on stage and follows it. When it stops answering, the gallery takes over, without a fuss.
+    //  - Gallery: the list is models.json, each piece is models/<id>.glb with thumbs/<id>.jpg. ?m=<id> opens one.
     (function () {
       var $ = function (id) { return document.getElementById(id); };
-      var viewer = $("viewer"), models = [];
+      var viewer = $("viewer"), models = [], routed;
+      var slots = document.querySelectorAll(".stage model-viewer");
+
+      var live = {
+        wanted: !new URLSearchParams(location.search).get("m"),   // someone who asked for one piece sees that piece
+        booting: true,     // the first look for the relay has not finished
+        url: null,         // the relay that answers
+        latest: null,      // its newest garment
+        shown: null,       // the garment on screen
+        loading: null,     // the garment on its way into the other viewer
+        since: 0,
+        front: 0,
+        failures: 0,
+        badFiles: 0,
+        inAR: false,
+        ready: false
+      };
+
+      // ---------- gallery ----------
 
       function el(tag, props) { return Object.assign(document.createElement(tag), props); }
 
@@ -96,20 +161,25 @@
         a.addEventListener("click", function (e) {
           if (e.metaKey || e.ctrlKey || e.shiftKey) return;
           e.preventDefault();
+          live.wanted = false;               // they chose a piece: live waits behind the "Watch live" button
           history.pushState({ fromList: true }, "", a.href);
-          show();
+          render();
         });
         var li = el("li", {});
         li.append(a);
         return li;
       }
 
-      function show() {
+      function showGallery() {
         var id = new URLSearchParams(location.search).get("m");
         var m = models.find(function (x) { return x.id === id; });
-        $("collection").hidden = !!m;
+        $("collection").hidden = !!m || !models.length;
         $("piece").hidden = !m;
         document.title = m ? m.name + " · f13shion" : "f13shion · see it in 3D and AR";
+        var route = m ? m.id : "";
+        if (route === routed) return;
+        routed = route;
+        window.scrollTo(0, 0);
         if (!m) return;
         $("name").textContent = m.name;
         $("detail").textContent = m.detail;
@@ -118,7 +188,20 @@
         viewer.alt = m.name + ", " + m.detail + ". 3D model.";
         viewer.setAttribute("poster", "thumbs/" + m.id + ".jpg");
         viewer.setAttribute("src", "models/" + m.id + ".glb");
-        window.scrollTo(0, 0);
+      }
+
+      function render() {
+        var onStage = live.wanted && !!live.url && !!(live.shown || live.loading);
+        var waiting = live.wanted && live.booting && !onStage;
+        $("live").hidden = !onStage;
+        $("boot").hidden = !waiting;
+        $("watch").hidden = live.wanted || !(live.url && live.latest);
+        if (onStage || waiting) {
+          $("collection").hidden = $("piece").hidden = true;
+          if (onStage) document.title = "LIVE · f13shion";
+          return;
+        }
+        showGallery();
       }
 
       document.querySelectorAll("[data-home]").forEach(function (a) {
@@ -126,10 +209,127 @@
           e.preventDefault();
           if (history.state && history.state.fromList) { history.back(); return; }
           history.pushState({}, "", location.pathname);
-          show();
+          render();
         });
       });
-      window.addEventListener("popstate", show);
+      document.querySelectorAll("[data-browse]").forEach(function (a) {
+        a.addEventListener("click", function (e) {
+          e.preventDefault();
+          live.wanted = false;
+          history.replaceState({}, "", location.pathname);
+          routed = undefined;
+          render();
+        });
+      });
+      $("watch").addEventListener("click", function () {
+        live.wanted = true;
+        history.replaceState({}, "", location.pathname);
+        follow();
+        render();
+        tick();
+      });
+      window.addEventListener("popstate", render);
+
+      // ---------- live ----------
+
+      function ask(url) {
+        var give = new AbortController(), timer = setTimeout(function () { give.abort(); }, 3000);
+        return fetch(url, { cache: "no-store", signal: give.signal })
+          .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+          .finally(function () { clearTimeout(timer); });
+      }
+      // only a Cloudflare quick tunnel, or this computer while trying it out
+      function allowed(url) {
+        return /^https:\/\/[a-z0-9-]+\.trycloudflare\.com$/.test(url) || /^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(url);
+      }
+
+      var timer = 0, asking = false;
+      function tick() {
+        if (asking) return;
+        asking = true;
+        clearTimeout(timer);
+        var found = live.url ? Promise.resolve(live.url)
+          : ask("live.json?t=" + Date.now()).then(function (j) { return j.url && allowed(j.url) ? j.url : null; });
+        found
+          .then(function (url) {
+            if (!url) return 15000;
+            return ask(url + "/live/version").then(function (v) {
+              live.url = url;
+              live.failures = 0;
+              live.latest = v.version;
+              follow();
+              return live.wanted ? 2000 : 5000;
+            });
+          })
+          .catch(function () {
+            if (live.url && ++live.failures < 3) return 2000;
+            if (live.url) lose();
+            return 15000;
+          })
+          .then(function (wait) {
+            asking = false;
+            live.booting = false;
+            render();
+            timer = setTimeout(tick, wait);
+          });
+      }
+
+      function follow() {
+        if (!live.wanted || !live.latest || live.latest === live.shown) return;
+        if (live.loading && Date.now() - live.since < 30000) return;   // one at a time
+        live.loading = live.latest;
+        live.since = Date.now();
+        live.ready = false;
+        var next = slots[live.shown ? 1 - live.front : live.front];
+        if (!live.shown) next.classList.add("on");                     // the first one shows its progress bar
+        next.setAttribute("src", live.url + "/live/garment.glb?v=" + live.loading);
+      }
+
+      // the new garment fades in, keeping the angle and zoom the visitor chose
+      function swap() {
+        var old = slots[live.front], index = live.shown ? 1 - live.front : live.front, next = slots[index];
+        if (next !== old) {
+          var o = old.getCameraOrbit();
+          next.cameraOrbit = o.theta + "rad " + o.phi + "rad " + o.radius + "m";
+          next.resetTurntableRotation(old.turntableRotation);
+        }
+        next.jumpCameraToGoal();
+        live.front = index;
+        slots.forEach(function (v, i) { v.classList.toggle("on", i === index); v.inert = i !== index; });
+        live.shown = live.loading;
+        live.loading = null;
+        live.ready = false;
+        live.badFiles = 0;
+        render();
+      }
+
+      function lose() {
+        live.url = live.latest = live.shown = live.loading = null;
+        live.failures = live.badFiles = live.front = 0;
+        live.ready = live.inAR = false;
+        slots.forEach(function (v) { v.removeAttribute("src"); v.classList.remove("on"); v.inert = false; });
+      }
+
+      slots.forEach(function (v) {
+        v.addEventListener("load", function () {
+          if (!live.loading || String(v.getAttribute("src")).indexOf("v=" + live.loading) < 0) return;
+          if (live.inAR) live.ready = true;          // never pull the garment away from someone looking at it in AR
+          else swap();
+        });
+        v.addEventListener("error", function () {
+          if (!live.loading || String(v.getAttribute("src")).indexOf("v=" + live.loading) < 0) return;
+          live.loading = null;
+          if (++live.badFiles >= 3) { lose(); render(); }
+        });
+        v.addEventListener("ar-status", function (e) {
+          live.inAR = e.detail.status === "session-started" || e.detail.status === "object-placed";
+          if (!live.inAR && live.ready) swap();
+        });
+      });
+
+      document.addEventListener("visibilitychange", function () { if (!document.hidden) tick(); });
+
+      // ---------- start ----------
 
       function problem(text) { $("problem").textContent = text; $("problem").hidden = false; }
       viewer.addEventListener("error", function () { problem("This garment did not load. Check the connection and reload the page."); });
@@ -143,7 +343,8 @@
       });
       // the viewer comes from the CDN: say so if it never arrives
       setTimeout(function () {
-        if (!customElements.get("model-viewer")) problem("The 3D viewer could not be loaded. Check the connection and reload the page.");
+        if (customElements.get("model-viewer")) return;
+        problem("The 3D viewer could not be loaded. Check the connection and reload the page.");
       }, 12000);
 
       fetch("models.json")
@@ -151,12 +352,16 @@
         .then(function (list) {
           models = list;
           $("cards").replaceChildren.apply($("cards"), list.map(card));
-          show();
+          render();
         })
         .catch(function () {
           $("listProblem").textContent = "The collection did not load. Check the connection and reload the page.";
           $("listProblem").hidden = false;
         });
+
+      setTimeout(function () { live.booting = false; render(); }, 4000);   // never keep anyone waiting for the relay
+      render();
+      customElements.whenDefined("model-viewer").then(tick);
     })();
   </script>
 </body>

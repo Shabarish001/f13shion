@@ -3,6 +3,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useStore } from "../store";
 import { closestModel, GALLERY_URL, modelUrl } from "./gallery";
+import { useLive } from "./live";
+import { LiveSwitch } from "./LiveSwitch";
 import { qrSvg } from "./qr";
 
 export function ArButton() {
@@ -10,6 +12,7 @@ export function ArButton() {
   return (
     <>
       <button type="button" onClick={() => setOpen(true)} style={openButton}>View on your phone</button>
+      <LiveSwitch />
       {open && <ArDialog onClose={() => setOpen(false)} />}
     </>
   );
@@ -19,7 +22,9 @@ function ArDialog({ onClose }: { onClose: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const spec = useStore((s) => s.spec);
   const match = closestModel(spec);
-  const [whole, setWhole] = useState(false);
+  // while live, the gallery's front page is the garment on stage: that is the QR to show first
+  const live = useLive((s) => s.on);
+  const [whole, setWhole] = useState(live);
   const [body, setBody] = useState(false);
   const [state, setState] = useState<{ busy: boolean; note: string; error: boolean }>({ busy: false, note: "", error: false });
   const shown = whole ? null : match;
@@ -63,13 +68,14 @@ function ArDialog({ onClose }: { onClose: () => void }) {
         {match && (
           <div role="group" aria-label="What the QR opens" style={tabs}>
             <button type="button" aria-pressed={!whole} onClick={() => setWhole(false)} style={tab(!whole)}>{match.name}</button>
-            <button type="button" aria-pressed={whole} onClick={() => setWhole(true)} style={tab(whole)}>Whole collection</button>
+            <button type="button" aria-pressed={whole} onClick={() => setWhole(true)} style={tab(whole)}>{live ? "Live view" : "Whole collection"}</button>
           </div>
         )}
         <div role="img" aria-label={`QR code for ${url}`} style={code} dangerouslySetInnerHTML={{ __html: svg.replace(/ width="\d+" height="\d+"/, ' width="100%" height="100%" aria-hidden="true"') }} />
         <p style={text}>
-          {shown ? `Scan to turn the ${shown.name.toLowerCase()} in 3D and place it on your table.` : "Scan to browse the collection in 3D and AR."}
-          <br /><small style={small}>From our published collection. Your design as it is now is in the file below.</small>
+          {shown ? `Scan to turn the ${shown.name.toLowerCase()} in 3D and place it on your table.`
+            : live ? "Scan to watch the garment on stage, live, in 3D and AR." : "Scan to browse the collection in 3D and AR."}
+          <br /><small style={small}>{!shown && live ? "It changes on the phones when it changes here." : "From our published collection. Your design as it is now is in the file below."}</small>
         </p>
         <a href={url} target="_blank" rel="noreferrer" style={link}>{url.replace("https://", "")}</a>
         <button type="button" onClick={() => void download()} disabled={state.busy} style={primary}>Download .glb</button>

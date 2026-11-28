@@ -1,0 +1,232 @@
+// f13shion live relay: the audience's phones see the garment on stage. This is NOT the app's API server: it holds
+// no key, calls no service, reads no file of the project and keeps one .glb in memory.
+//
+//   127.0.0.1:8799  the only thing the tunnel shows the world, read only: GET /live/version, GET /live/garment.glb
+//   127.0.0.1:8798  this laptop only, never tunnelled: POST /live/garment (the app sends the garment), GET /live/version
+//
+// Two ports on purpose: whatever arrives through the tunnel also comes from 127.0.0.1, so the way to be sure a
+// stranger cannot upload is to have no upload on the port the tunnel points at.
+//
+//   npm run live                  relay + Cloudflare quick tunnel; its address is published in docs/ar/live.json
+//   LIVE_PUBLISH=0 npm run live   relay + tunnel, nothing committed
+//   LIVE_TUNNEL=0 npm run live    this laptop only: no tunnel, nothing committed
+// Stop with Ctrl+C (or type q and Enter): live.json goes back to { url: null }.
+import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
+import { createHash } from "node:crypto";
+import { gzip } from "node:zlib";
+import { promisify } from "node:util";
+import { execFileSync, spawn, type ChildProcess } from "node:child_process";
+import { existsSync, mkdtempSync, rmSync } from "node:fs";
+import { homedir, tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const PUBLIC_PORT = Number(process.env.LIVE_PORT ?? 8799);
+const UPLOAD_PORT = Number(process.env.LIVE_UPLOAD_PORT ?? 8798);
+const MAX_BYTES = 15 * 1024 * 1024;
+const PAGES_ORIGIN = "https://shabarish001.github.io";
+const LOCAL_ORIGIN = /^http:\/\/(localhost|127\.0\.0\.1)(:\d{1,5})?$/;
+
+let garment: { version: string; bytes: Buffer; gzipped: Buffer; updatedAt: string } | null = null;
+const zip = promisify(gzip);
+
+function answer(res: ServerResponse, status: number, body?: string | Buffer, headers: Record<string, string> = {}) {
+  res.writeHead(status, { "X-Content-Type-Options": "nosniff", "Content-Type": "text/plain; charset=utf-8", ...headers });
+  res.end(body);
+}
+const json = (res: ServerResponse, value: unknown) =>
+  answer(res, 200, JSON.stringify(value), { "Content-Type": "application/json", "Cache-Control": "no-store" });
+const versionInfo = () => ({ version: garment?.version ?? null, bytes: garment?.bytes.length ?? 0, updatedAt: garment?.updatedAt ?? null });
+const pathOf = (req: IncomingMessage) => (req.url ?? "").split("?")[0];
+
+// ---------- the public side: read only ----------
+
+function publicSide(req: IncomingMessage, res: ServerResponse) {
+  const path = pathOf(req), method = req.method ?? "";
+  if ((path !== "/live/version" && path !== "/live/garment.glb") || !["GET", "HEAD", "OPTIONS"].includes(method)) return answer(res, 404, "Not found");
+  const origin = req.headers.origin;
+  res.setHeader("Vary", "Origin, Accept-Encoding");
+  if (origin && (origin === PAGES_ORIGIN || LOCAL_ORIGIN.test(origin))) {
+    res.setHeader("Access-Control-Allow-Origin", origin);
+    res.setHeader("Access-Control-Expose-Headers", "ETag");
+  }
+  if (method === "OPTIONS") return answer(res, 204, undefined, { "Access-Control-Allow-Methods": "GET, HEAD", "Access-Control-Allow-Headers": "If-None-Match" });
+  if (path === "/live/version") return json(res, versionInfo());
+  if (!garment) return answer(res, 404, "No garment yet", { "Cache-Control": "no-store" });
+  const small = /\bgzip\b/.test(String(req.headers["accept-encoding"] ?? ""));
+  const etag = `"${garment.version}${small ? "-gz" : ""}"`;
+  const headers: Record<string, string> = { ETag: etag, "Cache-Control": "no-cache", "Content-Type": "model/gltf-binary" };
+  if (req.headers["if-none-match"] === etag) return answer(res, 304, undefined, headers);
+  const body = small ? garment.gzipped : garment.bytes;
+  if (small) headers["Content-Encoding"] = "gzip";
+  headers["Content-Length"] = String(body.length);
+  answer(res, 200, method === "HEAD" ? undefined : body, headers);
+}
+
+// ---------- this laptop's side: the app sends the garment ----------
+
+function uploadSide(req: IncomingMessage, res: ServerResponse) {
+  const from = req.socket.remoteAddress ?? "", host = req.headers.host ?? "", origin = req.headers.origin;
+  const local = ["127.0.0.1", "::1", "::ffff:127.0.0.1"].includes(from)
+    && (host === `127.0.0.1:${UPLOAD_PORT}` || host === `localhost:${UPLOAD_PORT}`)     // no DNS rebinding
+    && (!origin || LOCAL_ORIGIN.test(origin))                                             // no other web page
+    && !Object.keys(req.headers).some((h) => h.startsWith("cf-"));                        // never through a tunnel
+  if (!local) return answer(res, 403, "Only the app on this laptop");
+  if (origin) res.setHeader("Access-Control-Allow-Origin", origin);
+  const path = pathOf(req);
+  if (req.method === "OPTIONS") return answer(res, 204, undefined, { "Access-Control-Allow-Methods": "GET, POST", "Access-Control-Allow-Headers": "Content-Type" });
+  if (req.method === "GET" && path === "/live/version") return json(res, versionInfo());
+  if (req.method !== "POST" || path !== "/live/garment") return answer(res, 404, "Not found");
+  // a type a web page cannot send without asking first (CORS preflight)
+  if (req.headers["content-type"] !== "model/gltf-binary") return answer(res, 415, "Send a .glb as model/gltf-binary");
+  const tooBig = () => { answer(res, 413, "Larger than 15 MB"); req.resume(); };       // the rest is read and dropped
+  if (Number(req.headers["content-length"] ?? 0) > MAX_BYTES) return tooBig();
+  const chunks: Buffer[] = [];
+  let size = 0;
+  req.on("data", (chunk: Buffer) => {
+    if (res.writableEnded) return;
+    size += chunk.length;
+    if (size > MAX_BYTES) { chunks.length = 0; return tooBig(); }
+    chunks.push(chunk);
+  });
+  req.on("end", () => void (async () => {
+    if (res.writableEnded) return;
+    const bytes = Buffer.concat(chunks);
+    if (bytes.length < 20 || bytes.toString("latin1", 0, 4) !== "glTF" || bytes.readUInt32LE(4) !== 2 || bytes.readUInt32LE(8) !== bytes.length)
+      return answer(res, 400, "Not a .glb");
+    const version = createHash("sha1").update(bytes).digest("hex").slice(0, 16);
+    garment = { version, bytes, gzipped: await zip(bytes), updatedAt: new Date().toISOString() };
+    console.log(`[live] garment ${version}: ${(bytes.length / 1e6).toFixed(1)} MB (${(garment.gzipped.length / 1e6).toFixed(1)} MB to each phone)`);
+    json(res, versionInfo());
+  })().catch((e) => { console.error("[live] upload failed", e); if (!res.writableEnded) answer(res, 500, "Upload failed"); }));
+}
+
+// ---------- the tunnel, and telling the page where it is ----------
+
+const ROOT = fileURLToPath(new URL("..", import.meta.url));
+const FILE = "docs/ar/live.json";
+
+function git(args: string[], opts: { input?: string; env?: Record<string, string> } = {}): string {
+  return execFileSync("git", args, {
+    cwd: ROOT, input: opts.input, env: { ...process.env, GIT_TERMINAL_PROMPT: "0", ...opts.env }, encoding: "utf8", stdio: ["pipe", "pipe", "pipe"], timeout: 30_000,
+  }).trim();
+}
+
+/**
+ * Puts live.json on main. The commit is built on top of the freshly fetched main and holds that one file, so
+ * nothing else in this folder (changed files, unpushed commits) can travel with it, and no code is pulled into
+ * the running app in the middle of the show.
+ */
+function publish(url: string | null) {
+  const text = JSON.stringify({ url, startedAt: url ? new Date().toISOString() : null }) + "\n";
+  for (let attempt = 1; ; attempt++) {
+    const dir = mkdtempSync(join(tmpdir(), "f13live-"));
+    try {
+      git(["fetch", "-q", "origin", "main"]);
+      const parent = git(["rev-parse", "FETCH_HEAD"]);
+      const env = { GIT_INDEX_FILE: join(dir, "index") };
+      git(["read-tree", parent], { env });
+      git(["update-index", "--add", "--cacheinfo", `100644,${git(["hash-object", "-w", "--stdin"], { input: text })},${FILE}`], { env });
+      const tree = git(["write-tree"], { env });
+      if (tree !== git(["rev-parse", `${parent}^{tree}`])) {
+        const commit = git(["commit-tree", tree, "-p", parent, "-m", url ? "Live QR: tunnel open" : "Live QR: tunnel closed"]);
+        git(["push", "-q", "origin", `${commit}:refs/heads/main`]);
+        // keep this folder in step when that moves nothing but live.json
+        if (git(["rev-parse", "HEAD"]) === parent) { try { git(["merge", "-q", "--ff-only", commit]); } catch { /* local edits: left as they are */ } }
+      }
+      return;
+    } catch (e) {
+      if (attempt >= 3) throw e;
+      console.warn(`[live] publishing failed, trying again: ${(e as { stderr?: string }).stderr?.trim() || e}`);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }
+}
+
+function cloudflaredPath(): string {
+  const found = [
+    process.env.CLOUDFLARED,
+    process.env.LOCALAPPDATA && join(process.env.LOCALAPPDATA, "cloudflared", "cloudflared.exe"),     // the portable release
+    "C:\\Program Files (x86)\\cloudflared\\cloudflared.exe",
+    "C:\\Program Files\\cloudflared\\cloudflared.exe",
+    process.env.LOCALAPPDATA && join(process.env.LOCALAPPDATA, "Microsoft", "WinGet", "Links", "cloudflared.exe"),
+  ].find((p) => p && existsSync(p));
+  return found || "cloudflared";
+}
+
+let tunnel: ChildProcess | null = null;
+let published = false;
+let closing = false;
+
+function close(code = 0) {
+  if (closing) return;
+  closing = true;
+  tunnel?.kill();
+  if (published) {
+    console.log("[live] closing: telling the page (a few seconds, do not close this window)…");
+    try { publish(null); console.log("[live] live.json published: off"); }
+    catch (e) { console.error("[live] could not publish the closing; the page falls back to the gallery by itself", e); code = 1; }
+  }
+  process.exit(code);
+}
+
+async function openTunnel() {
+  // a Cloudflare config file can send a tunnel to other services on this laptop: refuse to run with one
+  const config = ["config.yml", "config.yaml"].map((f) => join(homedir(), ".cloudflared", f)).find(existsSync);
+  if (config) { console.error(`[live] found ${config}: move it away first, the tunnel must point only at this relay`); return close(1); }
+  const child = spawn(cloudflaredPath(), ["tunnel", "--no-autoupdate", "--url", `http://127.0.0.1:${PUBLIC_PORT}`], { stdio: ["ignore", "pipe", "pipe"] });
+  tunnel = child;
+  child.on("error", (e) => { console.error(`[live] cloudflared did not start (${e.message}). Install it with: winget install --id Cloudflare.cloudflared -e`); close(1); });
+  child.on("exit", (c) => { if (!closing) { console.error(`[live] the tunnel closed (code ${c})`); close(1); } });
+  const url = await new Promise<string>((resolve) => {
+    let seen = "";
+    const read = (chunk: Buffer) => {
+      seen = (seen + chunk.toString()).slice(-4000);
+      const m = /https:\/\/(?!api\.)[a-z0-9-]+\.trycloudflare\.com/.exec(seen);
+      if (m) resolve(m[0]);
+    };
+    child.stdout!.on("data", read);
+    child.stderr!.on("data", read);
+    setTimeout(() => { if (!seen.includes("trycloudflare.com")) console.warn("[live] still waiting for the tunnel's address. Last words of cloudflared:\n" + seen.slice(-800)); }, 20_000);
+  });
+  console.log(`[live] tunnel: ${url}`);
+  let reachable = false;
+  for (let i = 0; i < 20 && !reachable && !closing; i++) {
+    await new Promise((r) => setTimeout(r, 3000));     // a new name needs a moment before anyone can look it up
+    reachable = await fetch(`${url}/live/version`, { signal: AbortSignal.timeout(4000) }).then((r) => r.ok, () => false);
+  }
+  console.log(reachable ? "[live] the tunnel answers" : "[live] this laptop cannot reach the tunnel yet (phones may still do)");
+  if (process.env.LIVE_PUBLISH === "0") return console.log("[live] LIVE_PUBLISH=0: live.json is not published");
+  try {
+    published = true;
+    publish(url);
+    console.log("[live] live.json published; GitHub Pages shows it in 1-2 minutes. Now switch on «Live to phones».");
+  } catch (e) {
+    published = false;
+    console.error("[live] could not publish live.json", (e as { stderr?: string }).stderr ?? e);
+  }
+}
+
+function listen(handler: typeof publicSide, port: number): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const server = createServer(handler);
+    server.once("error", (e: NodeJS.ErrnoException) => reject(e.code === "EADDRINUSE" ? new Error(`port ${port} is in use: is another npm run live still open?`) : e));
+    server.listen(port, "127.0.0.1", resolve);
+  });
+}
+
+for (const signal of ["SIGINT", "SIGTERM", "SIGHUP", "SIGBREAK"] as const) process.on(signal, () => close());
+process.stdin.on("data", (d) => { if (d.toString().trim().toLowerCase() === "q") close(); });
+process.stdin.on("error", () => {});
+
+try {
+  await listen(publicSide, PUBLIC_PORT);
+  await listen(uploadSide, UPLOAD_PORT);
+  console.log(`[live] the app sends to http://127.0.0.1:${UPLOAD_PORT} · phones read from port ${PUBLIC_PORT}`);
+  if (process.env.LIVE_TUNNEL === "0") console.log("[live] LIVE_TUNNEL=0: this laptop only");
+  else await openTunnel();
+} catch (e) {
+  console.error(`[live] ${(e as Error).message}`);
+  close(1);
+}
