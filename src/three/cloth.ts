@@ -15,7 +15,7 @@ const MARGIN = 0.5;             // cm off the mannequin
 const SUBSTEPS = 6;
 const H = 1 / 60 / SUBSTEPS;    // fixed time step per substep (s)
 const DAMP = 0.992;             // velocity kept per substep
-const BEND_K = 0.06;
+const BEND_K = 0.14;
 const BEND_STIFF = 0.35;          // interfaced parts keep their shape
 const STIFF_PATTERNS = new Set(["collar", "collar_stand", "cuff"]);
 const COMPRESS = 0.25;           // share of an edge's compression that is pushed back
@@ -112,7 +112,7 @@ export class Cloth {
             const y = f[2 * (pa[0] - off) + 1] * (1 - pa[2]) + f[2 * (pa[1] - off) + 1] * pa[2];
             const inQ = this.triangleAt(Q, x, y);
             const link: SeamLink = inQ
-              ? { i: [pa[0], pa[1], ...inQ.i], w: [1 - pa[2], pa[2], ...inQ.w.map((v) => -v)], d0: 0, target: 0.4, k: 0.8, fixed: true }
+              ? { i: [pa[0], pa[1], ...inQ.i], w: [1 - pa[2], pa[2], ...inQ.w.map((v) => -v)], d0: 0, target: 0.6, k: 0.8, fixed: true }
               : { i: [pa[0], pa[1]], w: [1 - pa[2], pa[2]], d0: 0, target: 0, k: 0, fixed: true };
             if (!inQ) continue;
             link.d0 = this.linkLen(link);

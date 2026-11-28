@@ -27,10 +27,11 @@ function loadSize(file: PieceFile) {
 
 /**
  * Query parameters set up a state for screenshots: ?size=L&grid=0&physics=0&sleeve=red&stripes&fabric=linen
- * &variant=sleeveless|three-quarter|no-cuff|no-collar|dress&select=sleeve_left&bee&view=front|back|close
+ * &variant=sleeveless|three-quarter|no-cuff|no-collar|dress&select=sleeve_left&bee&view=front|back|close&render=<ms>
  */
 const Q = new URLSearchParams(window.location.search);
 function applyQuery(view: ShirtView) {
+  if (Q.toString()) { view.autoTurn = false; view.controls.autoRotate = false; }   // screenshots: hold still
   if (Q.get("size") === "L") loadSize(piecesL);
   const v = Q.get("variant");
   if (v === "sleeveless") variant({ sleeve: "none", cuff: "none" });
@@ -44,6 +45,7 @@ function applyQuery(view: ShirtView) {
   if (Q.has("bee")) useStore.getState().addGraphic("front_left", beeSvg);
   if (Q.get("select")) useStore.setState({ selectedPieceId: Q.get("select") });
   if (Q.get("physics") === "0") setPhysics(false);
+  if (Q.has("render")) setTimeout(() => void useStore.getState().render(), Number(Q.get("render")) || 3000);
   const cam = Q.get("view");
   if (cam === "back") view.setView([-70, 145, -200], [0, 120, 0]);
   if (cam === "close") view.setView([40, 160, 85], [0, 145, 0]);

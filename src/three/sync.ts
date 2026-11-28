@@ -20,7 +20,7 @@ export function attachSync(view: ShirtView): () => void {
   const offTex = onTextureChange((ids) => view.refreshTextures(ids));
   const off = useStore.subscribe((s) => {
     const geom = s.pieces !== prev.pieces || s.seams !== prev.seams || s.version !== prev.version || s.spec.garment !== prev.spec.garment;
-    const tex = s.spec.colors !== prev.spec.colors || s.spec.prints !== prev.spec.prints;
+    const tex = s.spec.colors !== prev.spec.colors || s.spec.prints !== prev.spec.prints || s.spec.fabric !== prev.spec.fabric;
     if (geom) view.update({ ...shown(s), spec: s.spec, changed: s.changedPieceIds ?? [] });
     if (tex) view.update({ ...shown(s), spec: s.spec, changed: [], texturesOnly: true });
     if (s.selectedPieceId !== prev.selectedPieceId) view.setSelected(s.selectedPieceId);

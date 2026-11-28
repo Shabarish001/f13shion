@@ -156,7 +156,7 @@ export function pushOut(av: Avatar, p: THREE.Vector3 | { x: number; y: number; z
 export function avatarMesh(av: Avatar): THREE.Group {
   const g = new THREE.Group();
   g.name = "avatar";
-  const mat = new THREE.MeshStandardMaterial({ color: 0xe9e4dc, roughness: 0.85, metalness: 0 });
+  const mat = new THREE.MeshStandardMaterial({ color: 0xdcd7cf, roughness: 0.95, metalness: 0 });   // matte, neutral: never competes with the garment
 
   // Torso loft as a lathe-like surface of elliptic rings.
   const S = av.torso.sections;

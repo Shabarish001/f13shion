@@ -63,6 +63,7 @@ export function attachPhysics(view: ShirtView): () => void {
       return;
     }
     cloth.write((o, pos) => view.setPositions(o, pos));
+    view.finishFrame();
     if (st === "settled") {
       const wall = (performance.now() - t0) / 1000;
       const info = `settled in ${wall.toFixed(1)} s (${frames} cloth frames, ${(msSum / frames).toFixed(1)} ms each)`;
