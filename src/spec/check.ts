@@ -6,7 +6,8 @@
 // (npm run dev already sets NODE_USE_ENV_PROXY=1; set it yourself here when behind the cloud proxy.)
 import { generateSpecServer, parseModelAnswer } from "../../server/routes/spec.ts";
 import type { Garment, PartName, Sketch, Spec } from "../contract";
-import { describeSpec } from "./describe";
+import { colorName } from "./colors";
+import { describeSpec, describeSpecParts } from "./describe";
 import type { ModelSpec } from "./schema";
 import { FEATURE_KEYS } from "./vocab";
 
@@ -39,18 +40,32 @@ const hue = (name: "blue" | "red" | "green" | "grey" | "black" | "white" | "came
   return ok || `colour ${h} is not ${name}`;
 };
 
+const named = (...want: string[]): Check => (s) => {
+  const h = s.colors.body ?? s.colors.bodice ?? s.colors.skirt ?? s.colors.leg;
+  return (h !== undefined && want.includes(colorName(h))) || `colour ${h} is "${h && colorName(h)}" (want ${want.join("/")})`;
+};
+const assumes = (...paths: string[]): Check => (s) => {
+  const miss = paths.filter((p) => !(s.assumed ?? []).some((a) => a === p || (p.endsWith(".*") && a.startsWith(p.slice(0, -1)))));
+  return miss.length === 0 || `assumed lacks ${miss.join(", ")} (has ${JSON.stringify(s.assumed)})`;
+};
+const states = (...paths: string[]): Check => (s) => {
+  const bad = paths.filter((p) => (s.assumed ?? []).includes(p));
+  return bad.length === 0 || `${bad.join(", ")} marked assumed but the brief states it`;
+};
+const noNone: Check = (s) => !/\bnone\b/.test(describeSpec(s)) || `"none" in summary: ${describeSpec(s)}`;
+
 interface Case { name: string; lang: "en" | "de" | "es"; brief: string; parts: Sketch["parts"]; garment: Garment; checks: Check[] }
 const CASES: Case[] = [
   // the three shirt chips (no regressions)
   { name: "chip: oxford", lang: "en", brief: "Light blue oxford shirt, button-down collar, chest pocket", parts: SHIRT_POCKET, garment: "shirt",
-    checks: [is("collar", "button-down"), is("pocket", "chest"), fabric("oxford"), hue("blue"), noPrints] },
+    checks: [is("collar", "button-down"), is("pocket", "chest"), fabric("oxford"), hue("blue"), noPrints, states("colors.body", "fabric", "collar", "garment")] },
   { name: "chip: linen", lang: "en", brief: "White linen shirt, mandarin collar, short sleeves", parts: SHIRT_SHORT, garment: "shirt",
     checks: [is("collar", "mandarin"), is("sleeve", "short"), is("cuff", "none"), fabric("linen"), hue("white")] },
   { name: "chip: striped", lang: "en", brief: "Striped poplin shirt, spread collar, French cuffs", parts: SHIRT, garment: "shirt",
     checks: [is("collar", "spread"), is("cuff", "french"), print("body", "stripes"), fabric("poplin")] },
   { name: "defaults", lang: "en", brief: "A shirt", parts: SHIRT, garment: "shirt",
     checks: [is("fit", "regular"), is("cuff", "barrel-2"), is("sleeve", "long"), is("collar", "button-down"), fabric("oxford"), hue("white"),
-      (s) => Object.keys(s.features).length === 0 || `features ${JSON.stringify(s.features)}`] },
+      (s) => Object.keys(s.features).length === 0 || `features ${JSON.stringify(s.features)}`, assumes("colors.body", "fabric")] },
   // the new demo chips
   { name: "chip: wrap dress", lang: "en", brief: "Emerald silk wrap dress, V-neck, midi length, three-quarter sleeves", parts: NONE, garment: "dress",
     checks: [is("sleeve", "three-quarter"), is("collar", "none"), fabric("silk"), feat("neckline", "v-neck", "wrap"), feat("length", "midi"), feat("silhouette", "wrap"), hue("green")] },
@@ -117,13 +132,40 @@ const CASES: Case[] = [
     checks: [fabric("leather"), feat("closure", "front zip"), hue("black")] },
   { name: "es: blouse", lang: "es", brief: "Blusa blanca de seda con lazo al cuello y mangas abullonadas", parts: NONE, garment: "blouse",
     checks: [fabric("silk"), feat("sleeve_style", "puff", "bishop"), hue("white")] },
+  // round 3: pastels, denim, vocabulary gaps, assumptions, typos
+  { name: "r3: summer wedding", lang: "en", brief: "summer wedding, flowy, pastel pink, no sleeves", parts: NONE, garment: "dress",
+    checks: [is("sleeve", "none"), named("pastel pink", "blush", "pink"), assumes("garment", "fabric"), states("colors.bodice", "sleeve")] },
+  { name: "r3: pastel linen dress", lang: "en", brief: "Pastel pink linen midi dress", parts: NONE, garment: "dress",
+    checks: [named("pastel pink", "blush"), fabric("linen"), feat("length", "midi"), states("fabric", "features.length", "colors.bodice")] },
+  { name: "r3: jeans", lang: "en", brief: "jeans", parts: NONE, garment: "trousers",
+    checks: [fabric("denim"), named("denim blue", "blue"), noNone, assumes("colors.leg"), states("fabric", "garment")] },
+  { name: "r3: bomber", lang: "en", brief: "Olive bomber jacket with ribbed cuffs", parts: NONE, garment: "jacket",
+    checks: [feat("style", "bomber"), feat("cuff_style", "ribbed"), (s) => "cuff" in s.colors || "cuff not coloured", named("olive"), states("colors.body", "features.style", "features.cuff_style")] },
+  { name: "r3: look expensive", lang: "en", brief: "just make it look expensive", parts: NONE, garment: "dress",
+    checks: [assumes("garment", "fabric", "colors.*")] },
+  { name: "r3: es work overall", lang: "es", brief: "Mono de trabajo azul con muchos bolsillos", parts: NONE, garment: "jumpsuit",
+    checks: [feat("pocket_style", "cargo", "utility", "patch", "flap"), hue("blue"), noNone] },
+  { name: "r3: typos", lang: "en", brief: "blak lether biker jaket w/ zip, slim fitt", parts: NONE, garment: "jacket",
+    checks: [fabric("leather"), named("black"), feat("style", "biker"), feat("closure", "front zip"), is("fit", "slim")] },
+  { name: "r3: smocked lilac", lang: "en", brief: "Lilac smocked midi dress with puff sleeves", parts: NONE, garment: "dress",
+    checks: [feat("detail", "smocked"), feat("sleeve_style", "puff"), named("lilac", "lavender"), feat("length", "midi")] },
+  { name: "r3: khaki cargo", lang: "en", brief: "Khaki cargo trousers", parts: NONE, garment: "trousers",
+    checks: [(s) => s.features.pocket_style === "cargo" || s.features.leg === "cargo" || `no cargo (${JSON.stringify(s.features)})`, named("khaki", "sand", "beige")] },
+  { name: "r3: raglan hoodie", lang: "en", brief: "Mint green hoodie with raglan sleeves", parts: NONE, garment: "hoodie",
+    checks: [feat("sleeve_style", "raglan"), named("mint", "sage")] },
+  { name: "r3: velvet blazer", lang: "en", brief: "Burgundy velvet blazer with peak lapels", parts: NONE, garment: "jacket",
+    checks: [feat("style", "blazer"), feat("lapel", "peak"), fabric("velvet"), named("burgundy", "plum")] },
+  { name: "r3: de sage trousers", lang: "de", brief: "Weite Leinenhose in Salbeigrün mit Gummibund", parts: NONE, garment: "trousers",
+    checks: [fabric("linen"), feat("leg", "wide"), feat("waist", "elastic", "drawstring"), named("sage", "mint", "olive")] },
+  { name: "r3: es burgundy skirt", lang: "es", brief: "Falda midi plisada color burdeos", parts: NONE, garment: "skirt",
+    checks: [feat("length", "midi"), feat("silhouette", "pleated"), named("burgundy", "plum")] },
   // vague briefs
   { name: "vague: evening", lang: "en", brief: "Something elegant for an evening party", parts: NONE, garment: "dress", checks: [] },
   { name: "vague: beach (es)", lang: "es", brief: "Algo fresco para la playa", parts: NONE, garment: "shirt",
     checks: [(s) => ["linen", "cotton", "seersucker", "chambray", "poplin", "jersey"].some((f) => s.fabric.includes(f)) || `fabric ${s.fabric} for the beach?`] },
 ];
 // "garment" in a vague case is a soft expectation: any garment passes, but we report it.
-const SOFT_GARMENT = new Set(["vague: beach (es)"]);
+const SOFT_GARMENT = new Set(["vague: beach (es)", "r3: look expensive"]);
 
 // ---------- offline: validation + rules, no network ----------
 function offline() {
@@ -131,7 +173,7 @@ function offline() {
   const t = (name: string, f: () => boolean) => { n++; let r = false; try { r = f(); } catch { r = false; } if (r) ok++; console.log(`${r ? "pass" : "FAIL"}  ${name}`); };
   const nullFeatures = Object.fromEntries(FEATURE_KEYS.map((k) => [k, null]));
   const base: ModelSpec = { garment: "shirt", collar: "spread", pocket: "none", cuff: "french", sleeve: "long", fit: "regular", fabric: "poplin",
-    main_color: "#ffffff", part_colors: [], prints: [], features: nullFeatures as ModelSpec["features"] };
+    main_color: "#ffffff", part_colors: [], prints: [], features: nullFeatures as ModelSpec["features"], assumed: [] };
   const parse = (m: unknown, parts = SHIRT) => parseModelAnswer("x", typeof m === "string" ? m : JSON.stringify(m), parts);
   const throws = (m: unknown) => { try { parse(m); return false; } catch { return true; } };
 
@@ -163,13 +205,66 @@ function offline() {
   const d = { en: describeSpec(dress), de: describeSpec(dress, "de"), es: describeSpec(dress, "es-ES"), fr: describeSpec(dress, "fr") };
   console.log("      describeSpec:", JSON.stringify(d));
   t("describeSpec en", () => d.en === "Emerald silk dress · wrap · V-neck · midi · three-quarter sleeves");
-  t("describeSpec de", () => d.de.startsWith("Kleid aus Seide, smaragdgrün") && d.de.includes("Dreiviertelärmel"));
-  t("describeSpec es", () => d.es.startsWith("Vestido de seda, verde esmeralda") && d.es.includes("manga tres cuartos"));
+  t("describeSpec de (agreement)", () => d.de === "Smaragdgrünes Kleid aus Seide · Wickel · V-Ausschnitt · Midi · Dreiviertelärmel");
+  t("describeSpec es (agreement)", () => d.es === "Vestido verde esmeralda de seda · cruzado · escote en V · midi · manga tres cuartos");
   t("describeSpec unknown language -> English", () => d.fr === d.en);
   const twoTone: Spec = { brief: "", garment: "shirt", collar: "spread", pocket: "none", cuff: "barrel-2", sleeve: "long", fit: "regular", fabric: "poplin",
     colors: { body: "#3b5ba5", sleeve: "#3b5ba5", placket: "#3b5ba5", collar: "#f5f5f2", cuff: "#f5f5f2" }, prints: {}, features: {} };
-  console.log("      describeSpec two-tone:", describeSpec(twoTone), "|", describeSpec(twoTone, "de"));
-  t("describeSpec names contrast parts", () => describeSpec(twoTone).includes("white collar") && describeSpec(twoTone, "de").includes("Kragen weiß"));
+  console.log("      two-tone:", describeSpec(twoTone), "|", describeSpec(twoTone, "de"), "|", describeSpec(twoTone, "es"));
+  t("describeSpec names contrast parts, agreeing", () => describeSpec(twoTone).includes("white collar") && describeSpec(twoTone, "de").includes("Weißer Kragen · Weiße Manschetten")
+    && describeSpec(twoTone, "es").includes("cuello blanco · puños blancos"));
+
+  // colour names: CIEDE2000, pastels and darks
+  const names: [string, string][] = [["#f8c8dc", "pastel pink"], ["#f7cfe0", "pastel pink"], ["#ecc5c0", "blush"], ["#c8a2c8", "lilac"], ["#b8e6cf", "mint"],
+    ["#a8b89a", "sage"], ["#f2ead8", "cream"], ["#d8c8ad", "beige"], ["#c19a6b", "camel"], ["#6d1f2f", "burgundy"], ["#1f7a7a", "teal"],
+    ["#3b5b8a", "denim blue"], ["#1a2238", "navy"], ["#111111", "black"], ["#1e3b2a", "forest green"], ["#3b2416", "chocolate"], ["#5e2a4e", "plum"],
+    ["#9dbdeb", "light blue"], ["#8a8d91", "grey"], ["#f5f5f2", "white"], ["#e9e4d4", "natural"], ["#c9a227", "mustard"]];
+  const wrong = names.filter(([h, n]) => colorName(h) !== n).map(([h, n]) => `${h}→${colorName(h)} (want ${n})`);
+  if (wrong.length) console.log("      colour misses:", wrong.join(", "));
+  t(`colour names (${names.length} pastels, darks, neutrals)`, () => wrong.length === 0);
+  t("pastel pink is never 'light grey'", () => colorName("#f8c8dc") !== "light grey");
+  // agreement
+  t("de: roter Mantel, rotes Kleid, rote Jacke, rote Shorts", () =>
+    ["coat", "dress", "jacket", "shorts"].map((g) => describeSpec({ ...dress, garment: g as Garment, colors: { body: "#b3262e", bodice: "#b3262e", leg: "#b3262e" }, features: {} }, "de").split(" ").slice(0, 2).join(" ")).join("|")
+    === "Roter Mantel|Rotes Kleid|Rote Jacke|Rote Shorts");
+  t("es: camisa blanca, vestido blanco, sudadera gris con capucha", () =>
+    describeSpec({ ...twoTone, colors: { body: "#f5f5f2" } }, "es").startsWith("Camisa blanca de popelina") &&
+    describeSpec({ ...dress, colors: { bodice: "#f5f5f2" } }, "es").startsWith("Vestido blanco de seda") &&
+    describeSpec({ ...dress, garment: "hoodie", fabric: "cotton fleece", colors: { body: "#8a8d91" }, features: {} }, "es").startsWith("Sudadera gris con capucha de felpa"));
+  t("es plural: mangas azules", () => describeSpec({ ...twoTone, colors: { body: "#f5f5f2", sleeve: "#3b5ba5" } }, "es").includes("mangas azules"));
+  // values meaning absence never print
+  const jeans: Spec = { brief: "", garment: "trousers", collar: "none", pocket: "none", cuff: "none", sleeve: "none", fit: "regular", fabric: "denim",
+    colors: { leg: "#3b5b8a", waistband: "#3b5b8a" }, prints: {}, features: { leg: "straight", pleats: "none", vent: "none", lining: "none", closure: "fly zip" } };
+  t("no 'none' in summaries", () => !/\bnone\b/.test(describeSpec(jeans) + describeSpec(jeans, "de") + describeSpec(jeans, "es")));
+  // vocabulary gaps
+  t("bomber: style + ribbed cuffs, cuff part coloured", () => {
+    const s = parse({ ...base, garment: "jacket", collar: "none", cuff: "none", fabric: "nylon", main_color: "#6b6b3a",
+      features: { ...nullFeatures, style: "bomber", cuff_style: "ribbed", hem: "ribbed" } }, NONE);
+    return s.features.style === "bomber" && s.features.cuff_style === "ribbed" && "cuff" in s.colors && describeSpec(s).includes("ribbed cuffs");
+  });
+  // assumed
+  t("assumed: main_color expands to colours, forced values dropped", () => {
+    const s = parse({ ...base, garment: "dress", collar: "spread", fabric: "silk", features: { ...nullFeatures, length: "midi", lining: "full" },
+      assumed: ["main_color", "fabric", "features.lining", "features.length", "collar", "features.hood"] }, NONE);
+    const a = new Set(s.assumed);
+    return a.has("colors.bodice") && a.has("colors.skirt") && a.has("fabric") && a.has("features.lining") && a.has("features.length")
+      && !a.has("features.hood") && !a.has("main_color");
+  });
+  t("assumed: values forced by the garment are not assumptions", () => {
+    const s = parse({ ...base, garment: "trousers", assumed: ["collar", "cuff", "sleeve", "pocket", "fit"] }, NONE);
+    return JSON.stringify(s.assumed) === JSON.stringify(["fit"]);
+  });
+  t("assumed colour + denim -> denim blue, not navy", () => {
+    const s = parse({ ...base, garment: "trousers", fabric: "denim", main_color: "#1f2a44", assumed: ["main_color"] }, NONE);
+    return s.colors.leg === "#3b5b8a" && describeSpec(s).startsWith("Denim blue denim trousers");
+  });
+  t("stated colour + denim keeps the stated colour", () => parse({ ...base, garment: "trousers", fabric: "denim", main_color: "#1c1c1c" }, NONE).colors.leg === "#1c1c1c");
+  t("describeSpecParts tags assumed segments", () => {
+    const s = parse({ ...base, garment: "dress", fabric: "silk", features: { ...nullFeatures, length: "midi" }, assumed: ["fabric", "features.length"] }, NONE);
+    const ps = describeSpecParts(s);
+    return ps.find((p) => p.text === "silk")?.assumed === true && ps.find((p) => p.text === "midi")?.assumed === true && ps.find((p) => p.text === "dress")?.assumed === false
+      && ps.map((p) => p.sep + p.text).join("") === describeSpec(s);
+  });
   console.log(`offline: ${ok}/${n} pass\n`);
   return ok === n;
 }

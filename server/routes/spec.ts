@@ -39,6 +39,9 @@ Shirt-style fields:
 Features: fill only the keys that belong to the garment, from this list (others stay null):
 ${vocab}
 Use what the brief says and the obvious implications (a wrap dress has silhouette "wrap" and closure "wrap tie";
+a bomber jacket has style "bomber", cuff_style "ribbed" and hem "ribbed"; a utility jumpsuit has style "utility";
+ribbed/elastic cuffs on a jacket, coat, hoodie, dress or blouse go in cuff_style (Spec.cuff is only for shirt cuffs);
+smocking, ruffles, shirring, pintucks, embroidery, quilting go in detail;
 a hoodie with Kordelzug has hood "drawstring"; "Kängurutasche" is pocket_style "kangaroo"; "peak lapels" is lapel "peak";
 double-breasted is breasted "double"; wide-leg is leg "wide"; high-waisted trousers have rise "high").
 Set a feature ONLY when the brief states it or it is the defining trait of the style the brief names. Never fill
@@ -46,8 +49,11 @@ in generic defaults the brief does not mention (no "set-in" sleeves, "buttons" o
 "natural" waist or a silhouette unless asked). A plain shirt brief gives no features at all.
 
 Colours: main_color is the main fabric colour as hex #rrggbb. Translate colour words into a realistic fabric shade
-in any language (light blue oxford ~ #9dbdeb, white ~ #f5f5f2, black ~ #1c1c1c, navy ~ #1f2a44, grey/grau/gris ~ #8a8d91,
-camel ~ #c19a6b, emerald ~ #1f7a5a, burgundy ~ #6d1f2f, olive ~ #6b6b3a, beige ~ #d8c8ad, red/rot/rojo ~ #b3262e).
+in any language (light blue oxford ~ #9dbdeb, white ~ #f5f5f2, cream ~ #f2ead8, black ~ #1c1c1c, navy ~ #1f2a44,
+denim blue ~ #3b5b8a, grey/grau/gris ~ #8a8d91, camel ~ #c19a6b, khaki ~ #c3b091, emerald ~ #1f7a5a, sage ~ #a8b89a,
+mint ~ #b8e6cf, burgundy ~ #6d1f2f, olive ~ #6b6b3a, beige ~ #d8c8ad, red/rot/rojo ~ #b3262e, pink ~ #e8a0b0,
+pastel pink/rosa pastel ~ #f8c8dc, blush ~ #ecc5c0, lilac/lila/flieder ~ #c8a2c8, lavender ~ #b9a5d6, mustard ~ #c9a227).
+Jeans or denim with no colour named are denim blue #3b5b8a, not navy.
 part_colors lists only parts whose colour differs (e.g. "white collar on a blue shirt").
 Prints: stripes, check (gingham, plaid, tartan, Karo, cuadros) and dots go in prints, with ground colour first,
 the parts that carry them (a striped shirt: body, sleeve, collar, cuff, placket) and the repeat width in cm
@@ -61,6 +67,15 @@ linen, Baumwolle/algodón = cotton, Jeans/vaquero = denim). If none is named, ch
 PARTS: you get the parts present in the sketch. When the brief and the parts disagree, the parts win: no "pocket"
 in parts means pocket "none" even if the brief asks for one; no "sleeve" means sleeve "none"; a part that is present
 exists even if the brief does not mention it.
+
+Briefs can have typos, slang and fragments ("blak lether jaket", "smth comfy"): read them generously.
+For vague briefs ("make it look expensive", "something for a wedding") make tasteful, specific choices.
+
+ASSUMED: list in "assumed" every field whose value you inferred instead of reading it from the brief:
+"garment" if the brief names no garment, "main_color" if it names no colour, "fabric" if it names no fabric,
+"fit" unless it says slim/regular/relaxed/oversized, and every features.* you set that the brief does not state
+(e.g. a lining, a length or straps you chose). Do not list values the brief states or directly implies
+(a "wrap dress" states features.silhouette; "jeans" state fabric denim). Do not list "none" values forced by the garment.
 
 Defaults for a shirt when the brief does not say: fit regular, cuff barrel-2, sleeve long, collar button-down,
 fabric oxford, colour white #f5f5f2.`;

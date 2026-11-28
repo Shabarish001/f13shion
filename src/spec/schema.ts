@@ -5,7 +5,7 @@
 //   toSpec()        - ModelSpec -> Spec: per-garment rules, defaults, and "the sketch's parts win".
 import { z } from "zod";
 import type { Garment, PartName, Sketch, Spec } from "../contract";
-import { DEFAULT_FABRIC, FEATURES, FEATURE_KEYS, GARMENTS, GARMENT_RULES, PART_NAMES, type FeatureKey } from "./vocab";
+import { DEFAULT_FABRIC, FABRIC_COLOR, FEATURES, FEATURE_KEYS, GARMENTS, GARMENT_RULES, PART_NAMES, type FeatureKey } from "./vocab";
 
 export { GARMENTS, PART_NAMES, FEATURES } from "./vocab";
 
@@ -59,6 +59,9 @@ void _specMatchesContract;
 // ---- What the model returns (strict: every key required, nulls instead of optional) ----
 // No hex regex here: values are normalised and then validated with SpecSchema, so a bad value fails loudly.
 const PartEnum = z.enum(PART_NAMES);
+/** Fields the model can mark as inferred. main_color expands to colors.<part> for every part in the main colour. */
+export const ASSUMABLE = ["garment", "collar", "pocket", "cuff", "sleeve", "fit", "fabric", "main_color",
+  ...FEATURE_KEYS.map((k) => `features.${k}`)] as [string, ...string[]];
 export const ModelSpecSchema = z.object({
   garment: z.enum(GARMENTS),
   collar: z.enum(COLLARS),
@@ -79,6 +82,7 @@ export const ModelSpecSchema = z.object({
   features: z.object(
     Object.fromEntries(FEATURE_KEYS.map((k) => [k, z.enum(FEATURES[k] as unknown as [string, ...string[]]).nullable()])),
   ).describe("garment-specific details; null when the brief and garment do not call for it"),
+  assumed: z.array(z.enum(ASSUMABLE)).describe("every field above whose value the brief did not state and you inferred"),
 });
 export type ModelSpec = z.infer<typeof ModelSpecSchema>;
 
@@ -105,7 +109,7 @@ export function defaultSpec(brief = ""): Spec {
 }
 
 /** Feature values that only restate the default. */
-const UNINFORMATIVE: Record<string, string> = { waist: "natural", hem: "straight", sleeve_style: "set-in", rise: "mid" };
+const UNINFORMATIVE: Record<string, string> = { waist: "natural", hem: "straight", sleeve_style: "set-in", rise: "mid", lining: "unlined" };
 
 /** Parts that carry the garment's main fabric (a print with no parts goes here). */
 const MAIN_PARTS: PartName[] = ["body", "bodice", "skirt", "leg"];
@@ -126,23 +130,26 @@ export function toSpec(brief: string, m: ModelSpec, parts: Sketch["parts"]): Spe
   const known = Object.values(parts ?? {}).some((ids) => ids && ids.length > 0);
   const has = (p: PartName) => Boolean(parts?.[p]?.length);
   const missing = (p: PartName) => known && !has(p);
+  /** What the model says it inferred; values the sketch or the garment decide are not assumptions. */
+  const assumed = new Set<string>(m.assumed);
+  const decided = (path: string) => assumed.delete(path);
 
-  // Shirt-style fields
-  let collar = R.collar ? m.collar : "none";
-  if (missing("collar")) collar = "none";
+  // Shirt-style fields (forced values come from the garment or the sketch: not assumptions)
+  let collar = R.collar ? m.collar : (decided("collar"), "none" as const);
+  if (missing("collar")) { collar = "none"; decided("collar"); }
   if (garment === "shirt" && has("collar") && collar === "none") collar = "button-down";
 
-  let sleeve = R.sleeves ? m.sleeve : "none";
-  if (missing("sleeve")) sleeve = "none";
-  if (R.sleeves && has("sleeve") && sleeve === "none") sleeve = "long";
+  let sleeve = R.sleeves ? m.sleeve : (decided("sleeve"), "none" as const);
+  if (missing("sleeve")) { sleeve = "none"; decided("sleeve"); }
+  if (R.sleeves && has("sleeve") && sleeve === "none") { sleeve = "long"; decided("sleeve"); }
 
-  let cuff = R.cuff ? m.cuff : "none";
-  if (sleeve === "none" || sleeve === "short" || missing("cuff")) cuff = "none";
+  let cuff = R.cuff ? m.cuff : (decided("cuff"), "none" as const);
+  if (sleeve === "none" || sleeve === "short" || missing("cuff")) { if (cuff !== "none" || !R.cuff) decided("cuff"); cuff = "none"; }
   if (garment === "shirt" && sleeve === "long" && has("cuff") && cuff === "none") cuff = "barrel-2";
 
-  let pocket = R.chestPocket ? m.pocket : "none";
-  if (missing("pocket")) pocket = "none";
-  if (garment === "shirt" && has("pocket") && pocket === "none") pocket = "chest";
+  let pocket = R.chestPocket ? m.pocket : (decided("pocket"), "none" as const);
+  if (missing("pocket")) { pocket = "none"; decided("pocket"); }
+  if (garment === "shirt" && has("pocket") && pocket === "none") { pocket = "chest"; decided("pocket"); }
 
   // Features: vocabulary, garment, parts
   const features: Record<string, string> = {};
@@ -154,8 +161,8 @@ export function toSpec(brief: string, m: ModelSpec, parts: Sketch["parts"]): Spe
   for (const [k, p] of dropIfMissing) if (missing(p)) delete features[k];
   if (missing("strap") && features.straps && features.straps !== "strapless") delete features.straps;
   if (has("hood") && !features.hood && R.features.includes("hood")) features.hood = "plain";
-  if (garment === "hoodie" && !missing("hood") && !features.hood) features.hood = "plain"; // a hoodie has a hood
-  if (sleeve === "none") delete features.sleeve_style;
+  if (garment === "hoodie" && !missing("hood") && !features.hood) { features.hood = "plain"; assumed.add("features.hood"); }
+  if (sleeve === "none") { delete features.sleeve_style; delete features.cuff_style; }
   // Defaults carry no information; keeping them would make every spec (and its summary) noisy.
   for (const [k, v] of Object.entries(UNINFORMATIVE)) if (features[k] === v) delete features[k];
   if (garment === "shirt" && features.closure === "buttons") delete features.closure;
@@ -167,12 +174,12 @@ export function toSpec(brief: string, m: ModelSpec, parts: Sketch["parts"]): Spe
   const present = new Set<PartName>(R.core);
   if (collar !== "none") present.add("collar");
   if (sleeve !== "none") present.add("sleeve");
-  if (cuff !== "none") present.add("cuff");
+  if (cuff !== "none" || (features.cuff_style && sleeve !== "short")) present.add("cuff");
   if (pocket !== "none" || features.pocket_style) present.add("pocket");
   if (features.hood) present.add("hood");
   if (features.lapel) present.add("lapel");
   if (features.straps && features.straps !== "strapless") present.add("strap");
-  if (features.lining && features.lining !== "none") present.add("lining");
+  if (features.lining && features.lining !== "unlined") present.add("lining");
   if (features.waist === "belted") present.add("belt");
   const allowed = new Set<PartName>([...R.core, ...R.optional]);
   for (const pc of m.part_colors) if (allowed.has(pc.part)) present.add(pc.part);
@@ -181,15 +188,25 @@ export function toSpec(brief: string, m: ModelSpec, parts: Sketch["parts"]): Spe
     for (const p of [...present]) if (!R.core.includes(p) && !has(p)) present.delete(p); // parts win
     for (const p of PART_NAMES) if (has(p)) present.add(p);                              // sketch parts get colours
   }
-  // a cuff part on a long sleeve (hoodie rib, coat cuff) is real even when the shirt-cuff field is "none"
   if (sleeve === "none") { present.delete("sleeve"); present.delete("cuff"); }
 
+  // Fabric, and its usual colour when the brief named no colour (jeans are denim blue, not navy)
+  let fabric = m.fabric.trim().toLowerCase();
+  if (!fabric) { fabric = DEFAULT_FABRIC[garment]; assumed.add("fabric"); }
+  const colourAssumed = assumed.delete("main_color");
+  const fabricColour = colourAssumed ? FABRIC_COLOR[fabric] ?? FABRIC_COLOR[fabric.split(" ").at(-1)!] : undefined;
+  const main = fabricColour ?? norm(m.main_color) ?? DEFAULT_COLOR;
+
   // Colours and prints
-  const main = norm(m.main_color) ?? DEFAULT_COLOR;
   const own = new Map(m.part_colors.map((pc) => [pc.part, norm(pc.color)]));
   const colors: Spec["colors"] = {};
   const prints: Spec["prints"] = {};
-  for (const p of PART_NAMES) if (present.has(p)) colors[p] = own.get(p) ?? main;
+  for (const p of PART_NAMES) {
+    if (!present.has(p)) continue;
+    const c = own.get(p);
+    colors[p] = c ?? main;
+    if (!c && colourAssumed) assumed.add(`colors.${p}`);
+  }
   for (const pr of m.prints) {
     const targets = pr.parts.length ? pr.parts : MAIN_PARTS;
     for (const p of targets) {
@@ -198,10 +215,18 @@ export function toSpec(brief: string, m: ModelSpec, parts: Sketch["parts"]): Spe
     }
   }
 
+  // Only keep assumptions about values the spec actually has
+  const exists = (path: string) => {
+    const [head, key] = path.split(".");
+    if (head === "features") return key in features;
+    if (head === "colors") return key in colors;
+    return (["garment", "collar", "pocket", "cuff", "sleeve", "fit", "fabric"] as string[]).includes(head);
+  };
+  const assumedList = [...assumed].filter(exists).sort();
+
   return {
-    brief, garment, collar, pocket, cuff, sleeve, fit: m.fit,
-    fabric: m.fabric.trim().toLowerCase() || DEFAULT_FABRIC[garment],
-    colors, prints, features,
+    brief, garment, collar, pocket, cuff, sleeve, fit: m.fit, fabric,
+    colors, prints, features, assumed: assumedList,
   };
 }
 
