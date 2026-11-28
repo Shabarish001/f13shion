@@ -24,20 +24,43 @@ export interface Avatar {
   neckRadius: number;
   shoulderSlope: number;           // drop in y per cm out along the shoulder
   arms: { side: 1 | -1; joint: V3; dir: V3; up: V3; fwd: V3; length: number; radius: (t: number) => number }[];
+  /** Legs (hip joint → knee → ankle) for skirts, dresses and trousers. */
+  legs: { side: 1 | -1; hip: V3; knee: V3; ankle: V3; radius: (t: number) => number; length: number }[];
+  waistY: number;
+  hipY: number;
+  crotchY: number;
 }
 
 const M_CHEST = 104;
 
 /** Builds the size-M dress form from its measurements (grading.M). */
-export function makeAvatar(m: Omit<Measurements, "size">): Avatar {
+export type Body = "man" | "woman";
+
+/** Builds the dress form: a man (size M, from grading.M) or a woman (bust, narrower waist and shoulders, hips). */
+export function makeAvatar(m: Omit<Measurements, "size">, body: Body = "man"): Avatar {
   const k = m.chest / M_CHEST;          // width scale
   const kn = m.neck / 40;
   const np = 150;                       // neck point height (cm above the floor)
   const s = (y: number, a: number, b: number, zc = 0): Section => ({ y, a: a * k, b: b * k, zc });
-  const neckR = (m.neck / (2 * Math.PI)) * 0.98;
-  const sections: Section[] = [
-    s(68, 16.5, 12.0),
-    s(72, 18.0, 13.0),
+  const neckR = (m.neck / (2 * Math.PI)) * (body === "woman" ? 0.9 : 0.98);
+  const sections: Section[] = body === "woman" ? [
+    s(68.5, 10.5, 8.0),
+    s(71, 17.0, 12.8),
+    s(75, 19.0, 14.2),        // hips
+    s(84, 18.6, 13.4),
+    s(100, 14.4, 10.4),       // waist
+    s(114, 15.6, 11.8),
+    s(124, 17.6, 14.0),       // bust
+    s(134, 17.4, 12.4),
+    s(141.5, 17.6, 10.8),
+    s(145.5, 15.6, 9.2),
+    s(147.8, 11.8, 7.8),
+    s(149.4, 8.0, 6.6, -0.3),
+    { y: 150.6, a: neckR * 0.95 * kn, b: neckR * 0.92 * kn, zc: -0.5 },
+  ] : [
+    s(69, 10.5, 8.0),
+    s(72, 16.5, 12.0),
+    s(76, 18.0, 13.0),
     s(86, 17.8, 12.6),
     s(100, 16.2, 11.4),
     s(114, 17.2, 12.2),
@@ -60,11 +83,12 @@ export function makeAvatar(m: Omit<Measurements, "size">): Avatar {
   const upperLen = 31, foreLen = 31;
   const arms: Avatar["arms"] = [];
   for (const side of [1, -1] as const) {
-    const joint: V3 = [side * 18.2 * k, 141.0, 0];
+    const joint: V3 = [side * (body === "woman" ? 16.4 : 18.2) * k, body === "woman" ? 140.4 : 141.0, 0];
     const dir: V3 = [side * Math.sin(ang), -Math.cos(ang), 0];
     const up: V3 = [side * Math.cos(ang), Math.sin(ang), 0];      // away from the body, perpendicular to dir
     const fwd: V3 = [0, 0, 1];
-    const rShoulder = 5.6 * k, rElbow = 4.1 * k, rWrist = (m.wrist / (2 * Math.PI)) * 0.98;
+    const thin = body === "woman" ? 0.86 : 1;
+    const rShoulder = 5.6 * k * thin, rElbow = 4.1 * k * thin, rWrist = (m.wrist / (2 * Math.PI)) * 0.98;
     const elbow = add(joint, scale(dir, upperLen));
     const wrist = add(elbow, scale(dir, foreLen));
     capsules.push({ kind: "capsule", name: side > 0 ? "upper_arm_left" : "upper_arm_right", a: joint, b: elbow, ra: rShoulder, rb: rElbow });
@@ -76,7 +100,21 @@ export function makeAvatar(m: Omit<Measurements, "size">): Avatar {
     arms.push({ side, joint, dir, up, fwd, length: upperLen + foreLen, radius });
   }
 
+  // Legs, slightly apart, standing on the base.
+  const legs: Avatar["legs"] = [];
+  const hx = body === "woman" ? 9.0 : 9.6;   // thighs never overlap (the push-out would depend on their order)
+  for (const side of [1, -1] as const) {
+    const hip: V3 = [side * hx * k, 74, 0.4], knee: V3 = [side * (hx + 0.6) * k, 44, 1.2], ankle: V3 = [side * (hx + 1.2) * k, 7.5, -0.5];
+    const rT = (body === "woman" ? 7.4 : 7.6) * k, rK = 5.3 * k, rA = 3.5 * k;
+    capsules.push({ kind: "capsule", name: side > 0 ? "thigh_left" : "thigh_right", a: hip, b: knee, ra: rT, rb: rK });
+    capsules.push({ kind: "capsule", name: side > 0 ? "shin_left" : "shin_right", a: knee, b: ankle, ra: rK, rb: rA });
+    capsules.push({ kind: "capsule", name: side > 0 ? "foot_left" : "foot_right", a: [ankle[0], 4, ankle[2] - 2], b: [ankle[0], 3.2, ankle[2] + 13], ra: 3.4, rb: 2.6 });
+    const l1 = Math.hypot(...sub(knee, hip)), l2 = Math.hypot(...sub(ankle, knee));
+    legs.push({ side, hip, knee, ankle, length: l1 + l2, radius: (t) => (t <= l1 ? lerp(rT, rK, t / l1) : lerp(rK, rA, Math.min(1, (t - l1) / l2))) });
+  }
+
   return {
+    legs, waistY: 100, hipY: body === "woman" ? 76 : 80, crotchY: 70,
     torso: { kind: "loft", sections },
     capsules,
     neckPointY: np,
@@ -84,6 +122,37 @@ export function makeAvatar(m: Omit<Measurements, "size">): Avatar {
     neckRadius: neckR,
     shoulderSlope: 0.285,
     arms,
+  };
+}
+
+/**
+ * The body a skirt sees: the two legs wrapped in one envelope (an elliptic section per height that holds both
+ * legs, continuing the hips down to the ankles). A skirt then falls loose from the hips like a real one, instead
+ * of wrapping each leg.
+ */
+export function skirtAvatar(av: Avatar): Avatar {
+  if (!av.legs.length) return av;
+  const above = av.torso.sections.filter((s) => s.y >= av.crotchY + 1);
+  const hip = sectionAt(av.torso, av.hipY);
+  const env: Section[] = [];
+  for (let y = av.crotchY; y >= 6; y -= 8) {
+    let a = 0, b = 0, zc = 0;
+    for (const l of av.legs) {
+      const [u, v] = y > l.knee[1] ? [l.hip, l.knee] : [l.knee, l.ankle];
+      const t = Math.max(0, Math.min(1, (y - u[1]) / (v[1] - u[1] || 1)));
+      const x = u[0] + (v[0] - u[0]) * t, z = u[2] + (v[2] - u[2]) * t;
+      const len = Math.hypot(...sub(l.knee, l.hip));
+      const r = l.radius(y > l.knee[1] ? t * len : len + t * Math.hypot(...sub(l.ankle, l.knee)));
+      a = Math.max(a, Math.abs(x) + r + 0.6); b = Math.max(b, r + 1); zc += z / av.legs.length;
+    }
+    // never narrower than the hips just above the thighs part
+    if (hip && y > av.crotchY - 12) { a = Math.max(a, hip.a * 0.92); b = Math.max(b, hip.b * 0.85); }
+    env.push({ y, a, b, zc });
+  }
+  return {
+    ...av,
+    torso: { kind: "loft", sections: [...env.reverse(), ...above] },
+    capsules: av.capsules.filter((c) => !/^(thigh|shin|foot)_/.test(c.name)),
   };
 }
 
@@ -191,13 +260,13 @@ export function avatarMesh(av: Avatar): THREE.Group {
 
   for (const c of av.capsules) g.add(taperedCapsule(c, mat));
 
-  // Stand: pole and base.
+  // Base under the feet (the legs stand on it).
   const metal = new THREE.MeshStandardMaterial({ color: 0x8a8a8a, roughness: 0.4, metalness: 0.6 });
-  const pole = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.2, sb.y, 16), metal);
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.2, 0.01, 8), metal);
   pole.position.set(0, sb.y / 2, 0);
-  g.add(pole);
-  const base = new THREE.Mesh(new THREE.CylinderGeometry(18, 20, 2.5, 48), metal);
-  base.position.set(0, 1.25, 0);
+  void pole;
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(26, 28, 1.2, 64), metal);
+  base.position.set(0, 0.6, 0);
   g.add(base);
   // neck cap
   const top = av.capsules[0];
@@ -293,4 +362,40 @@ export function makeCollider(av: Avatar, margin: number): (P: Float32Array, k: n
     if (moved) { P[k] = x; P[k + 1] = y; P[k + 2] = z; }
     return moved;
   };
+}
+
+/**
+ * Pulls p (in place) back to at most `maxGap` cm off the body, measured from the nearest part (torso, neck or
+ * an arm). A hand-dragged spike in a pattern then lies on the body instead of standing out like a wing.
+ */
+export function pullIn(av: Avatar, p: { x: number; y: number; z: number }, maxGap: number): boolean {
+  // distance to the torso surface (approximate, along the normalised radius)
+  let best = Infinity, fix: (() => void) | null = null;
+  const s = sectionAt(av.torso, p.y);
+  if (s) {
+    const dz = p.z - s.zc;
+    const q = Math.sqrt((p.x / s.a) ** 2 + (dz / s.b) ** 2);
+    const d = (q - 1) * Math.sqrt(s.a * s.b);
+    if (d < best) {
+      best = d;
+      fix = () => {
+        const A = s.a + maxGap, B = s.b + maxGap, qq = Math.sqrt((p.x / A) ** 2 + (dz / B) ** 2);
+        if (qq > 1) { p.x /= qq; p.z = s.zc + dz / qq; }
+      };
+    }
+  }
+  for (const c of av.capsules) {
+    const ab = sub(c.b, c.a);
+    const t = Math.max(0, Math.min(1, ((p.x - c.a[0]) * ab[0] + (p.y - c.a[1]) * ab[1] + (p.z - c.a[2]) * ab[2]) / dot(ab, ab)));
+    const cx = c.a[0] + ab[0] * t, cy = c.a[1] + ab[1] * t, cz = c.a[2] + ab[2] * t;
+    const r = lerp(c.ra, c.rb, t);
+    const L = Math.hypot(p.x - cx, p.y - cy, p.z - cz);
+    const d = L - r;
+    if (d < best) {
+      best = d;
+      fix = () => { const k = (r + maxGap) / L; p.x = cx + (p.x - cx) * k; p.y = cy + (p.y - cy) * k; p.z = cz + (p.z - cz) * k; };
+    }
+  }
+  if (best > maxGap && fix) { fix(); return true; }
+  return false;
 }

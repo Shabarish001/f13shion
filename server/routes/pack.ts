@@ -269,7 +269,9 @@ router.post("/pack/text", async (req, res) => {
 // ---------- Gemini: construction, care and quality notes ----------
 
 router.post("/pack/notes", async (req, res) => {
-  const { language, spec, hasPattern, seamAllowanceCm, seamNotes, fabricWidthCm } = req.body ?? {};
+  const { language, spec, hasPattern, seamAllowanceCm, seamNotes, fabricWidthCm, closure } = req.body ?? {};
+  // The pattern's front closure, sent only when it isn't buttons (zip, pullover): no buttonholes then.
+  const closureKind = closure === "zip" || closure === "pullover" ? closure : null;
   const lang = languageOf(language);
   if (!lang || typeof spec !== "object" || !spec || typeof spec.garment !== "string") {
     res.status(400).json({ error: "Send { language, spec, hasPattern }." });
@@ -284,6 +286,7 @@ router.post("/pack/notes", async (req, res) => {
     seamAllowanceCm: Array.isArray(seamAllowanceCm) ? seamAllowanceCm.slice(0, 8) : undefined,
     seamNotes: Array.isArray(seamNotes) ? seamNotes.slice(0, 20).map((s: unknown) => String(s).slice(0, 300)) : undefined,
     fabricWidthCm: typeof fabricWidthCm === "number" ? fabricWidthCm : undefined,
+    ...(closureKind ? { frontClosure: closureKind } : {}),
   } : null;
   const input = { v: 2, model: PACK_MODEL, lang, design, pattern };
   try {
@@ -292,12 +295,14 @@ router.post("/pack/notes", async (req, res) => {
         "You are a senior garment technologist writing the construction, care and quality sections of a factory " +
         "tech pack. Write for sewing operators and QC staff, in the factory's language, with the standard industry " +
         "terms of that language. Be concrete: seam types (ISO 4915 class where useful), stitches per 3 cm, seam " +
-        "allowances, interfacing, pressing, buttonholes. Never contradict the given design or pattern data; " +
+        `allowances, interfacing, pressing${closureKind ? "" : ", buttonholes"}. Never contradict the given design or pattern data; ` +
         "where the pattern gives a seam allowance or a note, use it. No marketing words.";
       const user =
         `Factory language: ${lang}. Write everything in that language.\n` +
         `Design spec: ${JSON.stringify(design)}\n` +
         (pattern ? `Pattern data: ${JSON.stringify(pattern)}\n` : "There is no pattern for this garment yet: give general construction guidance for it.\n") +
+        (closureKind === "pullover" ? "The front is one piece cut on the fold: a pullover with no front opening, no placket, no buttons and no buttonholes.\n" : "") +
+        (closureKind === "zip" ? "The front closes with a zip (two front pieces, a zip closure seam): no front buttons and no buttonholes on the front.\n" : "") +
         `Return: construction (6-9 instructions in sewing order, without numbers), care (4-6 care-label lines for ` +
         `this fabric), quality (4-6 checks for final inspection), careSymbols (one ISO 3758 symbol per group, in ` +
         `order: washing, bleaching, tumble drying, ironing, professional cleaning), and fibre (the care-label fibre line).`;

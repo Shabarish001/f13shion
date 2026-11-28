@@ -1,0 +1,9 @@
+{
+ "input": "gemini-3.1-flash-lite\nÄrmelloses weißes Hemd mit Stehkragen",
+ "value": {
+  "garment": "shirt",
+  "description": "a sleeveless white shirt with a mandarin collar",
+  "model": "gemini-3.1-flash-lite"
+ },
+ "savedAt": "2026-11-28T17:01:03.974Z"
+}

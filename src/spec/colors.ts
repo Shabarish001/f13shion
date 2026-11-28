@@ -147,3 +147,21 @@ export function colorName(hex: string, language = "en", gender: Gender = "m", pl
   if (l === "es") return esAdjective(c.es, gender, plural);
   return c.en;
 }
+
+/** Colours a brief names, in order of appearance, as palette hex values ("red and green tartan" -> red, green). */
+export function colorsNamedIn(brief: string): string[] {
+  const t = brief.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  const fold = (w: string) => w.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  const hits: [number, string, number][] = [];
+  for (const c of PALETTE) {
+    const words = [c.en, c.de.replace(/farben$/, ""), ...c.es.replace(/\+/g, "").split("/")].map(fold).filter((w) => w.length >= 3);
+    for (const w of words) {
+      const m = new RegExp(`(^|[^\\p{L}])${w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`, "u").exec(t);
+      if (m) { hits.push([m.index + m[1].length, c.hex, w.length]); break; }
+    }
+  }
+  // at one position keep the longest name: "azul marino" beats "azul"
+  const best = new Map<number, [string, number]>();
+  for (const [at, hex, len] of hits) if (!best.has(at) || best.get(at)![1] < len) best.set(at, [hex, len]);
+  return [...new Set([...best.entries()].sort((a, b) => a[0] - b[0]).map(([, [h]]) => h))];
+}

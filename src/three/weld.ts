@@ -4,7 +4,7 @@
 import * as THREE from "three";
 import type { Seam } from "../contract";
 import type { PieceObject } from "./scene";
-import { isSide, sideFraction, sidePoint, walkSide, type Walk } from "./seams";
+import { isSide, seamMatches, sideFraction, sidePoint, walkSide, type Walk } from "./seams";
 
 interface Pair {
   a: PieceObject; va: number;            // the vertex we move
@@ -18,8 +18,9 @@ export class SeamWeld {
     for (const s of seams) {
       if (s.type !== "seam" || !s.b || !isSide(s.a)) continue;
       const A = objs.get(s.a.piece), B = objs.get(s.b.piece);
-      if (!A || !B) continue;
+      if (!A || !B || !A.mesh.visible || !B.mesh.visible) continue;
       const wa = walkSide(A.piece.outline, s.a), wb = walkSide(B.piece.outline, s.b);
+      if (!seamMatches(wa.total, wb.total)) continue;   // does not match: leave it open
       this.pairSide(A, s.a, wa, B, s.b, wb);
       this.pairSide(B, s.b, wb, A, s.a, wa);
     }
@@ -49,6 +50,10 @@ export class SeamWeld {
       const A = get(p.a), B = get(p.b);
       const k = 3 * p.va, k0 = 3 * p.b0, k1 = 3 * p.b1, t = p.tb;
       let x = B[k0] + (B[k1] - B[k0]) * t, y = B[k0 + 1] + (B[k1 + 1] - B[k0 + 1]) * t, z = B[k0 + 2] + (B[k1 + 2] - B[k0 + 2]) * t;
+      // only close small gaps: two edges far apart are not this seam's to pull (a torn or unmatched seam)
+      const P = pos(p.a), Q = pos(p.b);
+      const gx = P[k] - (Q[k0] + (Q[k1] - Q[k0]) * t), gy = P[k + 1] - (Q[k0 + 1] + (Q[k1 + 1] - Q[k0 + 1]) * t), gz = P[k + 2] - (Q[k0 + 2] + (Q[k1 + 2] - Q[k0 + 2]) * t);
+      if (gx * gx + gy * gy + gz * gz > WELD_MAX * WELD_MAX) continue;
       if (normalize) {
         x += A[k]; y += A[k + 1]; z += A[k + 2];
         const l = Math.hypot(x, y, z);
@@ -67,6 +72,8 @@ export class SeamWeld {
       }
   }
 }
+
+const WELD_MAX = 3;   // cm
 
 const pos = (o: PieceObject) => (o.mesh.geometry.getAttribute("position") as THREE.BufferAttribute).array as Float32Array;
 const nrm = (o: PieceObject) => (o.mesh.geometry.getAttribute("normal") as THREE.BufferAttribute).array as Float32Array;

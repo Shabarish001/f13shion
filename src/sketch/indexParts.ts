@@ -13,7 +13,10 @@ export const ALIASES: Record<string, PartName | null> = {
   "shirt interior": "body", front: "body", back: "body", "front panel": "body", "back panel": "body", torso: "body",
   collar: "collar", "collar stand": "collar", "collar band": "collar", "collar point": "collar", "collar interior": "collar",
   "inner collar": "collar", "under collar": "collar", neckband: "collar", "neck band": "collar", "neck rib": "collar",
-  sleeve: "sleeve", "sleeve interior": "sleeve", "sleeve hem": "sleeve", "sleeve lining": "sleeve", armhole: "sleeve",
+  sleeve: "sleeve", "sleeve interior": "sleeve", "sleeve hem": "sleeve", "sleeve lining": "sleeve",
+  // Armhole trims on sleeveless garments are NOT sleeves (a tank top must not come back with "Sleeves").
+  armhole: "body", "armhole trim": "body", "armhole binding": "body", "armhole facing": "body", "armhole edge": "body",
+  "bias binding": "body", binding: "body", "arm opening": "body",
   cuff: "cuff", "sleeve cuff": "cuff", "ribbed cuff": "cuff", "leg cuff": "cuff", "trouser cuff": "cuff",
   pocket: "pocket", "chest pocket": "pocket", "pocket flap": "pocket", "pocket trim": "pocket", "kangaroo pocket": "pocket",
   "patch pocket": "pocket", "welt pocket": "pocket", "side pocket": "pocket", "back pocket": "pocket",
@@ -34,7 +37,7 @@ export const ALIASES: Record<string, PartName | null> = {
   lining: "lining", "coat lining": "lining", "jacket lining": "lining",
   "bust cup": "bodice", cup: "bodice", bust: "bodice", hoodie: "hood",
   seam: null, "side seam": null, "vertical seam": null, "seam binding": null, topstitching: null,
-  button: null, buttons: null, buttonhole: null, "button hole": null, label: null, rivet: null, stitching: null,
+  button: null, buttons: null, "ruled out": null, buttonhole: null, "button hole": null, label: null, rivet: null, stitching: null,
   // Spanish (F13 es: cuerpo, manga, puño, cuello, puente, pala, bolsillo del pecho, botón, etiqueta, ...)
   cuerpo: "body", "cuerpo de la camisa": "body", delantero: "body", espalda: "body", "panel delantero": "body",
   cuello: "collar", puente: "collar", "interior del cuello": "collar", "pie de cuello": "collar",
@@ -48,6 +51,7 @@ export const ALIASES: Record<string, PartName | null> = {
   solapa: "lapel", tirante: "strap", tirantes: "strap", cinturón: "belt", lazo: "belt", cinta: "belt",
   "canesú": "yoke", hombro: "yoke", "paneño de hombro": "yoke", "panel de hombro": "yoke",
   dobladillo: "hem", forro: "lining",
+  sisa: "body", ribete: "body", "ribete de sisa": "body", vivo: "body",
   "botón": null, botones: null, ojal: null, etiqueta: null,
   // German
   "körper": "body", rumpf: "body", vorderteil: "body", "rückenteil": "body", korpus: "body",
@@ -61,6 +65,7 @@ export const ALIASES: Record<string, PartName | null> = {
   kapuze: "hood", kordel: "hood", kordelzug: "hood",
   "träger": "strap", "gürtel": "belt", schleife: "belt", passe: "yoke", schulter: "yoke",
   saum: "hem", saumbündchen: "hem", futter: "lining",
+  armloch: "body", armausschnitt: "body", einfassung: "body", paspel: "body", schrägband: "body",
   knopf: null, "knöpfe": null, knopfloch: null, etikett: null,
 };
 
@@ -104,6 +109,27 @@ export function components(svg: string): Component[] {
     const frag = svg.slice(m.index!, end);
     const name = frag.match(/<!--\s*([\s\S]*?)\s*-->/)?.[1].trim().toLowerCase() || null;
     out.push({ id: m[1], name, bbox: bboxOf(frag) });
+  });
+  return out;
+}
+
+/**
+ * F13 sometimes names the buttons on a placket "placket". A button-sized group with that name is a button, so
+ * we rename it in the drawing itself: the part chips, the "no buttons" safety net and every later stage then
+ * read the same thing.
+ */
+export function nameButtons(svg: string): string {
+  const all = components(svg);
+  const xs = all.flatMap((c) => (c.bbox ? [c.bbox[0], c.bbox[2]] : []));
+  const width = xs.length ? Math.max(...xs) - Math.min(...xs) : 1024;
+  const small = new Set(all.filter((c) => c.name && /\b(button )?placket\b/.test(c.name) && c.bbox
+    && Math.max(c.bbox[2] - c.bbox[0], c.bbox[3] - c.bbox[1]) < width * 0.04).map((c) => c.id));
+  if (!small.size) return svg;
+  const starts = [...svg.matchAll(/<g\b[^>]*\bid="(component-\d+)"/g)];
+  let out = svg.slice(0, starts[0]?.index ?? svg.length);
+  starts.forEach((m, i) => {
+    const frag = svg.slice(m.index!, i + 1 < starts.length ? starts[i + 1].index! : svg.length);
+    out += small.has(m[1]) ? frag.replace(/<!--[\s\S]*?-->/, "<!-- button -->") : frag;
   });
   return out;
 }
@@ -168,6 +194,8 @@ function byPosition(garment: Garment | null | undefined, x0: number, y0: number,
       if (w > 0.25 && h > 0.25) return garment === "dress" ? (cy < 0.45 ? "bodice" : "skirt") : (cy < 0.45 ? "body" : "leg");
       return null;
     default: // shirt, blouse, t-shirt, jacket, coat, hoodie, unknown
+      // A group spanning most of the drawing is the garment itself ("shirt"), not a sleeve at the edge.
+      if (w > 0.6 && h > 0.5) return "body";
       if (outer && y0 > 0.75 && h < 0.2) return "cuff";
       if ((x0 < 0.1 || x1 > 0.9) && h > 0.4) return "sleeve";
       if (topCentre) return garment === "hoodie" ? "hood" : "collar";
@@ -186,6 +214,25 @@ export function indexParts(svg: string, garment?: Garment | null): Sketch["parts
     const p = c.name ? partOf(c.name) : undefined;
     if (p) add(forGarment(p, garment, c.name ?? ""), c.id);
     else if (p === undefined) unnamed.push(c);   // null = ignored on purpose
+  }
+
+  // Guard: a "sleeve" that never leaves the body's outline is armhole trim, not a sleeve. Real sleeves stick
+  // out past the body's side by a good margin; trims hug its edge.
+  const boxOf = (ids: string[] = []) => {
+    const bs = ids.map((id) => all.find((c) => c.id === id)?.bbox).filter(Boolean) as NonNullable<Component["bbox"]>[];
+    return bs.length ? [Math.min(...bs.map((b) => b[0])), Math.min(...bs.map((b) => b[1])), Math.max(...bs.map((b) => b[2])), Math.max(...bs.map((b) => b[3]))] : null;
+  };
+  const torso = boxOf([...(parts.body ?? []), ...(parts.bodice ?? [])]);
+  if (torso && parts.sleeve?.length) {
+    const tw = torso[2] - torso[0];
+    const keep: string[] = [];
+    for (const id of parts.sleeve) {
+      const b = all.find((c) => c.id === id)?.bbox;
+      const sticksOut = b ? Math.max(torso[0] - b[0], b[2] - torso[2]) : 0;
+      if (b && sticksOut < tw * 0.06) add(garment === "dress" ? "bodice" : "body", id);
+      else keep.push(id);
+    }
+    if (keep.length) parts.sleeve = keep; else delete parts.sleeve;
   }
 
   // Fallback by position for groups without a (known) name, relative to the whole drawing's extent.

@@ -59,7 +59,7 @@ let generation = 0;
  */
 export async function renderNow(): Promise<string | null> {
   const s0 = store();
-  if (!canDrape(s0.spec, s0.pieces)) { useRenderState.setState({ busy: false, source: null }); return null; }
+  if (!canDrape(s0.spec, s0.pieces, s0.measurements)) { useRenderState.setState({ busy: false, source: null }); return null; }
   const gen = ++generation;
   const t0 = performance.now();
   useRenderState.setState({ busy: true, source: null, ms: null, startedAt: Date.now() });

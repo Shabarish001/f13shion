@@ -1,0 +1,27 @@
+{
+ "input": "gemini-3.1-flash-lite\nÄrmelloses weißes Hemd mit Stehkragen\nbody,collar,pocket,yoke",
+ "value": {
+  "brief": "Ärmelloses weißes Hemd mit Stehkragen",
+  "garment": "shirt",
+  "collar": "mandarin",
+  "pocket": "chest",
+  "cuff": "none",
+  "sleeve": "none",
+  "fit": "regular",
+  "fabric": "oxford",
+  "colors": {
+   "body": "#f5f5f2",
+   "collar": "#f5f5f2",
+   "pocket": "#f5f5f2",
+   "placket": "#f5f5f2",
+   "yoke": "#f5f5f2"
+  },
+  "prints": {},
+  "features": {},
+  "assumed": [
+   "fabric",
+   "fit"
+  ]
+ },
+ "savedAt": "2026-11-28T17:14:54.258Z"
+}

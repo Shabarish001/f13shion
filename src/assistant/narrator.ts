@@ -16,22 +16,42 @@ let lang: Lang = "en";
 export const currentLang = () => lang;
 export function noteUserText(text: string) { lang = detectLang(text, lang); }
 
-/** Speak and log one line from the assistant. */
-export async function speak(text: string): Promise<SayResult> {
-  if (!text.trim()) return { outcome: "spoken" };
-  useChat.getState().add({ who: "said", text });
-  const r = await say(text, lang);
-  // For the check script and /dev/assistant: what was said and how fast it started.
+/** For the check script and /dev/assistant: what was said and how fast it started. */
+export function recordSay(text: string, r: SayResult) {
   const w = window as unknown as { __says?: (SayResult & { text: string })[] };
   (w.__says ??= []).push({ ...r, text });
+}
+
+/** Speak and log one line from the assistant. In Live mode the line goes to the Live session instead. */
+export async function speak(text: string): Promise<SayResult> {
+  if (!text.trim()) return { outcome: "spoken" };
+  if (liveSink) { liveSink(text); return { outcome: "spoken" }; }
+  useChat.getState().add({ who: "said", text });
+  const r = await say(text, lang);
+  recordSay(text, r);
   return r;
 }
+
+// ---- hand-offs from Talk mode ----
+/** The sentence Talk mode is already speaking for the next command entry (spoken before the edit applied). */
+let claimed: string | null = null;
+export function claimNext(sentence: string | null) { claimed = sentence; }
+/** Live mode: Live speaks for itself. Edit entries stay silent; design news goes to this sink (a note to Live). */
+let liveSink: ((text: string) => void) | null = null;
+export function setLiveSink(fn: ((text: string) => void) | null) { liveSink = fn; }
 
 /** The raw calls of a log entry, when the router provides them; otherwise parsed back from the labels. */
 function actsOf(e: LogEntry): Act[] {
   const raw = (e as LogEntry & { raw?: Act[] }).raw;
   if (Array.isArray(raw)) return raw;
-  return e.calls.map(parseLabel);
+  // Labels carry the English colour name only ("dark blue"); the colour that was applied is in the spec.
+  const colors = store().spec.colors as Record<string, string | undefined>;
+  return e.calls.map(parseLabel).map((a) => {
+    if (a.name !== "recolor" || a.args.color) return a;
+    const part = String(a.args.part);
+    const hex = colors[part === "all" ? "body" : part];
+    return hex ? { ...a, args: { ...a.args, color: hex } } : a;
+  });
 }
 
 const unquote = (t: string) => t.replace(/^“(.*)”$/s, "$1");
@@ -42,6 +62,7 @@ function onEntry(e: LogEntry) {
   const chat = useChat.getState();
   if (!chat.hasRecentYou(text)) chat.add({ who: "you", text });
   if (e.calls.length === 1 && e.calls[0] === "new_design") { pendingDesign = true; return; }  // the design speaks when done
+  if (liveSink) { if (e.calls.length) chat.add({ who: "did", text: e.calls.join(" + "), ms: e.doneMs ?? e.appliedMs }); lastEntryAt = performance.now(); return; }
   if (e.reply) { void speak(e.reply); return; }
   const acts = actsOf(e);
   if (acts.length) chat.add({ who: "did", text: e.calls.join(" + "), ms: e.doneMs ?? e.appliedMs });
@@ -49,7 +70,9 @@ function onEntry(e: LogEntry) {
   const sentence = acts.length || e.error || e.notWired.length
     ? confirmation({ acts, notWired: e.notWired, error: e.error, nothingToUndo: extra.nothingToUndo ?? (acts.length > 0 && acts.every((a) => a.name === "undo") && !poppedSinceEntry) }, lang)
     : "";
-  if (sentence) void speak(sentence);
+  const already = claimed;
+  claimed = null;
+  if (sentence && sentence !== already) void speak(sentence);   // Talk mode already said it, unless the outcome differs
   lastEntryAt = performance.now();
   poppedSinceEntry = false;
 }

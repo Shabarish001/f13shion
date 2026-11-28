@@ -1,0 +1,28 @@
+{
+ "input": "gemini-3.1-flash-lite\nsleveless shirt, no colar, no pocket\nbody,placket,yoke",
+ "value": {
+  "brief": "sleveless shirt, no colar, no pocket",
+  "garment": "shirt",
+  "collar": "none",
+  "pocket": "none",
+  "cuff": "none",
+  "sleeve": "none",
+  "fit": "regular",
+  "fabric": "oxford",
+  "colors": {
+   "body": "#f5f5f2",
+   "placket": "#f5f5f2",
+   "yoke": "#f5f5f2"
+  },
+  "prints": {},
+  "features": {},
+  "assumed": [
+   "colors.body",
+   "colors.placket",
+   "colors.yoke",
+   "fabric",
+   "fit"
+  ]
+ },
+ "savedAt": "2026-11-28T17:50:20.288Z"
+}

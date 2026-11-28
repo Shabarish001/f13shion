@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Wireframe orb</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+@keyframes wo-turn{0%{transform:scaleX(1)}50%{transform:scaleX(-1)}100%{transform:scaleX(1)}}
+@keyframes wo-pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.06)}}
+@keyframes wo-ring{0%{transform:scale(1);opacity:1}100%{transform:scale(1.55);opacity:0}}
+@keyframes wo-tilt{to{transform:rotate(360deg)}}
+.wo-m{animation:wo-turn 6s linear infinite;transform-box:fill-box;transform-origin:center}
+.wo-fast .wo-m{animation-duration:2s}
+.wo-pulse{animation:wo-pulse 1.1s ease-in-out infinite}
+.wo-ring{animation:wo-ring 1.6s ease-out infinite}
+.wo-tilt{animation:wo-tilt 40s linear infinite;transform-origin:50% 50%}
+@media (prefers-reduced-motion: reduce){.wo-m,.wo-pulse,.wo-ring,.wo-tilt{animation:none}}
+</style>
+</helmet>
+<div class="{{rootClass}}" role="img" aria-label="{{label}}" style="position: relative; width: {{size}}px; height: {{size}}px;">
+  <sc-if value="{{listening}}" hint-placeholder-val="{{ false }}">
+    <div class="wo-ring" aria-hidden="true" style="position: absolute; inset: 0; border-radius: 50%; border: 1px solid {{ink}};"></div>
+    <div class="wo-ring" aria-hidden="true" style="position: absolute; inset: 0; border-radius: 50%; border: 1px solid {{ink}}; animation-delay: .55s;"></div>
+  </sc-if>
+  <svg aria-hidden="true" viewBox="0 0 100 100" width="{{size}}" height="{{size}}" style="position: absolute; inset: 0; overflow: visible;">
+    <g class="wo-tilt">
+      <g fill="none" stroke="{{ink}}" stroke-width="{{sw}}">
+        <circle cx="50" cy="50" r="48"></circle>
+        <ellipse cx="50" cy="50" rx="48" ry="16"></ellipse>
+        <ellipse cx="50" cy="32" rx="40" ry="11"></ellipse>
+        <ellipse cx="50" cy="68" rx="40" ry="11"></ellipse>
+        <ellipse class="wo-m" cx="50" cy="50" rx="34" ry="48"></ellipse>
+        <ellipse class="wo-m" cx="50" cy="50" rx="17" ry="48" style="animation-delay: -1.5s;"></ellipse>
+        <line x1="50" y1="2" x2="50" y2="98"></line>
+      </g>
+    </g>
+  </svg>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"mode":{"editor":"enum","options":["idle","listening","speaking"],"default":"speaking"},"size":{"editor":"int","min":24,"max":400,"default":160},"ink":{"editor":"color","options":["#ffffff","#0b0c0e"],"default":"#ffffff"},"$preview":{"width":160,"height":160}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const mode = this.props.mode ?? 'speaking';
+    const size = Number(this.props.size ?? 160);
+    return {
+      size,
+      ink: this.props.ink ?? '#ffffff',
+      sw: size < 80 ? 2.4 : 1.2,
+      listening: mode === 'listening',
+      rootClass: mode === 'speaking' ? 'wo-fast wo-pulse' : (mode === 'listening' ? 'wo-fast' : ''),
+      label: { idle: 'Assistant, idle', listening: 'Assistant is listening', speaking: 'Assistant is speaking' }[mode] ?? 'Assistant',
+    };
+  }
+}
+</script>
+</body>
+</html>

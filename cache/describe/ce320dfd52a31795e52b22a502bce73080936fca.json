@@ -1,0 +1,9 @@
+{
+ "input": "gemini-3.1-flash-lite\nlight blu oxfrd shrit, buton-down colar, chest pockit",
+ "value": {
+  "garment": "shirt",
+  "description": "a light blue oxford shirt with a button-down collar and a chest pocket",
+  "model": "gemini-3.1-flash-lite"
+ },
+ "savedAt": "2026-11-28T16:56:06.011Z"
+}

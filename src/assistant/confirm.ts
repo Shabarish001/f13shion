@@ -200,3 +200,11 @@ export function designReady(spec: Spec, lang: Lang): string {
 export const WORKING: Tri = ["One moment, I'm drawing it.", "Einen Moment, ich zeichne es.", "Un momento, lo estoy dibujando."];
 export const BUSY: Tri = ["Still working on the last one.", "Ich bin noch mit dem letzten beschäftigt.", "Todavía estoy con lo anterior."];
 export const pick = L;
+
+/** Ends hands-free Talk mode (the whole utterance, any of en/de/es). */
+export const STOP_TALK = /^\s*(please\s+)?(stop listening|stop talking|that's all|that is all|goodbye|bye|hör auf( zuzuhören)?|hör jetzt auf|stopp|aufhören|tschüss|deja de escuchar|para( ya)?|basta|adiós|adios)[\s.!]*$/i;
+
+/** Commands that apply at once in the browser (no F13 wait): their confirmation can be spoken before they run. */
+export const INSTANT = new Set(["recolor", "set_print", "set_size", "set_measurement", "undo", "add_piece", "remove_piece"]);
+/** Undo said on its own: no model needed. */
+export const UNDO_ONLY = /^\s*(undo( that| it| this)?|go back|back|take that back|revert( that)?|rückgängig( machen)?|mach(e)? das rückgängig|zurück|deshacer|deshaz(lo)?|atrás|annuler)\s*[.!]*\s*$/i;

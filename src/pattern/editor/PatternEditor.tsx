@@ -80,7 +80,7 @@ export function PatternEditor() {
   const byId = useMemo(() => new Map(pieces.map((p) => [p.id, p])), [pieces]);
   const issues = useMemo(() => seamIssues(seams), [seams]);
   const issueOf = useMemo(() => new Map(issues.map((x) => [x.seamId, x])), [issues]);
-  const marks = useMemo(() => pieceMarks(pieces, seams, spec.collar), [pieces, seams, spec.collar]);
+  const marks = useMemo(() => pieceMarks(pieces, seams, spec.collar, spec.features?.closure), [pieces, seams, spec.collar, spec.features?.closure]);
 
   // Pieces board: packed once per set of pieces and size, so hand edits don't make pieces jump around.
   const boardKey = pieces.map((p) => p.id).join() + JSON.stringify(measurements) + spec.collar + spec.pocket + spec.sleeve + spec.cuff + spec.fit + spec.garment + JSON.stringify(spec.features);
