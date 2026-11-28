@@ -93,6 +93,9 @@ export function DesignPanel() {
       <div className="dp-status">
         {health?.cacheOnly ? <span className="dp-pill demo" title="CACHE_ONLY=1: only cached drawings work">Demo mode</span>
           : <span className="dp-pill live">Live</span>}
+        {health && health.keys?.gemini === false && (
+          <span className="dp-pill demo" title="Put GEMINI_API_KEY in .env and restart npm run dev">No Gemini key: voice, recipe and edits are off</span>
+        )}
         <span className="dp-pill">{steps} undo step{steps === 1 ? "" : "s"}</span>
         <span className="dp-pill" title="B's pattern and C's 3D support these garments">
           Pattern & 3D: {hasPattern ? "yes" : "coming soon"}

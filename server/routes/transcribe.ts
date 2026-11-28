@@ -228,10 +228,13 @@ router.post("/transcribe", upload.single("audio"), async (req, res) => {
     const msg = e instanceof Error ? e.message : String(e);
     console.warn(`[transcribe] failed after ${Date.now() - started} ms:`, msg);
     const timedOut = /timed? ?out|abort/i.test(msg);
-    res.status(timedOut ? 504 : 502).json({
+    const noKey = /No Gemini key|API key not valid|PERMISSION_DENIED|UNAUTHENTICATED|401|403/i.test(msg);
+    res.status(timedOut ? 504 : noKey ? 503 : 502).json({
       error: timedOut
         ? "Transcription took too long. Try again, or type your design."
-        : "Transcription failed. Try again, or type your design.",
+        : noKey
+          ? "Voice needs a Gemini key on the server (GEMINI_API_KEY in .env). You can still type your design."
+          : "Transcription failed. Try again, or type your design.",
       detail: msg.slice(0, 300),
     });
   }

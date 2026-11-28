@@ -58,9 +58,18 @@ export class GeminiError extends Error {
 }
 
 /** POST to a native Gemini method, e.g. geminiFetch("gemini-2.5-flash-preview-tts:generateContent", body). */
+/** True when a Gemini call can authenticate: a real key in .env, or a cloud proxy that injects it. */
+export const geminiConfigured = () =>
+  Boolean(process.env.GEMINI_API_KEY && process.env.GEMINI_API_KEY !== "proxy-injected") ||
+  Boolean(process.env.HTTPS_PROXY || process.env.https_proxy);
+
+export const MISSING_KEY =
+  "No Gemini key: put your key in .env as GEMINI_API_KEY=... and restart `npm run dev`.";
+
 export async function geminiFetch<T = any>(
   path: string, body: unknown, opts: { timeout?: number; maxRetries?: number; signal?: AbortSignal } = {},
 ): Promise<T> {
+  if (!geminiConfigured()) throw new GeminiError(MISSING_KEY, 401, "NO_KEY");
   const tries = 1 + (opts.maxRetries ?? 1);
   let last: unknown;
   for (let i = 0; i < tries; i++) {
