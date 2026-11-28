@@ -1,8 +1,25 @@
-// STUB (Phase 0). The Spec subchat replaces this with the real call to POST /api/spec.
+// generateSpec: brief + sketch parts -> Spec, via POST /api/spec. Re-validates in the browser,
+// so nothing invalid can reach the store (a bad answer throws; runDesign shows it as store.error).
 import type { Sketch, Spec } from "../contract";
-import { initialState } from "../store";
+import { SpecSchema } from "./schema";
 
-export async function generateSpec(brief: string, _parts: Sketch["parts"]): Promise<Spec> {
-  await new Promise((r) => setTimeout(r, 1000));
-  return { ...initialState.spec, brief };
+export interface SpecResponse { spec: Spec; model: string; ms: number; attempts: number; warning?: string }
+
+export async function requestSpec(brief: string, parts: Sketch["parts"]): Promise<SpecResponse> {
+  const res = await fetch("/api/spec", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ brief, parts }),
+  });
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(body.error ?? `Spec request failed (${res.status})`);
+  const parsed = SpecSchema.safeParse(body.spec);
+  if (!parsed.success) throw new Error("The design spec came back invalid; kept the current one.");
+  return { ...body, spec: parsed.data };
+}
+
+export async function generateSpec(brief: string, parts: Sketch["parts"]): Promise<Spec> {
+  const r = await requestSpec(brief, parts);
+  if (r.warning) console.warn("[spec]", r.warning);
+  return r.spec;
 }
