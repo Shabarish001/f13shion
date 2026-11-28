@@ -1,0 +1,22 @@
+.brief-bar { padding: 10px 16px 12px; border-top: 1px solid #ddd; background: #fff; }
+.brief-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.brief-chip {
+  border: 1px solid #ccd; background: #f6f7fb; color: #333; border-radius: 999px;
+  padding: 4px 12px; font-size: 13px; cursor: pointer;
+}
+.brief-chip:hover:not(:disabled) { background: #e9ecf7; }
+.brief-chip:disabled { opacity: 0.5; cursor: default; }
+.brief-row { display: flex; gap: 8px; align-items: center; }
+.brief-input { flex: 1; min-width: 0; padding: 10px; font-size: 16px; border: 1px solid #bbb; border-radius: 6px; }
+.brief-send { padding: 10px 16px; font-size: 15px; border-radius: 6px; border: 1px solid #335; background: #223; color: #fff; cursor: pointer; }
+.brief-send:disabled { opacity: 0.4; cursor: default; }
+.brief-mic {
+  width: 44px; height: 44px; flex: none; border-radius: 50%; border: 1px solid #bbb; background: #fff; color: #333;
+  display: grid; place-items: center; cursor: pointer; touch-action: none; user-select: none; -webkit-user-select: none;
+}
+.brief-mic:disabled { opacity: 0.4; cursor: default; }
+.brief-mic--starting { border-color: #d55; color: #d55; }
+.brief-mic--recording { background: #d22; border-color: #d22; color: #fff; animation: brief-pulse 1s ease-in-out infinite; }
+@keyframes brief-pulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(221, 34, 34, 0.5); } 50% { box-shadow: 0 0 0 8px rgba(221, 34, 34, 0); } }
+.brief-status { min-height: 18px; margin-top: 6px; font-size: 13px; color: #666; }
+.brief-error { background: #fde8e8; color: #a00; padding: 8px 16px; }
