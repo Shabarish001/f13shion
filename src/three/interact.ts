@@ -5,6 +5,7 @@
 //   physics off (or on a piece that is not simulated, like the interfaced collar) a drag always orbits.
 // - Hover: the piece under the cursor glows softly and a small label names it ("Sleeve (left)").
 import * as THREE from "three";
+import type { Cloth } from "./cloth";
 import { currentCloth } from "./physics";
 import type { ShirtView } from "./scene";
 
@@ -30,7 +31,7 @@ export function attachInteraction(view: ShirtView, host: HTMLElement): () => voi
   };
 
   // ---- pulling ----
-  let drag: { particle: number; plane: THREE.Plane; origin: THREE.Vector3; pointer: number } | null = null;
+  let drag: { cloth: Cloth; particle: number; plane: THREE.Plane; origin: THREE.Vector3; pointer: number } | null = null;
   const onDown = (e: PointerEvent) => {
     if (e.button !== 0) return;
     const cloth = currentCloth();
@@ -38,19 +39,20 @@ export function attachInteraction(view: ShirtView, host: HTMLElement): () => voi
     const hit = hitAt(e.clientX, e.clientY);
     if (!hit?.face) return;
     const pieceId = hit.object.userData.pieceId as string;
+    const local = hit.object.worldToLocal(hit.point.clone());   // the mesh's positions are in its own frame
     // the corner of the hit triangle nearest the hit point
     const P = (hit.object as THREE.Mesh).geometry.getAttribute("position");
     const v = new THREE.Vector3();
     let best = Infinity, vi = -1;
     for (const k of [hit.face.a, hit.face.b, hit.face.c]) {
-      const d = v.fromBufferAttribute(P, k).distanceToSquared(hit.point);
+      const d = v.fromBufferAttribute(P, k).distanceToSquared(local);
       if (d < best) { best = d; vi = k; }
     }
     const particle = cloth.particleOf(pieceId, vi);
     if (particle < 0) return;   // not simulated: orbit as usual
     const origin = new THREE.Vector3().fromArray(cloth.pos, 3 * particle);
     const normal = view.camera.getWorldDirection(new THREE.Vector3()).negate();
-    drag = { particle, plane: new THREE.Plane().setFromNormalAndCoplanarPoint(normal, hit.point), origin, pointer: e.pointerId };
+    drag = { cloth, particle, plane: new THREE.Plane().setFromNormalAndCoplanarPoint(normal, hit.point), origin, pointer: e.pointerId };
     view.controls.enabled = false;   // OrbitControls listens after us on the same canvas: it ignores this press
     view.holdStill();
     canvas.setPointerCapture(e.pointerId);
@@ -59,8 +61,9 @@ export function attachInteraction(view: ShirtView, host: HTMLElement): () => voi
   const target = new THREE.Vector3();
   const onMove = (e: PointerEvent) => {
     if (drag && e.pointerId === drag.pointer) {
-      const cloth = currentCloth();
-      if (!cloth) { endDrag(); return; }
+      // the cloth the drag started on: a rebuild under the pointer ends the drag (its particles are gone)
+      const cloth = drag.cloth;
+      if (currentCloth() !== cloth) { endDrag(); return; }
       const r = canvas.getBoundingClientRect();
       ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
       ray.setFromCamera(ndc, view.camera);
@@ -77,8 +80,9 @@ export function attachInteraction(view: ShirtView, host: HTMLElement): () => voi
   const endDrag = () => {
     if (!drag) return;
     if (canvas.hasPointerCapture(drag.pointer)) canvas.releasePointerCapture(drag.pointer);
+    const was = drag.cloth;
     drag = null;
-    currentCloth()?.release();
+    if (currentCloth() === was) was.release();
     view.controls.enabled = true;
   };
   const onUp = (e: PointerEvent) => { if (drag && e.pointerId === drag.pointer) endDrag(); };

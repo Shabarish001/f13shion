@@ -325,6 +325,8 @@ export class ShirtView {
   }
 
   update(input: UpdateInput): string[] {
+    // a colour, print or fabric change keeps the saved input current (a later body or pose change replays it)
+    if (input.texturesOnly && this.lastInput) this.lastInput = { ...this.lastInput, pieces: input.pieces, spec: input.spec };
     if (!input.texturesOnly) {
       this.lastInput = input;
       // what the person wears under the garment (encargo 17), and how the skin is fitted
@@ -451,6 +453,7 @@ export class ShirtView {
     const changedIds = all ? [...this.objects.keys()] : rebuilt;
     if (this.compareM) this.rebuildGhost();
     this.rebuildGraphics();
+    if (this.fitMat) this.paintFitMap();   // new pieces show the fit map at once
     if (morphs.length && !texturesOnly) this.morph = { t: 0, items: morphs, changed: changedIds };
     else this.onRebuilt?.(changedIds);
     return rebuilt;
@@ -612,6 +615,7 @@ export class ShirtView {
 
   /** Drops the cloth again from the wrapped positions (same pieces; e.g. a new fabric with other physics). */
   redrape() {
+    if (this.morph) return;   // the blend under way starts the physics when it ends, with the new fabric
     this.onRebuildStart?.();
     this.showRest();
     this.onRebuilt?.([...this.objects.keys()]);

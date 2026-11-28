@@ -21,7 +21,13 @@ const rasters = new Map<string, Raster>();
 function raster(gr: Graphic, mode: GraphicMode, onReady: () => void): Raster {
   const key = `${mode}|${gr.widthCm}|${gr.svg}`;
   let r = rasters.get(key);
-  if (r) return r;
+  if (r) { rasters.delete(key); rasters.set(key, r); return r; }   // most recently used last
+  // a bounded cache: the oldest raster goes (three.js uploads a texture again if it is still drawn)
+  while (rasters.size >= 16) {
+    const [k0, old] = rasters.entries().next().value as [string, Raster];
+    rasters.delete(k0);
+    old.color.dispose(); old.normal?.dispose();
+  }
   const aspect = svgAspect(gr.svg);
   const W = Math.min(MAX_PX, Math.ceil(gr.widthCm * PX_PER_CM)), H = Math.max(1, Math.round(W / aspect));
   const c = document.createElement("canvas");
@@ -93,7 +99,8 @@ function stitchRelief(g: CanvasRenderingContext2D, nc: HTMLCanvasElement, W: num
 /** One mesh per graphic of a piece, sharing the piece's position and normal buffers. */
 export function graphicMeshes(o: PieceObject, mode: GraphicMode, onReady: () => void): THREE.Mesh[] {
   const out: THREE.Mesh[] = [];
-  const f = o.flat.flat, T = o.flat.tris, nv = f.length / 2;
+  // the piece's own (oriented) triangles, so the patch faces outwards like the cloth under it
+  const f = o.flat.flat, T = (o.mesh.geometry.index?.array ?? o.flat.tris) as ArrayLike<number>, nv = f.length / 2;
   for (const gr of o.piece.graphics) {
     const w = gr.widthCm, h = w / svgAspect(gr.svg), r = (gr.rotateDeg * Math.PI) / 180, cs = Math.cos(r), sn = Math.sin(r);
     const uv = new Float32Array(nv * 2);

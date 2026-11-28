@@ -91,7 +91,15 @@ export function attachPhysics(view: ShirtView): () => void {
   };
   const off = usePhysics.subscribe((s, prev) => { if (s.on !== prev.on) start(); });
   start();
-  return () => { off(); view.onRebuilt = null; view.onFrame = null; };
+  return () => {
+    off();
+    view.onRebuilt = null; view.onFrame = null; view.onRebuildStart = null; view.onAvatar = null;
+    // the view is gone: its cloth must not stay reachable (pointer handlers, demos, window.__cloth)
+    const w = window as unknown as { __cloth?: Cloth };
+    if (current && current === cloth) current = null;
+    if (w.__cloth === cloth) delete w.__cloth;
+    cloth = null;
+  };
 }
 
 /** Runs up to n cloth frames now, without waiting for the screen (scripted /dev/3d demos on a slow headless GPU). */
