@@ -167,12 +167,47 @@ check(JSON.stringify({ p: s().pieces.map((p) => p.outline), s: s().seams }) === 
 console.log("contract v2:");
 v = s().version;
 s().setSpec({ ...s().spec, garment: "dress", collar: "none", sleeve: "three-quarter", features: { neckline: "v-neck" } } as Spec);
-check(s().pieces.length === 0 && s().seams.length === 0 && s().layout === null && s().version === v + 1, "dress: no pieces, no layout (pattern coming soon), version bumped");
+check(ids().includes("bodice_front") && ids().includes("skirt_front") && ids().includes("sleeve_left") && s().layout !== null && s().version === v + 1,
+  `dress: bodice, skirt and sleeves, with a layout (${ids().join(", ")})`);
+check(seamIssues(s().seams).length === 0 && !!seam("waist_front"), "dress: the bodice is sewn to the skirt and every seam matches");
+// a garment nobody drafts (not in the contract): no pieces, the editor says "coming soon", and graphics say why
+v = s().version;
+s().setSpec({ ...s().spec, garment: "cape" as Spec["garment"] });
+check(s().pieces.length === 0 && s().seams.length === 0 && s().layout === null && s().version === v + 1, "unknown garment: no pieces, no layout, version bumped");
 let threw = false;
 try { s().addGraphic("front_left", "<svg/>"); } catch { threw = true; }
 check(threw && /no pattern/.test(s().error ?? ""), `addGraphic with no pattern throws and says why: "${s().error}"`);
 s().setSpec(json("mocks/spec.json"));
 check(s().pieces.length === 13 && s().layout !== null, "back to the shirt: 13 pieces and a layout");
+
+console.log("other garments:");
+const base = json("mocks/spec.json") as Spec;
+const garment = (g: Spec["garment"], o: Partial<Spec> = {}) => s().setSpec({ ...base, garment: g, collar: "none", pocket: "none", cuff: "none", sleeve: "long", features: {}, ...o });
+garment("trousers", { features: { leg: "wide" } });
+check(["leg_front_left", "leg_back_left", "leg_front_right", "leg_back_right", "waistband"].every((x) => ids().includes(x)) && !!seam("crotch_front") && !!seam("inseam_left"),
+  `trousers: four legs, a waistband, crotch and leg seams (${ids().join(", ")})`);
+const legArea = piece("leg_front_left").areaCm2;
+garment("trousers", { features: { leg: "slim" } });
+check(piece("leg_front_left").areaCm2 < legArea, `slim legs are narrower than wide ones: ${legArea} -> ${piece("leg_front_left").areaCm2} cm²`);
+garment("shorts");
+check(piece("leg_front_left").bbox[3] < 60, `shorts are short: ${piece("leg_front_left").bbox[3]} cm from the waist`);
+garment("hoodie", { pocket: "chest" });
+check(ids().includes("hood_left") && ids().includes("front") && !!seam("pocket"), `hoodie: hood halves, a front on the fold, a kangaroo pocket (${ids().join(", ")})`);
+s().remove_piece("hood_left");
+check(!ids().some((x) => x.startsWith("hood")) && ids().includes("neckband") && s().spec.features.hood === "none", "removing the hood gives a neckband instead");
+garment("t-shirt", { sleeve: "short" });
+const tg = s().addGraphic("front", "<svg viewBox='0 0 10 10'/>");
+const tgr = piece("front").graphics.find((x) => x.id === tg)!;
+check(Math.abs(tgr.x) < 0.5, `a graphic on a t-shirt front lands at centre chest (x = ${tgr.x})`);
+garment("blouse");
+const blouseMarks = pieceMarks(s().pieces, s().seams, s().spec.collar);
+check((blouseMarks.get("front_left") ?? []).some((m) => m.kind === "hole") && (blouseMarks.get("front_right") ?? []).some((m) => m.kind === "button"), "blouse: buttonholes left, buttons right");
+garment("hoodie", { features: { closure: "zip" } });
+const zipMarks = pieceMarks(s().pieces, s().seams, s().spec.collar);
+check(!(zipMarks.get("front_left") ?? []).some((m) => m.kind === "hole"), "zip hoodie: no buttonholes");
+garment("jacket", { pocket: "two-flap" });
+check(ids().includes("collar") && ids().includes("facing_left") && !!seam("pocket_left") && seamIssues(s().seams).length === 0, "jacket: collar, facings, patch pockets, seams match");
+s().setSpec(json("mocks/spec.json"));
 
 s().setSpec({ ...s().spec, sleeve: "none" });
 check(!ids().some((x) => /^(sleeve|cuff)/.test(x)) && ids().includes("armhole_binding_left"), `sleeveless: no sleeves or cuffs, armhole bindings (${ids().filter((x) => x.includes("binding")).join(", ")})`);
@@ -209,6 +244,30 @@ check(gr.y + gr.widthCm / 2 < pocketTop && gr.x > piece("front_left").bbox[0] + 
 const g2 = s().addGraphic("back", "<svg/>", { x: 5, y: 40, widthCm: 12 });
 const gb = piece("back").graphics.find((g) => g.id === g2)!;
 check(gb.x === 5 && gb.y === 40 && gb.widthCm === 12, "place argument wins over the default");
+
+// Batches of removals, as the edit loop sends them (one call per piece).
+const batch = (calls: string[]) => { for (const c of calls) s().remove_piece(c); return s().spec.pocket; };
+s().setSpec({ ...s().spec, pocket: "two-flap" });
+check(batch(["pocket_left", "pocket_right", "pocket_flap_left", "pocket_flap_right"]) === "none", "'remove the pockets' (4 calls) leaves no pocket");
+s().setSpec({ ...s().spec, pocket: "two-flap" });
+check(batch(["pocket_flap_left", "pocket_flap_right", "pocket_left", "pocket_right"]) === "none", "the same calls in another order: no pocket");
+s().setSpec({ ...s().spec, pocket: "two-flap" });
+check(batch(["pocket_right", "pocket_left"]) === "none", "right then left pocket: no pocket");
+s().setSpec({ ...s().spec, pocket: "two-flap" });
+check(batch(["pocket_flap_left", "pocket_flap_right"]) === "chest", "'remove the flaps': one chest pocket");
+s().setSpec({ ...s().spec, pocket: "two-flap" });
+check(batch(["pocket_right"]) === "chest", "'remove the right pocket': the chest pocket stays");
+s().setSpec({ ...s().spec, pocket: "two-flap" });
+check(batch(["pocket"]) === "none", "'remove the pocket' on a pair: both go");
+s().setSpec({ ...s().spec, pocket: "chest" });
+check(batch(["pocket_left", "pocket_right"]) === "none", "a chest pocket named as the left one");
+s().setSpec({ ...s().spec, cuff: "barrel-2" });
+s().remove_piece("cuff_left"); s().remove_piece("cuff_right");
+check(s().spec.cuff === "none" && !ids().includes("cuff_right"), "'remove the cuffs' (2 calls): no cuffs");
+const e0 = errors.length;
+s().remove_piece("hood");
+check(errors.length === e0 + 1 && /no "hood"/.test(s().error ?? ""), `an unknown piece is reported: "${s().error}"`);
+s().setSpec(json("mocks/spec.json"));
 
 // Marks.
 const mk = pieceMarks(s().pieces, s().seams, "button-down");

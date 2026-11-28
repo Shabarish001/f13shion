@@ -24,9 +24,10 @@ export interface EditsData {
   joins: Join[];
   moves: Record<string, Vec>;   // cutting layout: placement key -> position (dx, dy), cm
   symmetric: boolean;           // mirror point edits onto the other side of the shirt
+  followSeams: boolean;         // smart moves: the other side of a sewn seam follows, so it still matches
 }
 
-export const NO_EDITS: EditsData = { points: {}, seamOrder: {}, flipped: [], unpicked: [], joins: [], moves: {}, symmetric: true };
+export const NO_EDITS: EditsData = { points: {}, seamOrder: {}, flipped: [], unpicked: [], joins: [], moves: {}, symmetric: true, followSeams: true };
 
 /** True when anything would change the pattern or layout. */
 export const hasEdits = (e: EditsData) => Object.keys(e.points).length > 0 || Object.keys(e.seamOrder).length > 0 ||
@@ -96,7 +97,13 @@ export function applyEdits(pattern: Pattern, e: EditsData): Pattern {
     });
     edited.add(p.id);
     const [x0, y0, x1, y1] = bbox(outline);
-    return { ...p, outline, bbox: [r2(x0), r2(y0), r2(x1), r2(y1)] as Piece["bbox"], areaCm2: r1(area(outline)) };
+    // Notches ride with the outline point they sit on.
+    const notches = p.notches.map(([x, y]): [number, number] => {
+      const k = nearest(p.outline, [x, y]);
+      const d = dist(p.outline[k], [x, y]) < 1.5 ? pe.d[k] : undefined;
+      return d ? [r2(x + d[0]), r2(y + d[1])] : [x, y];
+    });
+    return { ...p, outline, notches, bbox: [r2(x0), r2(y0), r2(x1), r2(y1)] as Piece["bbox"], areaCm2: r1(area(outline)) };
   });
   const byId = new Map(pieces.map((p) => [p.id, p]));
   const joins: Seam[] = e.joins
@@ -116,7 +123,19 @@ export function applyEdits(pattern: Pattern, e: EditsData): Pattern {
 
 // ---- the edits store ----
 
+type Snapshot = Omit<EditsData, "symmetric" | "followSeams">;
+const snapshot = (e: EditsData): Snapshot =>
+  ({ points: e.points, seamOrder: e.seamOrder, flipped: e.flipped, unpicked: e.unpicked, joins: e.joins, moves: e.moves });
+
 export interface EditsActions {
+  /** Undo and redo history of every hand edit (most recent last). */
+  past: Snapshot[];
+  future: Snapshot[];
+  undo(): void;
+  redo(): void;
+  /** A smart move from smart.ts: point offsets for one or more pieces, already mirrored and followed. */
+  applyMove(pieces: Piece[], move: Map<string, Map<number, Vec>>): void;
+  setFollowSeams(on: boolean): void;
   /** Drag point i of a piece by (dx, dy) cm. `single` moves only that point; otherwise neighbours follow smoothly. */
   dragPoint(pieces: Piece[], pieceId: string, i: number, dx: number, dy: number, single?: boolean): void;
   resetPiece(pieces: Piece[], pieceId: string): void;
@@ -134,8 +153,45 @@ export interface EditsActions {
 
 let joinSeq = 0;
 
-export const usePatternEdits = create<EditsData & EditsActions>()((set, get) => ({
+export const usePatternEdits = create<EditsData & EditsActions>()((rawSet, get) => {
+  // Every change to the edit data goes through here, so it can be undone.
+  const set = (patch: Partial<EditsData>) =>
+    rawSet({ ...patch, past: [...get().past.slice(-79), snapshot(get())], future: [] });
+  return {
   ...NO_EDITS,
+  past: [],
+  future: [],
+
+  undo: () => {
+    const { past, future } = get();
+    if (!past.length) return;
+    rawSet({ ...past[past.length - 1], past: past.slice(0, -1), future: [...future, snapshot(get())] });
+  },
+  redo: () => {
+    const { past, future } = get();
+    if (!future.length) return;
+    rawSet({ ...future[future.length - 1], future: future.slice(0, -1), past: [...past, snapshot(get())] });
+  },
+
+  applyMove: (pieces, move) => {
+    const points = { ...get().points };
+    let any = false;
+    for (const [id, d] of move) {
+      const p = pieces.find((x) => x.id === id);
+      if (!p) continue;
+      const prev = points[id]?.n === p.outline.length ? points[id] : { n: p.outline.length, d: {} };
+      const nd = { ...prev.d };
+      for (const [k, v] of d) {
+        if (!(k >= 0 && k < p.outline.length) || (Math.abs(v[0]) < 0.005 && Math.abs(v[1]) < 0.005)) continue;
+        const old = nd[k] ?? [0, 0];
+        nd[k] = [r2(old[0] + v[0]), r2(old[1] + v[1])];
+        any = true;
+      }
+      points[id] = { n: prev.n, d: nd };
+    }
+    if (any) set({ points });
+  },
+  setFollowSeams: (on) => rawSet({ followSeams: on }),
 
   dragPoint: (pieces, pieceId, i, dx, dy, single = false) => {
     const piece = pieces.find((p) => p.id === pieceId);
@@ -200,9 +256,10 @@ export const usePatternEdits = create<EditsData & EditsActions>()((set, get) => 
 
   movePlacement: (key, dx, dy) => set({ moves: { ...get().moves, [key]: [r2(dx), r2(dy)] } }),
   repack: () => set({ moves: {} }),
-  setSymmetric: (on) => set({ symmetric: on }),
-  resetAll: () => set({ ...NO_EDITS, symmetric: get().symmetric }),
-}));
+  setSymmetric: (on) => rawSet({ symmetric: on }),
+  resetAll: () => { if (hasEdits(get())) set({ ...snapshot(NO_EDITS) }); },
+  };
+});
 
 /** Non-React access to the edits. */
 export const edits = () => usePatternEdits.getState();

@@ -10,6 +10,10 @@ export const NAME_EN: Record<string, string> = {
   yoke: "Yoke", back: "Back", front: "Front", sleeve: "Sleeve", collar_stand: "Collar stand", collar: "Collar",
   cuff: "Cuff", pocket: "Pocket", pocket_flap: "Pocket flap", sleeve_placket: "Sleeve placket",
   loop: "Hanger loop", patch: "Elbow patch", neck_binding: "Neck binding", armhole_binding: "Armhole binding",
+  // other garments (src/pattern/engine/garments.ts)
+  bodice_front: "Bodice front", bodice_back: "Bodice back", skirt_front: "Skirt front", skirt_back: "Skirt back",
+  waistband: "Waistband", neckband: "Neckband", hood: "Hood", facing: "Front facing", leg_front: "Front leg",
+  leg_back: "Back leg",
 };
 const FOLD_X: Record<string, number> = { yoke: 0, back: -3, collar_stand: 0, collar: 0 };
 
@@ -34,13 +38,13 @@ interface Work {
 type Side = [SeamSide, number[]];
 type KeyOrPt = string | Pt;
 
-class Builder {
+export class Builder {
   pieces = new Map<string, Work>();
   seams: Seam[] = [];
   constructor(public P: Draft) {}
 
-  add(id: string, pattern: string, side: Piece["side"], src: HalfPiece, opts: { drape?: boolean; mirrorAx?: number } = {}) {
-    const fx = FOLD_X[pattern];
+  add(id: string, pattern: string, side: Piece["side"], src: HalfPiece, opts: { drape?: boolean; mirrorAx?: number; fold?: number } = {}) {
+    const fx = opts.fold ?? FOLD_X[pattern];
     const ax = opts.mirrorAx;
     const tf = (p: Pt): Pt => (ax === undefined ? p : [2 * ax - p[0], p[1]]);
     let full = fx !== undefined ? unfold(src.poly, fx) : src.poly;
@@ -52,7 +56,7 @@ class Builder {
       if (fx !== undefined) keys[name + "_r"] = tf([2 * fx - pt[0], pt[1]]);   // the other half of a fold piece
     }
     this.pieces.set(id, {
-      id, name: NAME_EN[pattern] + (side !== "center" ? ` (${side})` : ""), pattern, side, drape: opts.drape ?? true,
+      id, name: (NAME_EN[pattern] ?? pattern) + (side !== "center" ? ` (${side})` : ""), pattern, side, drape: opts.drape ?? true,
       outline: full, keys, src, notches: src.notches.map(tf),
     });
   }
@@ -233,16 +237,20 @@ export function build(P: Draft, extras: Extras = { loop: false, patch: false }):
     "Buttoned, not sewn: lay left over right with the centre-front lines (3.5 cm in from these edges) on top of each other.");
 
   const pocketStyle = twoPockets ? "two-flap" : "chest";
-  const pieces: Piece[] = [...B.pieces.values()].map((pc) => {
+  return { pieces: toPieces(B, (pattern) => cutCount(pattern, pocketStyle)), seams: B.seams };
+}
+
+/** The builder's pieces in contract form, rounded to 0.01 cm. */
+export function toPieces(B: Builder, cutOf: (pattern: string) => number): Piece[] {
+  return [...B.pieces.values()].map((pc) => {
     const [x0, y0, x1, y1] = bbox(pc.outline);
     return {
       id: pc.id, name: pc.name, pattern: pc.pattern, side: pc.side, drape: pc.drape,
-      cutInFabric: cutCount(pc.pattern, pocketStyle), grain: pc.src.grain === "v" ? "vertical" : "horizontal",
+      cutInFabric: cutOf(pc.pattern), grain: pc.src.grain === "v" ? "vertical" : "horizontal",
       seamAllowanceCm: SEAM_CM, bbox: [r2(x0), r2(y0), r2(x1), r2(y1)], areaCm2: r1(area(pc.outline)),
       outline: pc.outline.map(([x, y]): [number, number] => [r2(x), r2(y)]),
       notches: pc.notches.map(([x, y]): [number, number] => [r2(x), r2(y)]),
       graphics: [],
     };
   });
-  return { pieces, seams: B.seams };
 }

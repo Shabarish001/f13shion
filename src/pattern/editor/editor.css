@@ -59,7 +59,9 @@
 .pe-seam circle { fill: var(--pe-thread); }
 .pe-seam text { fill: var(--pe-ink); font-size: 1.4px; font-weight: 700; text-anchor: middle; pointer-events: none; }
 
-.pe-info { min-height: 44px; font-size: 13px; color: var(--pe-ink); }
+/* A fixed height: if this panel grew or shrank with its text, the mat above would resize, the shapes would slide out
+   from under the pointer, the hover would end, the text would change back, and the view would blink. */
+.pe-info { flex: none; height: 96px; overflow-y: auto; font-size: 13px; color: var(--pe-ink); }
 .pe-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; }
 .pe-row label { display: inline-flex; align-items: center; gap: 6px; color: var(--pe-muted); }
 .pe-actions { display: inline-flex; gap: 6px; }
@@ -104,3 +106,18 @@
   .pe-piece { transition: none; }
   .pe-piece.is-copy { animation: none; }
 }
+
+/* smart reshape: corners (squares), edge middles (round, curve the edge) and whole edges (drag to push in or out) */
+.pe-edge { fill: none; stroke: transparent; stroke-linecap: round; pointer-events: stroke; cursor: move; }
+.pe-edge.is-hot { stroke: rgba(255, 201, 60, 0.28); }
+.pe-corner { fill: var(--pe-chalk); stroke: var(--pe-ink); stroke-width: 0.08; cursor: grab; }
+.pe-corner:hover, .pe-corner.is-active { fill: var(--pe-thread); }
+.pe-corner.is-chosen { stroke: var(--pe-thread); stroke-width: 0.25; }
+.pe-bend { fill: var(--pe-mat); stroke: var(--pe-chalk); stroke-width: 0.12; cursor: grab; }
+.pe-bend:hover, .pe-bend.is-active { fill: var(--pe-thread); stroke: var(--pe-ink); }
+.pe-smart.is-bad .pe-corner.is-active, .pe-smart.is-bad .pe-bend.is-active { fill: #e8795a; }
+.pe-smart.is-bad .pe-edge.is-hot { stroke: rgba(232, 121, 90, 0.4); }
+.pe-len { fill: var(--pe-chalk); paint-order: stroke; stroke: var(--pe-mat); stroke-width: 0.25; text-anchor: middle; dominant-baseline: middle; pointer-events: none; font-weight: 600; }
+.pe-good { color: #2f6b4f; }
+.pe-toggles { display: inline-flex; flex-wrap: wrap; gap: 4px 14px; }
+.pe-seg button:disabled { opacity: 0.4; cursor: default; }

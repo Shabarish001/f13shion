@@ -3,9 +3,9 @@
 // source (A's change_design and recolor, a voice command, the dev page), so nobody has to call B directly.
 // Hand edits from the 2D editor (src/pattern/edits.ts) are applied on top of every run.
 import type { StoreApi, UseBoundStore } from "zustand";
-import { PATTERN_GARMENTS, type Commands, type Graphic, type Measurements, type Piece, type Size, type Spec, type StoreState } from "../contract";
+import { type Commands, type Graphic, type Measurements, type Piece, type Size, type Spec, type StoreState } from "../contract";
 import type { Setters, Store } from "../store";
-import { draftOptions, generatePattern, type Extras, type Pattern } from "./engine";
+import { DRAFTED, draftOptions, garmentOptions, generatePattern, type Extras, type Pattern } from "./engine";
 import { applyEdits, edits, editsKey, usePatternEdits } from "./edits";
 import { computeLayout } from "./engine/layout";
 
@@ -30,11 +30,13 @@ let graphicSeq = 0;
 
 const geometryKey = (s: Pick<StoreState, "spec" | "measurements">) => {
   const { size: _size, ...m } = s.measurements;
-  return JSON.stringify([patternGarment(s.spec), draftOptions(s.spec), m, extras]) + editsKey(edits());
+  const shape = patternGarment(s.spec) === "shirt" ? draftOptions(s.spec) : garmentOptions(s.spec);   // everything the draft reads
+  return JSON.stringify([patternGarment(s.spec), shape, m, extras]) + editsKey(edits());
 };
 
-/** True when B drafts this garment (contract: PATTERN_GARMENTS). A spec without a garment is a v1 shirt. */
-export const hasPattern = (spec: Partial<Spec>) => PATTERN_GARMENTS.includes(spec.garment ?? "shirt");
+/** True when B drafts this garment: every garment in the contract (engine/garments.ts). A spec without a garment is a v1 shirt.
+ *  The contract's PATTERN_GARMENTS (A's) still gates the 3D and the factory pack until A adds them there. */
+export const hasPattern = (spec: Partial<Spec>) => DRAFTED.includes(spec.garment ?? "shirt");
 const patternGarment = (spec: Partial<Spec>) => (hasPattern(spec) ? spec.garment ?? "shirt" : "none");
 
 /** The pattern for this spec and these measurements, with the current extra pieces and hand edits.
@@ -51,13 +53,15 @@ function defaultPlace(p: Piece, seams: StoreState["seams"]): Omit<Graphic, "id" 
   const w = x1 - x0, h = y1 - y0;
   const widthCm = Math.round(Math.min(8, w * 0.6, h * 0.6) * 10) / 10;
   let x = (x0 + x1) / 2, y = (y0 + y1) / 2;
-  if (p.pattern === "front") {
-    x = p.side === "left" ? (x0 + 3.5 + x1) / 2 : (x0 + x1 - 3.5) / 2;   // the 3.5 cm placket is on the centre-front side
-    y = y0 + h * 0.3;
+  if (p.pattern === "front" || p.pattern === "bodice_front") {
+    // left or right front: clear of the 3.5 cm placket on the centre-front side; a front cut on the fold: centre chest
+    if (p.side !== "center") x = p.side === "left" ? (x0 + 3.5 + x1) / 2 : (x0 + x1 - 3.5) / 2;
+    y = y0 + h * (p.pattern === "bodice_front" ? 0.4 : 0.3);
     const pocket = seams.find((s) => "placeOn" in s.a && s.a.placeOn === p.id);
-    if (pocket && "at" in pocket.a) y = Math.max(y0 + widthCm / 2 + 6, pocket.a.at[1] - widthCm / 2 - 2);
-  } else if (p.pattern === "back") y = y0 + h * 0.25;
+    if (pocket && "at" in pocket.a && pocket.a.at[1] < y0 + h * 0.5) y = Math.max(y0 + widthCm / 2 + 6, pocket.a.at[1] - widthCm / 2 - 2);
+  } else if (p.pattern === "back" || p.pattern === "bodice_back") y = y0 + h * 0.25;
   else if (p.pattern === "sleeve") y = y0 + h * 0.35;
+  else if (p.pattern === "leg_front" || p.pattern === "skirt_front") y = y0 + h * 0.3;
   return { x: Math.round(x * 10) / 10, y: Math.round(y * 10) / 10, widthCm, rotateDeg: 0 };
 }
 
@@ -108,12 +112,17 @@ function updatePiece(set: Set, get: Get, pieceId: string, fn: (p: Piece) => Piec
 }
 
 // remove_piece on a piece that comes from the spec changes the spec; the sync then rebuilds the pattern.
+// The chest pocket is the left one, so taking off the right pocket (or the flaps) of a pair leaves one chest pocket,
+// and taking off the left pocket takes off both.
 const PIECE_REMOVALS: [RegExp, (spec: Spec) => Partial<Spec> | null][] = [
   [/^pocket_flap_/, () => ({ pocket: "chest" })],
+  [/^pocket_right$/, () => ({ pocket: "chest" })],
   [/^pocket/, () => ({ pocket: "none" })],
   [/^collar$/, () => ({ collar: "mandarin" })],
+  [/^hood_/, (spec) => ({ features: { ...spec.features, hood: "none" } })],
   [/^(cuff|sleeve_placket)_/, (spec) => (spec.sleeve === "short" ? null : { cuff: "none" })],
 ];
+const REMOVABLE = /^(pocket|collar$|cuff_|sleeve_placket_|loop$|patch_|hood_)/;
 
 export function patternActions(set: Set, get: Get): B {
   const setExtras = (next: Extras) => { extras = next; sync(set, get); };
@@ -144,8 +153,18 @@ export function patternActions(set: Set, get: Get): B {
       } else get().setError(`Can't add a "${type}".`);
     },
 
-    remove_piece: (id) => {
+    remove_piece: (requested) => {
       const s = get();
+      const ids = new Set(s.pieces.map((p) => p.id));
+      // The edit loop may send one call per piece ("remove the pockets": left, right, both flaps). Once the first
+      // call has changed the design, later ones name pieces that are already gone: those do nothing.
+      let id = requested;
+      if (!ids.has(id)) {
+        if (id === "pocket_left" && ids.has("pocket")) id = "pocket";               // the chest pocket is the left one
+        else if (id === "pocket" && ids.has("pocket_left")) id = "pocket_left";     // "the pocket" of a pair: both
+        else if (REMOVABLE.test(id)) return;                                        // already removed
+        else return s.setError(`There is no "${requested}" piece in this pattern.`);
+      }
       if (id === "loop") return setExtras({ ...extras, loop: false });
       if (id.startsWith("patch")) return setExtras({ ...extras, patch: false });
       for (const [re, change] of PIECE_REMOVALS) {
@@ -154,7 +173,7 @@ export function patternActions(set: Set, get: Get): B {
         if (patch) return set({ spec: { ...s.spec, ...patch } });
       }
       const name = s.pieces.find((p) => p.id === id)?.name ?? id;
-      s.setError(`Can't remove the ${name.toLowerCase()}: the shirt needs it.`);
+      s.setError(`Can't remove the ${name.toLowerCase()}: the ${s.spec.garment ?? "shirt"} needs it.`);
     },
 
     addGraphic: (pieceId, svg, place = {}) => {
