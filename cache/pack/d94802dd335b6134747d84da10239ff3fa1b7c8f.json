@@ -1,0 +1,77 @@
+{
+ "input": {
+  "v": 2,
+  "model": "gemini-4-argon",
+  "lang": "pt",
+  "design": {
+   "brief": "Light blue oxford shirt, button-down collar, one chest pocket, barrel cuffs with two buttons, regular fit.",
+   "garment": "shirt",
+   "fit": "regular",
+   "fabric": "oxford",
+   "collar": "button-down",
+   "cuff": "barrel-2",
+   "sleeve": "long",
+   "pocket": "chest",
+   "colors": {
+    "body": "#9dbdeb",
+    "collar": "#9dbdeb",
+    "sleeve": "#9dbdeb",
+    "cuff": "#9dbdeb",
+    "pocket": "#9dbdeb",
+    "placket": "#9dbdeb"
+   },
+   "prints": {},
+   "features": {}
+  },
+  "pattern": {
+   "seamAllowanceCm": [
+    1
+   ],
+   "seamNotes": [
+    "Pocket is topstitched on all sides except the top, at this point (its top-left corner) on the front.",
+    "Back is 6 cm longer here: a 3 cm box pleat at centre back.",
+    "Sleeve cap is up to 3 cm longer than the armhole: ease it in.",
+    "Sleeve hem is wider than the cuff: two 2.5 cm pleats near the placket.",
+    "Buttoned, not sewn: lay left over right with the centre-front lines (3.5 cm in from these edges) on top of each other."
+   ],
+   "fabricWidthCm": 150
+  }
+ },
+ "value": {
+  "construction": [
+   "Termocolar entretela tecida de algodão (110 g/m²) no colarinho superior, pé de gola externo, punhos externos e vistas da frente a 140°C durante 12 segundos.",
+   "Formar as vistas das frentes (ponto corrido ISO 301, 14-16 pontos/3 cm, margem de costura 1 cm). O centro da frente fica a 3,5 cm da orla; para abotoar, sobrepor o lado esquerdo sobre o direito alinhando as linhas de centro.",
+   "Fazer bainha na boca do bolso e aplicar no peito esquerdo segundo marcações do molde (posicionando pelo canto superior esquerdo), pespontando a 1,5 mm da orla nas laterais e base (ISO 301, 16 pontos/3 cm) com mosca triangular nos cantos superiores.",
+   "Formar um macho (prega de caixa) de 3 cm no centro das costas para absorver os 6 cm de excesso e unir ao escapulário duplo com técnica de embutido (margem 1 cm, ISO 301). Unir ombros da frente ao escapulário pelo mesmo método e pespontar a 1,5 mm.",
+   "Montar o colarinho button-down e o pé de gola (margem 1 cm), virar, passar a ferro e aplicar no decote embutindo a margem, com pesponto de acabamento a 1,5 mm em todo o contorno (ISO 301, 16 pontos/3 cm).",
+   "Montar as mangas nas cavas distribuindo até 3 cm de embebimento na cabeça da manga, sem formar pregas. Costurar com costura inglesa de duas agulhas (ISO 401/301, largura 6 mm, margem total 1 cm).",
+   "Fechar as ilhargas e a parte inferior das mangas numa única operação com costura inglesa de duas agulhas (largura 6 mm, 16 pontos/3 cm), garantindo o alinhamento perfeito na cava.",
+   "Acabar a abertura da manga com carcela. Fazer duas pregas de 2,5 cm junto à carcela na base da manga para ajustar à medida do punho; aplicar os punhos (margem 1 cm) e pespontar a 1,5 mm.",
+   "Fazer bainha enrolada de 5 mm na base com dupla dobra (ISO 301). Casear (ISO 304) na vista esquerda, pé de gola, pontas do colarinho (button-down) e duas casas horizontais em cada punho; pregar botões correspondentes com ponto fixo."
+  ],
+  "care": [
+   "Lavar à máquina a 40°C no ciclo normal com cores semelhantes",
+   "Não usar lixívia nem branqueadores",
+   "Secar na máquina a baixa temperatura",
+   "Engomar a temperatura média (máx. 150°C), preferencialmente com vapor",
+   "Limpeza a seco profissional com percloroetileno no ciclo normal"
+  ],
+  "quality": [
+   "Verificar a densidade de ponto constante entre 14 e 16 pontos por 3 cm em todas as costuras visíveis, sem pontos saltados ou linhas soltas.",
+   "Confirmar que a cabeça da manga apresenta o embebimento de até 3 cm distribuído de forma lisa, sem franzidos ou pregas acidentais.",
+   "Medir o macho traseiro (3 cm exatos no centro das costas) e as duas pregas de cada punho (2,5 cm cada), verificando a simetria entre a manga esquerda e a direita.",
+   "Controlar o alinhamento vertical da vista com sobreposição de 3,5 cm do centro da frente à orla e o posicionamento correto dos botões nas pontas do colarinho e punhos.",
+   "Inspecionar o bolso do peito garantindo o esquadro perfeito, pesponto uniforme nos três lados (exceto topo) e resistência das moscas nos cantos superiores."
+  ],
+  "careSymbols": [
+   "wash-40",
+   "no-bleach",
+   "tumble-low",
+   "iron-medium",
+   "dry-clean-p"
+  ],
+  "fibre": "100% Algodão"
+ },
+ "ms": 16109,
+ "savedAt": "2026-11-28T15:00:34.595Z"
+}

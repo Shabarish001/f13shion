@@ -1,0 +1,67 @@
+{
+ "input": {
+  "v": 2,
+  "model": "gemini-4-argon",
+  "lang": "pt",
+  "design": {
+   "brief": "Emerald silk wrap dress, V-neck, midi length, three-quarter sleeves",
+   "garment": "dress",
+   "fit": "regular",
+   "fabric": "silk",
+   "collar": "none",
+   "cuff": "none",
+   "sleeve": "three-quarter",
+   "pocket": "none",
+   "colors": {
+    "bodice": "#0f7b5a",
+    "skirt": "#0f7b5a",
+    "sleeve": "#0f7b5a",
+    "belt": "#0f7b5a"
+   },
+   "prints": {},
+   "features": {
+    "neckline": "v-neck",
+    "length": "midi",
+    "silhouette": "wrap",
+    "closure": "wrap tie"
+   }
+  },
+  "pattern": null
+ },
+ "value": {
+  "construction": [
+   "Termocolar entretela leve de malha (25 g/m²) nas vistas da frente e do decote das costas; aplicar fita de estabilização em viés na linha do decote em V para evitar deformação.",
+   "Fechar pences de busto e cintura no corpinho e saia com ponto corrido (ISO 301), 14-16 pontos por 3 cm, usando agulha fina ponta bola (Nm 65/9); passar as pences do busto para baixo e as verticais para o centro.",
+   "Unir ombros e costuras laterais do corpinho e da saia com costura francesa (ISO 401/301 combinada, largura final de 6 mm, margem total de 12 mm) para proteger o desfiamento da seda.",
+   "Unir o corpinho à saia na linha da cintura com margem de 10 mm em ponto corrido (ISO 301) e acabamento em corte-e-cose de 3 fios (ISO 504); deixar abertura de 25 mm na costura lateral direita na altura da cintura, com acabamento em caseado reforçado para passagem da faixa interna.",
+   "Confeccionar as duas faixas de amarração dobradas ao meio no sentido do fio (largura final de 30 mm) com ponto corrido (ISO 301), virar para o direito, passar e embutir nas extremidades do transpasse na altura da cintura.",
+   "Unir as vistas do decote em V e da frente do transpasse com margem de 7 mm, fazer pesponto de retenção (sub-pesponto) a 1,5 mm da costura sobre a vista, e fixar a borda interna da vista com ponto invisível ou chulear com corte-e-cose estreito.",
+   "Fechar as mangas 3/4 com costura francesa (6 mm final) e pregar nas cavas com ponto corrido (ISO 301), margem de 10 mm, embebendo ligeiramente a cabeça da manga; finalizar a margem da cava com corte-e-cose de 3 fios (ISO 504) e passar para o lado da manga.",
+   "Executar a bainha das mangas e da barra da saia com bainha de lenço (dupla dobra estreita de 3 mm + 3 mm, ISO 301) a 16 pontos por 3 cm, mantendo tensão baixa na linha para evitar franzimento."
+  ],
+  "care": [
+   "Lavar à mão em água fria com detergente neutro para peças delicadas",
+   "Não usar lixívia nem branqueadores",
+   "Não secar em tambor; secar na horizontal à sombra",
+   "Passar a ferro em temperatura baixa (máx. 110 °C) pelo avesso, sem vapor direto",
+   "Limpeza a seco profissional com tetracloroetileno em processo suave"
+  ],
+  "quality": [
+   "Verificar ausência de franzidos (puckering) ou marcas de agulha nas costuras principais e na bainha de lenço.",
+   "Confirmar que o decote em V assenta plano no manequim, sem abrir ou repuxar na zona do transpasse.",
+   "Inspecionar a resistência e o acabamento da abertura lateral para passagem da faixa e a segurança da costura de fixação das faixas de amarração.",
+   "Verificar a uniformidade da tonalidade verde-esmeralda entre os componentes (corpinho, saia, mangas e faixas) e ausência de brilho de ferro ou manchas de água.",
+   "Confirmar as medidas finais da peça (comprimento midi, comprimento da manga 3/4 e largura de busto/cintura) de acordo com a tabela de medidas e tolerâncias."
+  ],
+  "careSymbols": [
+   "hand-wash",
+   "no-bleach",
+   "no-tumble",
+   "iron-low",
+   "dry-clean-p"
+  ],
+  "fibre": "100% Seda"
+ },
+ "ms": 17325,
+ "savedAt": "2026-11-28T15:00:55.976Z"
+}

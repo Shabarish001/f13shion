@@ -1,0 +1,68 @@
+{
+ "input": {
+  "v": 2,
+  "model": "gemini-4-argon",
+  "lang": "tr",
+  "design": {
+   "brief": "Emerald silk wrap dress, V-neck, midi length, three-quarter sleeves",
+   "garment": "dress",
+   "fit": "regular",
+   "fabric": "silk",
+   "collar": "none",
+   "cuff": "none",
+   "sleeve": "three-quarter",
+   "pocket": "none",
+   "colors": {
+    "bodice": "#0f7b5a",
+    "skirt": "#0f7b5a",
+    "sleeve": "#0f7b5a",
+    "belt": "#0f7b5a"
+   },
+   "prints": {},
+   "features": {
+    "neckline": "v-neck",
+    "length": "midi",
+    "silhouette": "wrap",
+    "closure": "wrap tie"
+   }
+  },
+  "pattern": null
+ },
+ "value": {
+  "construction": [
+   "Tüm dikişlerde 75/11 numara ince uçlu iğne ve %100 polyester (No: 120) dikiş ipliği kullanın; dikiş sıklığını 3 cm'de 14-16 vuruş olarak ayarlayın.",
+   "Ön V-yaka ve kruvaze kapama pervazlarına 18-25 g/m² hafif gramajlı dokuma tela yapıştırın; V-yaka hattının esnemesini önlemek için 1 cm verev tela şerit uygulayın.",
+   "Üst beden ve etek penslerini ISO 301 düz dikiş ile dikin; pens uçlarında ileri-geri sağlamlaştırma yapmadan ipliği bağlayın ve pensleri ortalara doğru ütüleyin.",
+   "Üst beden ve etek parçalarını bel hattında 1 cm dikiş payı ile birleştirin (ISO 301) ve dikiş payını 3 iplik overlok (ISO 504) ile temizleyin; sağ yan dikişte kuşak geçişi için 2.5 cm'lik temiz bir açıklık (ilik veya dikiş aralığı) bırakın.",
+   "Omuz ve yan dikişleri Fransız dikişi (önce 0.4 cm tersinden, sonra 0.6 cm yüzünden, toplam 1 cm pay) ile birleştirin ve dikiş paylarını arkaya doğru yatırarak ütüleyin.",
+   "Kuşakları 1 cm dikiş payı ile ISO 301 düz dikiş kullanarak birleştirin, köşeleri 45 derece kesin, yüzüne çevirip ütüleyin ve kruvaze ön uçlara sağlamlaştırma dikişi (bartack) ile tutturun.",
+   "V-yaka ve ön kruvaze kenarlarını pervazla temizleyin, dikiş paylarını 0.5 cm'ye düşürüp çıtlatın ve pervazın dışa dönmesini önlemek için dikiş payını pervaza doğru 0.1 cm'den gizli çima (understitch) ile sabitleyin.",
+   "Trملك (3/4) kolları kol evine yedirme yaparak 1 cm dikiş payı ile takın (ISO 301), dikiş paylarını beraber 3 iplik overlok (ISO 504) ile temizleyin; kol ağzını 1 cm + 1 cm çift katlayarak 0.1 cm'den düz dikişle bitirin.",
+   "Etek ucunu dar kenar kıvırma ayağı (baby hem) kullanarak 0.3 cm + 0.3 cm çift katlayıp ISO 301 düz dikiş ile temizleyin; son ütüyü parlama yapmaması için ütü bezi ve düşük buhar kullanarak tamamlayın."
+  ],
+  "care": [
+   "Soğuk suda elde yıkayınız",
+   "Ağartıcı kullanmayınız",
+   "Tamburlu kurutma yapmayınız",
+   "Düşük ısıda (maks. 110°C) buharsız ve tersinden ütüleyiniz",
+   "Tetrakloroetilen (Perkloretilen) ile hassas kuru temizleme yapılabilir"
+  ],
+  "quality": [
+   "İpek kumaş yüzeyinde iğne kesiği, iplik çekmesi (kaçık) ve dikiş büzülmesi (puckering) kontrolü",
+   "V-yaka kruvaze simetrisi, kuşak geçiş açıklığının ve kuşak bağlantılarının sağlamlık kontrolü",
+   "Fransız dikişlerinin ve dar etek ucu kıvırmasının (baby hem) düzgünlüğü, dışarı taşan iplik olmaması",
+   "Ütü kaynaklı parlama, su lekesi veya tela kabarması (delaminasyon) bulunmadığının kontrolü",
+   "Ölçü tablosuna göre göğüs, bel, kol boyu ve arka orta boy tolerans kontrolü (+/- 1 cm)"
+  ],
+  "careSymbols": [
+   "hand-wash",
+   "no-bleach",
+   "no-tumble",
+   "iron-low",
+   "dry-clean-p"
+  ],
+  "fibre": "%100 İpek"
+ },
+ "ms": 17014,
+ "savedAt": "2026-11-28T15:01:39.331Z"
+}

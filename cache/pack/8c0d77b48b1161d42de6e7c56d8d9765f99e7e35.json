@@ -1,0 +1,78 @@
+{
+ "input": {
+  "v": 2,
+  "model": "gemini-4-argon",
+  "lang": "zh",
+  "design": {
+   "brief": "Light blue oxford shirt, button-down collar, one chest pocket, barrel cuffs with two buttons, regular fit.",
+   "garment": "shirt",
+   "fit": "regular",
+   "fabric": "oxford",
+   "collar": "button-down",
+   "cuff": "barrel-2",
+   "sleeve": "long",
+   "pocket": "chest",
+   "colors": {
+    "body": "#9dbdeb",
+    "collar": "#9dbdeb",
+    "sleeve": "#9dbdeb",
+    "cuff": "#9dbdeb",
+    "pocket": "#9dbdeb",
+    "placket": "#9dbdeb"
+   },
+   "prints": {},
+   "features": {}
+  },
+  "pattern": {
+   "seamAllowanceCm": [
+    1
+   ],
+   "seamNotes": [
+    "Pocket is topstitched on all sides except the top, at this point (its top-left corner) on the front.",
+    "Back is 6 cm longer here: a 3 cm box pleat at centre back.",
+    "Sleeve cap is up to 3 cm longer than the armhole: ease it in.",
+    "Sleeve hem is wider than the cuff: two 2.5 cm pleats near the placket.",
+    "Buttoned, not sewn: lay left over right with the centre-front lines (3.5 cm in from these edges) on top of each other."
+   ],
+   "fabricWidthCm": 150
+  }
+ },
+ "value": {
+  "construction": [
+   "全件缝份均为 1 cm，平缝（ISO 301 线迹）针距为 14 针 / 3 cm。裁剪后立即在面领、底领（领座）、两个袖克夫面层及前门襟贴粘合朴（压烫温度 150°C，时间 12 秒，压力 3 bar）。",
+   "后身正中位置折出 3 cm 宽的工字褶（消耗多余的 6 cm 宽度），烫平后与双层后过肩采用埋夹工艺（夹里缝）拼接，过肩下边缘压 0.1 cm 明线固定。",
+   "左前胸袋袋口先折转压明线，按纸样定位点对齐袋左上角，除袋口外其余三边折 1 cm 缝份，沿边缘压 0.1 cm 单针明线固定于左前身，袋口两端打三角回针加固。",
+   "制作前门襟，左前片叠在右前片之上，确保前中线（距门襟止口边缘 3.5 cm 处）完全重合；前片与后过肩肩缝采用夹里缝拼接。",
+   "制作扣领尖领（Button-down collar）：面领与底领缝合翻出烫平，领尖两端打小扣眼，整条领子压 0.5 cm 装饰明线；将领座夹车入领圈，领座下口压 0.1 cm 明线收口，并在前身对应领尖位置钉小领尖扣。",
+   "上袖：袖山弧线比袖窿长最多 3 cm，在袖山头均匀吃势（不可起死褶），采用双针埋夹缝（ISO 401/301，缝骨宽 0.5 cm）装袖，接缝倒向身片并压双明线。",
+   "袖叉包边或装宝剑头袖叉后，采用双针埋夹缝一次性合袖底缝与侧缝，注意腋下十字骨对齐。",
+   "袖口在靠近袖叉处顺向折两个 2.5 cm 深的袖褶以收拢多余宽度；装圆角双扣袖克夫，克夫四周压 0.1 cm 边线；下摆采用 0.5 cm + 0.5 cm 双折卷边车缝。",
+   "锁眼钉扣：门襟锁竖眼（ISO 304 锁式线迹，每厘米 12 针），领座及每个袖克夫各锁两个横眼；对应扣眼位置用四孔锁式钉扣机钉树脂扣，左搭右扣合后整烫定型。"
+  ],
+  "care": [
+   "最高水温 40°C 常规机洗",
+   "不可漂白",
+   "可翻转干燥，低温烘烤（排气口最高温度 60°C）",
+   "熨斗底板最高温度 150°C 熨烫",
+   "使用四氯乙烯和碳氢化合物常规干洗",
+   "请与同类颜色衣物一同洗涤，洗后立即取出整形晾干"
+  ],
+  "quality": [
+   "核对成品尺寸公差：胸围、衣长、袖长公差控制在 ±1.0 cm 以内，领围公差控制在 ±0.5 cm 以内。",
+   "检查所有明线及埋夹缝：针距必须达到 13–15 针 / 3 cm，无跳针、断线、起皱；袖山吃势最多 3 cm 处必须圆顺无死褶。",
+   "核对细节工艺：后中 3 cm 工字褶垂直居中；左右袖口靠近袖叉处的两个 2.5 cm 袖褶深度一致、对称；左胸袋左上角精准对齐定位点，袋口三角加固牢固。",
+   "门襟与扣位检查：左门襟叠右门襟，距边缘 3.5 cm 的前中线完全对齐，扣合后门襟不起吊、不歪斜；领尖扣扣合自然，无过度拉扯；双扣袖克夫两粒扣间距均匀，所有纽扣需通过 70 N 拉力测试。",
+   "外观与整烫：全件正反面剪清线头（残留不超过 0.2 cm），粘合朴无起泡或脱胶，布面无油污、水渍、粉印及极光，全件需通过检针机检测。"
+  ],
+  "careSymbols": [
+   "wash-40",
+   "no-bleach",
+   "tumble-low",
+   "iron-medium",
+   "dry-clean-p"
+  ],
+  "fibre": "100% 棉"
+ },
+ "ms": 25334,
+ "savedAt": "2026-11-28T15:02:05.356Z"
+}

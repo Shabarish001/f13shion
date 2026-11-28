@@ -1,10 +1,228 @@
-// POST /api/pack  (factory pack data: labelled sketch, size chart, sewing flowchart). EMPTY: the Factory pack subchat owns and fills this file.
-import { Router } from "express";
+// Factory pack API (owned by the Factory pack subchat). Every F13 call goes through server/f13.ts draw().
+//   POST /api/pack/sketch { request, view: "front"|"back", language }   -> { svg, cached, ms }   labelled drawing
+//   POST /api/pack/text   { language, strings[], steps[] }             -> { strings[], steps[], model, cached, ms }
+//   POST /api/pack/notes  { language, spec, hasPattern, ... }          -> { construction[], care[], quality[], ... }
+//   POST /api/pack/chart  { request }                                  -> { svg, cached, ms }   size chart / flowchart
+// F13 ignores `language` for charts and flowcharts, so their words arrive already translated (from /text).
+// Gemini answers are cached in cache/pack/<sha1>.json (same idea as F13's cache), so a demo pack renders
+// from disk; CACHE_ONLY=1 serves only from that cache.
+import { createHash } from "node:crypto";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
+import path from "node:path";
+import { Router, type Response } from "express";
+import { draw, F13Error, CACHE_DIR } from "../f13.ts";
+import { ai } from "../ai.ts";
 
 const router = Router();
 
+/** The pack runs once and the user is already waiting on F13 drawings (10-30 s), so it takes the strongest model
+ *  that keeps a live pack reasonable. Measured 28 Nov 2026 (notes in tr/en, strings+steps in zh):
+ *    gemini-4-argon          9-16 s  best factory terms (zh: 袖克夫, 埋夹, 洗水唛), accurate construction   <- chosen
+ *    gemini-3.1-pro-preview 17-39 s  good, terser; mixed up ISO 4915 (stitches) and 4916 (seams)          <- fallback
+ *    gemini-3.8-flash       15-29 s  good;  gemini-pro-latest 19 s;  gemini-4-carbon timed out at 60 s
+ *  Override with AI_MODEL_PACK (notes) and AI_MODEL_PACK_TEXT (labels, sewing steps). On an error the
+ *  fallback model answers instead. */
+export const PACK_MODEL = process.env.AI_MODEL_PACK ?? "gemini-4-argon";
+export const PACK_TEXT_MODEL = process.env.AI_MODEL_PACK_TEXT ?? "gemini-4-argon";
+export const PACK_FALLBACK = process.env.AI_MODEL_PACK_FALLBACK ?? "gemini-3.1-pro-preview";
+
+const LANG = /^[a-z]{2,3}(-[A-Za-z0-9]{2,8})?$/;
+const languageOf = (v: unknown) => (typeof v === "string" && LANG.test(v) ? v : null);
+
+// ---------- Gemini with a disk cache ----------
+
+const AI_CACHE = path.join(CACHE_DIR, "pack");
+
+async function cachedJson<T>(input: unknown, run: () => Promise<T>): Promise<{ value: T; cached: boolean; ms: number }> {
+  const key = createHash("sha1").update(JSON.stringify(input)).digest("hex");
+  const file = path.join(AI_CACHE, `${key}.json`);
+  const t0 = Date.now();
+  try {
+    const hit = JSON.parse(await readFile(file, "utf8"));
+    return { value: hit.value as T, cached: true, ms: Date.now() - t0 };
+  } catch { /* miss */ }
+  if (process.env.CACHE_ONLY === "1") throw new HttpError(503, "CACHE_ONLY=1 and this pack text is not in cache/pack/.");
+  const value = await run();
+  const ms = Date.now() - t0;
+  await mkdir(AI_CACHE, { recursive: true });
+  await writeFile(file, JSON.stringify({ input, value, ms, savedAt: new Date().toISOString() }, null, 1));
+  return { value, cached: false, ms };
+}
+
+class HttpError extends Error {
+  constructor(public status: number, message: string) { super(message); }
+}
+
+async function askJson<T>(model: string, system: string, user: string, schema: Record<string, unknown>, name: string): Promise<T> {
+  try {
+    return await askJsonOnce<T>(model, system, user, schema, name);
+  } catch (e) {
+    if (model === PACK_FALLBACK || e instanceof HttpError) throw e;
+    console.warn(`[pack] ${model} failed (${(e as Error).message}); asking ${PACK_FALLBACK}`);
+    return askJsonOnce<T>(PACK_FALLBACK, system, user, schema, name);
+  }
+}
+
+async function askJsonOnce<T>(model: string, system: string, user: string, schema: Record<string, unknown>, name: string): Promise<T> {
+  const r = await ai().chat.completions.create({
+    model,
+    messages: [{ role: "system", content: system }, { role: "user", content: user }],
+    response_format: { type: "json_schema", json_schema: { name, strict: true, schema } },
+  }, { timeout: 90_000 });
+  const text = r.choices[0]?.message?.content ?? "";
+  try { return JSON.parse(text) as T; } catch { throw new HttpError(502, "The AI answered in a broken format. Try again."); }
+}
+
+function fail(res: Response, e: unknown, what: string) {
+  if (e instanceof HttpError) { res.status(e.status).json({ error: e.message }); return; }
+  if (e instanceof F13Error) {
+    const msg = e.status === 422 ? `F13 couldn't draw the ${what}.`
+      : e.status === 429 ? "F13 is busy. Try again in a moment."
+      : e.code === "cache_miss" ? `The ${what} is not cached yet (CACHE_ONLY=1).`
+      : `F13 failed on the ${what}: ${e.message}`;
+    res.status(e.status >= 400 && e.status < 600 ? e.status : 502).json({ error: msg });
+    return;
+  }
+  const status = (e as { status?: number })?.status;
+  console.error(`[pack] ${what}:`, e);
+  res.status(status && status >= 400 && status < 600 ? status : 502)
+    .json({ error: `The ${what} failed: ${(e as Error)?.message ?? "unknown error"}` });
+}
+
+// ---------- F13: labelled sketch, charts ----------
+
+/** "…, front view, laid flat" -> "…, back view, laid flat"; otherwise append the view. */
+export function viewRequest(request: string, view: "front" | "back") {
+  const base = request.trim().replace(/[.\s]+$/, "");
+  if (view === "front") return /front view/i.test(base) ? base : `${base}, front view`;
+  if (/front view/i.test(base)) return base.replace(/front view/i, "back view");
+  return `${base}, back view`;
+}
+
+router.post("/pack/sketch", async (req, res) => {
+  const { request, view, language } = req.body ?? {};
+  if (typeof request !== "string" || !request.trim() || (view !== "front" && view !== "back")) {
+    res.status(400).json({ error: "Send { request, view: \"front\" | \"back\", language }." });
+    return;
+  }
+  const lang = languageOf(language);
+  try {
+    const r = await draw({ request: viewRequest(request, view), labels: true, language: lang && lang !== "en" ? lang : undefined });
+    res.json({ svg: r.svg, cached: r.cached, ms: r.ms });
+  } catch (e) { fail(res, e, `${view} sketch`); }
+});
+
+router.post("/pack/chart", async (req, res) => {
+  const { request } = req.body ?? {};
+  if (typeof request !== "string" || !request.trim() || request.length > 2000) {
+    res.status(400).json({ error: "Send { request } (a chart or flowchart, up to 2000 characters)." });
+    return;
+  }
+  try {
+    const r = await draw({ request: request.trim() });
+    res.json({ svg: r.svg, cached: r.cached, ms: r.ms });
+  } catch (e) { fail(res, e, "chart"); }
+});
+
+// ---------- Gemini: translated strings and sewing steps ----------
+
+const strArr = { type: "array", items: { type: "string" } };
+export const CARE_CODES = ["wash-30", "wash-40", "wash-60", "hand-wash", "no-wash", "bleach", "no-bleach", "tumble-low",
+  "tumble-normal", "no-tumble", "iron-low", "iron-medium", "iron-high", "no-iron", "dry-clean-p", "dry-clean-f", "no-dry-clean"];
+/** "1. Sew…" / "2) Sew…" -> "Sew…": the page numbers the list itself. */
+const unnumber = (a: unknown) => (Array.isArray(a) ? a : []).map((s) => String(s).replace(/^\s*(\d+[.)]|[-•*])\s+/, "").trim()).filter(Boolean);
+
+router.post("/pack/text", async (req, res) => {
+  const { language, strings, steps } = req.body ?? {};
+  const lang = languageOf(language);
+  const ok = (a: unknown): a is string[] => Array.isArray(a) && a.length <= 400 && a.every((s) => typeof s === "string" && s.length < 600);
+  if (!lang || !ok(strings) || !ok(steps)) {
+    res.status(400).json({ error: "Send { language, strings: string[], steps: string[] }." });
+    return;
+  }
+  const input = { v: 1, model: PACK_TEXT_MODEL, lang, strings, steps };
+  try {
+    const out = await cachedJson(input, async () => {
+      const system =
+        "You localise a garment factory tech pack for the sewing floor. Use the standard garment-industry terms " +
+        "a factory in that language uses (e.g. pt: pala, pé de gola, carcela; tr: roba, yaka ayağı, pat; zh: 过肩, 领座, 门襟). " +
+        "Keep numbers, units, sizes (XS-XL), hex colours and codes exactly. Keep each string short, like the source.";
+      const user =
+        `Target language: ${lang}.\n` +
+        `1) Translate every item of "strings" (UI labels and design values), same order, same count.\n` +
+        `2) Rewrite every item of "steps" (sewing-order steps from the pattern's seam data) as one short imperative ` +
+        `factory instruction (at most 9 words) in the target language, same order, same count. Don't add or merge steps.\n\n` +
+        JSON.stringify({ strings, steps });
+      const j = await askJson<{ strings: string[]; steps: string[] }>(PACK_TEXT_MODEL, system, user, {
+        type: "object", additionalProperties: false, required: ["strings", "steps"],
+        properties: { strings: strArr, steps: strArr },
+      }, "pack_text");
+      // Same count or the English source: a shifted translation would put labels on the wrong values.
+      return {
+        strings: j.strings?.length === strings.length ? j.strings : strings,
+        steps: j.steps?.length === steps.length ? j.steps : steps,
+        complete: j.strings?.length === strings.length && j.steps?.length === steps.length,
+      };
+    });
+    res.json({ ...out.value, model: PACK_TEXT_MODEL, cached: out.cached, ms: out.ms });
+  } catch (e) { fail(res, e, "translation"); }
+});
+
+// ---------- Gemini: construction, care and quality notes ----------
+
+router.post("/pack/notes", async (req, res) => {
+  const { language, spec, hasPattern, seamAllowanceCm, seamNotes, fabricWidthCm } = req.body ?? {};
+  const lang = languageOf(language);
+  if (!lang || typeof spec !== "object" || !spec || typeof spec.garment !== "string") {
+    res.status(400).json({ error: "Send { language, spec, hasPattern }." });
+    return;
+  }
+  const design = {
+    brief: String(spec.brief ?? "").slice(0, 600), garment: spec.garment, fit: spec.fit, fabric: spec.fabric,
+    collar: spec.collar, cuff: spec.cuff, sleeve: spec.sleeve, pocket: spec.pocket,
+    colors: spec.colors, prints: spec.prints, features: spec.features,
+  };
+  const pattern = hasPattern ? {
+    seamAllowanceCm: Array.isArray(seamAllowanceCm) ? seamAllowanceCm.slice(0, 8) : undefined,
+    seamNotes: Array.isArray(seamNotes) ? seamNotes.slice(0, 20).map((s: unknown) => String(s).slice(0, 300)) : undefined,
+    fabricWidthCm: typeof fabricWidthCm === "number" ? fabricWidthCm : undefined,
+  } : null;
+  const input = { v: 2, model: PACK_MODEL, lang, design, pattern };
+  try {
+    const out = await cachedJson(input, async () => {
+      const system =
+        "You are a senior garment technologist writing the construction, care and quality sections of a factory " +
+        "tech pack. Write for sewing operators and QC staff, in the factory's language, with the standard industry " +
+        "terms of that language. Be concrete: seam types (ISO 4915 class where useful), stitches per 3 cm, seam " +
+        "allowances, interfacing, pressing, buttonholes. Never contradict the given design or pattern data; " +
+        "where the pattern gives a seam allowance or a note, use it. No marketing words.";
+      const user =
+        `Factory language: ${lang}. Write everything in that language.\n` +
+        `Design spec: ${JSON.stringify(design)}\n` +
+        (pattern ? `Pattern data: ${JSON.stringify(pattern)}\n` : "There is no pattern for this garment yet: give general construction guidance for it.\n") +
+        `Return: construction (6-9 instructions in sewing order, without numbers), care (4-6 care-label lines for ` +
+        `this fabric), quality (4-6 checks for final inspection), careSymbols (one ISO 3758 symbol per group, in ` +
+        `order: washing, bleaching, tumble drying, ironing, professional cleaning), and fibre (the care-label fibre line).`;
+      const j = await askJson<{ construction: string[]; care: string[]; quality: string[]; careSymbols: string[]; fibre: string }>(
+        PACK_MODEL, system, user, {
+          type: "object", additionalProperties: false,
+          required: ["construction", "care", "quality", "careSymbols", "fibre"],
+          properties: {
+            construction: strArr, care: strArr, quality: strArr,
+            careSymbols: { type: "array", items: { type: "string", enum: CARE_CODES } }, fibre: { type: "string" },
+          },
+        }, "pack_notes");
+      return {
+        construction: unnumber(j.construction), care: unnumber(j.care), quality: unnumber(j.quality),
+        careSymbols: [...new Set((j.careSymbols ?? []).filter((c) => CARE_CODES.includes(c)))], fibre: String(j.fibre ?? ""),
+      };
+    });
+    res.json({ ...out.value, model: PACK_MODEL, cached: out.cached, ms: out.ms });
+  } catch (e) { fail(res, e, "construction notes"); }
+});
+
 router.post("/pack", (_req, res) => {
-  res.status(501).json({ error: "/api/pack not implemented yet" });
+  res.status(404).json({ error: "Use /api/pack/sketch, /api/pack/text, /api/pack/notes and /api/pack/chart." });
 });
 
 export default router;
