@@ -11,7 +11,8 @@ import { FEATURES, GARMENT_RULES } from "../../src/spec/vocab.ts";
 /** Brief -> spec runs in the live loop, so it takes the best model that answers in under 2 s.
  *  Measured with src/spec/check.ts; override with AI_MODEL_SPEC. */
 export const SPEC_MODEL = process.env.AI_MODEL_SPEC ?? MODELS.fast;
-const TIMEOUT_MS = 6000;
+/** Per-attempt timeout. The live loop keeps it short; raise AI_SPEC_TIMEOUT_MS to compare slow models offline. */
+const TIMEOUT_MS = Number(process.env.AI_SPEC_TIMEOUT_MS ?? 6000);
 
 const vocab = Object.entries(GARMENT_RULES)
   .map(([g, r]) => `  ${g}: ${r.features.join(", ")}`)
@@ -80,7 +81,7 @@ export function parseModelAnswer(brief: string, content: string, parts: Sketch["
 // Most Gemini 3.x models take reasoning_effort "none" (FAST); a few (gemini-3.5-flash-lite) reject it with a 400
 // and want "minimal". Learn that once per model instead of hard-coding model names.
 const effort = new Map<string, "none" | "minimal">();
-const isBadArg = (e: unknown) => e instanceof Error && /400|INVALID_ARGUMENT/.test(e.message);
+const isBadArg = (e: unknown) => e instanceof Error && /Request contains an invalid argument/i.test(e.message);
 
 async function askModel(brief: string, parts: Sketch["parts"], model: string): Promise<Spec> {
   try {
