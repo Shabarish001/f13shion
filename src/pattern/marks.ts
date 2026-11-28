@@ -2,6 +2,7 @@
 // the loop are placed, buttons and buttonholes on the plackets, and the buttonholes on a button-down collar.
 // Derived from pieces + seams, so they follow sizes and hand edits; the shared contract stays unchanged.
 import type { Piece, Seam, Spec } from "../contract";
+import { closureOf } from "./engine/draft";
 import { dist } from "./engine/geometry";
 
 export type Mark =
@@ -18,8 +19,9 @@ function placket(p: Piece, side: "min" | "max"): { x: number; top: number; botto
   return ys.length >= 2 ? { x, top: Math.min(...ys), bottom: Math.max(...ys) } : null;
 }
 
-/** Marks per piece id. */
-export function pieceMarks(pieces: Piece[], seams: Seam[], collar: Spec["collar"]): Map<string, Mark[]> {
+/** Marks per piece id. `closure` is spec.features.closure: buttons and buttonholes only on a buttoned front
+ *  (a pullover has one front and no placket; a zipped front has no buttons). */
+export function pieceMarks(pieces: Piece[], seams: Seam[], collar: Spec["collar"], closure?: string): Map<string, Mark[]> {
   const out = new Map<string, Mark[]>();
   const push = (id: string, m: Mark) => out.set(id, [...(out.get(id) ?? []), m]);
   const byId = new Map(pieces.map((p) => [p.id, p]));
@@ -35,7 +37,8 @@ export function pieceMarks(pieces: Piece[], seams: Seam[], collar: Spec["collar"
   }
 
   // Plackets: buttonholes on the left front (it laps over), buttons on the right, 1.75 cm in from the edge.
-  for (const [id, side, kind] of [["front_left", "min", "hole"], ["front_right", "max", "button"]] as const) {
+  const buttoned = closureOf(closure) === "buttons" && seams.some((s) => s.type === "closure");
+  for (const [id, side, kind] of buttoned ? [["front_left", "min", "hole"], ["front_right", "max", "button"]] as const : []) {
     const p = byId.get(id);
     const pl = p && placket(p, side);
     if (!pl) continue;

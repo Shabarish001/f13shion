@@ -14,6 +14,8 @@ const COLLAR_TIP: Record<"button-down" | "spread" | "cutaway", Pt> = {
 };
 
 export type Neckline = "round" | "v-neck" | "scoop" | "boat" | "square";
+/** How the front closes: a buttoned placket (the default), a zip on the same front edges, or none (pullover). */
+export type Closure = "buttons" | "zip" | "pullover";
 
 /** The parts of the spec that change geometry (colours and prints don't). */
 export interface DraftOptions {
@@ -23,6 +25,7 @@ export interface DraftOptions {
   sleeve: Spec["sleeve"];
   fit: Spec["fit"];
   neckline: Neckline;        // used only when there is no collar
+  closure: Closure;          // pullover: one front cut on the fold, no placket, no closure seam
 }
 
 /** spec.features.neckline in any wording ("V-neck", "scoop neck", "crew"...) to a shape we can draft; round by default. */
@@ -35,6 +38,15 @@ export function necklineOf(text: string | undefined): Neckline {
   return "round";
 }
 
+/** spec.features.closure in any wording to the front we draft. Buttons by default (a shirt with no closure named);
+ *  anything that doesn't open down the front (pullover, popover, back zip, drawstring...) drafts a pullover. */
+export function closureOf(text: string | undefined): Closure {
+  const t = (text ?? "").toLowerCase().trim();
+  if (!t || /button|knopf|knöpf|bot[oó]n|snap|druckkn|toggle|stud|press/.test(t)) return "buttons";
+  if (/front.?zip|full.?zip|zip.?front|zipper|reißverschluss|reissverschluss|cremallera/.test(t) && !/half|back|side|1\/2|quarter/.test(t)) return "zip";
+  return "pullover";
+}
+
 export const draftOptions = (spec: Partial<Spec>): DraftOptions => ({
   collar: spec.collar ?? "button-down",
   pocket: spec.pocket ?? "chest",
@@ -42,6 +54,7 @@ export const draftOptions = (spec: Partial<Spec>): DraftOptions => ({
   sleeve: spec.sleeve ?? "long",
   fit: spec.fit ?? "regular",
   neckline: spec.collar === "none" ? necklineOf(spec.features?.neckline) : "round",
+  closure: closureOf(spec.features?.closure),
 });
 
 export interface HalfPiece {
@@ -99,15 +112,19 @@ export function draft(m: Omit<Measurements, "size">, o: DraftOptions): Draft {
     keys: { cb_top: [-3, yokeY], arm_top: [sx - 0.6, yokeY + 1], underarm: [q, ad + 2], side_low: [q, L - 7], cb_hem: [-3, L + 1] },
   };
 
-  // Front: half, with a 3.5 cm placket.
+  // Front: half, with a 3.5 cm placket. A pullover has no placket: half a front, cut on the centre-front fold.
   const frontArm = cubic([sx, sy + 2.5], [sx - 1.5, ad - 8], [sx - 3.0, ad + 2], [q, ad + 2]);
+  const pullover = o.closure === "pullover";
+  const frontBody: Pt[] = [[0, fy], ...quad([0, fy], fc, [nw, 2.5]).slice(1), [sx, sy + 2.5], ...frontArm.slice(1),
+    [q, L - 7], ...quad([q, L - 7], [q * 0.55, L - 1.5], [0, L - 1]).slice(1)];
   P.front = {
-    poly: [[0, fy], ...quad([0, fy], fc, [nw, 2.5]).slice(1), [sx, sy + 2.5], ...frontArm.slice(1),
-      [q, L - 7], ...quad([q, L - 7], [q * 0.55, L - 1.5], [0, L - 1]).slice(1), [-3.5, L - 1], [-3.5, fy]],
-    grain: "v", notches: [frontArm[Math.floor(frontArm.length / 2)]],
-    keys: { placket_neck: [-3.5, fy], hnp: [nw, 2.5], sp: [sx, sy + 2.5], underarm: [q, ad + 2], side_low: [q, L - 7],
-      placket_hem: [-3.5, L - 1], pocket: [q * 0.35, ad - 7] },
+    poly: pullover ? frontBody : [...frontBody, [-3.5, L - 1], [-3.5, fy]],
+    grain: "v", fold: pullover || undefined, notches: [frontArm[Math.floor(frontArm.length / 2)]],
+    keys: { ...(pullover ? { cf_neck: [0, fy] as Pt, cf_hem: [0, L - 1] as Pt } : { placket_neck: [-3.5, fy] as Pt, placket_hem: [-3.5, L - 1] as Pt }),
+      hnp: [nw, 2.5], sp: [sx, sy + 2.5], underarm: [q, ad + 2], side_low: [q, L - 7], pocket: [q * 0.35, ad - 7] },
   };
+  if (!pullover) delete P.front.fold;
+  if (o.closure === "zip") P.front.keys.zip_top = [0, fy];   // marks a zipped front for build (no buttons)
 
   // Sleeve: flat shirt cap. The cap is 2 cm longer than the armhole (ease). None when sleeveless.
   const cuffed = o.cuff !== "none" && !sleeveless;
@@ -139,7 +156,8 @@ export function draft(m: Omit<Measurements, "size">, o: DraftOptions): Draft {
 
   // Collar stand and collar: halves on the centre-back fold. A mandarin collar is a taller stand alone.
   // No collar: no stand either; the neckline gets a binding (added in build, from the neckline's length).
-  const half = m.neck / 2;
+  // A pullover's stand ends meet at centre front: no placket to run onto, so each half is 3.5 cm shorter.
+  const half = m.neck / 2 - (o.closure === "pullover" ? 3.5 : 0);
   const k = o.collar === "mandarin" ? 4 / 3.5 : 1;   // stand height scale
   const st = (x: number, y: number): Pt => [x, y * k];
   if (o.collar !== "none") P.collar_stand = {
