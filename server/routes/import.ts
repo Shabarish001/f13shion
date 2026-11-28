@@ -14,7 +14,7 @@ import { sendError } from "./draw.ts";
 /** Import runs once and the user then waits ~15 s on F13 anyway, so take the strongest vision model.
  *  Measured 28 Nov: gemini-4-neon ~10 s, most accurate details (read handwritten notes, "no pockets");
  *  runner-up gemini-3.1-pro-preview ~5 s; gemini-3.8-flash 12-27 s; flash-lite 1.5 s but misses details. */
-export const IMPORT_MODEL = process.env.AI_MODEL_IMPORT ?? "gemini-4-neon";
+export const IMPORT_MODEL = process.env.AI_MODEL_IMPORT ?? MODELS.best;
 const IMPORT_FALLBACK_MODEL = process.env.AI_MODEL_IMPORT_FALLBACK ?? MODELS.vision;
 
 const SYSTEM = `You are a fashion technical designer. The image shows one garment: a photo, a scan, a hand drawing or a flat sketch.
