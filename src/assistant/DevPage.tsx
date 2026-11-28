@@ -8,6 +8,9 @@ import { describeSpec } from "../spec/describe";
 import { AssistantControls, ChatLog } from "./Assistant";
 import { speak } from "./narrator";
 import { useSpeaker, type SayResult } from "./speaker";
+import { useTalk } from "./conversation";
+
+(window as unknown as { __talk?: typeof useTalk }).__talk = useTalk;   // for the check script
 
 const EXAMPLES = [
   "Light blue oxford shirt, button-down collar, chest pocket",
@@ -29,6 +32,7 @@ export function DevAssistant() {
   const error = useStore((s) => s.error);
   const current = useSpeaker((s) => s.current);
   const [last, setLast] = useState<SayResult | null>(null);
+  const turn = useTalk((s) => s.last);
 
   const send = (t: string) => { if (t.trim()) void submitText(t); };
   return (
@@ -58,6 +62,9 @@ export function DevAssistant() {
           <p className="as-stats">
             {current ? `speaking: ${current}` : "idle"}
             {last && <> · last: {last.outcome}{last.startMs != null && ` · started in ${last.startMs} ms`}{last.cached != null && (last.cached ? " (cached)" : " (streamed)")}{last.error && ` · ${last.error}`}</>}
+          </p>
+          <p className="as-stats">
+            Talk: {turn ? <>heard “{turn.text}” · transcript {turn.transcribeMs ?? "–"} ms · applied {turn.appliedMs ?? "–"} ms · first word {turn.replyMs ?? "–"} ms (from end of speech)</> : "press Talk and just speak"}
           </p>
           <div style={{ maxHeight: 320, overflow: "auto" }}><SketchPanel /></div>
         </section>

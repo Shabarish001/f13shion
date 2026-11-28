@@ -31,7 +31,14 @@ export async function speak(text: string): Promise<SayResult> {
 function actsOf(e: LogEntry): Act[] {
   const raw = (e as LogEntry & { raw?: Act[] }).raw;
   if (Array.isArray(raw)) return raw;
-  return e.calls.map(parseLabel);
+  // Labels carry the English colour name only ("dark blue"); the colour that was applied is in the spec.
+  const colors = store().spec.colors as Record<string, string | undefined>;
+  return e.calls.map(parseLabel).map((a) => {
+    if (a.name !== "recolor" || a.args.color) return a;
+    const part = String(a.args.part);
+    const hex = colors[part === "all" ? "body" : part];
+    return hex ? { ...a, args: { ...a.args, color: hex } } : a;
+  });
 }
 
 const unquote = (t: string) => t.replace(/^“(.*)”$/s, "$1");
