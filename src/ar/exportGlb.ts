@@ -99,16 +99,21 @@ function buildExportScene(view: ShirtView, opts: ExportOptions): { scene: THREE.
   const pieces = new Map<THREE.Object3D, PieceObject>([...view.objects.values()].map((o) => [o.mesh, o]));
 
   view.scene.updateMatrixWorld(true);
+  const shown: THREE.Mesh[] = [];
   view.garment.traverseVisible((node) => {
     const mesh = node as THREE.Mesh;
     if (!mesh.isMesh) return;                       // lines (stitches, selection outline) are handled elsewhere
     // the sharp graphic patches lie exactly on the cloth (they would flicker); the piece texture has the graphic too
-    if (mesh.name.startsWith("graphic:")) return;
+    if (!mesh.name.startsWith("graphic:")) shown.push(mesh);
+  });
+  // pieces first: what rides on them (the hem bands) then shares their exported picture instead of adding one
+  shown.sort((a, b) => Number(pieces.has(b)) - Number(pieces.has(a)));
+  for (const mesh of shown) {
     const piece = pieces.get(mesh);
     if (piece) addPiece(root, view, piece, textures, owned);
     else if ((mesh as THREE.InstancedMesh).isInstancedMesh) addInstances(root, mesh as THREE.InstancedMesh, textures, owned);
     else addPlain(root, mesh, textures, owned);
-  });
+  }
   if (!root.children.length) throw new Error("The 3D view shows no garment yet");
   if (opts.includeBody) {
     // the realistic person once it has loaded and only if it comes out dressed; otherwise the dress form
@@ -418,7 +423,9 @@ class TextureCopies {
     if (!source?.image) return null;
     const canvas = canvasOf(source.image as CanvasImageSource & Size);
     drawStitches(canvas, o, view);
-    return this.keep(source, canvas);
+    const stitched = this.keep(source, canvas);
+    this.plain.set(source, stitched);
+    return stitched;
   }
 
   /** A weave normal map with the green channel flipped; pieces that share a weave share one image. */

@@ -73,7 +73,7 @@ function ArDialog({ onClose }: { onClose: () => void }) {
         )}
         <div role="img" aria-label={`QR code for ${url}`} style={code} dangerouslySetInnerHTML={{ __html: svg.replace(/ width="\d+" height="\d+"/, ' width="100%" height="100%" aria-hidden="true"') }} />
         <p style={text}>
-          {shown ? `Scan to turn the ${shown.name.toLowerCase()} in 3D and place it on your table.`
+          {shown ? `Scan to turn the ${shown.name.toLowerCase()} in 3D and see it in your room.`
             : live ? "Scan to watch the garment on stage, live, in 3D and AR." : "Scan to browse the collection in 3D and AR."}
           <br /><small style={small}>{!shown && live ? "It changes on the phones when it changes here." : "From our published collection. Your design as it is now is in the file below."}</small>
         </p>
