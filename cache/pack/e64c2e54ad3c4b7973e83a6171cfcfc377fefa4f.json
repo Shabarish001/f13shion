@@ -1,0 +1,116 @@
+{
+ "input": {
+  "v": 2,
+  "model": "gemini-4-argon",
+  "lang": "pt",
+  "design": {
+   "brief": "Striped poplin shirt, spread collar, French cuffs",
+   "garment": "shirt",
+   "fit": "regular",
+   "fabric": "poplin",
+   "collar": "spread",
+   "cuff": "french",
+   "sleeve": "long",
+   "pocket": "none",
+   "colors": {
+    "body": "#f5f5f2",
+    "collar": "#f5f5f2",
+    "sleeve": "#f5f5f2",
+    "cuff": "#f5f5f2",
+    "placket": "#f5f5f2",
+    "yoke": "#f5f5f2"
+   },
+   "prints": {
+    "body": {
+     "type": "stripes",
+     "colors": [
+      "#f5f5f2",
+      "#3b5ba5"
+     ],
+     "widthCm": 1
+    },
+    "collar": {
+     "type": "stripes",
+     "colors": [
+      "#f5f5f2",
+      "#3b5ba5"
+     ],
+     "widthCm": 1
+    },
+    "sleeve": {
+     "type": "stripes",
+     "colors": [
+      "#f5f5f2",
+      "#3b5ba5"
+     ],
+     "widthCm": 1
+    },
+    "cuff": {
+     "type": "stripes",
+     "colors": [
+      "#f5f5f2",
+      "#3b5ba5"
+     ],
+     "widthCm": 1
+    },
+    "placket": {
+     "type": "stripes",
+     "colors": [
+      "#f5f5f2",
+      "#3b5ba5"
+     ],
+     "widthCm": 1
+    }
+   },
+   "features": {}
+  },
+  "pattern": {
+   "seamAllowanceCm": [
+    1
+   ],
+   "seamNotes": [
+    "Back is 6 cm longer here: a 3 cm box pleat at centre back.",
+    "Sleeve cap is up to 3 cm longer than the armhole: ease it in.",
+    "Sleeve hem is wider than the cuff: two 2.5 cm pleats near the placket.",
+    "Buttoned, not sewn: lay left over right with the centre-front lines (3.5 cm in from these edges) on top of each other."
+   ],
+   "fabricWidthCm": 150
+  }
+ },
+ "value": {
+  "construction": [
+   "Termocolar entretela tecida (75-90 g/m²) na folha superior do colarinho, pé de gola, punhos duplos e carcela frontal esquerda a 150°C por 12 segundos.",
+   "Formar prega macho de 3 cm no centro das costas (absorvendo os 6 cm de excesso do molde) e unir ao escapulário duplo com costura embutida (ISO 4915 301, 18 pontos por 3 cm, margem de 1 cm). Pespontar a 0,2 cm da borda.",
+   "Preparar as frentes sem bolso. Dobrar e pespontar a carcela frontal com margem de 1 cm; sobrepor a frente esquerda sobre a direita alinhando as linhas de centro frontal (a 3,5 cm das bordas), garantindo o casamento das riscas de 1 cm.",
+   "Unir ombros no escapulário embutido (ISO 301, margem de 1 cm). Montar o colarinho aberto (spread) no pé de gola, aplicar no decote com margem de 1 cm e fechar o pé de gola com pesponto a 0,15 cm em todo o contorno.",
+   "Montar as mangas na cava aberta distribuindo até 3 cm de embebimento na copa sem formar pregas, utilizando costura inglesa de duas agulhas (ISO 301, bitola de 0,6 cm, margem de 1 cm).",
+   "Fechar as laterais e o interior das mangas numa só operação com costura inglesa de duas agulhas (ISO 301, 18 pontos por 3 cm, margem de 1 cm).",
+   "Executar a carcela da manga. Formar duas pregas de 2,5 cm na base da manga junto à carcela e montar os punhos duplos (French cuffs) com margem de 1 cm e pesponto de acabamento a 0,2 cm.",
+   "Fazer a bainha da base com dupla dobra de 0,5 cm (ISO 301). Casear (ISO 304) a carcela frontal, pé de gola e 4 casas em cada punho duplo para botões de punho. Pregar botões na frente direita e no pé de gola (ISO 101)."
+  ],
+  "care": [
+   "Lavar à máquina a 40°C no ciclo normal com cores semelhantes.",
+   "Não usar lixívia nem branqueadores.",
+   "Não secar na máquina de secar; secar pendurado em cabide à sombra.",
+   "Passar a ferro a temperatura média (máx. 150°C), preferencialmente húmido.",
+   "Limpeza a seco profissional com percloroetileno no ciclo normal."
+  ],
+  "quality": [
+   "Verificar o alinhamento e casamento das riscas de 1 cm na carcela frontal, no centro do colarinho, no escapulário e nos punhos duplos.",
+   "Confirmar densidade de ponto de 18 pontos por 3 cm em todas as costuras visíveis, sem pontos saltados ou franzidos.",
+   "Inspecionar as zonas entreteladas (colarinho, pé de gola e punhos duplos) para garantir ausência de bolhas, descolamento ou brilhos de prensagem.",
+   "Verificar a simetria das pontas do colarinho aberto, das duas pregas de 2,5 cm nas mangas e o correto alinhamento das casas dos punhos duplos quando dobrados.",
+   "Conferir medidas finais da peça abotoada (sobreposição de 3,5 cm do centro frontal) e a simetria da prega macho de 3 cm no centro das costas."
+  ],
+  "careSymbols": [
+   "wash-40",
+   "no-bleach",
+   "no-tumble",
+   "iron-medium",
+   "dry-clean-p"
+  ],
+  "fibre": "100% Algodão"
+ },
+ "ms": 16076,
+ "savedAt": "2026-11-28T15:40:29.221Z"
+}

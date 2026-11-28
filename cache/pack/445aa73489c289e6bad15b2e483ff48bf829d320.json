@@ -1,0 +1,68 @@
+{
+ "input": {
+  "v": 2,
+  "model": "gemini-4-argon",
+  "lang": "tr",
+  "design": {
+   "brief": "Emerald silk wrap dress, V-neck, midi length, three-quarter sleeves",
+   "garment": "dress",
+   "fit": "regular",
+   "fabric": "silk",
+   "collar": "none",
+   "cuff": "none",
+   "sleeve": "three-quarter",
+   "pocket": "none",
+   "colors": {
+    "sleeve": "#1f7a5a",
+    "bodice": "#1f7a5a",
+    "skirt": "#1f7a5a",
+    "belt": "#1f7a5a"
+   },
+   "prints": {},
+   "features": {
+    "neckline": "v-neck",
+    "length": "midi",
+    "silhouette": "wrap",
+    "closure": "wrap tie"
+   }
+  },
+  "pattern": null
+ },
+ "value": {
+  "construction": [
+   "Tüm ana dikişlerde ISO 301 kilit dikiş, 3 cm'de 15-16 adım ve 70/10 ince uçlu iğne kullanın; iç dikişleri temizlemek için Fransız dikişi (toplam 1 cm dikiş payı: önce 0.4 cm tersinden, sonra 0.6 cm yüzünden) uygulayın.",
+   "Ön V-yaka ve arka yaka pervazlarına hafif dokuma tela (maks. 30 g/m²) yapıştırın, esnemeyi önlemek için ön verev yaka kenarlarına 0.5 cm genişliğinde ekstrafor tela sabitleyin.",
+   "Ön ve arka beden penslerini uçlara doğru sıfırlayarak dikin ve pens paylarını ortalara doğru ütüleyin.",
+   "Omuz dikişlerini Fransız dikişi ile birleştirin ve dikiş paylarını arkaya doğru yatırarak ütüleyin.",
+   "Kuşakları 1 cm dikiş payı ile uzunlamasına dikin, yüzüne çevirip ütüleyin ve ön beden bel uçlarına sabitleyin.",
+   "Sağ yan dikişte kuşak geçişi için 2.5 cm'lik temiz bir açıklık bırakarak beden ve etek yan dikişlerini birleştirin; açıklık kenarlarını punteriz (bartack) ile sağlamlaştırın.",
+   "Ön kruvaze V-yaka ve arka yaka pervazlarını 0.7 cm dikiş payı ile yakaya takın, kavislerde çıt atın, dikiş payını pervaza doğru 0.2 cm'den çıma dikişi (understitch) ile sabitleyin ve pervaz iç kenarını 3 iplik dar overlok (ISO 504) ile temizleyin.",
+   "Üç çeyrek kolları kol evine yedirme yaparak takın, kol evi dikiş payını 1 cm'den birlikte 3 iplik overlok (ISO 504) ile temizleyin.",
+   "Kol uçlarını ve midi etek ucunu 0.5 cm + 0.5 cm çift kat (bebek kenar / dar kıvırma) olarak kıvırıp 0.1 cm'den çıma dikişi ile tamamlayın."
+  ],
+  "care": [
+   "Soğuk suda elde yıkayınız",
+   "Ağartıcı kullanmayınız",
+   "Tamburlu kurutma yapmayınız",
+   "Düşük ısıda, tersinden ve buharsız ütüleyiniz",
+   "Hassas kuru temizleme (P) yapılabilir"
+  ],
+  "quality": [
+   "İpek kumaşta iğne deliği, iplik çekmesi veya dikiş büzülmesi (puckering) olup olmadığını kontrol edin.",
+   "Sağ yan dikişteki kuşak geçiş açıklığının ölçüye uygunluğunu ve punteriz sağlamlığını kontrol edin.",
+   "Ön V-yaka verev kenarlarında esneme veya dalgalanma olmadığını ve pervazın dışarı dönmediğini doğrulayın.",
+   "Etek ucu ve kol ucu dar kıvırmalarının eşit genişlikte ve dönme yapmadan dikildiğini kontrol edin.",
+   "Ütü kaynaklı parlama veya su lekesi olmadığını ve renk bütünlüğünü (#1f7a5a) kontrol edin."
+  ],
+  "careSymbols": [
+   "hand-wash",
+   "no-bleach",
+   "no-tumble",
+   "iron-low",
+   "dry-clean-p"
+  ],
+  "fibre": "%100 İpek"
+ },
+ "ms": 14665,
+ "savedAt": "2026-11-28T15:41:19.912Z"
+}

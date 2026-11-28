@@ -1,0 +1,117 @@
+{
+ "input": {
+  "v": 2,
+  "model": "gemini-4-argon",
+  "lang": "tr",
+  "design": {
+   "brief": "Striped poplin shirt, spread collar, French cuffs",
+   "garment": "shirt",
+   "fit": "regular",
+   "fabric": "poplin",
+   "collar": "spread",
+   "cuff": "french",
+   "sleeve": "long",
+   "pocket": "none",
+   "colors": {
+    "body": "#f5f5f2",
+    "collar": "#f5f5f2",
+    "sleeve": "#f5f5f2",
+    "cuff": "#f5f5f2",
+    "placket": "#f5f5f2",
+    "yoke": "#f5f5f2"
+   },
+   "prints": {
+    "body": {
+     "type": "stripes",
+     "colors": [
+      "#f5f5f2",
+      "#3b5ba5"
+     ],
+     "widthCm": 1
+    },
+    "collar": {
+     "type": "stripes",
+     "colors": [
+      "#f5f5f2",
+      "#3b5ba5"
+     ],
+     "widthCm": 1
+    },
+    "sleeve": {
+     "type": "stripes",
+     "colors": [
+      "#f5f5f2",
+      "#3b5ba5"
+     ],
+     "widthCm": 1
+    },
+    "cuff": {
+     "type": "stripes",
+     "colors": [
+      "#f5f5f2",
+      "#3b5ba5"
+     ],
+     "widthCm": 1
+    },
+    "placket": {
+     "type": "stripes",
+     "colors": [
+      "#f5f5f2",
+      "#3b5ba5"
+     ],
+     "widthCm": 1
+    }
+   },
+   "features": {}
+  },
+  "pattern": {
+   "seamAllowanceCm": [
+    1
+   ],
+   "seamNotes": [
+    "Back is 6 cm longer here: a 3 cm box pleat at centre back.",
+    "Sleeve cap is up to 3 cm longer than the armhole: ease it in.",
+    "Sleeve hem is wider than the cuff: two 2.5 cm pleats near the placket.",
+    "Buttoned, not sewn: lay left over right with the centre-front lines (3.5 cm in from these edges) on top of each other."
+   ],
+   "fabricWidthCm": 150
+  }
+ },
+ "value": {
+  "construction": [
+   "Tüm parçalar 1 cm dikiş payı ile kesilir. Yaka, yaka ayağı, Fransız manşetler ve ön patlara gömleklik dokuma tela (135°C, 12 saniye, 3 bar) preslenir.",
+   "Arka bedende, arka ortasında 6 cm'lik fazlalıktan 3 cm'lik kutu pili (box pleat) kırılır ve roba ile birleştirilir. Roba dönüş dikişi (burrito yöntemi) ile temizlenir ve 1 mm kenar çima dikişi (ISO 301, 3 cm'de 16-18 vuruş) çekilir.",
+   "Ön patlar katlanıp ütülenir. Sol ön pat sağ ön patın üzerine, ön orta çizgileri (kenardan 3.5 cm içeride) üst üste gelecek şekilde kapanır.",
+   "Omuz dikişleri roba arasına alınarak gizli dikiş (ISO 301) ile kapatılır ve ütülenir. İtalyan (spread) yaka ve yaka ayağı hazırlanır, çevrilip kalıplanır ve yaka evine takılarak 1 mm çima dikişi ile sabitlenir.",
+   "Kol yırtmaçları (kol patı) çalışılır. Kol tepesindeki 3 cm'ye kadar olan yedirme payı (mola), kol evine büzgü yapmadan eşit dağıtılarak çift iğne sarma dikiş (ISO 401/301, 4.8 mm iğne aralığı) ile takılır.",
+   "Yan dikişler ve kol altı dikişleri tek geçişte çift iğne sarma dikiş (felled seam, 4.8 mm) ile kapatılır. Çizgilerin yan dikişlerde karşılıklı gelmesine dikkat edilir.",
+   "Kol ağzı manşetten geniştir; yırtmaç yanına iki adet 2.5 cm'lik pili kırılır. Katlanır Fransız manşetler kol ağzına takılır, çevrilir ve kenarlarına 1 mm çima dikişi çekilir.",
+   "Etek ucu 0.5 cm + 0.5 cm dar çift kat yapılarak 3 mm'den düz dikiş (ISO 301) ile kıvrılır.",
+   "Ön pat üzerine dikey, yaka ayağına yatay ilikler (ISO 304, santimde 12-14 vuruş) açılır ve düğmeler dikilir. Fransız manşetlerin dört katına kol düğmesi için karşılıklı toplam 4'er adet ilik açılır."
+  ],
+  "care": [
+   "Maksimum 40°C'de makinede hassas yıkama yapınız",
+   "Ağartıcı (çamaşır suyu) kullanmayınız",
+   "Tamburlu kurutma yapmayınız, asarak kurutunuz",
+   "Orta sıcaklıkta (maksimum 150°C) ütüleyiniz",
+   "Perkloretilen ile profesyonel kuru temizleme yapılabilir"
+  ],
+  "quality": [
+   "1 cm'lik çizgilerin ön pat kapanışında, yaka uçlarında ve manşetlerde simetrik ve karşılıklı eşleştiğini kontrol ediniz.",
+   "Dikiş sıklığının tüm görünür çima ve sarma dikişlerde 3 cm'de 16-18 vuruş olduğunu ve iplik atlaması bulunmadığını doğrulayınız.",
+   "Kol tepesi yedirmesinde (3 cm mola) ve yan sarma dikişlerde büzgü, potluk veya mola hatası olmadığını kontrol ediniz.",
+   "Tela yapıştırılan yaka ve Fransız manşet bölgelerinde kabarcık (blistering), parlama veya açılma olmadığını denetleyiniz.",
+   "Ön orta çizgilerinin (kenardan 3.5 cm) düğmelendiğinde tam üst üste geldiğini ve Fransız manşet iliklerinin katlandığında kusursuz hizalandığını kontrol ediniz."
+  ],
+  "careSymbols": [
+   "wash-40",
+   "no-bleach",
+   "no-tumble",
+   "iron-medium",
+   "dry-clean-p"
+  ],
+  "fibre": "%100 Pamuk"
+ },
+ "ms": 15635,
+ "savedAt": "2026-11-28T15:40:45.265Z"
+}

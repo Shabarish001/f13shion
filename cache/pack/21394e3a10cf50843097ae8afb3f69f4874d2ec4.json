@@ -1,0 +1,75 @@
+{
+ "input": {
+  "v": 2,
+  "model": "gemini-4-argon",
+  "lang": "pt",
+  "design": {
+   "brief": "White linen shirt, mandarin collar, short sleeves",
+   "garment": "shirt",
+   "fit": "regular",
+   "fabric": "linen",
+   "collar": "mandarin",
+   "cuff": "none",
+   "sleeve": "short",
+   "pocket": "none",
+   "colors": {
+    "body": "#f5f5f2",
+    "collar": "#f5f5f2",
+    "sleeve": "#f5f5f2",
+    "placket": "#f5f5f2",
+    "yoke": "#f5f5f2"
+   },
+   "prints": {},
+   "features": {}
+  },
+  "pattern": {
+   "seamAllowanceCm": [
+    1
+   ],
+   "seamNotes": [
+    "Back is 6 cm longer here: a 3 cm box pleat at centre back.",
+    "Sleeve cap is up to 3 cm longer than the armhole: ease it in.",
+    "Buttoned, not sewn: lay left over right with the centre-front lines (3.5 cm in from these edges) on top of each other."
+   ],
+   "fabricWidthCm": 150
+  }
+ },
+ "value": {
+  "construction": [
+   "Termocolar entretela tecida de 60 g/m² no colarinho padre exterior e nas vistas da carcela frontal (prensa a 140°C, 12 segundos).",
+   "Formar uma prega macho de 3 cm no centro das costas (absorvendo os 6 cm de excesso do molde) e pespontar de segurança a 0,5 cm.",
+   "Unir o escapulário duplo às costas e às frentes na linha do ombro pelo método embutido (costura classe 301, 14 pontos por 3 cm, valor de costura de 1 cm) e pespontar a 0,15 cm.",
+   "Dobrar e pespontar as carcelas da frente conforme marcações para que as linhas de centro da frente fiquem a 3,5 cm da orla; pespontar a 0,6 cm da dobra (classe 301).",
+   "Montar o colarinho padre no decote com valor de costura de 1 cm, embutir a margem inferior do colarinho interno e fechar com pesponto a 0,15 cm em todo o contorno (14-15 pontos por 3 cm).",
+   "Montar as mangas curtas nas cavas abertas distribuindo o embebimento da cabeça da manga (até 3 cm maior que a cava) sem formar pregas; fechar com costura inglesa ou corte-e-cose de 4 fios mais pesponto (valor de costura de 1 cm).",
+   "Fechar as ilhargas e a parte inferior das mangas numa única operação usando costura inglesa de 0,6 cm acabada (valor de costura de 1 cm, classe 301, 14 pontos por 3 cm).",
+   "Executar bainhas de dupla dobra de 1,5 cm nas mangas curtas e de 1 cm na base da camisa (classe 301, 14 pontos por 3 cm).",
+   "Casear na vertical na carcela esquerda (classe 304, ponto acetinado denso) e pregar botões na carcela direita alinhados na linha de centro da frente (a 3,5 cm da orla), sobrepondo a frente esquerda sobre a direita."
+  ],
+  "care": [
+   "Lavar à máquina a 40°C no máximo, ciclo delicado",
+   "Não usar lixívia ou branqueadores",
+   "Não secar na máquina de secar",
+   "Secar pendurado num cabide à sombra",
+   "Engomar a alta temperatura (máx. 200°C) com a peça húmida ou a vapor",
+   "Limpeza a seco profissional com percloroetileno, processo normal"
+  ],
+  "quality": [
+   "Verificar se o embebimento da copa da manga está distribuído uniformemente sem franzidos ou pregas visíveis.",
+   "Confirmar que a prega macho central nas costas mede exatamente 3 cm de largura, está centrada e a prumo.",
+   "Inspecionar a simetria das pontas do colarinho padre e o alinhamento exato do abotoamento com as linhas de centro da frente a 3,5 cm das orlas.",
+   "Controlar a regularidade do ponto (mínimo 14 pontos por 3 cm), ausência de pontos saltados, fios soltos ou franzimento nas costuras inglesas.",
+   "Conferir as medidas finais da peça contra a tabela de medidas (tolerância máxima de +/- 0,5 cm no colarinho e +/- 1 cm no peito e comprimento) e ausência de manchas na cor branca (#f5f5f2)."
+  ],
+  "careSymbols": [
+   "wash-40",
+   "no-bleach",
+   "no-tumble",
+   "iron-high",
+   "dry-clean-p"
+  ],
+  "fibre": "100% Linho"
+ },
+ "ms": 15166,
+ "savedAt": "2026-11-28T15:39:51.638Z"
+}
