@@ -1,4 +1,4 @@
-// Realistic man and woman under the garment: Quaternius «Universal Base Characters» (CC0, see models/README.md).
+// Realistic man and woman under the garment: MakeHuman bodies made with MPFB2 (CC0 assets, see models/README.md).
 // The model is only what you see. The cloth still collides with the simple shapes of avatar.ts, so the person is
 // posed with its own skeleton to match them (arms 45° down, legs on the dress form's legs), scaled to the dress
 // form's shoulder height and then baked into plain meshes in cm, every body vertex that sticks out of the shapes
@@ -24,7 +24,9 @@ export function loadPerson(body: Body): Promise<GLTF> {
 }
 
 /** Joints whose skin is left as modelled (not under any garment, or not in the collision shapes). */
-const FREE = /^(Head|hand_|thumb_|index_|middle_|ring_|pinky_|foot_|ball_)/;
+const FREE = /^(head|hand_|thumb_|index_|middle_|ring_|pinky_|foot_|ball_)/i;
+/** The body's own skin (and the underwear painted on it): the only meshes fitted to the shapes. */
+const isBody = (m: THREE.Mesh) => /_(skin|underwear)$/.test((m.material as THREE.Material).name);
 /** How far inside the collision shapes the clamped skin ends (cm). */
 const INSET = 0.4;
 
@@ -102,7 +104,7 @@ export function personGroup(gltf: GLTF, av: Avatar, pose: Pose = {}, opts: { sli
       let best = 0, bj = 0;
       for (let c = 0; c < 4; c++) { const w = SW.getComponent(i, c); if (w > best) { best = w; bj = SI.getComponent(i, c); } }
       const jn = m.skeleton.bones[bj]?.name ?? "";
-      free[i] = !/Superhero|Retopology/i.test(m.name) ? 0 : /^(hand|thumb|index|middle|ring|pinky)_/.test(jn) ? !opts.slimHands ? 0 : (/_l$/.test(jn) === (flip > 0) ? HAND_L : HAND_R)
+      free[i] = !isBody(m) ? 0 : /^(hand|thumb|index|middle|ring|pinky)_/.test(jn) ? !opts.slimHands ? 0 : (/_l$/.test(jn) === (flip > 0) ? HAND_L : HAND_R)
         : FREE.test(jn) ? 0 : partOf(jn);
       if (free[i] === TORSO && Math.abs(v.y - 127) < 6) { zSum += v.z; zN++; }
     }
@@ -111,7 +113,29 @@ export function personGroup(gltf: GLTF, av: Avatar, pose: Pose = {}, opts: { sli
   // the chest centred on the dress form's (z = 0)
   const dz = zN ? -zSum / zN : 0;
   const p = { x: 0, y: 0, z: 0 };
+  // underwear, painted on the skin by a smooth level set (positive inside), so its edges are clean curves
+  const hipY = W(`thigh${sideName(1)}`).y * k, shoulderY = av.arms[0].joint[1];
+  const woman = /woman|female/i.test(meshes.map((m) => (m.material as THREE.Material).name).join(" "));
+  let bustY = shoulderY - 20, best = -Infinity;
   for (const { src, pos, free } of baked) {
+    if (!isBody(src)) continue;
+    for (let i = 0; i < free.length; i++) {
+      const y = pos[3 * i + 1];
+      if (free[i] === TORSO && y > shoulderY - 35 && y < shoulderY - 8 && pos[3 * i + 2] > best) { best = pos[3 * i + 2]; bustY = y; }
+    }
+  }
+  const underwear = (x: number, y: number, part: number) => {
+    if (part !== TORSO && part !== LEG_L && part !== LEG_R) return -10;
+    const top = hipY + (woman ? 4.5 : 6), s = Math.abs(x);
+    // briefs for her (leg openings rising to the hip), short boxers for him
+    const leg = woman ? hipY - 10 + 0.9 * Math.max(0, s - 3.5) : hipY - 13;
+    let f = Math.min(top - y, y - leg);
+    if (woman && part === TORSO) f = Math.max(f, Math.min(y - (bustY - 7.5), bustY + 5.5 - y));
+    return f;
+  };
+  for (const { src, pos, free } of baked) {
+    const under = isBody(src) ? new Float32Array(free.length) : null;
+    if (under) for (let i = 0; i < free.length; i++) under[i] = underwear(pos[3 * i], pos[3 * i + 1], free[i]);
     for (let i = 0; i < free.length; i++) {
       pos[3 * i + 2] += dz;
       if (!free[i]) continue;
@@ -124,10 +148,13 @@ export function personGroup(gltf: GLTF, av: Avatar, pose: Pose = {}, opts: { sli
     const uv = src.geometry.getAttribute("uv");
     if (uv) g.setAttribute("uv", uv);
     g.setIndex(src.geometry.getIndex());
+    if (under) {
+      g.setAttribute("under", new THREE.BufferAttribute(under, 1));
+      if (woman) smoothBra(pos, under, src.geometry.getIndex()!, hipY + 20);
+    }
     const geo = toCreasedNormals(g, Math.PI / 2.5);
     g.dispose();
-    const sm = src.material as THREE.MeshStandardMaterial;
-    const mat = new THREE.MeshStandardMaterial({ map: sm.map, color: sm.color, roughness: /Eye/i.test(sm.name) ? 0.3 : 0.72, metalness: 0 });
+    const mat = personMaterial(src.material as THREE.MeshStandardMaterial);
     const mesh = new THREE.Mesh(geo, mat);
     mesh.name = src.name;
     mesh.castShadow = true; mesh.receiveShadow = true;
@@ -210,4 +237,56 @@ function slimWrist(av: Avatar, p: { x: number; y: number; z: number }, side: 1 |
   const k = R / r;
   p.x = cx + rx * k; p.y = cy + ry * k; p.z = cz + rz * k;
   return true;
+}
+
+/**
+ * Materials that do not look like plastic: skin with a soft reddish sheen (light scattered under the skin) and a
+ * low specular; hair, brows and lashes cut out by their alpha (no sorting trouble); eyes glossy.
+ */
+function personMaterial(sm: THREE.MeshStandardMaterial): THREE.Material {
+  const name = sm.name;
+  if (/_skin$/.test(name)) {
+    const m = new THREE.MeshPhysicalMaterial({
+      name, map: sm.map, roughness: 0.52, metalness: 0, specularIntensity: 0.35,
+      sheen: 0.45, sheenColor: new THREE.Color(0xff9c85), sheenRoughness: 0.55,
+    });
+    // the underwear: dark jersey wherever the "under" level set is positive, a crisp antialiased edge
+    m.onBeforeCompile = (sh) => {
+      sh.vertexShader = sh.vertexShader
+        .replace("#include <common>", "#include <common>\nattribute float under;\nvarying float vUnder;")
+        .replace("#include <begin_vertex>", "#include <begin_vertex>\nvUnder = under;");
+      sh.fragmentShader = sh.fragmentShader
+        .replace("#include <common>", "#include <common>\nvarying float vUnder;")
+        .replace("#include <map_fragment>", "#include <map_fragment>\nfloat uw = smoothstep(-0.12, 0.12, vUnder);\n" +
+          "diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.055, 0.055, 0.06) * (vUnder < 1.0 ? 0.75 : 1.0), uw);")
+        .replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.85, smoothstep(-0.12, 0.12, vUnder));")
+        .replace("#include <lights_physical_fragment>", "#include <lights_physical_fragment>\nmaterial.sheenColor *= 1.0 - smoothstep(-0.12, 0.12, vUnder);");
+    };
+    return m;
+  }
+  if (/_underwear$/.test(name)) return new THREE.MeshPhysicalMaterial({ name, color: sm.color, roughness: 0.85, sheen: 0.5, sheenColor: new THREE.Color(0x555560), sheenRoughness: 0.8 });
+  if (/hair|brow|lash/i.test(name))
+    return new THREE.MeshStandardMaterial({ name, map: sm.map, color: /woman_hair/.test(name) ? new THREE.Color(0x7a5236) : sm.color, roughness: 0.65, alphaTest: /lash/i.test(name) ? 0.3 : 0.45, side: THREE.DoubleSide });
+  return new THREE.MeshPhysicalMaterial({ name, map: sm.map, color: sm.color, roughness: 0.15, clearcoat: 0.6, alphaTest: 0.3 });
+}
+
+/** Under the bra the skin is smoothed a little (fabric over the bust, no nipples showing through). */
+function smoothBra(pos: Float32Array, under: Float32Array, index: THREE.BufferAttribute, minY: number) {
+  const n = under.length, I = index.array;
+  const on = (i: number) => under[i] > -0.5 && pos[3 * i + 1] > minY;
+  const nb: number[][] = Array.from({ length: n }, () => []);
+  for (let t = 0; t < I.length; t += 3)
+    for (let k = 0; k < 3; k++) { const a = I[t + k], b = I[t + ((k + 1) % 3)]; if (on(a) || on(b)) { nb[a].push(b); nb[b].push(a); } }
+  for (let it = 0; it < 4; it++) {
+    const next = pos.slice();
+    for (let i = 0; i < n; i++) {
+      if (!on(i) || !nb[i].length) continue;
+      for (let c = 0; c < 3; c++) {
+        let s = 0;
+        for (const j of nb[i]) s += pos[3 * j + c];
+        next[3 * i + c] = pos[3 * i + c] * 0.5 + (s / nb[i].length) * 0.5;
+      }
+    }
+    pos.set(next);
+  }
 }

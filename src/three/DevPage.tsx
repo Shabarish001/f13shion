@@ -67,7 +67,8 @@ function applyQuery(view: ShirtView) {
   if (cam === "close") view.setView([40, 160, 85], [0, 145, 0]);
   if (cam === "collar") view.setView([28, 156, 62], [0, 145, 4]);
   if (cam === "cuff") view.setView([95, 95, 60], [62, 98, 0]);
-  if (cam === "front") view.setView([0, 120, 260], [0, 110, 0]);
+  if (cam === "front") view.setView([0, 112, 330], [0, 100, 0]);
+  if (cam === "34") view.setView([200, 125, 260], [0, 100, 0]);
   const d = Q.get("demo");
   if (d) demo(view, d);
   const at = Q.get("cam")?.split(",").map(Number);   // ?cam=x,y,z,tx,ty,tz
