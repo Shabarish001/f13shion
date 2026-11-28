@@ -45,6 +45,8 @@ writeFileSync(join(tmp, "silent.wav"), silentWav(8));
 const state = async (page) => JSON.parse(await page.textContent("[data-testid=state]"));
 const errorText = async (page) => (await page.$(".brief-error")) ? (await page.textContent(".brief-error")).trim() : null;
 const status = async (page) => (await page.textContent(".brief-status")).trim();
+const briefStarts = (page, prefix, timeout = 8000) => page.waitForFunction((p) =>
+  JSON.parse(document.querySelector("[data-testid=state]").textContent).brief.startsWith(p), prefix, { timeout }).then(() => true, () => false);
 const idle = (page, timeout = 90_000) => page.waitForFunction(() => {
   const s = JSON.parse(document.querySelector("[data-testid=state]").textContent);
   return !s.busy.sketch && !s.busy.spec && !s.busy.transcribe && !s.task;
@@ -150,10 +152,11 @@ for (const [file, want] of Object.entries(expected)) {
   check(!(await errorText(page)) || !/microphone|import|transcri/i.test(await errorText(page)), "design ran; the bar is idle again", await errorText(page) ?? "no error");
 
   // With a design: the text goes through routeText (stub says "new-design" -> runDesign).
+  // (the edit loop's router decides first: a real model call, so allow it a few seconds)
   await page.fill(".brief-input", "Grey cotton hoodie with kangaroo pocket");
   await page.press(".brief-input", "Enter");
-  await page.waitForTimeout(300);
-  check((await state(page)).brief.startsWith("Grey cotton hoodie"), "with a design, a new garment still starts a new design");
+  const routedAt = Date.now();
+  check(await briefStarts(page, "Grey cotton hoodie"), "with a design, a new garment still starts a new design", `${Date.now() - routedAt} ms to start`);
   await idle(page);
 
   // A chip starts its design.
@@ -239,8 +242,7 @@ for (const [file, want] of Object.entries(expected)) {
   }
   await page.fill(".brief-input", "White linen shirt, mandarin collar, short sleeves");
   await page.press(".brief-input", "Enter");
-  await page.waitForTimeout(300);
-  check((await state(page)).brief.startsWith("White linen"), "typing still works after a rejected import");
+  check(await briefStarts(page, "White linen"), "typing still works after a rejected import");
   await idle(page);
   check(errors.length === 0, "no console errors (bar)", errors.join(" | "));
   await browser.close();
