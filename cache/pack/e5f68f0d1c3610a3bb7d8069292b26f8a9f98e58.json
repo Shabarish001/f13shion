@@ -1,0 +1,65 @@
+{
+ "input": {
+  "v": 2,
+  "model": "gemini-4-argon",
+  "lang": "tr",
+  "design": {
+   "brief": "High-waisted wide-leg trousers in camel wool",
+   "garment": "trousers",
+   "fit": "regular",
+   "fabric": "wool",
+   "collar": "none",
+   "cuff": "none",
+   "sleeve": "none",
+   "pocket": "none",
+   "colors": {
+    "placket": "#c19a6b",
+    "waistband": "#c19a6b",
+    "leg": "#c19a6b"
+   },
+   "prints": {},
+   "features": {
+    "rise": "high",
+    "leg": "wide"
+   }
+  },
+  "pattern": null
+ },
+ "value": {
+  "construction": [
+   "Kemer, patlet ve patlet karşılığı parçalarına 70 g/m² dokuma tela yapıştırın (ısı 135°C, basınç 3 bar, süre 12 sn).",
+   "Tüm açık kenarlara (yan dikişler, iç paça, ağ kavisleri) birleştirme öncesi 3 iplik overlok çekin (ISO 504, 3 cm'de 11 vuruş).",
+   "Ön ve arka bel penslerini dikin (ISO 301, 3 cm'de 12 vuruş) ve pens paylarını orta hatta doğru ütüleyin.",
+   "Ön ağ ve fermuar patletini çalışın: naylon dişli fermuarı gizli patlet dikişi ile monte edin (3 cm'de 12 vuruş, patlet genişliği 3.2 cm) ve patlet altına ponteriz atın.",
+   "İç paça ve yan dikişleri 1.5 cm dikiş payı ile birleştirin (ISO 301, 3 cm'de 12 vuruş); dikiş paylarını iki yana açarak ütüleyin.",
+   "Arka ağ dikişini ve ağ kesişimini 1.5 cm dikiş payı ile çift sıra düz dikiş veya zincir dikiş (ISO 401) ile dikerek sağlamlaştırın.",
+   "4 cm bitmiş genişlikteki kemeri 1 cm dikiş payı ile bele takın; kemer iç kısmını temiz dikiş (çima veya gizli dikiş) ile kapatın.",
+   "Kemer ucuna 1 adet gözlü ilik açın (ISO 304) ve karşılığına 4 delikli düğme veya pantolon kancası dikin.",
+   "Geniş paça ucunu 4 cm içe kıvırarak gizli baskı dikişi (ISO 103) ile temizleyin; son ütüyü parlama yapmaması için ütü bezi ve buhar kullanarak tamamlayın."
+  ],
+  "care": [
+   "Yıkamayınız",
+   "Ağartıcı kullanmayınız",
+   "Tamburlu kurutma yapmayınız",
+   "Düşük ısıda ütüleyiniz (maks. 110°C), ütü bezi kullanınız",
+   "Tetrakloroetilen (P) ile profesyonel kuru temizleme yapılabilir"
+  ],
+  "quality": [
+   "Yüksek bel ölçüsü, basen, ağ yüksekliği ve geniş paça ağzı ölçülerinin ölçü tablosuna uygunluğunu kontrol edin.",
+   "Yan dikişlerin ve iç paça dikişlerinin dönme yapmadığını ve her iki bacak boyunun eşit olduğunu doğrulayın.",
+   "Fermuar patletinin düzgün kapandığını, fermuarın dalgalanma yapmadığını ve kemer köşelerinin simetrik olduğunu kontrol edin.",
+   "Kamel yün kumaş yüzeyinde ütü parlaması, dikiş büzülmesi veya iğne izi bulunmadığını denetleyin.",
+   "Paça baskısı gizli dikişinin ön yüzden belli olmadığını ve içeride iplik temizliğinin eksiksiz yapıldığını onaylayın."
+  ],
+  "careSymbols": [
+   "no-wash",
+   "no-bleach",
+   "no-tumble",
+   "iron-low",
+   "dry-clean-p"
+  ],
+  "fibre": "%100 Yün"
+ },
+ "ms": 22244,
+ "savedAt": "2026-11-28T15:41:57.705Z"
+}

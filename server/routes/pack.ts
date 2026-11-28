@@ -165,8 +165,13 @@ router.post("/pack/sketch", async (req, res) => {
   } catch (e) { fail(res, e, `${view} sketch`); }
 });
 
+/** Chart alias: kind + language + brief -> the F13 cache key last drawn for it (CACHE_ONLY fallback, as for the notes). */
+const chartAliasFile = (alias: unknown) =>
+  path.join(AI_CACHE, "alias", `chart-${createHash("sha1").update(JSON.stringify(alias)).digest("hex")}.json`);
+
 router.post("/pack/chart", async (req, res) => {
-  const { request } = req.body ?? {};
+  const { request, alias } = req.body ?? {};
+  const aliasOk = alias && typeof alias === "object" && JSON.stringify(alias).length < 2000;
   if (typeof request !== "string" || !request.trim() || request.length > 2000) {
     res.status(400).json({ error: "Send { request } (a chart or flowchart, up to 2000 characters)." });
     return;
@@ -174,8 +179,28 @@ router.post("/pack/chart", async (req, res) => {
   try {
     const r = await draw({ request: request.trim() });
     trace(r.key);
+    if (aliasOk) {
+      await mkdir(path.join(AI_CACHE, "alias"), { recursive: true });
+      const f = chartAliasFile(alias);
+      const prev = await readFile(f, "utf8").then((x) => JSON.parse(x).key).catch(() => null);
+      if (prev !== r.key) await writeFile(f, JSON.stringify({ alias, key: r.key }, null, 1));
+    }
     res.json({ svg: r.svg, cached: r.cached, ms: r.ms });
-  } catch (e) { fail(res, e, "chart"); }
+  } catch (e) {
+    // Demo mode: the live spec worded a step differently, so this exact chart was never drawn. Serve the chart
+    // last drawn for the same design, language and kind.
+    if (e instanceof F13Error && e.code === "cache_miss" && aliasOk) {
+      try {
+        const { key } = JSON.parse(await readFile(chartAliasFile(alias), "utf8"));
+        const hit = JSON.parse(await readFile(path.join(CACHE_DIR, `${key}.json`), "utf8"));
+        console.warn(`[pack] CACHE_ONLY: chart exact miss, serving the cached chart for ${JSON.stringify(alias).slice(0, 80)}`);
+        trace(key);
+        res.json({ svg: hit.svg, cached: true, ms: 0 });
+        return;
+      } catch { /* no alias either */ }
+    }
+    fail(res, e, "chart");
+  }
 });
 
 // ---------- Gemini: translated strings and sewing steps ----------

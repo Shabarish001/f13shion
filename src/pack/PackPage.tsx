@@ -107,8 +107,9 @@ export function PackPage() {
     ? chartRequest(t("sizeChartTitle"), model.sizeRows.slice(0, 4).map((r) => ({ label: t(r.label), values: SIZES.map((s) => r.values[s]) })))
     : null;
   const flowReq = ready && model.hasPattern && steps?.length ? flowRequest(t("sewingOrder"), steps) : null;
-  const [chart, retryChart] = useTask<SvgOut>(chartReq ? () => postJson("/api/pack/chart", { request: chartReq }) : null, [chartReq]);
-  const [flow, retryFlow] = useTask<SvgOut>(flowReq ? () => postJson("/api/pack/chart", { request: flowReq }) : null, [flowReq]);
+  const alias = (kind: string) => ({ kind, lang, brief: input.brief || input.spec.brief, garment: input.spec.garment });
+  const [chart, retryChart] = useTask<SvgOut>(chartReq ? () => postJson("/api/pack/chart", { request: chartReq, alias: alias("size") }) : null, [chartReq]);
+  const [flow, retryFlow] = useTask<SvgOut>(flowReq ? () => postJson("/api/pack/chart", { request: flowReq, alias: alias("flow") }) : null, [flowReq]);
 
   const tasks: [string, Task<unknown> | null, () => void][] = [
     [en ? "Sewing steps (Gemini)" : `Translation to ${langName(lang, "en")} (Gemini)`, text, retryText],

@@ -1,0 +1,69 @@
+{
+ "input": {
+  "v": 2,
+  "model": "gemini-4-argon",
+  "lang": "tr",
+  "design": {
+   "brief": "Grauer Hoodie mit Kängurutasche und Kordelzug",
+   "garment": "hoodie",
+   "fit": "regular",
+   "fabric": "cotton fleece",
+   "collar": "none",
+   "cuff": "none",
+   "sleeve": "long",
+   "pocket": "none",
+   "colors": {
+    "body": "#8a8d91",
+    "sleeve": "#8a8d91",
+    "cuff": "#8a8d91",
+    "pocket": "#8a8d91",
+    "hood": "#8a8d91",
+    "hem": "#8a8d91"
+   },
+   "prints": {},
+   "features": {
+    "hood": "drawstring",
+    "pocket_style": "kangaroo",
+    "hem": "ribbed",
+    "cuff_style": "ribbed"
+   }
+  },
+  "pattern": null
+ },
+ "value": {
+  "construction": [
+   "Tüm dikişlerde aksi belirtilmedikçe 7 mm dikiş payı ve 3 cm'de 12-14 dikiş adım sıklığı (SPI) kullanın; örme kumaş için B1 (SES) yuvarlak uçlu iğne tercih edin.",
+   "Kanguru cep giriş kenarlarını 15 mm katlayarak çift iğne reçme (ISO 406, 6 mm iğne aralığı) ile dikin. Cebi ön bedene yerleştirin, üst ve yan kenarlarını tek iğne kilit dikiş (ISO 301) ile sabitleyin ve cep ağızlarının alt/üst köşelerine punteriz (bartack) vurun.",
+   "Omuz dikişlerini 4 iplik overlok (ISO 514) ile şeffaf mobilon ekstrafor besleyerek birleştirin. Kolları kol evine 4 iplik overlok ile takın.",
+   "Beden yan dikişlerini ve kol altı dikişlerini kol ağzından etek ucuna kadar tek seferde 4 iplik overlok (ISO 514) ile kapatın.",
+   "Kapüşon parçalarını 4 iplik overlok ile birleştirin. Kordon çıkışı için ön kenarlara tela takviyesi yaparak kuşgözü (ilik/metal kapsül) açın. Kapüşon ön kenarını 20 mm kıvırarak kordon tüneli oluşturacak şekilde çift iğne reçme (ISO 406) ile dikin ve kordonu geçirin.",
+   "Kapüşonu yaka oyuntusuna 4 iplik overlok ile takın. Arka yaka dikiş payını omuzdan omuza süprem biye (balıksırtı ekstrafor) ve çift iğne zincir dikiş ile temizleyin.",
+   "Manşet ve etek ucu ribanalarını kilit dikiş (ISO 301) ile halka haline getirin, ikiye katlayın ve kol ağzı ile etek ucuna 4 iplik overlok (ISO 514) ile takın.",
+   "Yaka, kol evi, manşet ve etek ucu birleşim dikişlerinin üzerine 3 iplik 6 mm reçme (ISO 605 - stragula) gaze dikişi çekin. Ürünü buharlı ütü ile parlatmadan ütüleyin."
+  ],
+  "care": [
+   "30°C'de makinede benzer renklerle yıkayınız",
+   "Ağartıcı kullanmayınız",
+   "Tamburlu kurutma yapmayınız",
+   "Düşük ısıda (maksimum 110°C) tersinden ütüleyiniz",
+   "Kuru temizleme yapılmaz"
+  ],
+  "quality": [
+   "Kanguru cep simetrisini, etek ribanasına paralel duruşunu ve cep ağzı köşelerindeki punterizlerin sağlamlığını kontrol edin.",
+   "Kapüşon kordon tüneli genişliğini, kuşgözü sağlamlığını ve kordon uçlarının eşit uzunlukta ve emniyetli olduğunu doğrulayın.",
+   "Manşet ve etek ucu ribanalarında esneme ve toplama kontrolü yapın; esnetme testinde dikiş patlaması olmamalıdır.",
+   "Beden, kapüşon, cep ve ribana parçaları arasında lot (ton) farkı ve kumaşta iğne kesiği olup olmadığını kontrol edin.",
+   "Ölçü tablosuna göre göğüs genişliği, boy, kol boyu ve kapüşon ölçülerinin toleranslar dahilinde olduğunu doğrulayın."
+  ],
+  "careSymbols": [
+   "wash-30",
+   "no-bleach",
+   "no-tumble",
+   "iron-low",
+   "no-dry-clean"
+  ],
+  "fibre": "%100 Pamuk"
+ },
+ "ms": 14796,
+ "savedAt": "2026-11-28T15:42:41.013Z"
+}
