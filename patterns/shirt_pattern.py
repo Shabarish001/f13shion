@@ -72,7 +72,7 @@ def draft(m):
     AH = math.dist((sx, sy), (sx-0.6, yoke_y+1)) + length(back_arm) + length(front_arm) + 2  # canesú + espalda + delantero + 2 cm de embebido
     ch = 13
     hw = math.sqrt(max((AH/2)**2 - ch**2, 1))
-    sl = m["sleeve"] - CUFF_H
+    sl = m["sleeve"] - CUFF_H - ch + 2       # largo de manga desde el punto del hombro: menos copa y puño, + 2 cm de blusado
     hem = m["wrist"] + 4 + 2*2.5            # + holgura + 2 pliegues
     cap = quad((-hw, ch), (-hw*0.45, 0.5), (0, 0)) + quad((0, 0), (hw*0.45, 0.5), (hw, ch))[1:]
     P["Manga"] = dict(poly=[(x+hw, y) for x, y in cap + [(hem/2, ch+sl), (-hem/2, ch+sl)]],

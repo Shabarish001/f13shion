@@ -134,6 +134,8 @@ export function draft(m: Omit<Measurements, "size">, o: DraftOptions): Draft {
     const ch = 13;
     const hw = Math.sqrt(Math.max((AH / 2) ** 2 - ch ** 2, 1));
     const longHem = m.wrist + 4 + 2 * 2.5;   // long sleeve into a cuff: + ease + 2 pleats
+    // m.sleeve is taken from the shoulder point to the wrist, so the cap height (ch) is part of it: the sleeve piece
+    // (cap top to hem) plus the cuff comes to the measurement + 2 cm (blousing over the cuff, or the turned hem).
     let sl: number, hem: number;
     if (o.sleeve === "short") { sl = 12; hem = 2 * hw * 0.82; }        // short sleeve: ends near the bicep, turned hem
     else if (o.sleeve === "three-quarter") {
@@ -144,8 +146,8 @@ export function draft(m: Omit<Measurements, "size">, o: DraftOptions): Draft {
       if (!cuffed) sl += 2;                                           // 2 cm turned hem
       cuffW = hem; placket = false;
     }
-    else if (cuffed) { sl = m.sleeve - CUFF_H; hem = longHem; }
-    else { sl = m.sleeve + 2; hem = m.wrist + 10; }                   // long, no cuff: 2 cm hem allowance
+    else if (cuffed) { sl = m.sleeve - CUFF_H - ch + 2; hem = longHem; }
+    else { sl = m.sleeve - ch + 2; hem = m.wrist + 10; }              // long, no cuff: 2 cm hem allowance
     const cap = [...quad([-hw, ch], [-hw * 0.45, 0.5], [0, 0]), ...quad([0, 0], [hw * 0.45, 0.5], [hw, ch]).slice(1)];
     P.sleeve = {
       poly: [...cap, [hem / 2, ch + sl] as Pt, [-hem / 2, ch + sl] as Pt].map(([x, y]): Pt => [x + hw, y]),
