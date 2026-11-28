@@ -6,12 +6,13 @@
 // seams close. Last, every point is pushed out of the mannequin by the fabric gap.
 import * as THREE from "three";
 import type { Piece, Seam, SeamSide } from "../contract";
-import { type Avatar, pushOut } from "./avatar";
+import { type Avatar, pullIn, pushOut } from "./avatar";
 import { isSide, sidePoint, walkSide } from "./seams";
 
 export type Mapper = (x: number, y: number) => THREE.Vector3;
 
 export const SKIN_GAP = 0.8;       // cm between the mannequin and the fabric
+const MAX_GAP = 7;                 // cm: no point of the no-physics drape stands further off the body
 const POCKET_LIFT = 0.2;
 
 type Kind = "front" | "back" | "yoke" | "sleeve" | "cuff" | "stand" | "collar";
@@ -217,11 +218,31 @@ interface SleeveFrame {
 
 function sleeveFrame(p: Piece, seams: Seam[], av: Avatar, arm: 1 | -1, cuffHeight: number): SleeveFrame {
   const poly = p.outline;
-  let iMin = 0;
-  poly.forEach((q, i) => { if (q[0] < poly[iMin][0]) iMin = i; });
-  const yU = poly[iMin][1];
   const y0 = p.bbox[1], y1 = p.bbox[3];
-  const sl = (y: number) => sliceX(poly, Math.min(Math.max(y, yU + 1e-3), y1 - 1e-3)) ?? [p.bbox[0], p.bbox[2]];
+  // The underarm lines: from the sleeve's own underarm seam when it has one (hand-dragged points in between
+  // cannot blow the tube up), else the widest slice under the lowest-left point.
+  const self = seams.find((s) => s.b && isSide(s.a) && s.a.piece === p.id && s.b.piece === p.id);
+  let yU: number, sl: (y: number) => [number, number];
+  if (self && self.b && isSide(self.a)) {
+    const line = (side: SeamSide) => {
+      let a = poly[side.start], b = poly[side.end];
+      if (a[1] > b[1]) [a, b] = [b, a];   // a: top (underarm), b: hem
+      return { a, b };
+    };
+    let L = line(self.a), R = line(self.b);
+    if (L.a[0] + L.b[0] > R.a[0] + R.b[0]) [L, R] = [R, L];
+    yU = (L.a[1] + R.a[1]) / 2;
+    const at = (l: { a: [number, number]; b: [number, number] }, y: number) => {
+      const t = Math.max(0, Math.min(1, (y - l.a[1]) / Math.max(1e-6, l.b[1] - l.a[1])));
+      return l.a[0] + (l.b[0] - l.a[0]) * t;
+    };
+    sl = (y) => { const l = at(L, y), r = at(R, y); return r - l > 2 ? [l, r] : [p.bbox[0], p.bbox[2]]; };
+  } else {
+    let iMin = 0;
+    poly.forEach((q, i) => { if (q[0] < poly[iMin][0]) iMin = i; });
+    yU = poly[iMin][1];
+    sl = (y) => sliceX(poly, Math.min(Math.max(y, yU + 1e-3), y1 - 1e-3)) ?? [p.bbox[0], p.bbox[2]];
+  }
   const a = av.arms.find((q) => q.side === arm)!;
   const k = Math.min(1, (a.length + 5) / (y1 - y0 + cuffHeight));
   // Which half of the sleeve faces forward: the side sewn to a front piece.
@@ -239,15 +260,18 @@ function sleeveFrame(p: Piece, seams: Seam[], av: Avatar, arm: 1 | -1, cuffHeigh
   return {
     k,
     t: (y) => (y - y0) * k,
-    theta: (x, y) => { const [l, r] = sl(y); return (2 * Math.PI * (x - (l + r) / 2)) / Math.max(1, r - l); },
+    // clamped to the underarm line: a point dragged past it folds onto the seam instead of wrapping around
+    theta: (x, y) => { const [l, r] = sl(y); return Math.max(-Math.PI, Math.min(Math.PI, (2 * Math.PI * (x - (l + r) / 2)) / Math.max(1, r - l))); },
     radius: (y) => { const [l, r] = sl(y); return (r - l) / (2 * Math.PI); },
     frontSign,
     tEnd: (y1 - y0) * k,
   };
 }
 
-function tubePoint(av: Avatar, arm: 1 | -1, t: number, theta: number, r: number, frontSign: number): THREE.Vector3 {
+function tubePoint(av: Avatar, arm: 1 | -1, t: number, theta: number, r0: number, frontSign: number): THREE.Vector3 {
   const a = av.arms.find((q) => q.side === arm)!;
+  const ra = a.radius(Math.min(t, a.length));
+  const r = Math.max(ra + SKIN_GAP * 0.5, Math.min(ra + 14, r0));   // never a balloon, never inside the arm
   const sag = Math.max(0, r - a.radius(Math.min(t, a.length)) - SKIN_GAP);
   const c = new THREE.Vector3(...a.joint).addScaledVector(new THREE.Vector3(...a.dir), t).addScaledVector(new THREE.Vector3(...a.up), -sag);
   const fwd = new THREE.Vector3(...a.fwd).multiplyScalar(frontSign);
@@ -325,25 +349,54 @@ function snapPoints(piece: Piece, base: Mapper, seams: Seam[], placed: Map<strin
     const om = placed.get(other.piece), op = pieces.get(other.piece);
     if (!om || !op) continue;
     const wo = walkSide(piece.outline, own), wt = walkSide(op.outline, other);
+    // A seam whose sides differ far beyond normal ease (a hand edit, an unpicked join) is not pulled shut:
+    // the piece keeps its own place instead of being dragged into a spike.
+    if (Math.abs(wo.total - wt.total) > Math.max(7, 0.25 * Math.max(wo.total, wt.total))) {
+      console.info(`[3d] seam ${s.id}: sides ${wo.total.toFixed(1)} / ${wt.total.toFixed(1)} cm do not match, not snapped`);
+      continue;
+    }
     const n = Math.max(4, Math.ceil(wo.total / 1.5));
+    const mine: SnapPoint[] = [];
     for (let i = 0; i <= n; i++) {
       const f = i / n;
       const [x, y] = sidePoint(piece.outline, wo, f);
       const [tx, ty] = sidePoint(op.outline, wt, f);
-      out.push({ x, y, d: om(tx, ty).sub(base(x, y)) });
+      mine.push({ x, y, d: om(tx, ty).sub(base(x, y)) });
     }
+    const gaps = mine.map((q) => q.d.length()).sort((a, b) => a - b);
+    if (gaps[gaps.length >> 1] > 15) {
+      console.info(`[3d] seam ${s.id}: ${gaps[gaps.length >> 1].toFixed(0)} cm apart before sewing, not snapped`);
+      continue;
+    }
+    out.push(...mine);
   }
   return out;
 }
 
 function withPushOut(av: Avatar, m: Mapper): Mapper {
-  return (x, y) => { const p = m(x, y); pushOut(av, p, SKIN_GAP); return p; };
+  // never further than MAX_GAP off the body (spikes lie down), never inside it
+  return (x, y) => { const p = m(x, y); pullIn(av, p, MAX_GAP); pushOut(av, p, SKIN_GAP); return p; };
+}
+
+/** A needle in an outline: a corner sharper than 25° between two edges longer than 6 cm (no drafted piece has one). */
+export function hasNeedle(outline: [number, number][]): boolean {
+  const k = outline.length;
+  for (let i = 0; i < k; i++) {
+    const a = outline[(i - 1 + k) % k], b = outline[i], c = outline[(i + 1) % k];
+    const l1 = Math.hypot(a[0] - b[0], a[1] - b[1]), l2 = Math.hypot(c[0] - b[0], c[1] - b[1]);
+    if (l1 < 6 || l2 < 6) continue;
+    const cos = ((a[0] - b[0]) * (c[0] - b[0]) + (a[1] - b[1]) * (c[1] - b[1])) / (l1 * l2);
+    if (cos > Math.cos((25 * Math.PI) / 180)) return true;
+  }
+  return false;
 }
 
 // ---------- the plan ----------
 
 export interface Placement {
   maps: Map<string, Mapper>;
+  /** The same pieces placed without seam snapping, for a piece that comes out distorted. */
+  plain: Map<string, Mapper>;
   skipped: string[];
 }
 
@@ -352,6 +405,7 @@ export function placePieces(pieceList: Piece[], seams: Seam[], av: Avatar): Plac
   const pieces = new Map(pieceList.map((p) => [p.id, p]));
   const fr = buildFrame(pieces, seams, av);
   const maps = new Map<string, Mapper>();
+  const plain = new Map<string, Mapper>();
   const skipped: string[] = [];
   const cuffH = pieceList.find((p) => p.pattern === "cuff")?.bbox ?? [0, 0, 0, 0];
   const cuffHeight = Math.min(cuffH[3] - cuffH[1], cuffH[2] - cuffH[0]);
@@ -365,6 +419,11 @@ export function placePieces(pieceList: Piece[], seams: Seam[], av: Avatar): Plac
   for (const { p, e } of withEntry) {
     if (!p.drape || topstitched.has(p.id)) continue;
     if (!e) { skipped.push(p.id); continue; }
+    if (hasNeedle(p.outline)) {
+      console.warn(`[3d] piece "${p.id}" has a needle-sharp point (a hand edit?): hidden rather than drawn as a spike`);
+      skipped.push(p.id);
+      continue;
+    }
     let base: Mapper;
     switch (e.kind) {
       case "front": case "back": case "yoke":
@@ -409,6 +468,7 @@ export function placePieces(pieceList: Piece[], seams: Seam[], av: Avatar): Plac
     }
     const pts = e.snapR ? snapPoints(p, base, seams, maps, pieces) : [];
     maps.set(p.id, withPushOut(av, snapped(base, pts, e.snapR ?? 1)));
+    plain.set(p.id, withPushOut(av, base));
   }
 
   // Topstitched pieces (the pocket): on the host's surface, lifted along its normal.
@@ -420,7 +480,8 @@ export function placePieces(pieceList: Piece[], seams: Seam[], av: Avatar): Plac
     maps.set(id, onHost(host, at, p.bbox, POCKET_LIFT));
   }
   for (const p of pieceList) if (p.drape && !maps.has(p.id) && !skipped.includes(p.id)) skipped.push(p.id);
-  return { maps, skipped };
+  for (const [id, m] of maps) if (!plain.has(id)) plain.set(id, m);
+  return { maps, plain, skipped };
 }
 
 /** A piece laid on its host: local (x, y) → host (at + (x, y) - bbox origin), lifted along the host normal. */

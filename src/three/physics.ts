@@ -19,13 +19,13 @@ export function attachPhysics(view: ShirtView): () => void {
     cloth = null;
     if (!usePhysics.getState().on) { view.showRest(); usePhysics.setState({ status: "off", info: "" }); return; }
     const objs = [...view.objects.values()];
-    const sim = objs.filter((o) => o.piece.drape);
+    const sim = objs.filter((o) => o.piece.drape && o.mesh.visible);
     if (!sim.length) { usePhysics.setState({ status: "off", info: "nothing to drape" }); return; }
     const attached = [];
     for (const s of view.seams) {
       if (s.type !== "topstitch" || isSide(s.a)) continue;
       const obj = view.objects.get(s.a.piece), host = view.objects.get(s.a.placeOn);
-      if (!obj || !host || obj.piece.drape) continue;
+      if (!obj || !host || obj.piece.drape || !host.mesh.visible) continue;
       attached.push({ obj, host, at: s.a.at, bboxMin: [obj.piece.bbox[0], obj.piece.bbox[1]] as [number, number], lift: 0.2 });
     }
     try {

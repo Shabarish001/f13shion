@@ -294,3 +294,39 @@ export function makeCollider(av: Avatar, margin: number): (P: Float32Array, k: n
     return moved;
   };
 }
+
+/**
+ * Pulls p (in place) back to at most `maxGap` cm off the body, measured from the nearest part (torso, neck or
+ * an arm). A hand-dragged spike in a pattern then lies on the body instead of standing out like a wing.
+ */
+export function pullIn(av: Avatar, p: { x: number; y: number; z: number }, maxGap: number): boolean {
+  // distance to the torso surface (approximate, along the normalised radius)
+  let best = Infinity, fix: (() => void) | null = null;
+  const s = sectionAt(av.torso, p.y);
+  if (s) {
+    const dz = p.z - s.zc;
+    const q = Math.sqrt((p.x / s.a) ** 2 + (dz / s.b) ** 2);
+    const d = (q - 1) * Math.sqrt(s.a * s.b);
+    if (d < best) {
+      best = d;
+      fix = () => {
+        const A = s.a + maxGap, B = s.b + maxGap, qq = Math.sqrt((p.x / A) ** 2 + (dz / B) ** 2);
+        if (qq > 1) { p.x /= qq; p.z = s.zc + dz / qq; }
+      };
+    }
+  }
+  for (const c of av.capsules) {
+    const ab = sub(c.b, c.a);
+    const t = Math.max(0, Math.min(1, ((p.x - c.a[0]) * ab[0] + (p.y - c.a[1]) * ab[1] + (p.z - c.a[2]) * ab[2]) / dot(ab, ab)));
+    const cx = c.a[0] + ab[0] * t, cy = c.a[1] + ab[1] * t, cz = c.a[2] + ab[2] * t;
+    const r = lerp(c.ra, c.rb, t);
+    const L = Math.hypot(p.x - cx, p.y - cy, p.z - cz);
+    const d = L - r;
+    if (d < best) {
+      best = d;
+      fix = () => { const k = (r + maxGap) / L; p.x = cx + (p.x - cx) * k; p.y = cy + (p.y - cy) * k; p.z = cz + (p.z - cz) * k; };
+    }
+  }
+  if (best > maxGap && fix) { fix(); return true; }
+  return false;
+}

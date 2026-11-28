@@ -1,6 +1,6 @@
 // /dev/3d: the 3D drape on its own, with test buttons. Size M / L load the mock patterns straight into the
 // store (B's real set_size replaces this outside the dev page).
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import type { Piece, Seam, Spec } from "../contract";
 import { useStore } from "../store";
 import { MockCommandBar } from "../../mocks/commands";
@@ -39,6 +39,7 @@ function applyQuery(view: ShirtView) {
   if (v === "no-cuff") variant({ cuff: "none" });
   if (v === "no-collar") variant({ collar: "none" });
   if (v === "dress") variant({ garment: "dress" });
+  if (Q.get("case") === "spiky") spiky();
   if (Q.get("fabric")) variant({ fabric: Q.get("fabric")! });
   if (Q.has("sleeve")) useStore.setState((st) => ({ spec: { ...st.spec, colors: { ...st.spec.colors, sleeve: "#d33" } } }));
   if (Q.has("stripes")) variant({ prints: { body: { type: "stripes", colors: ["#ffffff", "#2f5fa8"], widthCm: 1 } } });
@@ -49,6 +50,34 @@ function applyQuery(view: ShirtView) {
   const cam = Q.get("view");
   if (cam === "back") view.setView([-70, 145, -200], [0, 120, 0]);
   if (cam === "close") view.setView([40, 160, 85], [0, 145, 0]);
+}
+
+/** Luc's case: hand-dragged points that make spikes and seams that no longer match (like the 2D editor can). */
+function spiky() {
+  const st = useStore.getState();
+  const drag = (id: string, i: number, dx: number, dy: number) => (p: Piece) =>
+    p.id !== id ? p : { ...p, outline: p.outline.map((q, k) => (k === i ? [q[0] + dx, q[1] + dy] as [number, number] : q)) };
+  const sl = st.pieces.find((p) => p.id === "sleeve_left");
+  const mid = sl ? Math.floor(sl.outline.length / 3) : 0;
+  let pieces = st.pieces.map(drag("sleeve_left", mid, 30, 25)).map(drag("sleeve_right", 3, -25, 30)).map(drag("back", 5, 18, -12));
+  pieces = pieces.map((p) => (p.id === "yoke" ? { ...p, outline: p.outline.map(([x, y]) => [x * 1.4, y] as [number, number]) } : p));
+  useStore.setState({ pieces, version: st.version + 1, changedPieceIds: [] });
+}
+
+/** Debug: the store's drape pieces against what the 3D shows. */
+function DebugLine({ view }: { view: ShirtView | null }) {
+  const pieces = useStore((s) => s.pieces);
+  const [, tick] = useState(0);
+  useEffect(() => { const t = setInterval(() => tick((n) => n + 1), 500); return () => clearInterval(t); }, []);
+  const store = pieces.filter((p) => p.drape).map((p) => p.id);
+  const shown = view ? [...view.objects.values()].filter((o) => o.mesh.visible).map((o) => o.piece.id) : [];
+  const missing = store.filter((id) => !shown.includes(id));
+  return (
+    <div style={{ padding: "4px 8px", fontSize: 12, fontFamily: "ui-monospace, monospace", color: missing.length ? "#a33" : "#555", borderBottom: "1px solid #eee" }}>
+      3D shows {shown.length}: {shown.join(" ")} · store drape {store.length}{missing.length ? ` · MISSING: ${missing.join(" ")}` : " · all shown"}
+      {view?.hidden.length ? ` · hidden: ${view.hidden.join(" ")}` : ""}
+    </div>
+  );
 }
 
 export function Dev3D() {
@@ -69,7 +98,7 @@ export function Dev3D() {
   };
   const btn: React.CSSProperties = { padding: "6px 10px" };
   return (
-    <div style={{ display: "grid", gridTemplateRows: "auto auto 1fr", height: "100%" }}>
+    <div style={{ display: "grid", gridTemplateRows: "auto auto auto 1fr", height: "100%" }}>
       <div style={{ display: "flex", flexWrap: "wrap", gap: 8, padding: 8, borderBottom: "1px solid #ddd", alignItems: "center" }}>
         <strong>/dev/3d</strong>
         <button style={btn} onClick={timed("Size M", () => loadSize(piecesM))}>Size M</button>
@@ -91,6 +120,7 @@ export function Dev3D() {
           selected: {s.selectedPieceId ?? "none"} · texture: {grid ? "mocks/texture.ts (grid)" : textureSource()} {t && `· ${t}`}
         </span>
       </div>
+      <DebugLine view={view} />
       <MockCommandBar actions={s} />
       <div style={{ position: "relative", minHeight: 0 }}>
         <ThreeDPanel onView={onView} fill />

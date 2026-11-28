@@ -42,6 +42,8 @@ export class ShirtView {
   readonly garment = new THREE.Group();
   readonly objects = new Map<string, PieceObject>();
   maps = new Map<string, Mapper>();
+  /** Pieces in the store that the 3D leaves out (no place yet, or distorted), for the debug line. */
+  hidden: string[] = [];
   seams: Seam[] = [];
   spec: Spec | null = null;
   selectedId: string | null = null;
@@ -248,6 +250,7 @@ export class ShirtView {
 
     const placement = placePieces(pieces, seams, this.avatar);
     this.maps = placement.maps;
+    this.hidden = [...placement.skipped];
     for (const id of placement.skipped) {
       const pc = pieces.find((q) => q.id === id);
       console.warn(`[3d] piece "${id}" (${pc?.pattern}) has no place on the mannequin yet: skipped`);
@@ -289,6 +292,21 @@ export class ShirtView {
       for (let i = 0; i < f.length / 2; i++) {
         const v = map(f[2 * i], f[2 * i + 1]);
         pos[3 * i] = v.x; pos[3 * i + 1] = v.y; pos[3 * i + 2] = v.z;
+      }
+      // A piece that comes out torn or spiky (edges stretched past 2.2x or crushed under 0.3x): place it again
+      // without seam snapping; if it is still distorted, hide it with a warning rather than show a spike.
+      o.mesh.visible = true;
+      if (distorted(o.flat, pos)) {
+        const alt = placement.plain.get(p.id);
+        if (alt) for (let i = 0; i < f.length / 2; i++) {
+          const v = alt(f[2 * i], f[2 * i + 1]);
+          pos[3 * i] = v.x; pos[3 * i + 1] = v.y; pos[3 * i + 2] = v.z;
+        }
+        if (distorted(o.flat, pos)) {
+          console.warn(`[3d] piece "${p.id}" (${p.pattern}) cannot be draped cleanly: hidden`);
+          this.hidden.push(p.id);
+          o.mesh.visible = false;
+        } else console.info(`[3d] piece "${p.id}" placed without seam snapping (its seams do not match)`);
       }
       if (rebuilt.includes(p.id)) this.orient(o);
       this.setPositions(o, pos);
@@ -427,3 +445,21 @@ export class ShirtView {
     this.renderer.domElement.remove();
   }
 }
+
+/** True when a placed piece is torn or spiky: more than 2 % of its edges stretched past 2.2x or crushed under 0.3x. */
+export function distorted(flat: FlatMesh, pos: Float32Array): boolean {
+  const f = flat.flat, T = flat.tris;
+  let bad = 0, n = 0;
+  for (let i = 0; i < T.length; i += 3)
+    for (let k = 0; k < 3; k++) {
+      const a = T[i + k], b = T[i + ((k + 1) % 3)];
+      const L0 = Math.hypot(f[2 * a] - f[2 * b], f[2 * a + 1] - f[2 * b + 1]);
+      if (L0 < 1e-6) continue;
+      const L = Math.hypot(pos[3 * a] - pos[3 * b], pos[3 * a + 1] - pos[3 * b + 1], pos[3 * a + 2] - pos[3 * b + 2]);
+      const r = L / L0;
+      n++;
+      if (!(r < 2.2 && r > 0.3)) bad++;
+    }
+  return n > 0 && bad / n > 0.02;
+}
+
