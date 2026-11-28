@@ -1,0 +1,77 @@
+{
+ "input": {
+  "v": 2,
+  "model": "gemini-4-argon",
+  "lang": "es",
+  "design": {
+   "brief": "Light blue oxford shirt, button-down collar, one chest pocket, barrel cuffs with two buttons, regular fit.",
+   "garment": "shirt",
+   "fit": "regular",
+   "fabric": "oxford",
+   "collar": "button-down",
+   "cuff": "barrel-2",
+   "sleeve": "long",
+   "pocket": "chest",
+   "colors": {
+    "body": "#9dbdeb",
+    "collar": "#9dbdeb",
+    "sleeve": "#9dbdeb",
+    "cuff": "#9dbdeb",
+    "pocket": "#9dbdeb",
+    "placket": "#9dbdeb"
+   },
+   "prints": {},
+   "features": {}
+  },
+  "pattern": {
+   "seamAllowanceCm": [
+    1
+   ],
+   "seamNotes": [
+    "Pocket is topstitched on all sides except the top, at this point (its top-left corner) on the front.",
+    "Back is 6 cm longer here: a 3 cm box pleat at centre back.",
+    "Sleeve cap is up to 3 cm longer than the armhole: ease it in.",
+    "Sleeve hem is wider than the cuff: two 2.5 cm pleats near the placket.",
+    "Buttoned, not sewn: lay left over right with the centre-front lines (3.5 cm in from these edges) on top of each other."
+   ],
+   "fabricWidthCm": 150
+  }
+ },
+ "value": {
+  "construction": [
+   "General: Margen de costura de 1 cm en todas las piezas. Densidad de puntada: 14-16 puntadas por 3 cm (ISO 301). Fusionar entretela tejida de algodón en cuello, pie de cuello, puños y tapeta delantera.",
+   "Espalda y canesú: Formar el pliegue encontrado (fuelle) de 3 cm en el centro de la espalda (absorbiendo los 6 cm de holgura). Unir el canesú a la espalda y a los hombros delanteros embolsando las costuras (método burrito) con margen de 1 cm y pespunte al canto de 0,15 cm.",
+   "Delantero y bolsillo: Preparar las tapetas delanteras con centro delantero a 3,5 cm del canto; cruzar delantero izquierdo sobre derecho para el abotonado. Doblar el borde superior del bolsillo de pecho, planchar márgenes de 1 cm y fijar sobre el delantero izquierdo en los piquetes (esquina superior izquierda) con pespunte al canto en laterales y base, rematando con triángulo en las esquinas superiores.",
+   "Cuello button-down: Unir hojas de cuello, voltear, planchar y pasar pespunte a 0,5 cm del canto. Realizar dos ojales pequeños en las puntas del cuello. Unir el cuello al pie de cuello y montar al escote embolsando con margen de 1 cm y pespunte de contorno a 0,15 cm.",
+   "Mangas y sisas: Confeccionar la sardina (tapeta de manga) en la abertura. Unir la copa de la manga a la sisa en abierto aplicando hasta 3 cm de embebido en la copa sin formar pliegues, utilizando costura francesa o sobrecostura engarzada (ISO 516 / 401.401) con margen de 1 cm.",
+   "Costados y bajo de manga: Cerrar costados y costuras inferiores de manga en una sola operación con sobrecostura engarzada (máquina de cadeneta de dos agujas, margen de 1 cm).",
+   "Puños y bajo: En el bajo de la manga, formar dos pliegues de 2,5 cm cerca de la tapeta para ajustar al ancho del puño. Montar los puños de barril embolsados a 1 cm y pespuntear al canto. Doblar el bajo del cuerpo con dobladillo doble de 0,5 cm + 0,5 cm.",
+   "Ojales, botones y plancha: Realizar ojales de camisa (rectos con presilla) en tapeta delantera, pie de cuello y dos ojales horizontales en cada puño de barril. Coser botones en las posiciones correspondientes (incluidos los botones de sujeción de las puntas del cuello en el delantero). Planchar y vaporizar."
+  ],
+  "care": [
+   "Lavar a máquina máximo 40 °C, ciclo normal con colores similares",
+   "No usar lejía ni blanqueadores",
+   "Secar en secadora a baja temperatura",
+   "Planchar a temperatura alta (máximo 200 °C), preferiblemente con vapor",
+   "Limpieza en seco profesional con percloroetileno, ciclo normal",
+   "Abotonar la prenda y lavar del revés para proteger el tejido Oxford"
+  ],
+  "quality": [
+   "Verificar que la densidad de puntada sea constante de 14 a 16 puntadas por 3 cm y sin saltos de puntada en pespuntes vistos.",
+   "Comprobar que el embebido de 3 cm en la copa de la manga sea uniforme y esté libre de frunces o pellizcos.",
+   "Inspeccionar la simetría de las puntas del cuello button-down, la correcta alineación de sus botones de sujeción y que el cruce delantero coincida exactamente a 3,5 cm del canto.",
+   "Confirmar medidas y posición del bolsillo de pecho, pliegue central de espalda de 3 cm y los dos pliegues de 2,5 cm en cada puño.",
+   "Revisar la resistencia de todos los botones (dos por puño, tapeta y cuello) y que los ojales estén bien abiertos y sin hilos sueltos."
+  ],
+  "careSymbols": [
+   "wash-40",
+   "no-bleach",
+   "tumble-low",
+   "iron-high",
+   "dry-clean-p"
+  ],
+  "fibre": "100% Algodón"
+ },
+ "ms": 14774,
+ "savedAt": "2026-11-28T15:02:43.038Z"
+}
