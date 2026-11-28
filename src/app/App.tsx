@@ -6,6 +6,7 @@ import { CommandBar } from "./CommandBar";
 import { PatternPanel } from "./PatternPanel";
 import { ThreeDPanel } from "./ThreeDPanel";
 import { DesignPanel } from "./DesignPanel";
+import { AssistantControls } from "../assistant/Assistant";
 import { describeSpec } from "../spec/describe";
 import { useStore } from "../store";
 
@@ -38,6 +39,7 @@ export function App() {
           {brief && <span className="design-line" title={brief}>{describeSpec(spec)}</span>}
         </div>
         <div className="app-actions">
+          <AssistantControls />
           <button type="button" onClick={() => useStore.getState().undo()} disabled={!canUndo} title="Undo the last change">
             Undo
           </button>

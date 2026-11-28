@@ -9,6 +9,7 @@ import { PackPage } from "./pack/PackPage";
 import { DevPattern } from "./pattern/DevPage";
 import { Dev3D } from "./three/DevPage";
 import { FlowPage } from "./flow/FlowPage";
+import { DevAssistant } from "./assistant/DevPage";
 import "./app/app.css";
 
 // Tiny path router: the main app plus one dev page per subchat, so each can work alone.
@@ -22,6 +23,7 @@ const routes: Record<string, () => React.JSX.Element> = {
   "/dev/pattern": DevPattern,
   "/dev/3d": Dev3D,
   "/flow": FlowPage,
+  "/dev/assistant": DevAssistant,
 };
 const Page = routes[window.location.pathname.replace(/\/$/, "") || "/"] ?? App;
 
