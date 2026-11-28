@@ -25,7 +25,9 @@ this file says otherwise).
   - Not available yet: image generation, text-to-speech, Live API (they need Google's native API key header,
     which is not set up). Don't build on them; ask the orchestrator.
   - Models: `MODELS.fast` gemini-3.1-flash-lite (~1 s), `MODELS.smart` gemini-3.8-flash (~1.6 s),
-    `MODELS.audio`, `MODELS.vision`. Measure before you pick; `gemini-2.5-*` is retired.
+    `MODELS.audio`, `MODELS.vision`, `MODELS.best` gemini-4-neon (Google's strongest, 3.5-6 s even with
+    `reasoning_effort: "none"`: too slow for the live loop, right for import, factory pack text and checks).
+    Measure before you pick; `gemini-2.5-*` is retired.
   - **Model rule from Person A: use the best model for each task, whatever it costs, as long as it is fast
     enough for that moment.** Cost is not a factor; quality and speed are. Pick per task by measuring:
     - in the live loop (voice → transcript, command → action, brief → spec) the answer must feel instant,
