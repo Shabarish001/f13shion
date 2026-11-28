@@ -185,7 +185,7 @@ kbd { font-family: var(--mono); border: 1px solid var(--ln); padding: 1px 6px; m
   border: 1px solid var(--ln); background: var(--pn); backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur); box-shadow: var(--sh); max-width: min(720px, 92vw); }
 .gl-orbbar--sketch { left: calc(360px + (100% - 360px) / 2); bottom: 112px; }
 .gl-orbbar--pattern { bottom: 56px; }
-.gl-orbbar--studio { left: 30%; bottom: 60px; }
+.gl-orbbar--studio { left: 63%; bottom: 60px; }   /* over the 2D window: the 3D window keeps its view buttons, fit legend and ease note visible (C) */
 .gl-orbbar-orb { padding: 10px; border: 0; border-right: 1px solid var(--ln); background: transparent; cursor: pointer; display: flex; }
 .gl-orbbar-text { display: flex; align-items: center; padding: 0 16px; font-size: 14px; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; max-width: 480px; }
 .gl-orbbar-btn { border: 0; border-left: 1px solid var(--ln); background: transparent; padding: 0 14px; font-family: var(--mono); font-size: 11px; letter-spacing: .08em; text-transform: uppercase; cursor: pointer; }
