@@ -40,6 +40,8 @@ function applyQuery(view: ShirtView) {
   if (v === "no-collar") variant({ collar: "none" });
   if (v === "dress") variant({ garment: "dress" });
   if (Q.get("case") === "spiky") spiky();
+  if (Q.get("collar")) variant({ collar: Q.get("collar") as Spec["collar"] });
+  if (Q.get("cuff")) variant({ cuff: Q.get("cuff") as Spec["cuff"] });
   if (Q.get("fabric")) variant({ fabric: Q.get("fabric")! });
   if (Q.has("sleeve")) useStore.setState((st) => ({ spec: { ...st.spec, colors: { ...st.spec.colors, sleeve: "#d33" } } }));
   if (Q.has("stripes")) variant({ prints: { body: { type: "stripes", colors: ["#ffffff", "#2f5fa8"], widthCm: 1 } } });
@@ -50,6 +52,8 @@ function applyQuery(view: ShirtView) {
   const cam = Q.get("view");
   if (cam === "back") view.setView([-70, 145, -200], [0, 120, 0]);
   if (cam === "close") view.setView([40, 160, 85], [0, 145, 0]);
+  if (cam === "collar") view.setView([28, 156, 62], [0, 145, 4]);
+  if (cam === "cuff") view.setView([95, 95, 60], [62, 98, 0]);
 }
 
 /** Luc's case: hand-dragged points that make spikes and seams that no longer match (like the 2D editor can). */

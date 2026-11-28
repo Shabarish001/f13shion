@@ -16,7 +16,7 @@ const MAX_GAP = 7;                 // cm: no point of the no-physics drape stand
 const POCKET_LIFT = 0.2;
 
 type Kind = "front" | "back" | "yoke" | "sleeve" | "cuff" | "stand" | "collar";
-interface Entry { kind: Kind; snapR?: number; lift?: number }
+interface Entry { kind: Kind; snapR?: number; lift?: number; /** cm off the body (default SKIN_GAP) */ gap?: number }
 
 /**
  * Where each piece goes, by its function (Piece.pattern, names from docs/handoffs/b-and-c-v2.md) and side,
@@ -33,7 +33,7 @@ export const WRAP_TABLE: Record<string, Entry | null> = {
   cuff: { kind: "cuff", snapR: 30 },
   collar_stand: { kind: "stand", snapR: 30 },
   neckband: { kind: "stand", snapR: 30 },
-  collar: { kind: "collar", snapR: 30 },
+  collar: { kind: "collar", snapR: 2.5 },
   pocket: null,          // topstitched on a front
   facing: null,          // inside the garment: never visible
   skirt_front: null, skirt_back: null, waistband: null, leg_front: null, leg_back: null,   // task 5, when B drafts them
@@ -290,30 +290,90 @@ function sliceY(poly: [number, number][], x: number): [number, number] | null {
   return lo <= hi ? [lo, hi] : null;
 }
 
-function neckRing(av: Avatar, piece: Piece, kind: "stand" | "collar", standHeight: number): Mapper {
+function neckRing(av: Avatar, piece: Piece, kind: "stand" | "collar", standHeight: number, seams: Seam[], pieces: Map<string, Piece>): Mapper {
   const [x0, , x1] = piece.bbox;
   const half = (x1 - x0) / 2, cx = (x0 + x1) / 2;
   const R = av.neckRadius + SKIN_GAP + 0.1;
   const [nx, ny, nz] = av.neckCenter;
   const ycb = ny + 0.6, drop = 3.2;
   const span = kind === "stand" ? Math.PI : Math.PI * 0.93;
-  return (x, y) => {
-    const xc = Math.max(x0 + 1e-3, Math.min(x1 - 1e-3, x));
-    const [, ybot] = sliceY(piece.outline, xc) ?? [piece.bbox[1], piece.bbox[3]];
-    const s = ybot - y;
-    const alpha = ((x - cx) / half) * span;
-    const ynl = ycb - (drop * (1 - Math.cos(alpha))) / 2;
-    let r: number, Y: number;
-    if (kind === "stand") { r = R; Y = ynl + s; }
-    else {
-      const sf = 0.8;
-      if (s <= sf) { r = R + 0.4 + s * 0.5; Y = ynl + standHeight + s; }
-      else {
-        const e = s - sf, front = smooth(1.8, 3, Math.abs(alpha));
-        r = R + 1.1 + e * (0.65 + 0.6 * front); Y = ynl + standHeight + sf - e * (0.85 - 0.15 * front);
+  // The sewn edge (collar to stand, or stand to neckline) as y over x, flat beyond its ends: heights and the fold
+  // are measured from it, so the collar points (past the seam's ends) hang free instead of sitting on the seam.
+  const edge: [number, number][] = [];
+  for (const sm of seams) {
+    if (!sm.b || !isSide(sm.a)) continue;
+    for (const [own, other] of [[sm.a, sm.b], [sm.b, sm.a]] as const) {
+      if (own.piece !== piece.id) continue;
+      const op = pieces.get(other.piece);
+      const wanted = kind === "collar" ? op?.pattern === "collar_stand" : op && op.pattern !== "collar";
+      if (!wanted) continue;
+      const w = walkSide(piece.outline, own);
+      for (let i = 0; i <= 24; i++) edge.push(sidePoint(piece.outline, w, i / 24));
+    }
+  }
+  edge.sort((p, q) => p[0] - q[0]);
+  // Collar: the angle round the neck of each seam point is the angle of the stand point it is sewn to.
+  const ang: [number, number][] = [];
+  if (kind === "collar") {
+    for (const sm of seams) {
+      if (!sm.b || !isSide(sm.a)) continue;
+      const [own, other] = sm.a.piece === piece.id ? [sm.a, sm.b] : sm.b.piece === piece.id ? [sm.b, sm.a] : [null, null];
+      const st = other && pieces.get(other.piece);
+      if (!own || !other || !st || st.pattern !== "collar_stand") continue;
+      const wo = walkSide(piece.outline, own), wt = walkSide(st.outline, other);
+      const sh = (st.bbox[2] - st.bbox[0]) / 2, sc = (st.bbox[0] + st.bbox[2]) / 2;
+      for (let i = 0; i <= 32; i++) {
+        const xo = sidePoint(piece.outline, wo, i / 32)[0], xs = sidePoint(st.outline, wt, i / 32)[0];
+        ang.push([xo, ((xs - sc) / sh) * Math.PI]);
       }
     }
-    return new THREE.Vector3(nx + r * Math.sin(alpha), Y, nz - r * Math.cos(alpha));
+    ang.sort((p, q) => p[0] - q[0]);
+  }
+  const angleOf = (x: number): number => {
+    if (ang.length < 2) return ((x - cx) / half) * span;
+    const n = ang.length;
+    const lin = (a: [number, number], b: [number, number]) => a[1] + ((b[1] - a[1]) * (x - a[0])) / Math.max(1e-6, b[0] - a[0]);
+    if (x <= ang[0][0]) return lin(ang[0], ang[Math.min(n - 1, 3)]);          // past the seam: keep its slope
+    if (x >= ang[n - 1][0]) return lin(ang[Math.max(0, n - 4)], ang[n - 1]);
+    let i = 0;
+    while (i < n - 2 && ang[i + 1][0] < x) i++;
+    return lin(ang[i], ang[i + 1]);
+  };
+  const seamY = (x: number): number => {
+    if (edge.length < 2) return (sliceY(piece.outline, Math.max(x0 + 1e-3, Math.min(x1 - 1e-3, x))) ?? [0, piece.bbox[3]])[1];
+    if (x <= edge[0][0]) return edge[0][1];
+    if (x >= edge[edge.length - 1][0]) return edge[edge.length - 1][1];
+    let i = 0;
+    while (i < edge.length - 2 && edge[i + 1][0] < x) i++;
+    const t = (x - edge[i][0]) / Math.max(1e-6, edge[i + 1][0] - edge[i][0]);
+    return edge[i][1] + (edge[i + 1][1] - edge[i][1]) * t;
+  };
+  return (x, y) => {
+    const s = seamY(x) - y;            // distance up from the sewn edge, in the flat
+    const alpha = Math.max(-Math.PI * 1.08, Math.min(Math.PI * 1.08, angleOf(x)));
+    const ynl = ycb - (drop * (1 - Math.cos(alpha))) / 2;
+    const out = new THREE.Vector3(Math.sin(alpha), 0, -Math.cos(alpha));   // away from the neck
+    let r: number, Y: number;
+    if (kind === "stand") { r = R; Y = ynl + Math.max(0, s); }
+    else {
+      // rises 0.8 cm off the stand, then folds over and falls outward: steep at the back, rolling open at the
+      // front so the points lie on the chest
+      const sf = 0.8;
+      if (s <= sf) { r = R + 0.35 + Math.max(0, s) * 0.5; Y = ynl + standHeight + Math.max(0, s); }
+      else {
+        const e = s - sf, front = smooth(1.3, 2.9, Math.abs(alpha));
+        const beta = ((16 + 14 * front) * Math.PI) / 180;    // leaf angle from vertical: it falls down the chest
+        r = R + 0.75 + e * Math.sin(beta);
+        Y = ynl + standHeight + sf - e * Math.cos(beta);
+        // the folded leaf lies on a wider circle (covers less angle), and at the front the points open sideways
+        const a2 = alpha * (1 - 0.35 * (1 - (R + 0.75) / r)) - Math.sign(alpha) * front * e * 0.12;
+        // the leaf lies over the fronts: away from the body by the fronts' own gap and more, growing from the fold
+        const pt = new THREE.Vector3(nx + Math.sin(a2) * r, Y, nz - Math.cos(a2) * r);
+        pushOut(av, pt, SKIN_GAP + 1.9 * smooth(0.2, 2.2, e));
+        return pt;
+      }
+    }
+    return new THREE.Vector3(nx + out.x * r, Y, nz + out.z * r);
   };
 }
 
@@ -373,9 +433,9 @@ function snapPoints(piece: Piece, base: Mapper, seams: Seam[], placed: Map<strin
   return out;
 }
 
-function withPushOut(av: Avatar, m: Mapper): Mapper {
+function withPushOut(av: Avatar, m: Mapper, gap = SKIN_GAP): Mapper {
   // never further than MAX_GAP off the body (spikes lie down), never inside it
-  return (x, y) => { const p = m(x, y); pullIn(av, p, MAX_GAP); pushOut(av, p, SKIN_GAP); return p; };
+  return (x, y) => { const p = m(x, y); pullIn(av, p, MAX_GAP); pushOut(av, p, gap); return p; };
 }
 
 /** A needle in an outline: a corner sharper than 25° between two edges longer than 6 cm (no drafted piece has one). */
@@ -456,19 +516,22 @@ export function placePieces(pieceList: Piece[], seams: Seam[], av: Avatar): Plac
             ths = Math.sign(ps[0] - mx) * Math.PI; the = Math.sign(pe[0] - mx) * Math.PI;
           }
         }
-        void y1;
+        // A double-height cuff (French) folds back on itself at half height, the turned-back half outside.
+        const H = y1 - y0, folded = H > 10;
         base = (x, y) => {
           const f = Math.abs(xb - xa) > 1e-6 ? (x - xa) / (xb - xa) : 0;
-          return tubePoint(av, arm, t0 + Math.abs(y - edgeY) * k, ths + f * (the - ths), r, sf?.frontSign ?? 1);
+          let u = Math.abs(y - edgeY), rr = r;
+          if (folded && u > H / 2) { u = H - u; rr = r + 0.45; }
+          return tubePoint(av, arm, t0 + u * k, ths + f * (the - ths), rr, sf?.frontSign ?? 1);
         };
         break;
       }
-      case "stand": base = neckRing(av, p, "stand", standH); break;
-      case "collar": base = neckRing(av, p, "collar", standH); break;
+      case "stand": base = neckRing(av, p, "stand", standH, seams, pieces); break;
+      case "collar": base = neckRing(av, p, "collar", standH, seams, pieces); break;
     }
     const pts = e.snapR ? snapPoints(p, base, seams, maps, pieces) : [];
-    maps.set(p.id, withPushOut(av, snapped(base, pts, e.snapR ?? 1)));
-    plain.set(p.id, withPushOut(av, base));
+    maps.set(p.id, withPushOut(av, snapped(base, pts, e.snapR ?? 1), e.gap));
+    plain.set(p.id, withPushOut(av, base, e.gap));
   }
 
   // Topstitched pieces (the pocket): on the host's surface, lifted along its normal.

@@ -10,6 +10,7 @@ import { makePieceTexture } from "./texture";
 import { applyWeave, makeFabricMaterial } from "./fabric";
 import { SeamWeld } from "./weld";
 import { Stitches } from "./stitch";
+import { Buttons } from "./buttons";
 import { type Mapper, placePieces, shownPieceIds } from "./wrap";
 
 export interface PieceObject {
@@ -61,6 +62,7 @@ export class ShirtView {
   autoTurn = true;
   private weld: SeamWeld | null = null;
   private stitches: Stitches | null = null;
+  buttons: Buttons | null = null;
 
   constructor(private host: HTMLElement, measurementsM: Omit<Measurements, "size">) {
     this.renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true, alpha: false });
@@ -316,6 +318,9 @@ export class ShirtView {
     this.stitches?.dispose();
     this.stitches = new Stitches([...this.objects.values()], seams);
     this.garment.add(this.stitches.lines);
+    this.buttons?.dispose();
+    this.buttons = new Buttons(this.objects, pieces, seams, spec);
+    this.garment.add(this.buttons.group);
     if (!this.userMoved) this.frame();
     this.applySelection();
     console.info(`[3d] rebuilt ${rebuilt.length} piece(s), wrapped ${this.objects.size} in ${(performance.now() - t0).toFixed(0)} ms`);
@@ -343,6 +348,7 @@ export class ShirtView {
       o.mesh.geometry.computeBoundingSphere();
     }
     this.stitches?.update();
+    this.buttons?.update();
   }
 
   /** Winds every triangle so its front face looks away from the body (the inside face is drawn darker). */
