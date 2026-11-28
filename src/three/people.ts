@@ -89,12 +89,13 @@ export function personGroup(gltf: GLTF, av: Avatar, pose: Pose = {}, opts: Outfi
 
   const out = new THREE.Group();
   out.name = "person";
+  out.userData.measure = null as null | Record<string, number>;
   const kneeY = W(`calf${sideName(1)}`).y * k + 4;
   const meshes: THREE.SkinnedMesh[] = [];
   root.traverse((o) => { if ((o as THREE.SkinnedMesh).isSkinnedMesh) meshes.push(o as THREE.SkinnedMesh); });
   // free[i]: 0 = left as modelled, else the PART it is fitted into
   const baked: { src: THREE.SkinnedMesh; pos: Float32Array; free: Uint8Array; zone: Uint8Array; fitW: Float32Array; loose: Uint8Array }[] = [];
-  let zSum = 0, zN = 0;
+  const neckZ: number[] = [];
   for (const m of meshes) {
     m.skeleton.update();
     const g = m.geometry, P = g.getAttribute("position"), n = P.count;
@@ -118,19 +119,17 @@ export function personGroup(gltf: GLTF, av: Avatar, pose: Pose = {}, opts: Outfi
       // (the skirt falls over them), the calves stay as modelled
       // (under a top, only the seat and hips, which a shirt tail covers)
       // the fit fades out over 10 cm below its line, so the leg has no step
-      if (free[i] === LEG_L || free[i] === LEG_R) {
-        const line = opts.fitLegs === true ? -Infinity : opts.fitLegs === "thighs" ? kneeY : opts.fitLegs === "hips" ? av.crotchY - 2 : Infinity;
-        fitW[i] = Math.max(0, Math.min(1, (v.y - (line - 10)) / 10));
-        // under a skirt the calves are only kept within the skirt's room round the legs (a looser fit, below)
-        if (opts.fitLegs === "thighs" && fitW[i] < 1) { fitW[i] = 1; loose[i] = 1; }
-        if (fitW[i] <= 0) free[i] = 0;
-      }
-      if (free[i] === TORSO && Math.abs(v.y - 127) < 6) { zSum += v.z; zN++; }
+      // the body keeps its own shape (encargo 17, Boris): no limb or torso is squeezed into the collision shapes;
+      // those shapes are fitted to the body instead (fitAvatarToPerson). Only the hands under long sleeves are
+      // slimmed at the wrist, so a cuff closes over them.
+      if (free[i] !== HAND_L && free[i] !== HAND_R) free[i] = 0;
+      void kneeY; void fitW; void loose;
+      if (zone[i] === TORSO && Math.abs(v.y - 153) < 1.5 && Math.abs(v.x) < 6) neckZ.push(v.z);
     }
     baked.push({ src: m, pos, free, zone, fitW, loose });
   }
-  // the chest centred on the dress form's (z = 0)
-  const dz = zN ? -zSum / zN : 0;
+  // the neck on the dress form's neck (z = -0.5): the collar is drafted to it; the torso sections follow the body
+  const dz = neckZ.length ? -0.5 - (pct(neckZ, 0.02) + pct(neckZ, 0.98)) / 2 : 0;
   const p = { x: 0, y: 0, z: 0 };
   // underwear, painted on the skin by a smooth level set (positive inside), so its edges are clean curves
   const hipY = W(`thigh${sideName(1)}`).y * k, shoulderY = av.arms[0].joint[1];
@@ -169,13 +168,38 @@ export function personGroup(gltf: GLTF, av: Avatar, pose: Pose = {}, opts: Outfi
     }
     return [f, col];
   };
+  const shellCloud: { x: number; y: number; z: number; zone: number }[] = [];
+  // each leg's line from the knee to the ankle (view frame) and how wide the trouser leg falls from the knee down
+  const legLines = ([1, -1] as const).map((side) => {
+    const sn = sideName(side);
+    const kn = W(`calf${sn}`).multiplyScalar(k), an = W(`foot${sn}`).multiplyScalar(k);
+    kn.z += dz; an.z += dz;
+    const at = (y: number) => { const t = (y - kn.y) / (an.y - kn.y || -1); return new THREE.Vector3(kn.x + (an.x - kn.x) * t, y, kn.z + (an.z - kn.z) * t); };
+    const zoneOf = kn.x > 0 ? LEG_L : LEG_R;
+    const ds: number[] = [];
+    for (const { src, pos, zone } of baked) {
+      if (!isBody(src)) continue;
+      for (let i = 0; i < zone.length; i++) {
+        if (zone[i] !== zoneOf) continue;
+        const y = pos[3 * i + 1];
+        if (Math.abs(y - kn.y) > 3) continue;   // the knee: the trouser leg falls straight from it
+        const c = at(y);
+        ds.push(Math.hypot(pos[3 * i] - c.x, pos[3 * i + 2] + dz - c.z));
+      }
+    }
+    ds.sort((a, b) => a - b);
+    const R = (ds[Math.floor(ds.length * 0.9)] ?? 6) + 1.4;
+    return { side, knee: kn, at, R };
+  }).sort((a, b) => b.knee.x - a.knee.x);   // [left (+x), right]
   for (const { src, pos, free, zone, fitW, loose } of baked) {
     const under = isBody(src) ? new Float32Array(free.length) : null;
     if (under) for (let i = 0; i < free.length; i++) under[i] = underwear(pos[3 * i], pos[3 * i + 1], zone[i]);
     const cover = isBody(src) ? new Float32Array(free.length) : null, coverColor = cover ? new Float32Array(free.length * 3) : null;
-    if (cover && coverColor) for (let i = 0; i < free.length; i++) {
+    const kind = cover ? new Uint8Array(free.length) : null;   // 1 trousers, 2 shoes (real meshes over the skin)
+    if (cover && coverColor && kind) for (let i = 0; i < free.length; i++) {
       const [f, c] = baseCover(pos[3 * i], pos[3 * i + 1], pos[3 * i + 2], zone[i]);
       cover[i] = f; coverColor.set(c, 3 * i);
+      kind[i] = f > -0.4 ? (c === PANTS && opts.base === "pants" ? 1 : c === SHOES ? 2 : 0) : 0;
     }
     for (let i = 0; i < free.length; i++) {
       pos[3 * i + 2] += dz;
@@ -207,8 +231,211 @@ export function personGroup(gltf: GLTF, av: Avatar, pose: Pose = {}, opts: Outfi
     mesh.name = src.name;
     mesh.castShadow = true; mesh.receiveShadow = true;
     out.add(mesh);
+    if (kind) {
+      const I = src.geometry.getIndex()!.array;
+      // trousers: a charcoal shell 0.6 cm off the skin, the legs falling straight from the knee (as wide as the knee
+      // plus ease), so they read as cloth with its own volume, not as paint
+      const straight = (i: number, q: THREE.Vector3) => {
+        if (zone[i] !== LEG_L && zone[i] !== LEG_R) return;
+        const leg = legLines[zone[i] === LEG_L ? 0 : 1];
+        if (!leg || q.y > leg.knee.y + 22) return;
+        const t = Math.min(1, (leg.knee.y + 22 - q.y) / 22) ** 1.5;   // fades in from mid-thigh to the knee
+        const c = leg.at(q.y), dx = q.x - c.x, dz2 = q.z - c.z, d = Math.hypot(dx, dz2) || 1;
+        const r = d + (Math.max(d, leg.R) - d) * t;
+        q.x = c.x + (dx / d) * r; q.z = c.z + (dz2 / d) * r;
+      };
+      const trousers = shell(pos, I, (i) => kind[i] === 1, () => 0.6, straight);
+      if (trousers) {
+        const m = new THREE.Mesh(trousers, new THREE.MeshPhysicalMaterial({
+          name: "base_trousers", color: 0x2e3034, roughness: 0.9, sheen: 0.6, sheenColor: new THREE.Color(0x6a6e76), sheenRoughness: 0.7, side: THREE.DoubleSide,
+        }));
+        m.name = "base_trousers"; m.castShadow = true; m.receiveShadow = true;
+        out.add(m);
+        const P = trousers.getAttribute("position");
+        for (let i = 0; i < P.count; i += 2) shellCloud.push({ x: P.getX(i), y: P.getY(i), z: P.getZ(i), zone: P.getY(i) > hipY + 2 ? TORSO : P.getX(i) > 0 ? LEG_L : LEG_R });
+      }
+      // shoes: a dark leather shell over the foot, a little thicker above the sole
+      // the toes are filled out to a smooth last: below the instep every point is pushed out to a rounded outline
+      // round the foot (a superellipse at the sole, narrowing as it rises)
+      const lasts = ([1, -1] as const).map((side) => {
+        let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+        for (let i = 0; i < kind.length; i++) {
+          if (kind[i] !== 2 || pos[3 * i + 1] > 5 || Math.sign(pos[3 * i]) !== side) continue;
+          x0 = Math.min(x0, pos[3 * i]); x1 = Math.max(x1, pos[3 * i]); z0 = Math.min(z0, pos[3 * i + 2]); z1 = Math.max(z1, pos[3 * i + 2]);
+        }
+        return { side, cx: (x0 + x1) / 2, cz: (z0 + z1) / 2, hx: (x1 - x0) / 2 + 0.9, hz: (z1 - z0) / 2 + 0.9 };
+      });
+      const last = (q: THREE.Vector3) => {
+        q.y = Math.max(q.y, 0.05);
+        const L = lasts.find((l) => l.side === Math.sign(q.x));
+        if (!L || !Number.isFinite(L.cx) || q.y > 7) return;
+        const dx = q.x - L.cx, dz2 = q.z - L.cz;
+        if (dz2 < 0 && q.y > 4) return;   // the heel and the ankle keep their own shape
+        const th = Math.atan2(dz2 / L.hz, dx / L.hx), e = 2 / 2.6;
+        const rx = L.hx * Math.sign(Math.cos(th)) * Math.abs(Math.cos(th)) ** e, rz = L.hz * Math.sign(Math.sin(th)) * Math.abs(Math.sin(th)) ** e;
+        const shrink = q.y < 2.5 ? 1 : Math.max(0.55, 1 - ((q.y - 2.5) / 4.5) ** 1.6 * 0.45);
+        const want = Math.hypot(rx, rz) * shrink, d = Math.hypot(dx, dz2);
+        if (d < want && d > 1e-3) { q.x = L.cx + (dx / d) * want; q.z = L.cz + (dz2 / d) * want; }
+      };
+      const shoes = shell(pos, I, (i) => kind[i] === 2, (i) => (pos[3 * i + 1] < 2.5 ? 0.5 : 0.8), (_, q) => last(q));
+      if (shoes) {
+        const m = new THREE.Mesh(shoes, new THREE.MeshPhysicalMaterial({ name: "base_shoes", color: 0x1d1815, roughness: 0.38, clearcoat: 0.5, clearcoatRoughness: 0.35, side: THREE.DoubleSide }));
+        m.name = "base_shoes"; m.castShadow = true; m.receiveShadow = true;
+        out.add(m);
+      }
+    }
   }
+  // the collision shapes, grown to hold this body (the garment then fits the person, not the person the garment)
+  const cloud: { x: number; y: number; z: number; zone: number }[] = [];
+  for (const { src, pos, zone } of baked) {
+    if (!isBody(src)) continue;
+    for (let i = 0; i < zone.length; i++) if (zone[i]) cloud.push({ x: pos[3 * i], y: pos[3 * i + 1], z: pos[3 * i + 2], zone: zone[i] });
+  }
+  cloud.push(...shellCloud);   // the base trousers are worn under the garment: the shapes hold them too
+  // the person's joints in the view's frame (cm, chest centred like the skin)
+  const J = (n: string): V3 => { const w = W(n).multiplyScalar(k); return [w.x, w.y, w.z + dz]; };
+  const joints: Joints = {};
+  for (const side of [1, -1] as const) {
+    const sn = sideName(side);
+    joints[side] = { shoulder: J(`upperarm${sn}`), elbow: J(`lowerarm${sn}`), wrist: J(`hand${sn}`), hip: J(`thigh${sn}`), knee: J(`calf${sn}`), ankle: J(`foot${sn}`) };
+  }
+  out.userData.fitted = fitAvatarToPerson(av, cloud, joints);
+  out.userData.measure = measurePerson(cloud, joints);
   return out;
+}
+
+/** p-th percentile of a list (0..1). */
+const pct = (v: number[], p: number) => { if (!v.length) return 0; const s = [...v].sort((a, b) => a - b); return s[Math.min(s.length - 1, Math.floor(p * s.length))]; };
+
+type Joints = Partial<Record<1 | -1, { shoulder: V3; elbow: V3; wrist: V3; hip: V3; knee: V3; ankle: V3 }>>;
+const sub3 = (a: V3, b: V3): V3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+const len3 = (a: V3) => Math.hypot(a[0], a[1], a[2]);
+const norm3 = (a: V3): V3 => { const l = len3(a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
+
+/** How far the skin of `zones` stands off the segment a→b (p97, in the middle of the segment), near and far half. */
+function radiusAround(cloud: { x: number; y: number; z: number; zone: number }[], zones: number[], a: V3, b: V3, floor: number): [number, number] {
+  const ab = sub3(b, a), L2 = ab[0] ** 2 + ab[1] ** 2 + ab[2] ** 2;
+  const head: number[] = [], tail: number[] = [];
+  for (const p of cloud) {
+    if (!zones.includes(p.zone)) continue;
+    const t = ((p.x - a[0]) * ab[0] + (p.y - a[1]) * ab[1] + (p.z - a[2]) * ab[2]) / L2;
+    if (t < 0.1 || t > 0.9) continue;
+    const d = Math.hypot(p.x - a[0] - ab[0] * t, p.y - a[1] - ab[1] * t, p.z - a[2] - ab[2] * t);
+    if (d > 16) continue;
+    (t < 0.5 ? head : tail).push(d);
+  }
+  return [Math.max(floor, pct(head, 0.9)), Math.max(floor * 0.8, pct(tail, 0.9))];
+}
+
+/**
+ * The collision shapes rebuilt round the person (the body itself is never deformed): every torso section to the
+ * body's girth and centre at that height, the arm and leg capsules on the person's own joints with the limbs'
+ * own thickness, plus a little room. The garment is laid out and simulated on these, so it sits on the real body.
+ */
+export function fitAvatarToPerson(av: Avatar, cloud: { x: number; y: number; z: number; zone: number }[], joints: Joints): Avatar {
+  const ROOM = 0.5;
+  const last = av.torso.sections.length - 1;
+  const shoulderY = joints[1]?.shoulder[1] ?? Infinity;
+  const sections = av.torso.sections.map((s, k) => {
+    if (k === last) return s;   // the neck ring keeps the dress form's (the collar is drafted to it)
+    const near = cloud.filter((p) => (p.zone === TORSO || ((p.zone === LEG_L || p.zone === LEG_R) && s.y > av.crotchY - 2))
+      && Math.abs(p.y - s.y) < (k === 0 ? 1.5 : 3.5));   // overlapping bands: the girth between sections is covered too
+    if (near.length < 12) return s;
+    // the front and back extremes (a chest, the shoulder blades, the seat) all inside: they are what pokes through
+    const zs = near.map((p) => p.z), z0 = pct(zs, 0.005), z1 = pct(zs, 0.995), zc = (z0 + z1) / 2;
+    const a = pct(near.map((p) => Math.abs(p.x)), 0.97) + ROOM;
+    // the ellipse must hold the chest's full depth away from the middle too (the pecs, the shoulder blades): the depth
+    // each point needs at its own width, over the front and back (|x| < 0.7 a; a few points of the bust apex may stay out, the fabric spans them)
+    const need = near.filter((p) => Math.abs(p.x) < 0.7 * a).map((p) => Math.abs(p.z - zc) / Math.sqrt(1 - (p.x / a) ** 2));
+    const b = Math.max((z1 - z0) / 2, pct(need, 0.96)) + ROOM;
+    // over the shoulders the yoke and the collar stand are drafted to the dress form's slope: there the section keeps
+    // the form's girth, only grown where the person is bigger, and never by more than 1.5 cm
+    if (s.y > shoulderY + 1) return { y: s.y, a: Math.max(a, s.a), b: Math.max(b, s.b), zc };
+    return { y: s.y, a: Math.max(a, s.a * 0.85), b: Math.max(b, s.b * 0.85), zc };
+  });
+  const capsules = av.capsules.map((c) => ({ ...c }));
+  const set = (name: string, a: V3, b: V3, r: [number, number]) => {
+    const c = capsules.find((q) => q.name === name);
+    if (c) { c.a = a; c.b = b; c.ra = r[0] + ROOM; c.rb = r[1] + ROOM; }
+  };
+  const arms = av.arms.map((arm) => {
+    const j = joints[arm.side];
+    if (!j) return arm;
+    const side = arm.side > 0 ? "left" : "right", zones = [arm.side > 0 ? ARM_L : ARM_R];
+    const up = radiusAround(cloud, zones, j.shoulder, j.elbow, 3.5), fore = radiusAround(cloud, zones, j.elbow, j.wrist, 2.6);
+    set(`upper_arm_${side}`, j.shoulder, j.elbow, up);
+    set(`forearm_${side}`, j.elbow, j.wrist, fore);
+    const dir = norm3(sub3(j.wrist, j.shoulder));
+    const hand = capsules.find((q) => q.name === `hand_${side}`);
+    if (hand) {
+      hand.a = [j.wrist[0] + dir[0] * 2, j.wrist[1] + dir[1] * 2, j.wrist[2] + dir[2] * 2];
+      hand.b = [j.wrist[0] + dir[0] * 10, j.wrist[1] + dir[1] * 10, j.wrist[2] + dir[2] * 10];
+    }
+    const lu = len3(sub3(j.elbow, j.shoulder)), lf = len3(sub3(j.wrist, j.elbow));
+    const upv = norm3([arm.side * -dir[1], Math.abs(dir[0]), 0]);
+    const ru = [up[0] + ROOM, up[1] + ROOM], rf = [fore[0] + ROOM, fore[1] + ROOM];
+    return {
+      ...arm, joint: j.shoulder, dir, up: upv, length: lu + lf,
+      radius: (t: number) => t <= lu ? ru[0] + (ru[1] - ru[0]) * (t / lu) : rf[0] + (rf[1] - rf[0]) * Math.min(1, (t - lu) / lf),
+    };
+  });
+  const legs = av.legs.map((leg) => {
+    const j = joints[leg.side];
+    if (!j) return leg;
+    const side = leg.side > 0 ? "left" : "right", zones = [leg.side > 0 ? LEG_L : LEG_R];
+    const th = radiusAround(cloud, zones, j.hip, j.knee, 5), sh = radiusAround(cloud, zones, j.knee, j.ankle, 3.5);
+    set(`thigh_${side}`, j.hip, j.knee, th);
+    set(`shin_${side}`, j.knee, j.ankle, sh);
+    const l1 = len3(sub3(j.knee, j.hip)), l2 = len3(sub3(j.ankle, j.knee));
+    const rt = [th[0] + ROOM, th[1] + ROOM], rs = [sh[0] + ROOM, sh[1] + ROOM];
+    return {
+      ...leg, hip: j.hip, knee: j.knee, ankle: j.ankle, length: l1 + l2,
+      radius: (t: number) => t <= l1 ? rt[0] + (rt[1] - rt[0]) * (t / l1) : rs[0] + (rs[1] - rs[0]) * Math.min(1, (t - l1) / l2),
+    };
+  });
+  return { ...av, torso: { kind: "loft", sections }, capsules, arms, legs };
+}
+
+/** The person's girths as the view shows it (cm): chest, upper arm, thigh, calf, and height. */
+function measurePerson(cloud: { x: number; y: number; z: number; zone: number }[], joints: Joints): Record<string, number> {
+  const hull = (pts: [number, number][]) => {
+    const P = [...pts].sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+    if (P.length < 3) return 0;
+    const cr = (o: number[], a: number[], b: number[]) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+    const lo: number[][] = [], hi: number[][] = [];
+    for (const p of P) { while (lo.length >= 2 && cr(lo[lo.length - 2], lo[lo.length - 1], p) <= 0) lo.pop(); lo.push(p); }
+    for (const p of [...P].reverse()) { while (hi.length >= 2 && cr(hi[hi.length - 2], hi[hi.length - 1], p) <= 0) hi.pop(); hi.push(p); }
+    const h = [...lo.slice(0, -1), ...hi.slice(0, -1)];
+    let per = 0;
+    for (let i = 0; i < h.length; i++) per += Math.hypot(h[i][0] - h[(i + 1) % h.length][0], h[i][1] - h[(i + 1) % h.length][1]);
+    return per;
+  };
+  const ringAt = (o: V3, axis: V3, zones: number[], R: number) => {
+    const n = norm3(axis), u = norm3(Math.abs(n[1]) < 0.9 ? [n[2], 0, -n[0]] : [1, 0, 0]);
+    const w: V3 = [n[1] * u[2] - n[2] * u[1], n[2] * u[0] - n[0] * u[2], n[0] * u[1] - n[1] * u[0]];
+    const pts: [number, number][] = [];
+    for (const p of cloud) {
+      if (!zones.includes(p.zone)) continue;
+      const d: V3 = [p.x - o[0], p.y - o[1], p.z - o[2]];
+      if (Math.abs(d[0] * n[0] + d[1] * n[1] + d[2] * n[2]) > 1.2 || len3(d) > R) continue;
+      pts.push([d[0] * u[0] + d[1] * u[1] + d[2] * u[2], d[0] * w[0] + d[1] * w[1] + d[2] * w[2]]);
+    }
+    return hull(pts);
+  };
+  const L = joints[1];
+  if (!L) return {};
+  let chest = 0;
+  for (let y = L.shoulder[1] - 22; y < L.shoulder[1] - 6; y += 1) chest = Math.max(chest, ringAt([0, y, 0], [0, 1, 0], [TORSO], 40));
+  const mid = (a: V3, b: V3, f: number): V3 => [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f];
+  let top = -Infinity;
+  for (const p of cloud) top = Math.max(top, p.y);
+  return {
+    height: top,
+    chest,
+    upperArm: ringAt(mid(L.shoulder, L.elbow, 0.5), sub3(L.elbow, L.shoulder), [ARM_L], 9),
+    thigh: Math.max(...[0.12, 0.18, 0.24].map((f) => ringAt(mid(L.hip, L.knee, f), sub3(L.knee, L.hip), [LEG_L], 13))),
+    calf: Math.max(...[0.2, 0.3, 0.4].map((f) => ringAt(mid(L.knee, L.ankle, f), sub3(L.ankle, L.knee), [LEG_L], 10))),
+  };
 }
 
 // ---------- fitting the skin inside the collision shapes ----------
@@ -325,6 +552,43 @@ function personMaterial(sm: THREE.MeshStandardMaterial): THREE.Material {
   if (/hair|brow|lash/i.test(name))
     return new THREE.MeshStandardMaterial({ name, map: sm.map, color: /woman_hair/.test(name) ? new THREE.Color(0x7a5236) : sm.color, roughness: 0.65, alphaTest: /lash/i.test(name) ? 0.3 : 0.45, side: THREE.DoubleSide });
   return new THREE.MeshPhysicalMaterial({ name, map: sm.map, color: sm.color, roughness: 0.15, clearcoat: 0.6, alphaTest: 0.3 });
+}
+
+/**
+ * A garment shell over part of the skin: the triangles whose three corners pass `keep`, each corner pushed out along
+ * the skin's normal (welded across UV seams, so the shell has no cracks) by `off(i)` cm, then `shape` may move it.
+ */
+function shell(pos: Float32Array, index: ArrayLike<number>, keep: (i: number) => boolean, off: (i: number) => number,
+  shape?: (i: number, q: THREE.Vector3) => void): THREE.BufferGeometry | null {
+  const key = (i: number) => `${Math.round(pos[3 * i] * 50)},${Math.round(pos[3 * i + 1] * 50)},${Math.round(pos[3 * i + 2] * 50)}`;
+  const tris: number[] = [];
+  for (let t = 0; t < index.length; t += 3) if (keep(index[t]) && keep(index[t + 1]) && keep(index[t + 2])) tris.push(index[t], index[t + 1], index[t + 2]);
+  if (!tris.length) return null;
+  const nrm = new Map<string, THREE.Vector3>();
+  const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
+  for (let t = 0; t < tris.length; t += 3) {
+    a.fromArray(pos, 3 * tris[t]); b.fromArray(pos, 3 * tris[t + 1]); c.fromArray(pos, 3 * tris[t + 2]);
+    const fn = b.sub(a).cross(c.sub(a));   // area-weighted
+    for (let j = 0; j < 3; j++) { const kk = key(tris[t + j]); const v = nrm.get(kk); if (v) v.add(fn); else nrm.set(kk, fn.clone()); }
+  }
+  const remap = new Map<number, number>(), out: number[] = [], idx: number[] = [];
+  const q = new THREE.Vector3();
+  for (const i of tris) {
+    let j = remap.get(i);
+    if (j === undefined) {
+      j = out.length / 3; remap.set(i, j);
+      const n = nrm.get(key(i))!.clone().normalize();
+      q.fromArray(pos, 3 * i).addScaledVector(n, off(i));
+      shape?.(i, q);
+      out.push(q.x, q.y, q.z);
+    }
+    idx.push(j);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.BufferAttribute(new Float32Array(out), 3));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  return g;
 }
 
 /** Under the bra the skin is smoothed a little (fabric over the bust, no nipples showing through). */

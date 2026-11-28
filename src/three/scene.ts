@@ -57,6 +57,8 @@ export class ShirtView {
   readonly camera: THREE.PerspectiveCamera;
   readonly controls: OrbitControls;
   avatar: Avatar;
+  /** The dress form before it is fitted to the realistic person (the person is posed on this one). */
+  private baseAvatar!: Avatar;
   body: Body = "man";
   private avatarGroup: THREE.Group;
   /** The realistic person (people.ts) once loaded; the simple dress form shows until then, or if it fails. */
@@ -188,7 +190,7 @@ export class ShirtView {
 
     this.measurementsM = measurementsM;
     this.scene.add(this.stage);
-    this.avatar = makeAvatar(measurementsM, this.body, this.armDeg);
+    this.avatar = this.baseAvatar = makeAvatar(measurementsM, this.body, this.armDeg);
     this.avatarGroup = avatarMesh(this.avatar);
     this.stage.add(this.avatarGroup);
     this.stage.add(this.garment);
@@ -285,19 +287,35 @@ export class ShirtView {
 
   /** Rebuilds what changed: flat meshes and textures of changed pieces, the wrap of all (it is cheap). */
   /** True once the realistic person is on screen (or when it is turned off). */
-  get personReady() { return !this.showPerson || !!this.person; }
+  get personReady() { return !this.showPerson || (!!this.person && this.avatar !== this.baseAvatar); }
+  /** The person's girths as shown (cm), once it is on screen. */
+  get personMeasure(): Record<string, number> | null { return (this.person?.userData.measure as Record<string, number>) ?? null; }
 
   /** Rebuilds the realistic person for the current body and pose (async: the model loads once per body). */
   refreshPerson() {
-    const body = this.body, av = this.avatar, pose = this.pose, outfit = this.outfit;
+    const body = this.body, av = this.baseAvatar, pose = this.pose, outfit = this.outfit;
     // the old person stays on screen until the new one is ready (no flash of the dress form)
-    if (!this.showPerson) { this.dropPerson(); return; }
+    if (!this.showPerson) {
+      this.dropPerson();
+      // back on the dress form: the garment is laid on its own shapes again
+      if (this.avatar !== this.baseAvatar && !this.poseAnim) {
+        this.avatar = this.baseAvatar;
+        if (this.lastInput) this.update({ ...this.lastInput, changed: [], texturesOnly: false });
+      }
+      return;
+    }
     loadPerson(body).then((gltf) => {
-      if (this.disposed || this.body !== body || this.avatar !== av || this.pose !== pose || this.outfit !== outfit || !this.showPerson) return;
+      if (this.disposed || this.body !== body || this.baseAvatar !== av || this.pose !== pose || this.outfit !== outfit || !this.showPerson) return;
       this.dropPerson();
       this.person = personGroup(gltf, av, pose, outfit);
       this.stage.add(this.person);
       this.avatarGroup.visible = false;
+      // the garment is laid out and simulated on shapes fitted to this body (the body itself is never deformed)
+      const fitted = this.person.userData.fitted as Avatar | undefined;
+      if (fitted && !this.poseAnim) {
+        this.avatar = fitted;
+        if (this.lastInput) this.update({ ...this.lastInput, changed: [], texturesOnly: false });
+      }
     }).catch((e) => console.warn("[3d] realistic person not loaded, showing the dress form:", e));
   }
 
@@ -316,7 +334,7 @@ export class ShirtView {
     this.body = body;
     this.avatarGroup.removeFromParent();
     this.avatarGroup.traverse((o) => { const m = o as THREE.Mesh; if (m.geometry) { m.geometry.dispose(); (m.material as THREE.Material).dispose(); } });
-    this.avatar = makeAvatar(this.measurementsM, body, this.armDeg);
+    this.avatar = this.baseAvatar = makeAvatar(this.measurementsM, body, this.armDeg);
     this.dropPerson();
     this.avatarGroup = avatarMesh(this.avatar);
     this.stage.add(this.avatarGroup);
@@ -473,7 +491,7 @@ export class ShirtView {
     const k = a.t * a.t * (3 - 2 * a.t);
     this.armDeg = a.from + (a.to - a.from) * k;
     this.stage.rotation.y = a.rotFrom + (a.rotTo - a.rotFrom) * k;
-    this.avatar = makeAvatar(this.measurementsM, this.body, this.armDeg);
+    this.avatar = this.baseAvatar = makeAvatar(this.measurementsM, this.body, this.armDeg);
     const followed = this.onAvatar?.(this.avatar) ?? false;
     // the person follows a few times a second (a bake costs some ms), and exactly at the end
     a.bake += dt;

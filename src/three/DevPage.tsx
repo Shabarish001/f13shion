@@ -73,6 +73,7 @@ function applyQuery(view: ShirtView) {
   if (cam === "cuff") view.setView([95, 95, 60], [62, 98, 0]);
   if (cam === "front") view.setView([0, 100, 390], [0, 92, 0]);
   if (cam === "34") view.setView([200, 125, 260], [0, 100, 0]);
+  if (cam === "side") view.setView([390, 100, 0], [0, 92, 0]);
   const d = Q.get("demo");
   if (d) demo(view, d);
   const at = Q.get("cam")?.split(",").map(Number);   // ?cam=x,y,z,tx,ty,tz
@@ -112,7 +113,9 @@ function demo(view: ShirtView, kind: string) {
     if (!ready || c === done) { setTimeout(go, 300); return; }
     done = c;
     runFrames(view, 600);   // settle
+    for (let n = 0; n < 3000 && c && c.status === "running"; n += 100) runFrames(view, 100);   // until it rests
     document.body.dataset.demo = `${kind} cloth=${c?.status ?? "none"} t=${c?.t.toFixed(2)} tries=${tries} fail=${c?.failure ?? ""}`;
+    document.body.dataset.measure = JSON.stringify(Object.fromEntries(Object.entries(view.personMeasure ?? {}).map(([k2, v2]) => [k2, Math.round(v2)])));
     if (kind === "hover") ev("pointermove", screen(vertexOf("sleeve_left", 0.5, 0.45)), 0);
     if (kind === "pull" || kind === "release") {
       const p = vertexOf("front_left", 0.75, 0.9), to = p.clone().add(new THREE.Vector3(22, 6, 8));

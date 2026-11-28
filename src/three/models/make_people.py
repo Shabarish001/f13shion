@@ -12,9 +12,11 @@ DATA = os.path.join(os.environ["BLENDER_USER_RESOURCES"], "extensions", ".user",
 
 PEOPLE = {
     "man": dict(gender=1.0, hair="short02/short02.mhclo", skin="young_caucasian_male/young_caucasian_male.mhmat",
-                skin_png="skins/young_caucasian_male/young_lightskinned_male_diffuse.png", brows="eyebrow001/eyebrow001.mhclo"),
+                skin_png="skins/young_caucasian_male/young_lightskinned_male_diffuse.png", brows="eyebrow001/eyebrow001.mhclo",
+                shape=dict(height=0.7, weight=0.5, muscle=0.7, cupsize=0.5)),
     "woman": dict(gender=0.0, hair="bob02/bob02.mhclo", skin="young_caucasian_female/young_caucasian_female.mhmat",
-                  skin_png="skins/young_caucasian_female/young_lightskinned_female_diffuse.png", brows="eyebrow010/eyebrow010.mhclo"),
+                  skin_png="skins/young_caucasian_female/young_lightskinned_female_diffuse.png", brows="eyebrow010/eyebrow010.mhclo",
+                  shape=dict(height=0.8, weight=0.65, muscle=0.7, cupsize=0.65)),
 }
 
 def clear():
@@ -62,8 +64,10 @@ def textured_png(obj):
 for who, p in PEOPLE.items():
     clear()
     info = HumanService._create_default_human_info_dict()
-    info["phenotype"].update(gender=p["gender"], age=0.5, muscle=0.5, weight=0.5, proportions=0.75, height=0.5,
-                             cupsize=0.5, firmness=0.5, race={"asian": 0.15, "caucasian": 0.7, "african": 0.15})
+    # fashion-model proportions (idealized, tall: about 7.5 heads) and, once the view scales the body to the dress form's
+    # shoulders, size-M girths with natural arms and legs (see the measurements in README.md)
+    info["phenotype"].update(gender=p["gender"], age=0.5, proportions=1.0, firmness=0.5,
+                             race={"asian": 0.15, "caucasian": 0.7, "african": 0.15}, **p["shape"])
     info.update(rig="game_engine", eyes="high-poly/high-poly.mhclo", eyebrows=p["brows"], eyelashes="eyelashes01/eyelashes01.mhclo",
                 hair=p["hair"], skin_mhmat=p["skin"], skin_material_type="MAKESKIN", eyes_material_type="MAKESKIN", name=who)
     settings = HumanService.get_default_deserialization_settings()

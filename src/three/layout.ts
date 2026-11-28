@@ -8,6 +8,10 @@ import { buildFlatMesh, type FlatMesh } from "./mesh";
 import { isSide } from "./seams";
 import { type Mapper, onHost, placePieces, SKIN_GAP, shownPieceIds } from "./wrap";
 
+/** Pieces never hidden for a squeezed placement: the folded collar, a wide skirt's flared hem, and the yoke and collar
+ *  stand (on a person's own shoulders and neck they sit a little off the dress form they are drafted to). */
+const KEEP_SQUEEZED = /^(collar|collar_stand|yoke|skirt_.*)$/;
+
 export const MAX_STRETCH = 1.9;          // a no-physics edge never ends longer than this × its flat length
 
 export interface LaidPiece { piece: Piece; flat: FlatMesh; rest: Float32Array; snapped: boolean }
@@ -60,7 +64,9 @@ export function layoutGarment(pieces: Piece[], seams: Seam[], av: Avatar, opts: 
       if (alt) { accepted.set(p.id, alt); fill(alt); snapped = false; }
       // the collar is folded on purpose (its leaf squeezed into a smaller angle) and a wide skirt's hem corners
       // are squeezed by its own flare: never hidden for that (relax() below still caps any stretch)
-      if (distorted(flat, rest, limit) && p.pattern !== "collar" && !/^skirt_/.test(p.pattern)) {
+      // the yoke and the collar stand sit on the person's own shoulders and neck (fitted shapes), a little off the
+      // dress form they are drafted to: kept too (relax() and the physics even them out)
+      if (distorted(flat, rest, limit) && !KEEP_SQUEEZED.test(p.pattern)) {
         notes.push(`piece "${p.id}" (${p.pattern}) cannot be draped cleanly: hidden`);
         hidden.push(p.id);
         accepted.set(p.id, null);
