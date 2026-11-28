@@ -9,7 +9,9 @@
     "dev:server": "NODE_USE_ENV_PROXY=1 NODE_NO_WARNINGS=1 tsx watch --env-file-if-exists=.env server/index.ts",
     "build": "tsc -b && vite build",
     "typecheck": "tsc -b",
-    "check:pattern": "tsx src/pattern/engine/check.ts && tsx src/pattern/actions.check.ts"
+    "check:pattern": "tsx src/pattern/engine/check.ts && tsx src/pattern/actions.check.ts",
+    "check:3d": "node src/three/drape.check.mjs",
+    "check:chain": "tsx src/integration/chain.check.ts"
   },
   "dependencies": {
     "cdt2d": "^1.0.0",
