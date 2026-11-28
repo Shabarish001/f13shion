@@ -22,3 +22,7 @@ Display type Michroma (uppercase), UI text Instrument Sans, labels JetBrains Mon
 
 ## Previous baseline (`previous/`)
 The deep-black flow (sharp corners, mono aurora, white orb). Kept for reference.
+
+## Built (A, 28 Nov)
+The Glass screens are the app now: `src/glass/` (routes `/`, `/sketch`, `/pattern`, `/studio`; old layout at `/classic`).
+Not built yet: `docs/design/gaps.md` (dashed controls in the UI, "Missing" in the header).

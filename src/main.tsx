@@ -10,11 +10,14 @@ import { DevPattern } from "./pattern/DevPage";
 import { Dev3D } from "./three/DevPage";
 import { FlowPage } from "./flow/FlowPage";
 import { DevAssistant } from "./assistant/DevPage";
+import { GlassApp, GLASS_PATHS } from "./glass/Glass";
 import "./app/app.css";
 
-// Tiny path router: the main app plus one dev page per subchat, so each can work alone.
+// Tiny path router: the Glass app (/, /sketch, /pattern, /studio), the previous test layout at /classic,
+// and one dev page per subchat, so each can work alone.
 const routes: Record<string, () => React.JSX.Element> = {
-  "/": App,
+  ...Object.fromEntries(GLASS_PATHS.map((p) => [p, GlassApp])),
+  "/classic": App,
   "/dev/sketch": DevSketch,
   "/dev/spec": DevSpec,
   "/dev/brief": DevBrief,
@@ -25,7 +28,7 @@ const routes: Record<string, () => React.JSX.Element> = {
   "/flow": FlowPage,
   "/dev/assistant": DevAssistant,
 };
-const Page = routes[window.location.pathname.replace(/\/$/, "") || "/"] ?? App;
+const Page = routes[window.location.pathname.replace(/\/$/, "") || "/"] ?? GlassApp;
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
