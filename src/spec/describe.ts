@@ -67,7 +67,7 @@ const FABRIC: Record<string, [string, string]> = {
   satin: ["Satin", "satén"], chiffon: ["Chiffon", "gasa"], tweed: ["Tweed", "tweed"], corduroy: ["Cord", "pana"],
   cashmere: ["Kaschmir", "cachemir"], "cotton twill": ["Baumwolltwill", "sarga de algodón"], twill: ["Twill", "sarga"],
   chino: ["Chino", "chino"], knit: ["Strick", "punto"], chambray: ["Chambray", "chambray"], canvas: ["Canvas", "lona"],
-  nylon: ["Nylon", "nailon"], organza: ["Organza", "organza"], seersucker: ["Seersucker", "sirsaca"], viscose: ["Viskose", "viscosa"],
+  nylon: ["Nylon", "nailon"], "cotton gabardine": ["Baumwollgabardine", "gabardina de algodón"], gabardine: ["Gabardine", "gabardina"], organza: ["Organza", "organza"], seersucker: ["Seersucker", "sirsaca"], viscose: ["Viskose", "viscosa"],
 };
 export const SLEEVE_WORDS: Record<string, [string, string, string]> = {
   long: ["long sleeves", "lange Ärmel", "manga larga"], short: ["short sleeves", "kurze Ärmel", "manga corta"],
@@ -185,11 +185,10 @@ const REDUNDANT = (spec: Spec, k: string, v: string) =>
 const MAIN: PartName[] = ["body", "bodice", "skirt", "leg"];
 /** Spanish feature adjectives that agree with the garment (falda plisada, vestido plisado). */
 const ES_AGREE = new Set(["plisado", "entallado", "cruzado", "recto", "ceñido", "acampanado", "forrado", "acolchado", "corto",
-  "utilitario", "motero", "camisero", "lencero", "estrecho"]);
+  "utilitario", "motero", "camisero", "lencero", "estrecho", "amplio", "abotonado", "elástico", "drapeado"]);
 function esAgree(phrase: string, gender: Gender): string {
   if (gender !== "f") return phrase;
-  const [first, ...rest] = phrase.split(" ");
-  return ES_AGREE.has(first) ? [first.slice(0, -1) + "a", ...rest].join(" ") : phrase;
+  return phrase.split(" ").map((w) => (ES_AGREE.has(w) ? w.slice(0, -1) + "a" : w)).join(" ");
 }
 const deBlue = (gender: Gender, plural?: boolean) => "blau" + (plural ? "e" : { m: "er", f: "e", n: "es" }[gender]);
 const cap = (s: string) => (s ? s[0].toUpperCase() + s.slice(1) : s);

@@ -139,7 +139,7 @@ const CASES: Case[] = [
   { name: "r3: jeans", lang: "en", brief: "jeans", parts: NONE, garment: "trousers",
     checks: [fabric("denim"), named("denim blue", "blue"), noNone, assumes("colors.leg"), states("fabric", "garment")] },
   { name: "r3: bomber", lang: "en", brief: "Olive bomber jacket with ribbed cuffs", parts: NONE, garment: "jacket",
-    checks: [feat("style", "bomber"), feat("cuff_style", "ribbed"), (s) => "cuff" in s.colors || "cuff not coloured", named("olive"), states("colors.body", "features.style", "features.cuff_style")] },
+    checks: [feat("style", "bomber"), feat("cuff_style", "ribbed"), fabric("nylon"), (s) => "cuff" in s.colors || "cuff not coloured", named("olive"), states("colors.body", "features.style", "features.cuff_style")] },
   { name: "r3: look expensive", lang: "en", brief: "just make it look expensive", parts: NONE, garment: "dress",
     checks: [assumes("garment", "fabric", "colors.*")] },
   { name: "r3: es work overall", lang: "es", brief: "Mono de trabajo azul con muchos bolsillos", parts: NONE, garment: "jumpsuit",
@@ -269,6 +269,12 @@ function offline() {
   t("es feature adjectives agree: falda plisada, vestido plisado", () =>
     describeSpec({ ...dress, garment: "skirt", colors: { skirt: "#6d1f2f" }, features: { silhouette: "pleated" } }, "es").includes("plisada")
     && describeSpec({ ...dress, colors: { bodice: "#6d1f2f" }, features: { silhouette: "pleated" } }, "es").includes("plisado"));
+  t("es: every agreeing word inflects (chaqueta recta amplia)", () =>
+    describeSpec({ ...dress, garment: "jacket", colors: { body: "#1c1c1c" }, features: { silhouette: "boxy" } }, "es").includes("recta amplia"));
+  t("style sets the fabric when none is named (bomber nylon, biker leather), not when one is", () =>
+    parse({ ...base, garment: "jacket", fabric: "wool", fabric_named: false, features: ["style:bomber"] }, NONE).fabric === "nylon"
+    && parse({ ...base, garment: "jacket", fabric: "wool", fabric_named: false, features: ["style:biker"] }, NONE).fabric === "leather"
+    && parse({ ...base, garment: "jacket", fabric: "wool", fabric_named: true, features: ["style:bomber"] }, NONE).fabric === "wool");
   t("absent shirt parts are not 'assumed'", () => !(parse({ ...base, garment: "dress", collar: "none", pocket: "none", assumed: ["collar", "pocket", "fit"] }, NONE).assumed ?? []).includes("collar"));
   t("pleats on a skirt imply a pleated silhouette", () => parse({ ...base, garment: "skirt", features: ["pleats:knife"] }, NONE).features.silhouette === "pleated");
   t("describeSpecParts tags assumed segments", () => {

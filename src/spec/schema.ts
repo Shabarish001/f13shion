@@ -6,7 +6,7 @@
 import { z } from "zod";
 import type { Garment, PartName, Sketch, Spec } from "../contract";
 import { COLLAR_WORDS, FEATURE_WORDS, FIT_WORDS, SLEEVE_WORDS } from "./describe";
-import { DEFAULT_FABRIC, FABRIC_COLOR, FEATURES, FEATURE_KEYS, GARMENTS, GARMENT_RULES, PART_NAMES, type FeatureKey } from "./vocab";
+import { DEFAULT_FABRIC, FABRIC_COLOR, STYLE_FABRIC, FEATURES, FEATURE_KEYS, GARMENTS, GARMENT_RULES, PART_NAMES, type FeatureKey } from "./vocab";
 
 export { GARMENTS, PART_NAMES, FEATURES } from "./vocab";
 
@@ -205,6 +205,7 @@ export function toSpec(brief: string, m: ModelSpec, parts: Sketch["parts"]): Spe
   // Fabric, and its usual colour when the brief named no colour (jeans are denim blue, not navy)
   let fabric = m.fabric.trim().toLowerCase();
   if (!fabric) { fabric = DEFAULT_FABRIC[garment]; assumed.add("fabric"); }
+  if (!m.fabric_named && features.style && STYLE_FABRIC[features.style]) fabric = STYLE_FABRIC[features.style]; // bomber -> nylon
   const colourAssumed = assumed.delete("main_color");
   const fabricColour = colourAssumed ? FABRIC_COLOR[fabric] ?? FABRIC_COLOR[fabric.split(" ").at(-1)!] : undefined;
   const main = fabricColour ?? norm(m.main_color) ?? DEFAULT_COLOR;
