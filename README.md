@@ -12,6 +12,8 @@ factory's language.
 | `experiments/espresso/` | The first tests of the F13 Espresso API: 24 requests, results, timings | Background |
 | `proceso-camisa.html` | Report: the shirt process from 0 to 100 and what F13 can do at each step (Spanish) | Background |
 
+**Handoffs:** [B and C: contract v2 and going beyond a shirt](docs/handoffs/b-and-c-v2.md)
+
 ```bash
 python3 patterns/shirt_pattern.py
 ```
