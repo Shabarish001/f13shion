@@ -16,7 +16,7 @@ const SUBSTEPS = 6;
 const H = 1 / 60 / SUBSTEPS;    // fixed time step per substep (s)
 const DAMP = 0.992;             // velocity kept per substep
 const BEND_K = 0.14;
-const BEND_STIFF = 0.35;          // interfaced parts keep their shape
+const BEND_STIFF = 0.85;          // interfaced parts keep their shape
 const STIFF_PATTERNS = new Set(["collar", "collar_stand", "cuff"]);
 const COMPRESS = 0.25;           // share of an edge's compression that is pushed back
 const SEAM_CLOSE_S = 0.5;       // seconds to pull seams shut
@@ -300,6 +300,13 @@ export class Cloth {
   private check(): string {
     const P = this.pos;
     for (let i = 0; i < P.length; i++) if (!Number.isFinite(P[i])) return "NaN in the cloth";
+    // a piece that slid or fell far from where it hung (a sleeve dropping off) is a failed drape
+    for (const o of this.objs) {
+      const off = this.offsets.get(o.piece.id)!, nv = o.rest.length / 3;
+      let y = 0, y0 = 0;
+      for (let v = 0; v < nv; v++) { y += P[3 * (off + v) + 1]; y0 += o.rest[3 * v + 1]; }
+      if ((y0 - y) / nv > 25) return `piece ${o.piece.id} fell ${((y0 - y) / nv).toFixed(0)} cm`;
+    }
     const E = this.edges, R = this.edgeRest;
     for (let e = 0; e < R.length; e++) {
       if (dist(P, E[2 * e], E[2 * e + 1]) > 3 * R[e] + 0.5) return `edge stretched past 3× its length (${R[e].toFixed(2)} cm)`;

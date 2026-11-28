@@ -81,3 +81,5 @@ html, body, #root { margin: 0; height: 100%; font-family: system-ui, sans-serif;
   .brief-bar { position: sticky; bottom: 0; z-index: 5; }
 }
 .dp-pill.stale { background: #fde8e8; color: #a00; font-weight: 600; }
+.dp-conflicts { margin: 4px 0; padding: 8px 10px 8px 26px; background: #fff7e0; border: 1px solid #f0d58a; border-radius: 6px; color: #6b4a00; font-size: 13px; }
+.dp-conflicts li + li { margin-top: 2px; }

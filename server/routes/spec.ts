@@ -9,7 +9,7 @@ import { Router } from "express";
 import { CACHE_DIR, cachedJson } from "../f13.ts";
 import { FAST, MODELS, ai } from "../ai.ts";
 import type { Sketch, Spec } from "../../src/contract.ts";
-import { ModelSpecSchema, PART_NAMES, SpecSchema, defaultSpec, modelJsonSchema, toSpec } from "../../src/spec/schema.ts";
+import { ModelSpecSchema, PART_NAMES, SpecSchema, defaultSpec, modelJsonSchema, specConflicts, toSpec } from "../../src/spec/schema.ts";
 import { FEATURES, GARMENT_RULES } from "../../src/spec/vocab.ts";
 
 /** Brief -> spec runs in the live loop, so it takes the best model that answers in under 2 s.
@@ -45,7 +45,7 @@ ${vocab}
 Use what the brief says and the obvious implications (a wrap dress has silhouette "wrap" and closure "wrap tie";
 a bomber jacket has style "bomber", cuff_style "ribbed" and hem "ribbed"; a utility jumpsuit has style "utility";
 ribbed/elastic cuffs on a jacket, coat, hoodie, dress or blouse go in cuff_style (Spec.cuff is only for shirt cuffs);
-smocking, ruffles, shirring, pintucks, embroidery, quilting go in detail;
+smocking, ruffles, shirring, pintucks, embroidery, quilting go in detail (patterns like floral or paisley are a print, not a detail);
 a hoodie with Kordelzug has hood "drawstring"; "Kängurutasche" is pocket_style "kangaroo"; "peak lapels" is lapel "peak";
 double-breasted is breasted "double"; wide-leg is leg "wide"; high-waisted trousers have rise "high").
 Set a feature ONLY when the brief states it or it is the defining trait of the style the brief names. Never fill
@@ -69,9 +69,15 @@ linen, Baumwolle/algodón = cotton, Jeans/vaquero = denim). If none is named, ch
 (a named style first: bomber nylon, biker leather, trench cotton gabardine, puffer nylon, trucker denim; otherwise
 shirt oxford, t-shirt cotton jersey, hoodie cotton fleece, trousers/jacket/coat wool, dress/blouse crepe).
 
-PARTS: you get the parts present in the sketch. When the brief and the parts disagree, the parts win: no "pocket"
-in parts means pocket "none" even if the brief asks for one; no "sleeve" means sleeve "none"; a part that is present
-exists even if the brief does not mention it.
+PARTS: you get the parts present in the sketch. The brief wins over the sketch: anything the brief states (a chest
+pocket, long sleeves, "no sleeves", "no pocket") holds even if the sketch disagrees. The sketch only fills what the brief
+leaves open: a part present in the sketch that the brief does not mention exists; a part the brief does not mention and
+the sketch lacks is absent (e.g. no "pocket" part and no pocket in the brief means pocket "none").
+
+NEGATIONS are stated facts: "no buttons"/"buttonless"/"ohne Knöpfe"/"sin botones" means features closure "pullover" (a shirt
+or blouse you pull over the head; never a button-down collar then: use spread, or mandarin for a band collar);
+"no pocket"/"ohne Tasche"/"sin bolsillo" means pocket "none"; "collarless" means collar "none". Never list a negated value
+in assumed, and never add back a part the brief rules out, even if the sketch shows it.
 
 Briefs can have typos, slang and fragments ("blak lether jaket", "smth comfy"): read them generously.
 For vague briefs ("make it look expensive", "something for a wedding") make tasteful, specific choices.
@@ -165,7 +171,13 @@ async function writeSpecCache(input: string, spec: Spec) {
   await writeFile(file, JSON.stringify({ input, value: spec, savedAt: new Date().toISOString() }, null, 1));
 }
 
+/** The /api/spec answer plus where the brief and the drawing disagree (response only, not the contract). */
 export async function specWithCache(brief: string, parts: Sketch["parts"]) {
+  const r = await specWithCacheInner(brief, parts);
+  return { ...r, conflicts: specConflicts(brief, r.spec, parts) };
+}
+
+async function specWithCacheInner(brief: string, parts: Sketch["parts"]) {
   const input = specCacheInput(brief, parts);
   if (process.env.CACHE_ONLY === "1") {
     const t0 = Date.now();

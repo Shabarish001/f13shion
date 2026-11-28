@@ -5,6 +5,7 @@
 //   toSpec()        - ModelSpec -> Spec: per-garment rules, defaults, and "the sketch's parts win".
 import { z } from "zod";
 import type { Garment, PartName, Sketch, Spec } from "../contract";
+import { colorsNamedIn, nearestColor } from "./colors";
 import { COLLAR_WORDS, FEATURE_WORDS, FIT_WORDS, SLEEVE_WORDS } from "./describe";
 import { DEFAULT_FABRIC, FABRIC_COLOR, STYLE_FABRIC, FEATURES, FEATURE_KEYS, GARMENTS, GARMENT_RULES, PART_NAMES, type FeatureKey } from "./vocab";
 
@@ -132,7 +133,11 @@ export function toSpec(brief: string, m: ModelSpec, parts: Sketch["parts"]): Spe
   const R = GARMENT_RULES[garment];
   const known = Object.values(parts ?? {}).some((ids) => ids && ids.length > 0);
   const has = (p: PartName) => Boolean(parts?.[p]?.length);
-  const missing = (p: PartName) => known && !has(p);
+  // The brief wins over the drawing, both ways: a part the brief asks for by name is kept even when the drawing
+  // lacks it (negations are applied below). The drawing only fills what the brief leaves open.
+  const asked = mentionsPart(brief);
+  const askedPart = (p: PartName) => asked.has(PART_TERM[p] ?? "");
+  const missing = (p: PartName) => known && !has(p) && !askedPart(p);
   /** What the model says it inferred; values the sketch or the garment decide are not assumptions. */
   const assumed = new Set<string>(m.assumed);
   if (!m.garment_named) assumed.add("garment");
@@ -182,6 +187,40 @@ export function toSpec(brief: string, m: ModelSpec, parts: Sketch["parts"]): Spe
   if (garment === "skirt" && features.pleats && !features.silhouette) features.silhouette = "pleated"; // a skirt with pleats is pleated
   if (features.rise && (features.waist === "high" || features.waist === "low")) delete features.waist;
 
+  // A print the brief names is a print, not embroidery (the model sometimes files "floral" under detail).
+  if (R.features.includes("print") && !features.print) {
+    for (const v of FEATURES.print) {
+      if ([v, ...(FEATURE_WORDS[`print:${v}`] ?? []), ...(PLAIN_WORDS[`print:${v}`] ?? [])].some((w) => mentions(brief, w))) { features.print = v; break; }
+    }
+  }
+  if (features.detail === "embroidery" && !/embroider|stick|bordad/i.test(brief)) delete features.detail;
+
+  // Negations are stated facts and beat both the model and the sketch ("no buttons", "without a pocket", "ärmellos").
+  const neg = negations(brief);
+  const stated = (path: string) => assumed.delete(path);
+  if (neg.has("buttons")) {
+    if (!features.closure || ["buttons", "snaps"].includes(features.closure)) {
+      if (["shirt", "blouse", "dress", "t-shirt", "hoodie", "jumpsuit"].includes(garment) && R.features.includes("closure")) features.closure = "pullover";
+      else delete features.closure;
+    }
+    if (features.cuff_style === "buttoned") delete features.cuff_style;
+    delete features.breasted;
+    stated("features.closure");
+  }
+  if (neg.has("zip") && features.closure && /zip/.test(features.closure)) { delete features.closure; stated("features.closure"); }
+  if (neg.has("pocket")) { pocket = "none"; delete features.pocket_style; stated("pocket"); }
+  if (neg.has("collar")) { collar = "none"; stated("collar"); }
+  if (neg.has("sleeves")) { sleeve = "none"; delete features.sleeve_style; delete features.cuff_style; stated("sleeve"); }
+  if (neg.has("cuffs") || sleeve === "none") { cuff = "none"; delete features.cuff_style; if (neg.has("cuffs")) stated("cuff"); }
+  if (neg.has("hood")) { delete features.hood; stated("features.hood"); }
+  if (neg.has("lining")) { delete features.lining; stated("features.lining"); }
+  // Consistency: no buttons (or a pullover) means no button-down collar; short sleeves have no buttoned cuffs.
+  if ((neg.has("buttons") || features.closure === "pullover") && collar === "button-down") {
+    collar = /\b(band|stand|mandarin|grandad|stehkragen|mao)\b/i.test(brief) ? "mandarin" : "spread";
+    assumed.add("collar");
+  }
+  if (sleeve === "short" && cuff !== "none") cuff = "none";
+
   // Which parts exist
   const present = new Set<PartName>(R.core);
   if (collar !== "none") present.add("collar");
@@ -197,10 +236,14 @@ export function toSpec(brief: string, m: ModelSpec, parts: Sketch["parts"]): Spe
   for (const pc of m.part_colors) if (allowed.has(pc.part)) present.add(pc.part);
   for (const pr of m.prints) for (const p of pr.parts) if (allowed.has(p)) present.add(p);
   if (known) {
-    for (const p of [...present]) if (!R.core.includes(p) && !has(p)) present.delete(p); // parts win
+    for (const p of [...present]) if (!R.core.includes(p) && missing(p)) present.delete(p); // the drawing fills the rest
     for (const p of PART_NAMES) if (has(p)) present.add(p);                              // sketch parts get colours
   }
   if (sleeve === "none") { present.delete("sleeve"); present.delete("cuff"); }
+  // ...and negations beat the sketch too
+  const negParts: [string, PartName][] = [["pocket", "pocket"], ["collar", "collar"], ["sleeves", "sleeve"], ["cuffs", "cuff"], ["hood", "hood"], ["lining", "lining"]];
+  for (const [n, p] of negParts) if (neg.has(n)) present.delete(p);
+  if (neg.has("sleeves")) present.delete("cuff");
 
   // Fabric, and its usual colour when the brief named no colour (jeans are denim blue, not navy)
   let fabric = m.fabric.trim().toLowerCase();
@@ -212,6 +255,17 @@ export function toSpec(brief: string, m: ModelSpec, parts: Sketch["parts"]): Spe
 
   // Colours and prints
   const own = new Map(m.part_colors.map((pc) => [pc.part, norm(pc.color)]));
+  // A print the brief names is never lost (the model sometimes drops "tartan" or "Karo"): add it on the main fabric.
+  const printsIn = [...m.prints];
+  const namedPrint = PRINT_WORDS.find(([, re]) => re.test(fold(brief)))?.[0];
+  const printReachesMain = printsIn.some((pr) => (pr.parts.length ? pr.parts : MAIN_PARTS).some((p) => present.has(p) && MAIN_PARTS.includes(p)));
+  if (namedPrint && !printReachesMain) {
+    const second = m.part_colors.map((pc) => norm(pc.color)).find((c) => c && c !== main)
+      ?? colorsNamedIn(brief).find((c) => nearestColor(c).en !== nearestColor(main).en)
+      ?? (namedPrint === "dots" ? (isDark(main) ? "#f5f5f2" : "#1c1c1c") : main === "#3b5ba5" ? "#f5f5f2" : "#3b5ba5");
+    const width = namedPrint === "dots" ? 2 : namedPrint === "stripes" ? 1 : /tartan|plaid|schotten/.test(fold(brief)) ? 5 : 0.6;
+    printsIn.push({ type: namedPrint, colors: [main, second], widthCm: width, parts: [] });
+  }
   const colors: Spec["colors"] = {};
   const prints: Spec["prints"] = {};
   for (const p of PART_NAMES) {
@@ -220,7 +274,7 @@ export function toSpec(brief: string, m: ModelSpec, parts: Sketch["parts"]): Spe
     colors[p] = c ?? main;
     if (!c && colourAssumed) assumed.add(`colors.${p}`);
   }
-  for (const pr of m.prints) {
+  for (const pr of printsIn) {
     const targets = pr.parts.length ? pr.parts : MAIN_PARTS;
     for (const p of targets) {
       if (!present.has(p)) continue;
@@ -256,17 +310,95 @@ export function toSpec(brief: string, m: ModelSpec, parts: Sketch["parts"]): Spe
   };
 }
 
+/** Part words in en/de/es, typo-tolerant ("sleve", "pockt", "colar"), and the stems that take -less / -los. */
+const TERMS: Record<string, [nouns: string, stems: string]> = {
+  buttons: ["but+ons?|knopfe?n?|botone?s?", "but+on|knopf"],
+  pocket: ["(?:chest |breast )?poc?ke?ts?|(?:brust)?taschen?|bolsillos?", "poc?ke?t|taschen"],
+  collar: ["coll?ars?|coll?ers?|kragen|cuellos?", "coll?ar|kragen"],
+  sleeves: ["sle{1,2}ve?s?|armeln?|mangas?", "sle{1,2}ve?|armel"],
+  cuffs: ["cuf+s?|manschetten?|punos?", "cuf+"],
+  hood: ["hoods?|kapuzen?|capuchas?", "hood|kapuzen"],
+  lining: ["linings?|futter|forros?", "lining"],
+  zip: ["zips?|zippers?|reissverschluss|reißverschluss|cremalleras?", "zip"],
+};
+const NEG = "(?:no|not|without|w/o|sans|ohne|kein|keine|keinen|keiner|sin|ni)";
+
+/** Parts the brief asks for by name, and does not negate ("short sleeves", "chest pocket", "mit Kapuze"). */
+export function mentionsPart(brief: string): Set<string> {
+  const t = fold(brief), neg = negations(brief), out = new Set<string>();
+  for (const [key, [nouns]] of Object.entries(TERMS)) {
+    if (key === "buttons" || key === "zip" || neg.has(key)) continue;
+    if (new RegExp(`(?:^|[^\\p{L}])(?:${nouns})(?:$|[^\\p{L}])`, "u").test(t)) out.add(key);
+  }
+  return out;
+}
+
+/** Brief words that name a print the Print type can draw, in en/de/es (folded: no accents). */
+const PRINT_WORDS: [Spec["prints"][PartName] extends infer P ? P extends { type: infer T } ? T : never : never, RegExp][] = [
+  ["check", /\b(check(ed)?|checkered|gingham|plaid|tartan|karo|kariert|schotten|vichy|cuadros?|escoces[ae]?)\b/],
+  ["stripes", /\b(stripe[sd]?|pinstripe[sd]?|streifen|gestreift|rayas?|rayad[ao])\b/],
+  ["dots", /\b(polka|dots?|dotted|punkte|gepunktet|lunares)\b/],
+];
+const isDark = (hex: string) => { const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)); return 0.299 * r + 0.587 * g + 0.114 * b < 110; };
+
+/** PartName -> the TERMS key that names it in a brief. */
+const PART_TERM: Partial<Record<PartName, string>> = { pocket: "pocket", sleeve: "sleeves", collar: "collar", cuff: "cuffs", hood: "hood", lining: "lining" };
+
+export interface SpecConflict { path: string; brief: string; sketch: string; message: string }
+
+/** Where the brief and the drawing disagree, for the UI ("the drawing shows sleeves but you said sleeveless").
+ *  Derived from brief + parts + the final spec, so it also works on a cached answer. */
+export function specConflicts(brief: string, spec: Spec, parts: Sketch["parts"]): SpecConflict[] {
+  const has = (p: PartName) => Boolean(parts?.[p]?.length);
+  const known = Object.values(parts ?? {}).some((ids) => ids && ids.length > 0);
+  if (!known) return [];
+  const neg = negations(brief), asked = mentionsPart(brief);
+  const out: SpecConflict[] = [];
+  const rows: [key: string, part: PartName, path: string, noun: string][] = [
+    ["sleeves", "sleeve", "sleeve", "sleeves"], ["pocket", "pocket", "pocket", "a pocket"], ["collar", "collar", "collar", "a collar"],
+    ["cuffs", "cuff", "cuff", "cuffs"], ["hood", "hood", "features.hood", "a hood"], ["lining", "lining", "features.lining", "a lining"],
+  ];
+  for (const [key, part, path, noun] of rows) {
+    if (neg.has(key) && has(part)) out.push({ path, brief: "none", sketch: "drawn", message: `The drawing shows ${noun}, but you said no ${key}; the spec follows your brief.` });
+    else if (asked.has(key) && !has(part) && GARMENT_RULES[spec.garment].optional.includes(part)) {
+      out.push({ path, brief: "asked", sketch: "not drawn", message: `You asked for ${noun}, but the drawing has none; the spec follows your brief.` });
+    }
+  }
+  return out;
+}
+
+/** What a brief explicitly rules out, in en/de/es: "no buttons", "without a chest pocket", "buttonless",
+ *  "ohne Knöpfe", "kein Kragen", "kragenlos", "ärmellos", "sin botones", "sin bolsillo", "unlined". */
+export function negations(brief: string): Set<string> {
+  const t = fold(brief);
+  const out = new Set<string>();
+  for (const [key, [nouns, stems]] of Object.entries(TERMS)) {
+    const before = new RegExp(`(?:^|[^\\p{L}])${NEG}\\s+(?:[\\p{L}-]+\\s+){0,2}?(?:${nouns})(?:$|[^\\p{L}])`, "u");
+    const suffix = new RegExp(`(?:${stems})(?:less|los)`, "u");
+    if (before.test(t) || suffix.test(t)) out.add(key);
+  }
+  if (/\b(unlined|ungefuttert|sin forro)\b/.test(t)) out.add("lining");
+  return out;
+}
+
+/** Lowercase, accents removed, hyphens as spaces: "Ärmellos, Knöpfe" -> "armellos, knopfe". */
+function fold(t: string): string {
+  return t.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[-_]/g, " ");
+}
+
 /** Extra words that state a feature value in briefs (adjective forms the summary words don't cover). */
 const PLAIN_WORDS: Record<string, string[]> = {
   "leg:wide": ["weit", "ancho", "amplio", "palazzo"], "leg:slim": ["schmal", "estrecho"], "leg:straight": ["gerade", "recto"],
   "leg:flared": ["schlag", "campana"], "length:maxi": ["lang", "largo"], "length:mini": ["kurz", "corto"],
   "rise:high": ["high waist", "high-waisted", "hoher bund", "tiro alto", "talle alto"], "lining:full": ["lined", "gefüttert", "forrado"],
   "closure:front zip": ["zip", "reißverschluss", "cremallera"], "closure:buttons": ["button", "knopf", "botones"],
+  "print:floral": ["flower", "flowers", "flowered", "blumen", "flores", "floreado", "floral"], "print:animal": ["leopard", "zebra", "snake", "leo"],
+  "print:camouflage": ["camo", "tarn"], "print:houndstooth": ["pied de poule", "pied-de-poule"],
+  "closure:pullover": ["pullover", "popover", "pull-on", "slip-on", "schlupf", "überzieh"],
 };
 
 /** Word-start, case- and accent-insensitive match of a phrase in the brief ("midi", "V-neck", "manga corta"). */
 function mentions(brief: string, phrase: string): boolean {
-  const fold = (t: string) => t.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[-_]/g, " ");
   const p = fold(phrase).trim();
   if (p.length < 3) return false;
   // allow a short inflection ending: ärmellos -> ärmelloses, kurz -> kurzen

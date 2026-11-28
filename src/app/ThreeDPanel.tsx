@@ -46,7 +46,7 @@ export function ThreeDPanel({ onView, fill }: { onView?: (v: ShirtView | null) =
           <span>Making it real… {startedAt ? Math.round((Date.now() - startedAt) / 1000) : 0} s</span>
         </div>
       )}
-      {renderImage && !busy && (
+      {renderImage && !busy && drapes && (
         <div style={{ position: "absolute", inset: 0, background: "#f3f1ed", display: "flex", alignItems: "center", justifyContent: "center" }}>
           <img src={renderImage} alt="Realistic render of the garment" style={{ maxWidth: "100%", maxHeight: "100%", objectFit: "contain" }} />
           {source && <span style={badge}>{SOURCE_LABEL[source]}</span>}

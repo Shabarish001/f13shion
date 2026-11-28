@@ -8,6 +8,7 @@ import { submitText, newDesign, isBusy, importFile } from "../brief/submit";
 import { PATTERN_GARMENTS } from "../contract";
 import type { Spec } from "../contract";
 import { useStore } from "../store";
+import { useConflicts } from "../pipeline";
 import handDrawn from "../sketch/samples/hand-drawn-dress.png";
 import lineArt from "../sketch/samples/line-art-dress.svg?url";
 
@@ -71,6 +72,17 @@ function Details({ spec }: { spec: Spec }) {
   );
 }
 
+/** The brief and the drawing disagree: say so, and that the recipe follows the brief. */
+export function Conflicts() {
+  const list = useConflicts((c) => c.list);
+  if (!list.length) return null;
+  return (
+    <ul className="dp-conflicts" aria-label="Brief and drawing disagree">
+      {list.map((c) => <li key={c.path}>{c.message}</li>)}
+    </ul>
+  );
+}
+
 export function DesignPanel() {
   const spec = useStore((s) => s.spec);
   const brief = useStore((s) => s.brief);
@@ -124,6 +136,7 @@ export function DesignPanel() {
             ))}
           </p>
           <p className="dp-brief">“{brief}”</p>
+          <Conflicts />
           <Details spec={spec} />
           <h3>Colours</h3>
           <ul className="dp-colors">

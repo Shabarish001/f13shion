@@ -50,9 +50,17 @@ export function renderPrompt(spec: Spec): string {
 }
 
 /** The photo as a data URL; null for a garment the 3D does not drape yet (the factory pack then uses the sketch). */
+let generation = 0;
+
+/**
+ * The photo as a data URL; null for a garment the 3D does not drape yet (the factory pack then uses the sketch).
+ * A result that is no longer wanted (a newer render started, or the design changed meanwhile) returns the photo
+ * the store already has, so the store's render line keeps it instead of overwriting it.
+ */
 export async function renderNow(): Promise<string | null> {
   const s0 = store();
   if (!canDrape(s0.spec, s0.pieces)) { useRenderState.setState({ busy: false, source: null }); return null; }
+  const gen = ++generation;
   const t0 = performance.now();
   useRenderState.setState({ busy: true, source: null, ms: null, startedAt: Date.now() });
   try {
@@ -61,6 +69,11 @@ export async function renderNow(): Promise<string | null> {
     const prompt = renderPrompt(store().spec);
     const design = (st: ReturnType<typeof store>) => [st.spec, st.pieces, st.version];
     const before = design(store());
+    const stale = () => gen !== generation || design(store()).some((v, i) => v !== before[i]);
+    const keep = () => {
+      console.info("[render] the design changed or a newer render started: this photo is discarded");
+      return gen === generation ? null : store().renderImage;
+    };
     try {
       const r = await fetch("/api/render", {
         method: "POST",
@@ -71,21 +84,18 @@ export async function renderNow(): Promise<string | null> {
       const j = await r.json();
       if (!r.ok || typeof j.png !== "string") throw new Error(j.error ?? `HTTP ${r.status}`);
       console.info(`[render] ${j.source}${j.cached ? " (cache)" : ""} in ${j.ms} ms`, j.tried ?? "");
-      // the design changed while we waited: this photo shows the old one, so drop it
-      if (design(store()).some((v, i) => v !== before[i])) {
-        console.info("[render] the design changed during the render: photo discarded");
-        useRenderState.setState({ source: null });
-        return null;
-      }
+      if (stale()) return keep();
       useRenderState.setState({ source: j.source });
       return j.png;
     } catch (e) {
       console.warn("[render] /api/render failed, showing the bundled mock", e);
+      const mock = await toDataUrl(mockRenderUrl);
+      if (stale()) return keep();
       useRenderState.setState({ source: "mock" });
-      return await toDataUrl(mockRenderUrl);
+      return mock;
     }
   } finally {
-    useRenderState.setState({ busy: false, ms: Math.round(performance.now() - t0), startedAt: null });
+    if (gen === generation) useRenderState.setState({ busy: false, ms: Math.round(performance.now() - t0), startedAt: null });
   }
 }
 

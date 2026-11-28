@@ -6,17 +6,28 @@ import { store } from "./store";
 import { generateSketch } from "./sketch/generate";
 import { importSketch } from "./sketch/import";
 import { requestSpec } from "./spec/generate";
+import type { SpecConflict } from "./spec/generate";
+import { newDesign } from "./pattern/actions";
+import { create } from "zustand";
+
+/** Where the brief and the drawing disagree on the last design (the spec follows the brief). UI-only state. */
+export const useConflicts = create<{ list: SpecConflict[] }>(() => ({ list: [] }));
 
 async function specFor(brief: string, parts: Sketch["parts"]) {
   store().setBusy("spec", true);
   // On a warning the route fell back to defaults: keep the current design and say so.
-  const { spec, warning } = await requestSpec(brief, parts);
+  const { spec, warning, conflicts } = await requestSpec(brief, parts);
   if (warning) store().setError(warning);
-  else store().setSpec(spec);
+  else {
+    newDesign();   // B: the previous design's hand edits and extra pieces don't carry over (undo brings them back)
+    store().setSpec(spec);
+    useConflicts.setState({ list: conflicts ?? [] });
+  }
 }
 
 async function run(stage: () => Promise<{ sketch: Sketch; brief: string }>) {
   store().setError(null);
+  useConflicts.setState({ list: [] });
   try {
     store().setBusy("sketch", true);
     const { sketch, brief } = await stage();

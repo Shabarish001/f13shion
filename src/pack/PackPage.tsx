@@ -87,6 +87,8 @@ export function PackPage() {
     () => postJson("/api/pack/notes", {
       language: lang, spec: input.spec, hasPattern: model.hasPattern, seamAllowanceCm: model.seamAllowanceCm,
       seamNotes: model.seamNotes, fabricWidthCm: input.layout?.fabricWidthCm,
+      // Only when it isn't buttons, so the cached notes of button-front packs keep their keys.
+      ...(model.hasPattern && model.closure !== "buttons" ? { closure: model.closure } : {}),
     }), [lang]);
 
   // Cover: C's render when there is one, else a Gemini flat lay (labelled as AI), else the sketch.

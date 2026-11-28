@@ -6,7 +6,8 @@ import type { StoreApi, UseBoundStore } from "zustand";
 import { PATTERN_GARMENTS, type Commands, type Graphic, type Measurements, type Piece, type Size, type Spec, type StoreState } from "../contract";
 import type { Setters, Store } from "../store";
 import { draftOptions, generatePattern, type Extras, type Pattern } from "./engine";
-import { applyEdits, edits, editsKey, usePatternEdits } from "./edits";
+import { applyEdits, edits, editsKey, NO_EDITS, usePatternEdits, type EditsData } from "./edits";
+import { closureOf } from "./engine/draft";
 import { computeLayout } from "./engine/layout";
 
 export interface PatternActions {
@@ -52,7 +53,8 @@ function defaultPlace(p: Piece, seams: StoreState["seams"]): Omit<Graphic, "id" 
   const widthCm = Math.round(Math.min(8, w * 0.6, h * 0.6) * 10) / 10;
   let x = (x0 + x1) / 2, y = (y0 + y1) / 2;
   if (p.pattern === "front") {
-    x = p.side === "left" ? (x0 + 3.5 + x1) / 2 : (x0 + x1 - 3.5) / 2;   // the 3.5 cm placket is on the centre-front side
+    // the 3.5 cm placket is on the centre-front side; a pullover's single front: the left chest (its +x half)
+    x = p.side === "center" ? x1 / 2 : p.side === "left" ? (x0 + 3.5 + x1) / 2 : (x0 + x1 - 3.5) / 2;
     y = y0 + h * 0.3;
     const pocket = seams.find((s) => "placeOn" in s.a && s.a.placeOn === p.id);
     if (pocket && "at" in pocket.a) y = Math.max(y0 + widthCm / 2 + 6, pocket.a.at[1] - widthCm / 2 - 2);
@@ -158,6 +160,13 @@ export function patternActions(set: Set, get: Get): B {
     },
 
     addGraphic: (pieceId, svg, place = {}) => {
+      // A pullover has one front ("front"): "front_left" / "front_right" (the chest, by voice) land on it.
+      if (/^front_(left|right)$/.test(pieceId) && !get().pieces.some((x) => x.id === pieceId) && get().pieces.some((x) => x.id === "front")) {
+        const half = pieceId.endsWith("right") ? -1 : 1;
+        const f = get().pieces.find((x) => x.id === "front")!;
+        pieceId = "front";
+        if (place.x === undefined) place = { ...place, x: Math.round(((half * f.bbox[2]) / 2) * 10) / 10 };
+      }
       const p = get().pieces.find((x) => x.id === pieceId);
       if (!p) {
         const msg = get().pieces.length ? `No piece "${pieceId}" to place the graphic on.` : "There is no pattern to place the graphic on yet.";
@@ -181,11 +190,64 @@ export function patternActions(set: Set, get: Get): B {
   };
 }
 
+// ---- Hand edits belong to one design ----
+// Hand edits (moved points, seam changes, joins, fabric moves) and the extra pieces (loop, patches) are made on
+// one pattern. They are cleared when a new design starts (newDesign(), called by the pipeline for every new brief
+// or import) and when the pattern's structure changes (garment, sleeve, collar, closure, pocket, cuff): applied
+// to another structure they would move the wrong points and sew the wrong edges. They are kept across colour,
+// print, fit, size and measurement changes. Undo still works: the edits in force are stashed under the spec they
+// were made on, and come back when undo restores that exact spec object.
+interface HandEdits { edits: EditsData; extras: Extras }
+const stash = new WeakMap<Spec, HandEdits>();
+
+/** What the hand edits depend on: if this changes, they no longer fit the pattern. */
+export const structureKey = (spec: Partial<Spec>) => {
+  const o = draftOptions(spec);
+  return JSON.stringify([patternGarment(spec), o.sleeve, o.collar, closureOf(spec.features?.closure), o.pocket, o.cuff]);
+};
+
+const snapshotEdits = (): HandEdits => {
+  const { points, seamOrder, flipped, unpicked, joins, moves, symmetric } = edits();
+  return { edits: { points, seamOrder, flipped, unpicked, joins, moves, symmetric }, extras };
+};
+const isEmpty = (h: HandEdits) => !h.extras.loop && !h.extras.patch && editsKey(h.edits) === editsKey(NO_EDITS);
+
+/** Put these hand edits in force (without regenerating: the caller's sync does that). */
+function restoreEdits(h: HandEdits) {
+  extras = h.extras;
+  usePatternEdits.setState({ ...h.edits, symmetric: edits().symmetric });
+}
+
+/** Clears the hand edits and extra pieces, keeping them for undo under `spec` (the spec they were made on). */
+function clearEdits(spec: Spec | null) {
+  const cur = snapshotEdits();
+  if (isEmpty(cur)) return false;
+  if (spec) stash.set(spec, cur);
+  restoreEdits({ edits: NO_EDITS, extras: { loop: false, patch: false } });
+  return true;
+}
+
+let installed: { set: Set; get: Get } | null = null;
+
+/** A new design starts (new brief or import): the old design's hand edits and extra pieces don't carry over. */
+export function newDesign() {
+  if (!installed) return;
+  if (clearEdits(installed.get().spec)) sync(installed.set, installed.get);
+}
+
 /** Call once after the store is created. Swaps the mock pieces for the engine's and keeps them in sync. */
 export function installPatternSync(useStore: UseBoundStore<StoreApi<Store>>) {
   const { setState: set, getState: get } = useStore;
+  installed = { set, get };
   sync(set, get, true);
   useStore.subscribe((s, prev) => {
+    if (s.spec !== prev.spec) {
+      const back = stash.get(s.spec);
+      if (back) {   // undo (or redo) to a spec whose edits were stashed: bring them back
+        stash.set(prev.spec, snapshotEdits());
+        restoreEdits(back);
+      } else if (structureKey(s.spec) !== structureKey(prev.spec)) clearEdits(prev.spec);
+    }
     if (s.spec !== prev.spec || s.measurements !== prev.measurements) sync(set, get);
   });
   usePatternEdits.subscribe(() => sync(set, get));

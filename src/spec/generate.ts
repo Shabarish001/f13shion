@@ -5,7 +5,9 @@ import { SpecSchema } from "./schema";
 
 export { describeSpec } from "./describe";
 
-export interface SpecResponse { spec: Spec; model: string; ms: number; attempts: number; cached?: boolean; warning?: string }
+/** Where the brief and the drawing disagree (API response only). */
+export interface SpecConflict { path: string; brief: string; sketch: string; message: string }
+export interface SpecResponse { spec: Spec; model: string; ms: number; attempts: number; cached?: boolean; warning?: string; conflicts?: SpecConflict[] }
 
 export async function requestSpec(brief: string, parts: Sketch["parts"]): Promise<SpecResponse> {
   let res: Response;

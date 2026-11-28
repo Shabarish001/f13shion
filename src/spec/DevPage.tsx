@@ -23,6 +23,7 @@ const CHIPS: { label: string; brief: string; parts: PartsMode }[] = [
   { label: "Summer wedding", brief: "summer wedding, flowy, pastel pink, no sleeves", parts: "unknown" },
   { label: "Jeans", brief: "jeans", parts: "unknown" },
   { label: "Bomber", brief: "Olive bomber jacket with ribbed cuffs", parts: "unknown" },
+  { label: "No sleeves vs drawing", brief: "no sleve sleeve black shirt, men. no buttons", parts: ["body", "collar", "sleeve"] },
   { label: "Pocket vs parts", brief: "Light blue oxford shirt, button-down collar, chest pocket", parts: ["body", "collar", "sleeve", "cuff", "placket"] },
 ];
 
@@ -148,6 +149,11 @@ export function DevSpec() {
       </div>
       {error && <div role="alert" className="alert">{error}</div>}
       {res?.warning && <div role="status" className="warn">{res.warning}</div>}
+      {res?.conflicts?.length ? (
+        <div role="status" className="warn" data-testid="conflicts">
+          {res.conflicts.map((c) => <div key={c.path}>{c.message}</div>)}
+        </div>
+      ) : null}
 
       {spec && (
         <div className={`grid${busy ? " loading" : ""}`} aria-busy={busy}>
