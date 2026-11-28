@@ -1,0 +1,9 @@
+{
+ "input": "gemini-3.1-flash-lite\nMono de trabajo azul con muchos bolsillos",
+ "value": {
+  "garment": "jumpsuit",
+  "description": "a blue workwear jumpsuit with multiple pockets",
+  "model": "gemini-3.1-flash-lite"
+ },
+ "savedAt": "2026-11-28T15:47:13.535Z"
+}

@@ -1,0 +1,9 @@
+{
+ "input": "gemini-3.1-flash-lite\nWeite Leinenhose in Salbeigrün mit Gummibund",
+ "value": {
+  "garment": "trousers",
+  "description": "a wide-leg sage green linen trouser with an elasticated waistband",
+  "model": "gemini-3.1-flash-lite"
+ },
+ "savedAt": "2026-11-28T15:47:20.037Z"
+}

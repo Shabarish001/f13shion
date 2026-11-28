@@ -1,0 +1,36 @@
+{
+ "input": "gemini-3.1-flash-lite\nBlack double-breasted wool coat with peak lapels\nbody,collar,cuff,lapel,lining,pocket,sleeve",
+ "value": {
+  "brief": "Black double-breasted wool coat with peak lapels",
+  "garment": "coat",
+  "collar": "none",
+  "pocket": "none",
+  "cuff": "none",
+  "sleeve": "long",
+  "fit": "regular",
+  "fabric": "wool",
+  "colors": {
+   "body": "#1c1c1c",
+   "collar": "#1c1c1c",
+   "sleeve": "#1c1c1c",
+   "cuff": "#1c1c1c",
+   "pocket": "#1c1c1c",
+   "lapel": "#1c1c1c",
+   "lining": "#1c1c1c"
+  },
+  "prints": {},
+  "features": {
+   "lapel": "peak",
+   "breasted": "double",
+   "pocket_style": "flap",
+   "lining": "full"
+  },
+  "assumed": [
+   "features.lining",
+   "features.pocket_style",
+   "fit",
+   "sleeve"
+  ]
+ },
+ "savedAt": "2026-11-28T15:47:50.402Z"
+}

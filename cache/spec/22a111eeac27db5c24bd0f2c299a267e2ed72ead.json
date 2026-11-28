@@ -1,0 +1,33 @@
+{
+ "input": "gemini-3.1-flash-lite\nsummer wedding, flowy, pastel pink, no sleeves\nbodice,lining,skirt",
+ "value": {
+  "brief": "summer wedding, flowy, pastel pink, no sleeves",
+  "garment": "dress",
+  "collar": "none",
+  "pocket": "none",
+  "cuff": "none",
+  "sleeve": "none",
+  "fit": "regular",
+  "fabric": "crepe",
+  "colors": {
+   "bodice": "#f8c8dc",
+   "skirt": "#f8c8dc",
+   "lining": "#f8c8dc"
+  },
+  "prints": {},
+  "features": {
+   "length": "midi",
+   "silhouette": "fit-and-flare",
+   "lining": "full"
+  },
+  "assumed": [
+   "fabric",
+   "features.length",
+   "features.lining",
+   "features.silhouette",
+   "fit",
+   "garment"
+  ]
+ },
+ "savedAt": "2026-11-28T15:48:03.078Z"
+}

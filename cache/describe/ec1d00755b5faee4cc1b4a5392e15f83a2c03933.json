@@ -1,0 +1,9 @@
+{
+ "input": "gemini-3.1-flash-lite\nBurgundy velvet blazer with peak lapels",
+ "value": {
+  "garment": "jacket",
+  "description": "a burgundy velvet blazer with peak lapels",
+  "model": "gemini-3.1-flash-lite"
+ },
+ "savedAt": "2026-11-28T15:47:19.052Z"
+}

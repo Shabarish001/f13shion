@@ -1,0 +1,36 @@
+{
+ "input": "gemini-3.1-flash-lite\nGrauer Hoodie mit Kängurutasche und Kordelzug\nbody,cuff,hem,hood,pocket,sleeve",
+ "value": {
+  "brief": "Grauer Hoodie mit Kängurutasche und Kordelzug",
+  "garment": "hoodie",
+  "collar": "none",
+  "pocket": "none",
+  "cuff": "none",
+  "sleeve": "long",
+  "fit": "regular",
+  "fabric": "cotton fleece",
+  "colors": {
+   "body": "#8a8d91",
+   "sleeve": "#8a8d91",
+   "cuff": "#8a8d91",
+   "pocket": "#8a8d91",
+   "hood": "#8a8d91",
+   "hem": "#8a8d91"
+  },
+  "prints": {},
+  "features": {
+   "hood": "drawstring",
+   "pocket_style": "kangaroo",
+   "hem": "ribbed",
+   "cuff_style": "ribbed"
+  },
+  "assumed": [
+   "fabric",
+   "features.cuff_style",
+   "features.hem",
+   "fit",
+   "sleeve"
+  ]
+ },
+ "savedAt": "2026-11-28T15:47:51.958Z"
+}

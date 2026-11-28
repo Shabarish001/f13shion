@@ -1,0 +1,9 @@
+{
+ "input": "gemini-3.1-flash-lite\nMint green hoodie with raglan sleeves",
+ "value": {
+  "garment": "hoodie",
+  "description": "a mint green hoodie with raglan sleeves",
+  "model": "gemini-3.1-flash-lite"
+ },
+ "savedAt": "2026-11-28T15:47:17.847Z"
+}

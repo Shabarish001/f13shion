@@ -1,0 +1,9 @@
+{
+ "input": "gemini-3.1-flash-lite\nOlive bomber jacket with ribbed cuffs",
+ "value": {
+  "garment": "jacket",
+  "description": "an olive bomber jacket with ribbed cuffs",
+  "model": "gemini-3.1-flash-lite"
+ },
+ "savedAt": "2026-11-28T15:47:11.039Z"
+}

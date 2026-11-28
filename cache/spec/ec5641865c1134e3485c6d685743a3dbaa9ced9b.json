@@ -1,0 +1,27 @@
+{
+ "input": "gemini-3.1-flash-lite\nPastel pink linen midi dress\nbodice,skirt,sleeve,waistband",
+ "value": {
+  "brief": "Pastel pink linen midi dress",
+  "garment": "dress",
+  "collar": "none",
+  "pocket": "none",
+  "cuff": "none",
+  "sleeve": "long",
+  "fit": "regular",
+  "fabric": "linen",
+  "colors": {
+   "sleeve": "#f8c8dc",
+   "bodice": "#f8c8dc",
+   "skirt": "#f8c8dc",
+   "waistband": "#f8c8dc"
+  },
+  "prints": {},
+  "features": {
+   "length": "midi"
+  },
+  "assumed": [
+   "fit"
+  ]
+ },
+ "savedAt": "2026-11-28T15:48:15.988Z"
+}

@@ -1,0 +1,40 @@
+{
+ "input": "gemini-3.1-flash-lite\nblak lether biker jaket w/ zip, slim fitt\nbody,collar,cuff,hem,lapel,lining,placket,pocket,sleeve,yoke",
+ "value": {
+  "brief": "blak lether biker jaket w/ zip, slim fitt",
+  "garment": "jacket",
+  "collar": "none",
+  "pocket": "none",
+  "cuff": "none",
+  "sleeve": "long",
+  "fit": "slim",
+  "fabric": "leather",
+  "colors": {
+   "body": "#1c1c1c",
+   "collar": "#1c1c1c",
+   "sleeve": "#1c1c1c",
+   "cuff": "#1c1c1c",
+   "pocket": "#1c1c1c",
+   "placket": "#1c1c1c",
+   "lapel": "#1c1c1c",
+   "yoke": "#1c1c1c",
+   "hem": "#1c1c1c",
+   "lining": "#1c1c1c"
+  },
+  "prints": {},
+  "features": {
+   "style": "biker",
+   "lapel": "notch",
+   "closure": "front zip",
+   "pocket_style": "welt",
+   "lining": "full"
+  },
+  "assumed": [
+   "features.lapel",
+   "features.lining",
+   "features.pocket_style",
+   "sleeve"
+  ]
+ },
+ "savedAt": "2026-11-28T15:49:19.007Z"
+}

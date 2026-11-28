@@ -1,0 +1,40 @@
+{
+ "input": "gemini-3.1-flash-lite\nMono de trabajo azul con muchos bolsillos\nbodice,collar,cuff,hem,leg,placket,pocket,sleeve,waistband",
+ "value": {
+  "brief": "Mono de trabajo azul con muchos bolsillos",
+  "garment": "jumpsuit",
+  "collar": "spread",
+  "pocket": "chest",
+  "cuff": "barrel-2",
+  "sleeve": "long",
+  "fit": "regular",
+  "fabric": "cotton twill",
+  "colors": {
+   "collar": "#3b5b8a",
+   "sleeve": "#3b5b8a",
+   "cuff": "#3b5b8a",
+   "pocket": "#3b5b8a",
+   "placket": "#3b5b8a",
+   "bodice": "#3b5b8a",
+   "waistband": "#3b5b8a",
+   "leg": "#3b5b8a",
+   "hem": "#3b5b8a"
+  },
+  "prints": {},
+  "features": {
+   "style": "utility",
+   "pocket_style": "cargo"
+  },
+  "assumed": [
+   "collar",
+   "cuff",
+   "fabric",
+   "features.pocket_style",
+   "features.style",
+   "fit",
+   "pocket",
+   "sleeve"
+  ]
+ },
+ "savedAt": "2026-11-28T15:49:06.881Z"
+}

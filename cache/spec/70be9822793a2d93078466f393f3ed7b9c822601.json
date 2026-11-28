@@ -1,0 +1,36 @@
+{
+ "input": "gemini-3.1-flash-lite\nOlive bomber jacket with ribbed cuffs\ncollar,cuff,hem,placket,pocket,sleeve",
+ "value": {
+  "brief": "Olive bomber jacket with ribbed cuffs",
+  "garment": "jacket",
+  "collar": "none",
+  "pocket": "none",
+  "cuff": "none",
+  "sleeve": "long",
+  "fit": "regular",
+  "fabric": "nylon",
+  "colors": {
+   "body": "#6b6b3a",
+   "collar": "#6b6b3a",
+   "sleeve": "#6b6b3a",
+   "cuff": "#6b6b3a",
+   "pocket": "#6b6b3a",
+   "placket": "#6b6b3a",
+   "hem": "#6b6b3a"
+  },
+  "prints": {},
+  "features": {
+   "style": "bomber",
+   "pocket_style": "patch",
+   "hem": "ribbed",
+   "cuff_style": "ribbed"
+  },
+  "assumed": [
+   "fabric",
+   "features.pocket_style",
+   "fit",
+   "sleeve"
+  ]
+ },
+ "savedAt": "2026-11-28T15:48:39.308Z"
+}
