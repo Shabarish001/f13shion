@@ -1,10 +1,146 @@
-// POST /api/command  ({ text, state } -> { name, args } | { reply }). EMPTY: the Edit loop subchat owns and fills this file.
+// Edit loop (owned by the Edit loop subchat).
+//   POST /api/command { text, state }  -> { calls: [{ name, args }], reply?, model, ms, dropped? }
+//        Gemini tool calling, one tool per Commands entry, several calls per sentence. Any language.
+//   POST /api/command/revise { brief, request?, change, garment? } -> { brief, request, keepColors, model, ms }
+//        For change_design: rewrites the full brief and the full F13 drawing request with the change folded in
+//        (F13 has no memory, so every redraw sends the whole request).
+// Models (measured, see src/voice/check.ts): COMMAND_MODEL for the live router, REVISE_MODEL for the rewrite that
+// runs while the user is already waiting 10-30 s on F13. Both switchable by env var.
 import { Router } from "express";
+import { ai, FAST } from "../ai.ts";
+import { TOOL_DEFS, validateCalls, type Call, type CommandState } from "../../src/voice/tools.ts";
+
+// "model@effort". Measured 28 Nov 2026 on src/voice/check.ts (60 commands x2, en/de/es, 7 garments):
+//   gemini-3.5-flash-lite@low  99%  p50 648 ms  p90 846 ms   <- pick (best that stays well under 1.5 s)
+//   gemini-3.1-flash-lite      98%  p50 932 ms  p90 1143 ms  <- runner-up
+//   gemini-3.5-flash          100%  p50 1294 ms p90 2308 ms  (too slow for the live loop; 3.8-flash p50 2.1 s)
+export const COMMAND_MODEL = process.env.AI_MODEL_COMMAND ?? "gemini-3.5-flash-lite@low";
+export const REVISE_MODEL = process.env.AI_MODEL_REVISE ?? "gemini-3.8-flash";
+
+const SYSTEM = `You are the edit router of a fashion design app. The user has a garment on screen and speaks or types
+edits in any language (English, German, Spanish, ...). Turn the text into tool calls.
+Rules:
+- Call every tool the sentence needs, in the order said: "make it navy and size L" = recolor(all) + set_size(L).
+- "it", "the shirt", "the dress", "everything" = the whole garment: part "all".
+- Plural or other-language part names map to the singular PartName: sleeves/Ärmel/mangas -> sleeve, Kragen/cuello -> collar,
+  Manschetten/puños -> cuff, Tasche/bolsillo -> pocket, Kapuze/capucha -> hood, Bein/pernera -> leg, Rock/falda -> skirt.
+- Colours: always a hex that matches the colour named; colorName is the English name.
+- Design or construction changes go to change_design with the change in English.
+- Relative measurements use state.measurements ("2 cm longer sleeves" with sleeve 64 -> 66).
+- new_design only when the text clearly describes a different garment from scratch (a new garment type or a full
+  description such as "a red silk dress with puff sleeves"), not when it edits the current one.
+- Undo requests ("undo", "undo that", "go back", "rückgängig", "deshacer") -> undo.
+- If nothing fits, use reply, in the user's language. Never invent piece ids: use state.pieceIds.`;
+
+const tools = TOOL_DEFS.map((t) => ({ type: "function" as const, function: t }));
 
 const router = Router();
 
-router.post("/command", (_req, res) => {
-  res.status(501).json({ error: "/api/command not implemented yet" });
+export interface RouteOut { calls: Call[]; reply?: string; dropped: string[]; model: string; ms: number }
+
+/** text + state -> validated tool calls. Shared by the route and src/voice/check.ts. */
+export async function routeCommand(text: string, state: unknown, model = COMMAND_MODEL): Promise<RouteOut> {
+  const started = Date.now();
+  // "model@effort" picks a reasoning effort (check script); the default is FAST ("none").
+  const [name, effort] = model.split("@");
+  const r = await ai().chat.completions.create({
+    model: name,
+    reasoning_effort: (effort as typeof FAST.reasoning_effort | undefined) ?? FAST.reasoning_effort,
+    temperature: 0,
+    tool_choice: "required",
+    tools,
+    messages: [
+      { role: "system", content: SYSTEM },
+      { role: "user", content: `state: ${JSON.stringify(state ?? {})}\n\ntext: ${text.trim()}` },
+    ],
+  });
+  const msg = r.choices[0]?.message;
+  const raw = (msg?.tool_calls ?? []).flatMap((tc) => {
+    if (tc.type !== "function") return [];
+    let args: unknown = {};
+    try { args = JSON.parse(tc.function.arguments || "{}"); } catch { /* dropped by validation */ }
+    return [{ name: tc.function.name, args }];
+  });
+  const { calls, dropped } = validateCalls(raw);
+  const out: RouteOut = { calls, dropped, model, ms: Date.now() - started };
+  if (!calls.length) out.reply = msg?.content?.trim() || "Sorry, I didn't catch an edit in that. Try \"sleeves red\" or \"size L\".";
+  return out;
+}
+
+router.post("/command", async (req, res) => {
+  const { text, state } = (req.body ?? {}) as { text?: unknown; state?: CommandState };
+  if (typeof text !== "string" || !text.trim()) {
+    res.status(400).json({ error: "Send { text, state }." });
+    return;
+  }
+  try {
+    const out = await routeCommand(text, state);
+    if (out.dropped.length) console.warn("[command] dropped", out.dropped);
+    console.log(`[command] ${out.model} ${out.ms} ms ${JSON.stringify(text)} -> ${out.calls.map((c) => c.name).join(", ") || "(reply)"}`);
+    res.json(out);
+  } catch (e) {
+    console.error("[command]", e);
+    res.status(502).json({ error: "The command router is not answering right now. Try again, or use the buttons." });
+  }
+});
+
+const REVISE_SYSTEM = `You revise a garment design after an edit. You get the current brief, the current drawing request
+sent to a vector drawing model (no memory: it must get the whole description every time) and the change.
+Return JSON:
+- brief: the full new brief, same language and style as the current one, with the change folded in and anything it
+  contradicts removed (a mandarin collar replaces a button-down collar; "no pocket" removes the pocket).
+- request: the full new drawing request in English: the garment type (exactly the given garment, unless the change
+  turns it into another one), colour, fabric and details, ending in "front view, laid flat". Keep every detail the
+  change does not touch. Fix mistakes in the current request: a dress is never a "dress shirt", trousers are never a
+  shirt, and say "men's" or "women's" only if the brief does.
+- keepColors: false if the change is about colour, fabric or print, else true.`;
+
+const REVISE_SCHEMA = {
+  type: "object",
+  properties: { brief: { type: "string" }, request: { type: "string" }, keepColors: { type: "boolean" } },
+  required: ["brief", "request", "keepColors"],
+  additionalProperties: false,
+};
+
+export interface Revision { brief: string; request: string; keepColors: boolean; model: string; ms: number }
+
+/** Fold a change into the full brief and the full F13 request. Shared by the route and the check script. */
+export async function revise(
+  i: { brief?: string; request?: string; change: string; garment?: string }, model = REVISE_MODEL,
+): Promise<Revision> {
+  const started = Date.now();
+  const r = await ai().chat.completions.create({
+    model: model.split("@")[0],
+    reasoning_effort: (model.split("@")[1] as typeof FAST.reasoning_effort | undefined) ?? FAST.reasoning_effort,
+    temperature: 0,
+    response_format: { type: "json_schema", json_schema: { name: "revision", strict: true, schema: REVISE_SCHEMA } },
+    messages: [
+      { role: "system", content: REVISE_SYSTEM },
+      { role: "user", content: JSON.stringify({ garment: i.garment ?? "shirt", brief: i.brief ?? "", request: i.request || null, change: i.change.trim() }) },
+    ],
+  });
+  const out = JSON.parse(r.choices[0]?.message?.content ?? "{}");
+  if (typeof out.brief !== "string" || typeof out.request !== "string" || !out.request.trim()) throw new Error("bad revision");
+  return { brief: out.brief.trim(), request: out.request.trim(), keepColors: out.keepColors !== false, model, ms: Date.now() - started };
+}
+
+router.post("/command/revise", async (req, res) => {
+  const { brief, request, change, garment } = req.body ?? {};
+  if (typeof change !== "string" || !change.trim()) {
+    res.status(400).json({ error: "Send { brief, request, change }." });
+    return;
+  }
+  try {
+    const out = await revise({
+      brief: typeof brief === "string" ? brief : "", request: typeof request === "string" ? request : "",
+      change, garment: typeof garment === "string" ? garment : undefined,
+    });
+    console.log(`[command/revise] ${out.model} ${out.ms} ms ${JSON.stringify(change)} -> ${JSON.stringify(out.request)}`);
+    res.json(out);
+  } catch (e) {
+    console.error("[command/revise]", e);
+    res.status(502).json({ error: "Couldn't work out the new design. Try saying the change another way." });
+  }
 });
 
 export default router;
