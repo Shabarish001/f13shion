@@ -129,9 +129,17 @@ export function partOf(name: string): PartName | null | undefined {
 
 const BOTTOMS: Garment[] = ["trousers", "shorts", "skirt"];
 
+// Neckline trims (a band or binding, not a collar). On a collarless garment they belong to the bodice / body,
+// so a "collar: none" spec and the sketch agree.
+const NECK_TRIM = /\b(neck ?band|neck ?rib|neckline|neck binding|neck trim|crew neck|v-?neck|halsbündchen|halsausschnitt|ribete|escote)\b/;
+
 /** The same name means a different part on different garments. */
-function forGarment(p: PartName, garment: Garment | null | undefined): PartName {
+function forGarment(p: PartName, garment: Garment | null | undefined, name = ""): PartName {
   if (!garment) return p;
+  if (p === "collar" && NECK_TRIM.test(name)) {
+    if (garment === "dress" || garment === "jumpsuit") return "bodice";
+    if (garment === "t-shirt" || garment === "hoodie" || garment === "blouse") return "body";
+  }
   if (garment === "dress" && p === "body") return "bodice";
   // On a top, a "waistband" (es: pretina) is the hem band.
   if (!BOTTOMS.includes(garment) && garment !== "dress" && garment !== "jumpsuit" && p === "waistband") return "hem";
@@ -176,7 +184,7 @@ export function indexParts(svg: string, garment?: Garment | null): Sketch["parts
 
   for (const c of all) {
     const p = c.name ? partOf(c.name) : undefined;
-    if (p) add(forGarment(p, garment), c.id);
+    if (p) add(forGarment(p, garment, c.name ?? ""), c.id);
     else if (p === undefined) unnamed.push(c);   // null = ignored on purpose
   }
 
