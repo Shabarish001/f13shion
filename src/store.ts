@@ -61,7 +61,7 @@ export interface Setters {
 }
 
 /** Undo history (A, edit loop): snapshots of the design before each step. Not part of the contract. */
-export interface Snapshot { brief: string; sketch: Sketch | null; spec: Spec; pieces?: Piece[] }
+export interface Snapshot { brief: string; sketch: Sketch | null; spec: Spec; measurements: Measurements; pieces?: Piece[] }
 export interface History {
   history: Snapshot[];
   /** Group everything until endStep() into one undo step. `withPieces` also snapshots B's pieces (graphics). */
@@ -109,7 +109,7 @@ export const useStore = create<Store>()((set, get) => ({
     // A step that changed nothing (an error, a no-op) leaves no undo entry.
     const last = get().history.at(-1);
     const s = get();
-    if (last && last.sketch === s.sketch && last.spec === s.spec && (!last.pieces || last.pieces === s.pieces)) {
+    if (last && last.sketch === s.sketch && last.spec === s.spec && last.measurements === s.measurements && (!last.pieces || last.pieces === s.pieces)) {
       set({ history: s.history.slice(0, -1) });
     }
   },
@@ -120,7 +120,7 @@ export const useStore = create<Store>()((set, get) => ({
     hist.restoring = true;
     set({
       history: s.history.slice(0, -1),
-      brief: last.brief, sketch: last.sketch, spec: last.spec,
+      brief: last.brief, sketch: last.sketch, spec: last.spec, measurements: last.measurements,
       ...(last.pieces ? { pieces: last.pieces, version: s.version + 1, changedPieceIds: s.pieces.map((p) => p.id) } : {}),
     });
     hist.restoring = false;
@@ -136,7 +136,7 @@ const COALESCE_MS = 600;
 const hist = { hold: 0, restoring: false, busyStep: false, lastAuto: 0, stableBrief: initialState.brief };
 
 function pushSnapshot(s: StoreState, withPieces: boolean) {
-  const snap: Snapshot = { brief: s.brief, sketch: s.sketch, spec: s.spec, ...(withPieces ? { pieces: s.pieces } : {}) };
+  const snap: Snapshot = { brief: s.brief, sketch: s.sketch, spec: s.spec, measurements: s.measurements, ...(withPieces ? { pieces: s.pieces } : {}) };
   useStore.setState((cur) => ({ history: [...cur.history, snap].slice(-HISTORY_MAX) }));
 }
 
@@ -163,7 +163,7 @@ useStore.subscribe((s, prev) => {
     });
     return;
   }
-  if (hist.hold > 0 || (s.sketch === prev.sketch && s.spec === prev.spec)) return;
+  if (hist.hold > 0 || (s.sketch === prev.sketch && s.spec === prev.spec && s.measurements === prev.measurements)) return;
   const now = Date.now();
   if (now - hist.lastAuto > COALESCE_MS) pushSnapshot(prev, false);
   hist.lastAuto = now;
