@@ -1,0 +1,9 @@
+{
+ "input": "gemini-3.1-flash-lite\nBlack double-breasted wool coat with peak lapels",
+ "value": {
+  "garment": "coat",
+  "description": "a black double-breasted wool coat with peak lapels",
+  "model": "gemini-3.1-flash-lite"
+ },
+ "savedAt": "2026-11-28T14:53:38.969Z"
+}

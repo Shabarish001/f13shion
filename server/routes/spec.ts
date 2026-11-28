@@ -1,0 +1,160 @@
+// POST /api/spec  { brief, parts } -> { spec, model, ms, attempts, warning? }
+// Brief (any language, any garment) + the sketch's part names -> a valid contract Spec, via Gemini strict
+// structured outputs. Validated with zod; one retry on failure; then the last good spec (or the defaults)
+// with a warning (the pipeline keeps the current design and shows the warning).
+import { Router } from "express";
+import { FAST, MODELS, ai } from "../ai.ts";
+import type { Sketch, Spec } from "../../src/contract.ts";
+import { ModelSpecSchema, PART_NAMES, SpecSchema, defaultSpec, modelJsonSchema, toSpec } from "../../src/spec/schema.ts";
+import { FEATURES, GARMENT_RULES } from "../../src/spec/vocab.ts";
+
+/** Brief -> spec runs in the live loop, so it takes the best model that answers in under 2 s.
+ *  Measured with src/spec/check.ts; override with AI_MODEL_SPEC. */
+export const SPEC_MODEL = process.env.AI_MODEL_SPEC ?? MODELS.fast;
+const TIMEOUT_MS = 6000;
+
+const vocab = Object.entries(GARMENT_RULES)
+  .map(([g, r]) => `  ${g}: ${r.features.join(", ")}`)
+  .join("\n");
+
+export const SYSTEM_PROMPT = `You are a senior fashion technical designer. Turn a client's brief into a design spec.
+The brief can be in any language (English, German, Spanish...). Always answer with the schema's English values.
+
+Garment: pick the garment the brief names (Hemd/camisa = shirt, Bluse/blusa = blouse, Kleid/vestido = dress,
+Rock/falda = skirt, Hose/pantalón = trousers, kurze Hose/pantalón corto = shorts, Jacke/chaqueta/blazer = jacket,
+Mantel/abrigo/trench = coat, Hoodie/Kapuzenpullover/sudadera con capucha = hoodie, Overall/mono = jumpsuit,
+T-Shirt/camiseta/tee = t-shirt). If the brief names none, choose the one it suggests most; if nothing, shirt.
+
+Shirt-style fields:
+- collar: shirt collars only (button-down, spread, cutaway, mandarin/band/grandad). "none" when the garment has no
+  shirt collar: t-shirts, hoodies, skirts, trousers, shorts, most dresses, and jackets/coats with lapels.
+- cuff: shirt cuffs only (barrel-1, barrel-2, french). "none" for short or no sleeves and garments without shirt cuffs.
+- pocket: chest pockets on any top (shirt, blouse, t-shirt, dress, jacket, coat, jumpsuit): "chest" for one or
+  plain chest pockets, "two-flap" for two chest pockets with flaps (e.g. a denim jacket); "none" otherwise. Side, kangaroo, cargo and welt pockets
+  go in features.pocket_style.
+- sleeve: long, short, three-quarter, or "none" for sleeveless garments and for skirts, trousers and shorts.
+- fit: slim, regular, oversized (relaxed/loose/weit/holgado = oversized; tailored/fitted/tailliert/entallado = slim).
+
+Features: fill only the keys that belong to the garment, from this list (others stay null):
+${vocab}
+Use what the brief says and the obvious implications (a wrap dress has silhouette "wrap" and closure "wrap tie";
+a hoodie with Kordelzug has hood "drawstring"; "Kängurutasche" is pocket_style "kangaroo"; "peak lapels" is lapel "peak";
+double-breasted is breasted "double"; wide-leg is leg "wide"; high-waisted trousers have rise "high").
+Set a feature ONLY when the brief states it or it is the defining trait of the style the brief names. Never fill
+in generic defaults the brief does not mention (no "set-in" sleeves, "buttons" on a shirt, "curved" hem, "pullover",
+"natural" waist or a silhouette unless asked). A plain shirt brief gives no features at all.
+
+Colours: main_color is the main fabric colour as hex #rrggbb. Translate colour words into a realistic fabric shade
+in any language (light blue oxford ~ #9dbdeb, white ~ #f5f5f2, black ~ #1c1c1c, navy ~ #1f2a44, grey/grau/gris ~ #8a8d91,
+camel ~ #c19a6b, emerald ~ #1f7a5a, burgundy ~ #6d1f2f, olive ~ #6b6b3a, beige ~ #d8c8ad, red/rot/rojo ~ #b3262e).
+part_colors lists only parts whose colour differs (e.g. "white collar on a blue shirt").
+Prints: stripes, check (gingham, plaid, tartan, Karo, cuadros) and dots go in prints, with ground colour first,
+the parts that carry them (a striped shirt: body, sleeve, collar, cuff, placket) and the repeat width in cm
+(pinstripe ~0.3, classic stripe ~1, gingham ~0.6, polka dot spacing ~2). With no stripe colour named, use the main
+colour plus a classic mid blue #3b5ba5. Other prints (floral, paisley, animal, camouflage...) go in features.print.
+
+Fabric: the main fabric in English, one or two lowercase words (Seide/seda = silk, Wolle/lana = wool, Leinen/lino =
+linen, Baumwolle/algodón = cotton, Jeans/vaquero = denim). If none is named, choose the usual fabric for the garment
+(shirt oxford, t-shirt cotton jersey, hoodie cotton fleece, trousers/jacket/coat wool, dress/blouse crepe).
+
+PARTS: you get the parts present in the sketch. When the brief and the parts disagree, the parts win: no "pocket"
+in parts means pocket "none" even if the brief asks for one; no "sleeve" means sleeve "none"; a part that is present
+exists even if the brief does not mention it.
+
+Defaults for a shirt when the brief does not say: fit regular, cuff barrel-2, sleeve long, collar button-down,
+fabric oxford, colour white #f5f5f2.`;
+
+export function userMessage(brief: string, parts: Sketch["parts"]) {
+  const names = Object.entries(parts ?? {})
+    .filter(([p, ids]) => (PART_NAMES as readonly string[]).includes(p) && ids && ids.length)
+    .map(([p]) => p);
+  return `Brief: ${brief}\nParts in the sketch: ${names.length ? names.join(", ") : "(unknown, follow the brief)"}`;
+}
+
+/** Raw model text -> valid Spec, or throws. Anything invalid never leaves this function. */
+export function parseModelAnswer(brief: string, content: string, parts: Sketch["parts"]): Spec {
+  const m = ModelSpecSchema.parse(JSON.parse(content));
+  return SpecSchema.parse(toSpec(brief, m, parts));
+}
+
+// Most Gemini 3.x models take reasoning_effort "none" (FAST); a few (gemini-3.5-flash-lite) reject it with a 400
+// and want "minimal". Learn that once per model instead of hard-coding model names.
+const effort = new Map<string, "none" | "minimal">();
+const isBadArg = (e: unknown) => e instanceof Error && /400|INVALID_ARGUMENT/.test(e.message);
+
+async function askModel(brief: string, parts: Sketch["parts"], model: string): Promise<Spec> {
+  try {
+    return await askModelOnce(brief, parts, model, effort.get(model) ?? FAST.reasoning_effort);
+  } catch (e) {
+    if (!effort.has(model) && isBadArg(e)) {
+      effort.set(model, "minimal");
+      return askModelOnce(brief, parts, model, "minimal");
+    }
+    throw e;
+  }
+}
+
+async function askModelOnce(brief: string, parts: Sketch["parts"], model: string, reasoning_effort: "none" | "minimal"): Promise<Spec> {
+  const res = await ai().chat.completions.create(
+    {
+      model,
+      messages: [
+        { role: "system", content: SYSTEM_PROMPT },
+        { role: "user", content: userMessage(brief, parts) },
+      ],
+      response_format: { type: "json_schema", json_schema: { name: "garment_spec", strict: true, schema: modelJsonSchema() } },
+      temperature: 0,
+      reasoning_effort,
+    },
+    { timeout: TIMEOUT_MS, maxRetries: 0 },
+  );
+  const content = res.choices[0]?.message?.content;
+  if (!content) throw new Error(`empty answer (${res.choices[0]?.finish_reason ?? "no choice"})`);
+  return parseModelAnswer(brief, content, parts);
+}
+
+let lastGood: Spec | null = null;
+
+export async function generateSpecServer(brief: string, parts: Sketch["parts"], model = SPEC_MODEL) {
+  const t0 = Date.now();
+  let lastErr: unknown;
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    try {
+      const spec = await askModel(brief, parts, model);
+      lastGood = spec;
+      return { spec, model, ms: Date.now() - t0, attempts: attempt };
+    } catch (e) {
+      lastErr = e;
+      console.warn(`[spec] attempt ${attempt} failed:`, e instanceof Error ? e.message.slice(0, 300) : e);
+    }
+  }
+  console.warn("[spec] giving up:", lastErr);
+  return {
+    spec: lastGood ?? defaultSpec(brief),
+    model, ms: Date.now() - t0, attempts: 2,
+    warning: "Couldn't read the design details just now, so the previous spec is kept. Try again in a moment.",
+  };
+}
+
+const router = Router();
+
+router.post("/spec", async (req, res) => {
+  const { brief, parts } = (req.body ?? {}) as { brief?: unknown; parts?: unknown };
+  if (typeof brief !== "string" || !brief.trim()) {
+    res.status(400).json({ error: "Describe the garment first." });
+    return;
+  }
+  if (brief.length > 2000) {
+    res.status(400).json({ error: "That brief is too long; keep it under 2000 characters." });
+    return;
+  }
+  const p = parts && typeof parts === "object" && !Array.isArray(parts) ? (parts as Sketch["parts"]) : {};
+  res.json(await generateSpecServer(brief.trim(), p));
+});
+
+/** GET /api/spec/vocab: the controlled vocabulary, for dev pages and other stages. */
+router.get("/spec/vocab", (_req, res) => {
+  res.json({ features: FEATURES, garments: GARMENT_RULES });
+});
+
+export default router;

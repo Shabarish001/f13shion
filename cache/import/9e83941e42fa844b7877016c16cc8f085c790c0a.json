@@ -1,0 +1,11 @@
+{
+ "input": "gemini-4-neon\n985634b050061f9077d1ab20da96f16ecf965dba",
+ "value": {
+  "garment": "dress",
+  "brief": "Red cotton A-line dress, round neck, three-button front bodice closure, short puff sleeves, waist seam, midi length, horizontal stitched seam across the skirt",
+  "description": "a red cotton midi A-line dress with a round neckline, short puff sleeves, a front bodice placket with three buttons, a defined curved waist seam, a horizontal stitched seam across the middle of the skirt, and a curved hem",
+  "confidence": 0.92,
+  "model": "gemini-4-neon"
+ },
+ "savedAt": "2026-11-28T15:01:47.935Z"
+}

@@ -1,0 +1,383 @@
+// The sketch, live. Hover highlights a part; click (or Tab to a part and press Enter) opens colour / print / hide.
+// Recolour and print write spec.colors and spec.prints, and the sketch repaints from the spec, so voice edits
+// show here too. Toolbar: front/back view, zoom to fit, download SVG. After an import the user's original
+// sits small in the corner.
+import DOMPurify from "dompurify";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import type { PartName, Print, Sketch } from "../contract";
+import { store, useStore } from "../store";
+import { recolorPart, setPartPrint } from "./actions";
+import { drawBackView } from "./generate";
+import { redrawImported } from "./import";
+import { colorDistance, hexToRgb, patternId, patternSvg, rgbToHex, SWATCHES } from "./prints";
+import { setSketchUi, useSketchUi } from "./state";
+
+const SHAPES = "path,circle,rect,polygon,ellipse,polyline,line";
+/** A spec colour this far (RGB distance) from what F13 drew replaces it; closer keeps F13's own shading. */
+const RECOLOR_THRESHOLD = 40;
+export const PART_LABEL: Record<PartName, string> = {
+  body: "Body", collar: "Collar", sleeve: "Sleeves", cuff: "Cuffs", pocket: "Pockets", placket: "Placket",
+  bodice: "Bodice", skirt: "Skirt", waistband: "Waistband", leg: "Legs", hood: "Hood", lapel: "Lapels",
+  strap: "Straps", belt: "Belt", yoke: "Yoke", hem: "Hem", lining: "Lining",
+};
+
+function sanitize(svg: string) {
+  return DOMPurify.sanitize(svg, { USE_PROFILES: { svg: true, svgFilters: true } });
+}
+
+function useElapsed(on: boolean) {
+  const [s, setS] = useState(0);
+  useEffect(() => {
+    if (!on) return;
+    const t0 = Date.now();
+    setS(0);
+    const t = setInterval(() => setS(Math.floor((Date.now() - t0) / 1000)), 500);
+    return () => clearInterval(t);
+  }, [on]);
+  return s;
+}
+
+export function SketchPanel() {
+  const front = useStore((s) => s.sketch);
+  const drawing = useStore((s) => s.busy.sketch);
+  const colors = useStore((s) => s.spec.colors);
+  const prints = useStore((s) => s.spec.prints);
+  const { view, back, backBusy, backError, original, stage, importDescription } = useSketchUi();
+  const [hidden, setHidden] = useState<PartName[]>([]);
+  const [hover, setHover] = useState<PartName | null>(null);
+  const [menu, setMenu] = useState<{ part: PartName; x: number; y: number } | null>(null);
+  const [fit, setFit] = useState(true);
+  const [bigOriginal, setBigOriginal] = useState(false);
+  // The colour each part shows right now (spec colour when it repaints the part, else F13's own), for the chips.
+  const [shown, setShown] = useState<Partial<Record<PartName, string>>>({});
+  const host = useRef<HTMLDivElement>(null);
+  const busy = drawing || backBusy;
+  const elapsed = useElapsed(busy);
+
+  // The drawing on screen: the front, or the back view of the same request once it has been drawn.
+  const backReady = back && front?.request && back.forRequest === front.request ? back.sketch : null;
+  const sketch: Sketch | null = view === "back" ? backReady ?? null : front;
+
+  // Asking for the back view draws it (or reads it from cache) for the current front request.
+  useEffect(() => {
+    if (view === "back" && front?.request && !backReady && !backBusy && !backError) drawBackView(front).catch(() => {});
+  }, [view, front, backReady, backBusy, backError]);
+
+  const html = useMemo(() => (sketch ? sanitize(sketch.svg) : ""), [sketch]);
+  const idToPart = useMemo(() => {
+    const m = new Map<string, PartName>();
+    for (const [part, ids] of Object.entries(sketch?.parts ?? {})) for (const id of ids ?? []) m.set(id, part as PartName);
+    return m;
+  }, [sketch]);
+  const partList = useMemo(
+    () => (Object.keys(sketch?.parts ?? {}) as PartName[]).filter((p) => sketch?.parts[p]?.length),
+    [sketch],
+  );
+
+  // The spec colours when this design arrived. Only a colour changed since then repaints a part, so a new
+  // drawing isn't repainted with the previous design's colours while its own spec is still on the way.
+  const baseline = useMemo(() => (front ? store().spec.colors : {}), [front]);
+
+  // A new design starts with every part visible and no menu open.
+  useEffect(() => { setHidden([]); setMenu(null); setHover(null); }, [front]);
+  useEffect(() => { setMenu(null); }, [view]);
+
+  // Apply the spec (colours, prints), hidden parts, hover, keyboard focus targets and zoom to the live SVG.
+  useLayoutEffect(() => {
+    const svg = host.current?.querySelector("svg");
+    if (!svg || !sketch) return;
+    svg.setAttribute("role", "img");
+    svg.setAttribute("aria-label", `${view === "back" ? "Back" : "Front"} view sketch`);
+
+    svg.querySelector("defs#f13-prints")?.remove();
+    const defs = document.createElementNS("http://www.w3.org/2000/svg", "defs");
+    defs.id = "f13-prints";
+    defs.innerHTML = Object.entries(prints).map(([part, p]) => patternSvg(part as PartName, p as Print)).join("");
+    svg.prepend(defs);
+
+    const nowShown: Partial<Record<PartName, string>> = {};
+    for (const [part, ids] of Object.entries(sketch.parts) as [PartName, string[]][]) {
+      const groups = ids.map((id) => svg.querySelector<SVGGElement>(`#${CSS.escape(id)}`)).filter(Boolean) as SVGGElement[];
+      const shapes = groups.flatMap((g) => [...g.querySelectorAll<SVGElement>(SHAPES)]);
+      for (const el of shapes) if (!el.hasAttribute("data-orig-fill")) el.setAttribute("data-orig-fill", el.getAttribute("fill") ?? "");
+      // The part's average drawn colour, to decide whether the spec colour is a real change.
+      const rgbs = shapes.map((el) => hexToRgb(el.getAttribute("data-orig-fill")!)).filter(Boolean) as number[][];
+      const avg = rgbs.length ? rgbToHex([0, 1, 2].map((i) => rgbs.reduce((s, c) => s + c[i], 0) / rgbs.length)) : null;
+      const want = colors[part];
+      const recolor = want && want !== baseline[part] && (!avg || colorDistance(want, avg) > RECOLOR_THRESHOLD) ? want : null;
+      const fill = prints[part] ? `url(#${patternId(part)})` : recolor;
+      const shownColor = recolor ?? avg;
+      if (shownColor) nowShown[part] = shownColor;
+      for (const el of shapes) {
+        const orig = el.getAttribute("data-orig-fill");
+        if (fill && orig !== "none") el.setAttribute("fill", fill);
+        else if (orig) el.setAttribute("fill", orig);
+        else el.removeAttribute("fill");
+      }
+      groups.forEach((g, i) => {
+        g.setAttribute("data-part", part);
+        g.style.display = hidden.includes(part) ? "none" : "";
+        g.classList.toggle("hl", hover === part || menu?.part === part);
+        // One tab stop per part (its first group); the part list below the drawing offers the same.
+        if (i === 0) {
+          g.setAttribute("tabindex", "0");
+          g.setAttribute("role", "button");
+          g.setAttribute("aria-label", `${PART_LABEL[part]}: open colour and print menu`);
+        } else g.removeAttribute("tabindex");
+      });
+    }
+
+    setShown((prev) => (JSON.stringify(prev) === JSON.stringify(nowShown) ? prev : nowShown));
+
+    // Zoom to fit: crop the viewBox to the drawing itself (F13 leaves wide margins), with a small border.
+    if (!svg.hasAttribute("data-orig-viewbox")) svg.setAttribute("data-orig-viewbox", svg.getAttribute("viewBox") ?? "");
+    const orig = svg.getAttribute("data-orig-viewbox");
+    if (fit) {
+      try {
+        const b = (svg as SVGSVGElement).getBBox();
+        if (b.width > 0 && b.height > 0) {
+          const m = Math.max(b.width, b.height) * 0.03;
+          svg.setAttribute("viewBox", `${b.x - m} ${b.y - m} ${b.width + 2 * m} ${b.height + 2 * m}`);
+        }
+      } catch { /* not rendered yet */ }
+    } else if (orig) svg.setAttribute("viewBox", orig);
+  }, [html, sketch, view, baseline, colors, prints, hidden, hover, menu, fit]);
+
+  const partAt = (target: EventTarget | null): PartName | null => {
+    const g = (target as Element | null)?.closest?.('g[id^="component-"]');
+    return g ? idToPart.get(g.id) ?? null : null;
+  };
+
+  const openMenu = useCallback((part: PartName, anchor?: Element | null) => {
+    const r = host.current?.getBoundingClientRect();
+    const a = anchor?.getBoundingClientRect();
+    if (!r) return;
+    const x = a ? a.left + a.width / 2 - r.left : r.width / 2;
+    const y = a ? Math.min(a.top + a.height / 2, r.bottom - 40) - r.top : r.height / 3;
+    setMenu({ part, x: Math.max(110, Math.min(r.width - 110, x)), y });
+  }, []);
+
+  const download = () => {
+    const svg = host.current?.querySelector("svg");
+    if (!svg) return;
+    const copy = svg.cloneNode(true) as SVGSVGElement;
+    copy.querySelectorAll(".hl").forEach((g) => g.classList.remove("hl"));
+    copy.querySelectorAll("[tabindex],[role]").forEach((g) => { g.removeAttribute("tabindex"); g.removeAttribute("role"); g.removeAttribute("aria-label"); });
+    copy.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+    const blob = new Blob([new XMLSerializer().serializeToString(copy)], { type: "image/svg+xml" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `f13shion-${view}-${new Date().toISOString().slice(0, 16).replace(/[:T]/g, "")}.svg`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  };
+
+  const canBack = Boolean(front?.request);
+  const canRedraw = front?.source === "import" && !front.request && Boolean(importDescription);
+  const redraw = async () => {
+    store().setError(null);
+    store().setBusy("sketch", true);
+    try {
+      store().setSketch(await redrawImported());
+    } catch (e) {
+      store().setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      store().setBusy("sketch", false);
+    }
+  };
+  const label = stage ?? (backBusy ? "Drawing the back view…" : "Drawing your design…");
+
+  if (!front) {
+    return (
+      <div className="placeholder" aria-live="polite">
+        {busy ? <span className="sk-spin">{label} {elapsed} s</span> : "No sketch yet. Describe a garment or import a sketch."}
+      </div>
+    );
+  }
+
+  return (
+    <div className="sk" onKeyDown={(e) => { if (e.key === "Escape") setMenu(null); }}>
+      <style>{CSS_TEXT}</style>
+      <div className="sk-bar" role="toolbar" aria-label="Sketch tools">
+        <div className="sk-seg" role="group" aria-label="View">
+          <button aria-pressed={view === "front"} onClick={() => setSketchUi({ view: "front" })}>Front</button>
+          <button aria-pressed={view === "back"} disabled={!canBack}
+            title={canBack ? "Show the back view" : "Back view needs an F13 drawing: use Redraw with F13 first"}
+            onClick={() => setSketchUi({ view: "back", backError: null })}>Back</button>
+        </div>
+        <button aria-pressed={fit} onClick={() => setFit((f) => !f)} title="Zoom the drawing to fit the panel">
+          {fit ? "Fit ✓" : "Fit"}
+        </button>
+        <button onClick={download} disabled={!sketch} title="Download this view as SVG, with your colours">Download SVG</button>
+        {canRedraw && (
+          <button onClick={redraw} disabled={busy} title="Let F13 redraw your SVG as a clean vector with editable parts and a back view">
+            Redraw with F13
+          </button>
+        )}
+        {hidden.length > 0 && (
+          <button onClick={() => setHidden([])} title="Show hidden parts">Show {hidden.map((p) => PART_LABEL[p]).join(", ")}</button>
+        )}
+      </div>
+
+      <div className="sk-stage">
+        {sketch ? (
+          <div
+            ref={host}
+            className={`sketch sk-host${busy ? " is-drawing" : ""}`}
+            data-testid="sketch"
+            onMouseMove={(e) => setHover(partAt(e.target))}
+            onMouseLeave={() => setHover(null)}
+            onClick={(e) => {
+              const part = partAt(e.target);
+              if (!part) { setMenu(null); return; }
+              const r = host.current!.getBoundingClientRect();
+              setMenu({ part, x: Math.max(110, Math.min(r.width - 110, e.clientX - r.left)), y: e.clientY - r.top });
+            }}
+            onKeyDown={(e) => {
+              if (e.key !== "Enter" && e.key !== " ") return;
+              const part = partAt(e.target);
+              if (part) { e.preventDefault(); openMenu(part, e.target as Element); }
+            }}
+            onFocus={(e) => setHover(partAt(e.target))}
+            onBlur={() => setHover(null)}
+            dangerouslySetInnerHTML={{ __html: html }}
+          />
+        ) : (
+          <div className="sk-empty" ref={host}>
+            {backError ? (
+              <div role="alert">
+                <p>{backError}</p>
+                <button onClick={() => setSketchUi({ backError: null })}>Try again</button>
+              </div>
+            ) : <span className="sk-spin">Drawing the back view… {elapsed} s</span>}
+          </div>
+        )}
+        {hover && !menu && <div className="sk-tip">{PART_LABEL[hover]}</div>}
+        {busy && sketch && <div className="sk-progress" aria-live="polite"><span className="sk-spin">{label} {elapsed} s</span></div>}
+        {original && front.source === "import" && (
+          <button className={`sk-original${bigOriginal ? " big" : ""}`} onClick={() => setBigOriginal((b) => !b)}
+            title={bigOriginal ? "Make the original small" : "Your original: click to enlarge"}>
+            <img src={original.url} alt={`Your original: ${original.name}`} />
+            <span>Original</span>
+          </button>
+        )}
+        {menu && sketch && (
+          <PartMenu
+            part={menu.part}
+            x={menu.x}
+            y={menu.y}
+            color={colors[menu.part]}
+            print={prints[menu.part]?.type ?? null}
+            onClose={() => setMenu(null)}
+            onHide={() => { setHidden((h) => [...h, menu.part]); setMenu(null); }}
+          />
+        )}
+      </div>
+
+      {sketch && partList.length > 0 && (
+        <div className="sk-parts" role="group" aria-label="Parts">
+          {partList.map((p) => (
+            <button key={p} className={`chip${menu?.part === p ? " on" : ""}${hidden.includes(p) ? " off" : ""}`}
+              onMouseEnter={() => setHover(p)} onMouseLeave={() => setHover(null)}
+              onFocus={() => setHover(p)} onBlur={() => setHover(null)}
+              onClick={(e) => {
+                if (hidden.includes(p)) { setHidden((h) => h.filter((x) => x !== p)); return; }
+                const g = host.current?.querySelector(`#${CSS.escape(sketch.parts[p]![0])}`);
+                openMenu(p, g ?? e.currentTarget);
+              }}>
+              <span className="dot" style={{ background: prints[p] ? `repeating-linear-gradient(90deg, ${prints[p]!.colors[0]} 0 3px, ${prints[p]!.colors[1] ?? "#fff"} 3px 5px)` : shown[p] ?? "#ddd" }} />
+              {PART_LABEL[p]}{hidden.includes(p) ? " (hidden)" : ""}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function PartMenu(props: {
+  part: PartName; x: number; y: number; color?: string; print: Print["type"] | null;
+  onClose(): void; onHide(): void;
+}) {
+  const { part, x, y, color, print } = props;
+  const ref = useRef<HTMLDivElement>(null);
+  const opener = useRef<Element | null>(null);
+  useEffect(() => {
+    opener.current = document.activeElement;
+    ref.current?.querySelector<HTMLElement>("button.swatch")?.focus({ preventScroll: true });
+    const ret = opener.current;
+    return () => { if (ret instanceof HTMLElement || ret instanceof SVGElement) (ret as HTMLElement).focus?.({ preventScroll: true }); };
+  }, [part]);
+  return (
+    <div ref={ref} className="part-menu" role="dialog" aria-label={`${PART_LABEL[part]}: colour and print`}
+      style={{ left: x, top: y }} onClick={(e) => e.stopPropagation()}>
+      <div className="part-menu-head">
+        <strong>{PART_LABEL[part]}</strong>
+        <button aria-label="Close" onClick={props.onClose}>×</button>
+      </div>
+      <div className="part-menu-row" role="group" aria-label="Colour">
+        {SWATCHES.map((c) => (
+          <button key={c} className={`swatch${color === c ? " on" : ""}`} title={c} aria-label={`Colour ${c}`} data-color={c}
+            aria-pressed={color === c} style={{ background: c }} onClick={() => recolorPart(part, c)} />
+        ))}
+        <input type="color" aria-label="Pick any colour" value={color && /^#[0-9a-f]{6}$/i.test(color) ? color : "#9dbdeb"}
+          onChange={(e) => recolorPart(part, e.target.value)} />
+      </div>
+      <div className="part-menu-row" role="group" aria-label="Print">
+        {([null, "stripes", "check", "dots"] as const).map((t) => (
+          <button key={t ?? "plain"} className={`chip${print === t ? " on" : ""}`} aria-pressed={print === t}
+            onClick={() => setPartPrint(part, t)}>
+            {t ?? "plain"}
+          </button>
+        ))}
+      </div>
+      <div className="part-menu-row">
+        <button className="chip" onClick={props.onHide}>Hide</button>
+      </div>
+    </div>
+  );
+}
+
+const CSS_TEXT = `
+.sk { display: flex; flex-direction: column; gap: 6px; min-height: 0; }
+.sk button { font: inherit; }
+.sk button:focus-visible, .part-menu input:focus-visible { outline: 2px solid #ff4f00; outline-offset: 2px; }
+.sk-bar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 12px; }
+.sk-bar > button, .sk-seg button { padding: 3px 10px; border: 1px solid #ccc; background: #fff; border-radius: 6px; cursor: pointer; }
+.sk-bar button:disabled { opacity: .45; cursor: not-allowed; }
+.sk-seg { display: inline-flex; }
+.sk-seg button { border-radius: 0; }
+.sk-seg button:first-child { border-radius: 6px 0 0 6px; }
+.sk-seg button:last-child { border-radius: 0 6px 6px 0; border-left: 0; }
+.sk-seg button[aria-pressed=true], .sk-bar > button[aria-pressed=true] { background: #222; color: #fff; border-color: #222; }
+.sk-stage { position: relative; min-height: 240px; aspect-ratio: 4 / 3; max-height: 70vh; background: #fff; border-radius: 6px; }
+.sk-host { width: 100%; height: 100%; transition: opacity .2s; }
+.sk-host.is-drawing { opacity: .35; pointer-events: none; }
+.sk-host svg { width: 100%; height: 100%; display: block; }
+.sk-host g[data-part] { cursor: pointer; outline: none; }
+.sk-host g.hl path, .sk-host g.hl circle, .sk-host g.hl rect, .sk-host g.hl polygon, .sk-host g.hl ellipse { stroke: #ff4f00; stroke-width: 3; paint-order: stroke; }
+.sk-host g[data-part]:focus-visible path, .sk-host g[data-part]:focus-visible circle { stroke: #ff4f00; stroke-width: 4; paint-order: stroke; }
+.sk-host g[data-part]:focus { outline: none; }
+.sk-empty { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; text-align: center; color: #555; padding: 16px; }
+.sk-progress { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-weight: 600; color: #333; pointer-events: none; }
+.sk-spin::before { content: ""; display: inline-block; width: 12px; height: 12px; margin-right: 8px; vertical-align: -1px; border: 2px solid #bbb; border-top-color: #333; border-radius: 50%; animation: sk-spin .8s linear infinite; }
+@keyframes sk-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .sk-spin::before { animation: none; } }
+.sk-tip { position: absolute; left: 8px; top: 8px; background: #222; color: #fff; font-size: 12px; padding: 2px 8px; border-radius: 4px; pointer-events: none; }
+.sk-original { position: absolute; right: 6px; top: 6px; width: 92px; padding: 3px; background: #fff; border: 1px solid #ddd; border-radius: 6px; box-shadow: 0 2px 8px rgba(0,0,0,.12); cursor: zoom-in; display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 10px; color: #666; transition: width .15s; z-index: 5; }
+.sk-original.big { width: min(60%, 360px); cursor: zoom-out; }
+.sk-original img { width: 100%; height: auto; max-height: 60vh; object-fit: contain; border-radius: 4px; }
+.sk-parts { display: flex; flex-wrap: wrap; gap: 4px; }
+.sk-parts .chip { display: inline-flex; align-items: center; gap: 5px; }
+.sk-parts .chip.off { opacity: .5; text-decoration: line-through; }
+.sk-parts .dot { width: 10px; height: 10px; border-radius: 50%; border: 1px solid rgba(0,0,0,.2); }
+.part-menu { position: absolute; z-index: 10; background: #fff; border: 1px solid #ddd; border-radius: 8px; box-shadow: 0 6px 24px rgba(0,0,0,.15); padding: 8px; width: 220px; transform: translate(-50%, 8px); }
+.part-menu-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+.part-menu-head button { border: 0; background: none; font-size: 18px; cursor: pointer; line-height: 1; }
+.part-menu-row { display: flex; flex-wrap: wrap; gap: 4px; margin: 4px 0; align-items: center; }
+.swatch { width: 22px; height: 22px; border-radius: 50%; border: 1px solid #ccc; cursor: pointer; padding: 0; }
+.swatch.on { outline: 2px solid #ff4f00; outline-offset: 1px; }
+.part-menu input[type=color] { width: 30px; height: 24px; padding: 0; border: 0; background: none; cursor: pointer; }
+.chip { font-size: 12px; padding: 3px 9px; border-radius: 12px; border: 1px solid #ccc; background: #f7f7f5; cursor: pointer; }
+.chip.on { background: #222; color: #fff; border-color: #222; }
+`;

@@ -1,0 +1,9 @@
+{
+ "input": "gemini-3.1-flash-lite\nPleated navy midi skirt with a wide waistband",
+ "value": {
+  "garment": "skirt",
+  "description": "a navy midi skirt with pleats and a wide waistband",
+  "model": "gemini-3.1-flash-lite"
+ },
+ "savedAt": "2026-11-28T14:58:10.516Z"
+}

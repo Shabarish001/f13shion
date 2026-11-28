@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 400" width="640" height="400" role="img" aria-labelledby="dv869ff8-t dv869ff8-d" font-family="Saans, 'Helvetica Neue', Helvetica, Arial, sans-serif" style="font-variant-numeric:tabular-nums">
+<title id="dv869ff8-t">Cost of making one shirt</title>
+<desc id="dv869ff8-d">Donut chart: Cost of making one shirt. 6 parts of 100%: Fabric 42%, Sewing labour 28%, Buttons and trims 8%, Cutting 7%, Packaging 5%, Shipping 10%. Largest: Fabric.</desc>
+<rect width="640" height="400" fill="#ffffff" data-role="background"/>
+<!--Title--><g data-part="title" data-role="title"><title>Title</title>
+<text x="320" y="31.4" font-size="15" font-weight="500" fill="#000000" text-anchor="middle" data-role="title">Cost of making one shirt</text>
+</g>
+<!--Subtitle--><g data-part="subtitle" data-role="caption"><title>Subtitle</title>
+<text x="320" y="47.36" font-size="11" fill="#5c5c5c" text-anchor="middle" data-role="caption">Share of total cost, %</text>
+</g>
+<!--Fabric: 42%--><path d="M344.56 72A150 150 0 0 1 416.83 353.45L387.92 300.87A90 90 0 0 0 344.56 132Z" fill="#ffcf22" stroke="#000000" stroke-width="1.5" stroke-linejoin="round" data-part="fabric" data-role="series"><title>Fabric: 42%</title></path>
+<!--Sewing labour: 28%--><path d="M416.83 353.45A150 150 0 0 1 201.9 268.35L258.97 249.81A90 90 0 0 0 387.92 300.87Z" fill="#ffffff" stroke="#000000" stroke-width="1.5" stroke-linejoin="round" data-part="sewing-labour" data-role="series"><title>Sewing labour: 28%</title></path>
+<!--Buttons and trims: 8%--><path d="M201.9 268.35A150 150 0 0 1 197.22 193.89L256.16 205.14A90 90 0 0 0 258.97 249.81Z" fill="#ffffff" stroke="#000000" stroke-width="1.5" stroke-linejoin="round" data-part="buttons-and-trims" data-role="series"><title>Buttons and trims: 8%</title></path>
+<!--Cutting: 7%--><path d="M197.22 193.89A150 150 0 0 1 223.21 133.83L271.75 169.1A90 90 0 0 0 256.16 205.14Z" fill="#ffffff" stroke="#000000" stroke-width="1.5" stroke-linejoin="round" data-part="cutting" data-role="series"><title>Cutting: 7%</title></path>
+<!--Packaging: 5%--><path d="M223.21 133.83A150 150 0 0 1 256.4 100.65L291.66 149.19A90 90 0 0 0 271.75 169.1Z" fill="#ffffff" stroke="#000000" stroke-width="1.5" stroke-linejoin="round" data-part="packaging" data-role="series"><title>Packaging: 5%</title></path>
+<!--Shipping: 10%--><path d="M256.4 100.65A150 150 0 0 1 344.56 72L344.56 132A90 90 0 0 0 291.66 149.19Z" fill="#ffffff" stroke="#000000" stroke-width="1.5" stroke-linejoin="round" data-part="shipping" data-role="series"><title>Shipping: 10%</title></path>
+<!--Fabric: 42%--><g data-part="fabric" data-role="label"><title>Fabric: 42%</title>
+<path d="M489.85 184.7L497.99 181.21L514.56 181.21" fill="none" stroke="#000000" stroke-width="0.75" stroke-linejoin="round" data-role="leader"/>
+<text x="518.56" y="185.18" font-size="11" fill="#000000" text-anchor="start" data-role="label">Fabric <tspan fill="#5c5c5c" data-role="value">42%</tspan></text>
+</g>
+<!--Shipping: 10%--><g data-part="shipping" data-role="label"><title>Shipping: 10%</title>
+<path d="M298.21 79.34L295.61 70L174.56 70" fill="none" stroke="#000000" stroke-width="0.75" stroke-linejoin="round" data-role="leader"/>
+<text x="170.56" y="73.97" font-size="11" fill="#000000" text-anchor="end" data-role="label">Shipping <tspan fill="#5c5c5c" data-role="value">10%</tspan></text>
+</g>
+<!--Packaging: 5%--><g data-part="packaging" data-role="label"><title>Packaging: 5%</title>
+<path d="M238.5 115.93L232.56 106.03L174.56 106.03" fill="none" stroke="#000000" stroke-width="0.75" stroke-linejoin="round" data-role="leader"/>
+<text x="170.56" y="110" font-size="11" fill="#000000" text-anchor="end" data-role="label">Packaging <tspan fill="#5c5c5c" data-role="value">5%</tspan></text>
+</g>
+<!--Cutting: 7%--><g data-part="cutting" data-role="label"><title>Cutting: 7%</title>
+<path d="M206.9 162.43L199.19 156.87L174.56 156.87" fill="none" stroke="#000000" stroke-width="0.75" stroke-linejoin="round" data-role="leader"/>
+<text x="170.56" y="160.83" font-size="11" fill="#000000" text-anchor="end" data-role="label">Cutting <tspan fill="#5c5c5c" data-role="value">7%</tspan></text>
+</g>
+<!--Buttons and trims: 8%--><g data-part="buttons-and-trims" data-role="label"><title>Buttons and trims: 8%</title>
+<path d="M194.86 231.42L186.48 232.3L174.56 232.3" fill="none" stroke="#000000" stroke-width="0.75" stroke-linejoin="round" data-role="leader"/>
+<text x="170.56" y="236.26" font-size="11" fill="#000000" text-anchor="end" data-role="label">Buttons and trims <tspan fill="#5c5c5c" data-role="value">8%</tspan></text>
+</g>
+<!--Sewing labour: 28%--><g data-part="sewing-labour" data-role="label"><title>Sewing labour: 28%</title>
+<path d="M289.34 361.47L286.25 374L174.56 374" fill="none" stroke="#000000" stroke-width="0.75" stroke-linejoin="round" data-role="leader"/>
+<text x="170.56" y="377.97" font-size="11" fill="#000000" text-anchor="end" data-role="label">Sewing labour <tspan fill="#5c5c5c" data-role="value">28%</tspan></text>
+</g>
+<!--Total: 100%--><g data-part="total" data-role="value"><title>Total: 100%</title>
+<text x="344.56" y="221" font-size="13" font-weight="500" fill="#000000" text-anchor="middle" data-role="value">100%</text>
+<text x="344.56" y="235" font-size="11" fill="#5c5c5c" text-anchor="middle" data-role="label">Total</text>
+</g>
+</svg>

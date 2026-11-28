@@ -1,0 +1,195 @@
+// indexParts(svg, garment?): which component groups of a drawing are which PartName, for any garment.
+// Pure string parsing (no DOM), so it runs in the browser, on the server and in scripts alike.
+// Names come from the HTML comment F13 puts in each <g id="component-N"> (in the request's language), or, for
+// imported SVGs, from the group's id / label / <title> (src/sketch/import.ts turns those into comments).
+import type { Garment, PartName, Sketch } from "../contract";
+
+// Lower-case name -> part. null = a real element we deliberately leave unindexed (buttons, labels, buttonholes).
+// Matching: exact name, then the longest alias found as a whole word, then a German compound ending in an alias
+// ("Kängurutasche" -> tasche -> pocket). Names seen in real F13 answers are marked (F13).
+export const ALIASES: Record<string, PartName | null> = {
+  // English
+  body: "body", "body panel": "body", "shirt body": "body", "coat body": "body", "jacket body": "body",
+  "shirt interior": "body", front: "body", back: "body", "front panel": "body", "back panel": "body", torso: "body",
+  collar: "collar", "collar stand": "collar", "collar band": "collar", "collar point": "collar", "collar interior": "collar",
+  "inner collar": "collar", "under collar": "collar", neckband: "collar", "neck band": "collar", "neck rib": "collar",
+  sleeve: "sleeve", "sleeve interior": "sleeve", "sleeve hem": "sleeve", "sleeve lining": "sleeve", armhole: "sleeve",
+  cuff: "cuff", "sleeve cuff": "cuff", "ribbed cuff": "cuff", "leg cuff": "cuff", "trouser cuff": "cuff",
+  pocket: "pocket", "chest pocket": "pocket", "pocket flap": "pocket", "pocket trim": "pocket", "kangaroo pocket": "pocket",
+  "patch pocket": "pocket", "welt pocket": "pocket", "side pocket": "pocket", "back pocket": "pocket",
+  placket: "placket", "button placket": "placket", "button-down tab": "placket", fly: "placket", "zip fly": "placket",
+  zipper: "placket", zip: "placket", "front closure": "placket", "wrap overlap": "bodice",
+  bodice: "bodice", "dress top": "bodice",
+  skirt: "skirt", underskirt: "skirt", "skirt panel": "skirt", ruffle: "skirt", flounce: "skirt", tier: "skirt",
+  waistband: "waistband", "waist band": "waistband", waist: "waistband", "belt loop": "waistband", "belt loops": "waistband",
+  leg: "leg", "pant leg": "leg", "trouser leg": "leg", "pants leg": "leg", "shorts leg": "leg",
+  hood: "hood", "hood lining": "hood", "hoodie exterior": "hood", "hoodie interior": "hood", drawstring: "hood",
+  "drawstring tip": "hood", "draw cord": "hood", aglet: "hood",
+  lapel: "lapel", lapels: "lapel", revers: "lapel", "notch lapel": "lapel", "peak lapel": "lapel",
+  strap: "strap", straps: "strap", "shoulder strap": "strap", "spaghetti strap": "strap", halter: "strap",
+  belt: "belt", sash: "belt", "waist tie": "belt", tie: "belt", "tie end": "belt", "tie loop": "belt", "bow knot": "belt",
+  bow: "belt", buckle: "belt",
+  yoke: "yoke", shoulder: "yoke", "shoulder panel": "yoke", "back yoke": "yoke",
+  hem: "hem", "hem band": "hem", hemline: "hem", "bottom band": "hem", "rib hem": "hem",
+  lining: "lining", "coat lining": "lining", "jacket lining": "lining",
+  "bust cup": "bodice", cup: "bodice", bust: "bodice", hoodie: "hood",
+  seam: null, "side seam": null, "vertical seam": null, "seam binding": null, topstitching: null,
+  button: null, buttons: null, buttonhole: null, "button hole": null, label: null, rivet: null, stitching: null,
+  // Spanish (F13 es: cuerpo, manga, puño, cuello, puente, pala, bolsillo del pecho, botón, etiqueta, ...)
+  cuerpo: "body", "cuerpo de la camisa": "body", delantero: "body", espalda: "body", "panel delantero": "body",
+  cuello: "collar", puente: "collar", "interior del cuello": "collar", "pie de cuello": "collar",
+  manga: "sleeve", mangas: "sleeve", "puño": "cuff", "puños": "cuff", "puño de manga": "cuff",
+  bolsillo: "pocket", "bolsillo del pecho": "pocket", "bolsillo de pecho": "pocket", "solapa del bolsillo": "pocket",
+  pala: "placket", tapeta: "placket", puntera: "placket", bragueta: "placket", cremallera: "placket",
+  corpiño: "bodice", falda: "skirt", enagua: "skirt", volante: "skirt",
+  cintura: "waistband", cinturilla: "waistband", pretina: "waistband", trabilla: "waistband",
+  pierna: "leg", pernera: "leg", "pierna del pantalón": "leg",
+  capucha: "hood", cordón: "hood", cordon: "hood",
+  solapa: "lapel", tirante: "strap", tirantes: "strap", cinturón: "belt", lazo: "belt", cinta: "belt",
+  "canesú": "yoke", hombro: "yoke", "paneño de hombro": "yoke", "panel de hombro": "yoke",
+  dobladillo: "hem", forro: "lining",
+  "botón": null, botones: null, ojal: null, etiqueta: null,
+  // German
+  "körper": "body", rumpf: "body", vorderteil: "body", "rückenteil": "body", korpus: "body",
+  kragen: "collar", kragensteg: "collar", "halsausschnitt": "collar", halsbündchen: "collar",
+  "ärmel": "sleeve", manschette: "cuff", "bündchen": "cuff", "ärmelbündchen": "cuff", "aufschlag": "cuff",
+  tasche: "pocket", taschen: "pocket", brusttasche: "pocket", taschenklappe: "pocket", pattentasche: "pocket",
+  knopfleiste: "placket", leiste: "placket", "reißverschluss": "placket", hosenschlitz: "placket", schlitz: "placket",
+  oberteil: "bodice", mieder: "bodice", rock: "skirt", rockteil: "skirt", volant: "skirt",
+  bund: "waistband", taillenbund: "waistband", "gürtelschlaufe": "waistband", "gürtelschlaufen": "waistband",
+  hosenbein: "leg", bein: "leg", "beine": "leg",
+  kapuze: "hood", kordel: "hood", kordelzug: "hood",
+  "träger": "strap", "gürtel": "belt", schleife: "belt", passe: "yoke", schulter: "yoke",
+  saum: "hem", saumbündchen: "hem", futter: "lining",
+  knopf: null, "knöpfe": null, knopfloch: null, etikett: null,
+};
+
+export interface Component {
+  id: string;                  // "component-N"
+  name: string | null;         // the comment, lower-cased, or null
+  bbox: [number, number, number, number] | null;   // minX, minY, maxX, maxY from path coordinates
+}
+
+function viewBox(svg: string): [number, number, number, number] {
+  const vb = svg.match(/viewBox="([^"]+)"/)?.[1].trim().split(/[\s,]+/).map(Number);
+  if (vb?.length === 4 && vb.every(Number.isFinite)) return vb as [number, number, number, number];
+  const w = Number(svg.match(/<svg[^>]*\bwidth="([\d.]+)/)?.[1] ?? 1024);
+  const h = Number(svg.match(/<svg[^>]*\bheight="([\d.]+)/)?.[1] ?? 1024);
+  return [0, 0, w, h];
+}
+
+/** Rough bounding box from the numbers in path data and circle/rect attributes (F13 uses absolute coordinates). */
+function bboxOf(fragment: string): Component["bbox"] {
+  const xs: number[] = [], ys: number[] = [];
+  for (const d of fragment.matchAll(/\sd="([^"]+)"/g)) {
+    const nums = d[1].match(/-?\d*\.?\d+(?:e-?\d+)?/gi)?.map(Number) ?? [];
+    for (let i = 0; i + 1 < nums.length; i += 2) { xs.push(nums[i]); ys.push(nums[i + 1]); }
+  }
+  for (const c of fragment.matchAll(/<circle[^>]*\bcx="([-\d.]+)"[^>]*\bcy="([-\d.]+)"/g)) {
+    xs.push(Number(c[1])); ys.push(Number(c[2]));
+  }
+  for (const r of fragment.matchAll(/<rect[^>]*\bx="([-\d.]+)"[^>]*\by="([-\d.]+)"[^>]*\bwidth="([\d.]+)"[^>]*\bheight="([\d.]+)"/g)) {
+    xs.push(Number(r[1]), Number(r[1]) + Number(r[3])); ys.push(Number(r[2]), Number(r[2]) + Number(r[4]));
+  }
+  if (!xs.length) return null;
+  return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
+}
+
+/** Every top-level component group, in document order, with its comment name and rough bbox. */
+export function components(svg: string): Component[] {
+  const out: Component[] = [];
+  const starts = [...svg.matchAll(/<g\b[^>]*\bid="(component-\d+)"/g)];
+  starts.forEach((m, i) => {
+    const end = i + 1 < starts.length ? starts[i + 1].index! : svg.length;
+    const frag = svg.slice(m.index!, end);
+    const name = frag.match(/<!--\s*([\s\S]*?)\s*-->/)?.[1].trim().toLowerCase() || null;
+    out.push({ id: m[1], name, bbox: bboxOf(frag) });
+  });
+  return out;
+}
+
+const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const ALIAS_KEYS = Object.keys(ALIASES).sort((a, b) => b.length - a.length);
+
+/** Map a name to a PartName. null = ignore on purpose, undefined = unknown. */
+export function partOf(name: string): PartName | null | undefined {
+  const n = name.toLowerCase().replace(/[_]+/g, " ").replace(/\s+/g, " ").trim();
+  if (n in ALIASES) return ALIASES[n];
+  // Longest alias that appears as a whole word ("left pant leg" -> pant leg).
+  for (const alias of ALIAS_KEYS) {
+    if (new RegExp(`(^|[^\\p{L}])${escape(alias)}($|[^\\p{L}])`, "u").test(n)) return ALIASES[alias];
+  }
+  // German compounds put the head noun last: "kängurutasche" -> tasche, "hosenbein" -> bein.
+  const last = n.split(/[\s-]+/).at(-1) ?? n;
+  for (const alias of ALIAS_KEYS) {
+    if (alias.length >= 4 && !alias.includes(" ") && last.endsWith(alias)) return ALIASES[alias];
+  }
+  return undefined;
+}
+
+const BOTTOMS: Garment[] = ["trousers", "shorts", "skirt"];
+
+/** The same name means a different part on different garments. */
+function forGarment(p: PartName, garment: Garment | null | undefined): PartName {
+  if (!garment) return p;
+  if (garment === "dress" && p === "body") return "bodice";
+  // On a top, a "waistband" (es: pretina) is the hem band.
+  if (!BOTTOMS.includes(garment) && garment !== "dress" && garment !== "jumpsuit" && p === "waistband") return "hem";
+  // Trousers: "body" means the legs.
+  if ((garment === "trousers" || garment === "shorts") && p === "body") return "leg";
+  return p;
+}
+
+/** Where an unnamed group probably belongs, from its position in the whole drawing (0..1 both ways). */
+function byPosition(garment: Garment | null | undefined, x0: number, y0: number, x1: number, y1: number): PartName | null {
+  const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, w = x1 - x0, h = y1 - y0;
+  const outer = x0 < 0.15 || x1 > 0.85;
+  const topCentre = cx > 0.35 && cx < 0.65 && y1 < 0.2 && w < 0.35;
+  switch (garment) {
+    case "trousers": case "shorts":
+      if (y1 < 0.15) return "waistband";
+      if (h > 0.5) return "leg";
+      return null;
+    case "skirt":
+      if (y1 < 0.15) return "waistband";
+      if (h > 0.4) return "skirt";
+      return null;
+    case "dress": case "jumpsuit":
+      if (outer && h > 0.3 && cy < 0.6) return "sleeve";
+      if (topCentre) return garment === "dress" ? "bodice" : "collar";
+      if (w > 0.25 && h > 0.25) return garment === "dress" ? (cy < 0.45 ? "bodice" : "skirt") : (cy < 0.45 ? "body" : "leg");
+      return null;
+    default: // shirt, blouse, t-shirt, jacket, coat, hoodie, unknown
+      if (outer && y0 > 0.75 && h < 0.2) return "cuff";
+      if ((x0 < 0.1 || x1 > 0.9) && h > 0.4) return "sleeve";
+      if (topCentre) return garment === "hoodie" ? "hood" : "collar";
+      return null;
+  }
+}
+
+export function indexParts(svg: string, garment?: Garment | null): Sketch["parts"] {
+  const parts: Sketch["parts"] = {};
+  const add = (p: PartName, id: string) => { (parts[p] ??= []).push(id); };
+  const [vx, vy, vw, vh] = viewBox(svg);
+  const unnamed: Component[] = [];
+  const all = components(svg);
+
+  for (const c of all) {
+    const p = c.name ? partOf(c.name) : undefined;
+    if (p) add(forGarment(p, garment), c.id);
+    else if (p === undefined) unnamed.push(c);   // null = ignored on purpose
+  }
+
+  // Fallback by position for groups without a (known) name, relative to the whole drawing's extent.
+  const boxes = all.map((c) => c.bbox).filter(Boolean) as NonNullable<Component["bbox"]>[];
+  const [ux0, uy0, ux1, uy1] = boxes.length
+    ? [Math.min(...boxes.map((b) => b[0])), Math.min(...boxes.map((b) => b[1])), Math.max(...boxes.map((b) => b[2])), Math.max(...boxes.map((b) => b[3]))]
+    : [vx, vy, vx + vw, vy + vh];
+  const uw = ux1 - ux0 || 1, uh = uy1 - uy0 || 1;
+  for (const c of unnamed) {
+    if (!c.bbox) continue;
+    const p = byPosition(garment, (c.bbox[0] - ux0) / uw, (c.bbox[1] - uy0) / uh, (c.bbox[2] - ux0) / uw, (c.bbox[3] - uy0) / uh);
+    if (p) add(p, c.id);
+  }
+  return parts;
+}

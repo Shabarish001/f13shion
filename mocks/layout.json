@@ -1,0 +1,25 @@
+{
+ "fabricWidthCm": 150,
+ "sizes": {
+  "XS": {
+   "lengthCm": 143.0,
+   "usage": 0.523
+  },
+  "S": {
+   "lengthCm": 146.0,
+   "usage": 0.551
+  },
+  "M": {
+   "lengthCm": 150.0,
+   "usage": 0.58
+  },
+  "L": {
+   "lengthCm": 154.0,
+   "usage": 0.607
+  },
+  "XL": {
+   "lengthCm": 176.0,
+   "usage": 0.566
+  }
+ }
+}

@@ -1,0 +1,45 @@
+{
+ "units": "cm",
+ "sizes": {
+  "XS": {
+   "chest": 92,
+   "neck": 37,
+   "backLength": 74,
+   "shoulder": 43,
+   "sleeve": 61,
+   "wrist": 16.5
+  },
+  "S": {
+   "chest": 98,
+   "neck": 38,
+   "backLength": 76,
+   "shoulder": 44.5,
+   "sleeve": 62,
+   "wrist": 17
+  },
+  "M": {
+   "chest": 104,
+   "neck": 40,
+   "backLength": 78,
+   "shoulder": 46,
+   "sleeve": 64,
+   "wrist": 17.5
+  },
+  "L": {
+   "chest": 110,
+   "neck": 42,
+   "backLength": 80,
+   "shoulder": 47.5,
+   "sleeve": 66,
+   "wrist": 18
+  },
+  "XL": {
+   "chest": 116,
+   "neck": 44,
+   "backLength": 82,
+   "shoulder": 49,
+   "sleeve": 67,
+   "wrist": 18.5
+  }
+ }
+}

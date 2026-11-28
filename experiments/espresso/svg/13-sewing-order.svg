@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 319" width="640" height="319" role="img" aria-labelledby="dv4c410e-t dv4c410e-d" font-family="Saans, 'Helvetica Neue', Helvetica, Arial, sans-serif" style="font-variant-numeric:tabular-nums">
+<title id="dv4c410e-t">Sewing order of a shirt</title>
+<desc id="dv4c410e-d">Flowchart: Sewing order of a shirt. 12 steps. Sew pocket to front → Attach yoke to back; Attach yoke to back → Join shoulders; Join shoulders → Make collar and stand; Make collar and stand → Attach collar; Attach collar → Set sleeves; Set sleeves → Sew side and underarm seams; Sew side and underarm seams → Make plackets; Make plackets → Attach cuffs; Attach cuffs → Hem; Hem → Buttonholes and buttons; Buttonholes and buttons → Press.</desc>
+<rect width="640" height="319" fill="#ffffff" data-role="background"/>
+<!--Title--><g data-part="title" data-role="title"><title>Title</title>
+<text x="320" y="31.4" font-size="15" font-weight="500" fill="#000000" text-anchor="middle" data-role="title">Sewing order of a shirt</text>
+</g>
+<g transform="translate(70.5 49)"><g stroke-linejoin="miter"><!--Sew pocket to front → Attach yoke to back--><g data-part="sew-pocket-to-front.attach-yoke-to-back"><title>Sew pocket to front → Attach yoke to back</title>
+<path d="M145 16L172.8 16" fill="none" stroke="#000000" stroke-width="1.5"/>
+</g><!--Attach yoke to back → Join shoulders--><g data-part="attach-yoke-to-back.join-shoulders"><title>Attach yoke to back → Join shoulders</title>
+<path d="M322 16L349.8 16" fill="none" stroke="#000000" stroke-width="1.5"/>
+</g><!--Join shoulders → Make collar and stand--><g data-part="join-shoulders.make-collar-and-stand"><title>Join shoulders → Make collar and stand</title>
+<path d="M426.5 32L426.5 50L72.5 50L72.5 63.8" fill="none" stroke="#000000" stroke-width="1.5"/>
+</g><!--Make collar and stand → Attach collar--><g data-part="make-collar-and-stand.attach-collar"><title>Make collar and stand → Attach collar</title>
+<path d="M145 84L172.8 84" fill="none" stroke="#000000" stroke-width="1.5"/>
+</g><!--Attach collar → Set sleeves--><g data-part="attach-collar.set-sleeves"><title>Attach collar → Set sleeves</title>
+<path d="M322 84L349.8 84" fill="none" stroke="#000000" stroke-width="1.5"/>
+</g><!--Set sleeves → Sew side and underarm seams--><g data-part="set-sleeves.sew-side-and-underarm-seams"><title>Set sleeves → Sew side and underarm seams</title>
+<path d="M426.5 100L426.5 118L72.5 118L72.5 131.8" fill="none" stroke="#000000" stroke-width="1.5"/>
+</g><!--Sew side and underarm seams → Make plackets--><g data-part="sew-side-and-underarm-seams.make-plackets"><title>Sew side and underarm seams → Make plackets</title>
+<path d="M145 159L172.8 159" fill="none" stroke="#000000" stroke-width="1.5"/>
+</g><!--Make plackets → Attach cuffs--><g data-part="make-plackets.attach-cuffs"><title>Make plackets → Attach cuffs</title>
+<path d="M322 159L349.8 159" fill="none" stroke="#000000" stroke-width="1.5"/>
+</g><!--Attach cuffs → Hem--><g data-part="attach-cuffs.hem"><title>Attach cuffs → Hem</title>
+<path d="M426.5 175L426.5 200L72.5 200L72.5 213.8" fill="none" stroke="#000000" stroke-width="1.5"/>
+</g><!--Hem → Buttonholes and buttons--><g data-part="hem.buttonholes-and-buttons"><title>Hem → Buttonholes and buttons</title>
+<path d="M145 234L172.8 234" fill="none" stroke="#000000" stroke-width="1.5"/>
+</g><!--Buttonholes and buttons → Press--><g data-part="buttonholes-and-buttons.press"><title>Buttonholes and buttons → Press</title>
+<path d="M322 234L349.8 234" fill="none" stroke="#000000" stroke-width="1.5"/>
+</g></g><!--Sew pocket to front--><g data-part="sew-pocket-to-front"><title>Sew pocket to front</title><rect x="0" y="0" width="145" height="32" fill="#ffffff" stroke="#000000" stroke-width="1.5"/><text x="72.5" y="19.97" font-size="11" fill="#000000" text-anchor="middle" data-role="label">Sew pocket to front</text></g><!--Attach yoke to back--><g data-part="attach-yoke-to-back"><title>Attach yoke to back</title><rect x="177" y="0" width="145" height="32" fill="#ffffff" stroke="#000000" stroke-width="1.5"/><text x="249.5" y="19.97" font-size="11" fill="#000000" text-anchor="middle" data-role="label">Attach yoke to back</text></g><!--Join shoulders--><g data-part="join-shoulders"><title>Join shoulders</title><rect x="354" y="0" width="145" height="32" fill="#ffffff" stroke="#000000" stroke-width="1.5"/><text x="426.5" y="19.97" font-size="11" fill="#000000" text-anchor="middle" data-role="label">Join shoulders</text></g><!--Make collar and stand--><g data-part="make-collar-and-stand"><title>Make collar and stand</title><rect x="0" y="68" width="145" height="32" fill="#ffffff" stroke="#000000" stroke-width="1.5"/><text x="72.5" y="87.97" font-size="11" fill="#000000" text-anchor="middle" data-role="label">Make collar and stand</text></g><!--Attach collar--><g data-part="attach-collar"><title>Attach collar</title><rect x="177" y="68" width="145" height="32" fill="#ffffff" stroke="#000000" stroke-width="1.5"/><text x="249.5" y="87.97" font-size="11" fill="#000000" text-anchor="middle" data-role="label">Attach collar</text></g><!--Set sleeves--><g data-part="set-sleeves"><title>Set sleeves</title><rect x="354" y="68" width="145" height="32" fill="#ffffff" stroke="#000000" stroke-width="1.5"/><text x="426.5" y="87.97" font-size="11" fill="#000000" text-anchor="middle" data-role="label">Set sleeves</text></g><!--Sew side and underarm seams--><g data-part="sew-side-and-underarm-seams"><title>Sew side and underarm seams</title><rect x="0" y="136" width="145" height="46" fill="#ffffff" stroke="#000000" stroke-width="1.5"/><text x="72.5" y="155.97" font-size="11" fill="#000000" text-anchor="middle" data-role="label">Sew side and</text><text x="72.5" y="169.97" font-size="11" fill="#000000" text-anchor="middle" data-role="label">underarm seams</text></g><!--Make plackets--><g data-part="make-plackets"><title>Make plackets</title><rect x="177" y="143" width="145" height="32" fill="#ffffff" stroke="#000000" stroke-width="1.5"/><text x="249.5" y="162.97" font-size="11" fill="#000000" text-anchor="middle" data-role="label">Make plackets</text></g><!--Attach cuffs--><g data-part="attach-cuffs"><title>Attach cuffs</title><rect x="354" y="143" width="145" height="32" fill="#ffffff" stroke="#000000" stroke-width="1.5"/><text x="426.5" y="162.97" font-size="11" fill="#000000" text-anchor="middle" data-role="label">Attach cuffs</text></g><!--Hem--><g data-part="hem"><title>Hem</title><rect x="0" y="218" width="145" height="32" fill="#ffffff" stroke="#000000" stroke-width="1.5"/><text x="72.5" y="237.97" font-size="11" fill="#000000" text-anchor="middle" data-role="label">Hem</text></g><!--Buttonholes and buttons--><g data-part="buttonholes-and-buttons"><title>Buttonholes and buttons</title><rect x="177" y="218" width="145" height="32" fill="#ffffff" stroke="#000000" stroke-width="1.5"/><text x="249.5" y="237.97" font-size="11" fill="#000000" text-anchor="middle" data-role="label">Buttonholes and buttons</text></g><!--Press--><g data-part="press"><title>Press</title><rect x="354" y="218" width="145" height="32" fill="#ffffff" stroke="#000000" stroke-width="1.5"/><text x="426.5" y="237.97" font-size="11" fill="#000000" text-anchor="middle" data-role="label">Press</text></g><!--Sew pocket to front → Attach yoke to back--><g data-part="sew-pocket-to-front.attach-yoke-to-back"><title>Sew pocket to front → Attach yoke to back</title>
+<path d="M177 16L170 18.75L170 13.25Z" fill="#000000"/>
+</g><!--Attach yoke to back → Join shoulders--><g data-part="attach-yoke-to-back.join-shoulders"><title>Attach yoke to back → Join shoulders</title>
+<path d="M354 16L347 18.75L347 13.25Z" fill="#000000"/>
+</g><!--Join shoulders → Make collar and stand--><g data-part="join-shoulders.make-collar-and-stand"><title>Join shoulders → Make collar and stand</title>
+<path d="M72.5 68L69.75 61L75.25 61Z" fill="#000000"/>
+</g><!--Make collar and stand → Attach collar--><g data-part="make-collar-and-stand.attach-collar"><title>Make collar and stand → Attach collar</title>
+<path d="M177 84L170 86.75L170 81.25Z" fill="#000000"/>
+</g><!--Attach collar → Set sleeves--><g data-part="attach-collar.set-sleeves"><title>Attach collar → Set sleeves</title>
+<path d="M354 84L347 86.75L347 81.25Z" fill="#000000"/>
+</g><!--Set sleeves → Sew side and underarm seams--><g data-part="set-sleeves.sew-side-and-underarm-seams"><title>Set sleeves → Sew side and underarm seams</title>
+<path d="M72.5 136L69.75 129L75.25 129Z" fill="#000000"/>
+</g><!--Sew side and underarm seams → Make plackets--><g data-part="sew-side-and-underarm-seams.make-plackets"><title>Sew side and underarm seams → Make plackets</title>
+<path d="M177 159L170 161.75L170 156.25Z" fill="#000000"/>
+</g><!--Make plackets → Attach cuffs--><g data-part="make-plackets.attach-cuffs"><title>Make plackets → Attach cuffs</title>
+<path d="M354 159L347 161.75L347 156.25Z" fill="#000000"/>
+</g><!--Attach cuffs → Hem--><g data-part="attach-cuffs.hem"><title>Attach cuffs → Hem</title>
+<path d="M72.5 218L69.75 211L75.25 211Z" fill="#000000"/>
+</g><!--Hem → Buttonholes and buttons--><g data-part="hem.buttonholes-and-buttons"><title>Hem → Buttonholes and buttons</title>
+<path d="M177 234L170 236.75L170 231.25Z" fill="#000000"/>
+</g><!--Buttonholes and buttons → Press--><g data-part="buttonholes-and-buttons.press"><title>Buttonholes and buttons → Press</title>
+<path d="M354 234L347 236.75L347 231.25Z" fill="#000000"/>
+</g></g>
+</svg>

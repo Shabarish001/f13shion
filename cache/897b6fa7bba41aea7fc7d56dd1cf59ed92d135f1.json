@@ -1,0 +1,14 @@
+{
+ "body": {
+  "model": "espresso",
+  "messages": [
+   {
+    "role": "user",
+    "content": "an oversized white cotton t-shirt with a crew neck and a small chest pocket, back view, laid flat"
+   }
+  ]
+ },
+ "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" version=\"1.0\" width=\"1024\" height=\"688\" viewBox=\"0 0 1024 688\" preserveAspectRatio=\"xMidYMid meet\">\n<g id=\"component-1\" data-component-id=\"1\"><g fill=\"#000000\" stroke=\"none\"><!--body--><path fill-rule=\"nonzero\" d=\"M416.5 37.3C425.9 46.5 432.0 53.9 443.5 60.3C479.3 80.2 530.9 80.0 566.8 60.2C577.9 54.1 585.0 46.0 594.3 37.4C637.4 40.8 694.7 72.6 735.3 90.8C730.6 108.4 724.4 127.9 721.1 146.2C714.3 184.2 719.6 232.2 733.0 268.1C737.6 280.3 744.4 290.9 750.6 302.3L760.6 608.1L760.8 660.2C734.7 660.9 708.5 662.1 682.3 662.1L471.2 662.4C401.6 662.4 332.0 660.5 262.4 659.5L271.1 306.6L285.5 281.4C304.8 245.1 309.1 185.9 302.9 145.7C300.0 127.0 292.3 107.2 287.2 89.7C314.4 77.1 336.9 65.5 363.8 54.4C380.5 47.5 398.6 39.3 416.5 37.3ZM558.5 196.7L558.1 307.5L611.7 329.2L667.2 309.7L667.7 197.8L558.5 196.7Z\" fill=\"#efeef3\" /></g></g>\n<g id=\"component-2\" data-component-id=\"2\"><g fill=\"#000000\" stroke=\"none\"><!--sleeve--><path fill-rule=\"nonzero\" d=\"M281.3 92.2C282.8 91.2 284.2 90.3 284.9 92.5L294.5 121.4C309.7 167.5 305.5 233.7 284.5 277.5C280.4 286.0 273.1 295.5 268.7 302.4L267.8 313.0L203.8 339.5L122.1 203.3L281.3 92.2Z\" fill=\"#efeff4\" /></g></g>\n<g id=\"component-3\" data-component-id=\"3\"><g fill=\"#000000\" stroke=\"none\"><!--sleeve--><path fill-rule=\"nonzero\" d=\"M740.0 92.6L898.5 204.7L817.1 340.3L753.6 313.5L752.3 298.4L740.6 278.5C722.3 245.0 717.9 190.5 722.7 153.0C723.7 145.2 734.8 88.9 740.0 92.6Z\" fill=\"#efeff4\" /></g></g>\n<g id=\"component-4\" data-component-id=\"4\"><g fill=\"#000000\" stroke=\"none\"><!--pocket--><path fill-rule=\"nonzero\" d=\"M560.1 218.7L665.3 219.8L665.1 308.4L611.6 327.2L560.1 306.4L560.1 218.7Z\" fill=\"#efeff5\" /></g></g>\n<g id=\"component-5\" data-component-id=\"5\"><g fill=\"#000000\" stroke=\"none\"><!--collar--><path fill-rule=\"nonzero\" d=\"M591.2 35.9C579.1 47.7 568.9 57.4 552.9 64.1C513.9 80.5 445.3 74.5 420.3 36.2L438.1 24.8C446.1 30.3 451.4 35.0 459.6 38.7C485.9 50.5 531.0 50.6 556.2 35.7L572.9 25.0L591.2 35.9Z\" fill=\"#efeff5\" /></g></g>\n<g id=\"component-6\" data-component-id=\"6\"><g fill=\"#000000\" stroke=\"none\"><!--pocket hem--><path fill-rule=\"nonzero\" d=\"M559.9 216.6L559.7 198.3C559.7 197.7 560.7 197.7 561.0 197.7L660.0 198.8L665.2 199.0L665.7 199.9L665.7 216.8L664.5 217.3L559.9 216.6Z\" fill=\"#efeff4\" /></g></g>\n</svg>",
+ "ms": 17057,
+ "savedAt": "2026-11-28T14:58:30.536Z"
+}

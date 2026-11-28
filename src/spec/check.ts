@@ -1,0 +1,212 @@
+// Spec stage checks: offline rules + a live accuracy suite against Gemini.
+//   npx tsx --env-file=.env src/spec/check.ts                 # offline + live with the default model
+//   npx tsx --env-file=.env src/spec/check.ts m1 m2 ...       # compare models
+//   OFFLINE=1 npx tsx src/spec/check.ts                       # offline only (no network)
+//   VERBOSE=1 ...                                             # print every spec and its summary
+// (npm run dev already sets NODE_USE_ENV_PROXY=1; set it yourself here when behind the cloud proxy.)
+import { generateSpecServer, parseModelAnswer } from "../../server/routes/spec.ts";
+import type { Garment, PartName, Sketch, Spec } from "../contract";
+import { describeSpec } from "./describe";
+import type { ModelSpec } from "./schema";
+import { FEATURE_KEYS } from "./vocab";
+
+// ---------- parts fixtures (what the sketch indexer would return) ----------
+const P = (...names: PartName[]): Sketch["parts"] => Object.fromEntries(names.map((n, i) => [n, [`component-${i + 1}`]]));
+const SHIRT = P("body", "collar", "sleeve", "cuff", "placket");
+const SHIRT_POCKET = P("body", "collar", "sleeve", "cuff", "placket", "pocket");
+const SHIRT_SHORT = P("body", "collar", "sleeve", "placket");
+const NONE: Sketch["parts"] = {};
+
+// ---------- expectations ----------
+type Check = (s: Spec) => true | string;
+const is = <K extends keyof Spec>(k: K, ...v: Spec[K][]): Check => (s) => v.includes(s[k]) || `${String(k)} ${JSON.stringify(s[k])}`;
+const feat = (k: string, ...v: string[]): Check => (s) => v.includes(s.features[k]) || `features.${k} ${s.features[k] ?? "—"}`;
+const noFeat = (k: string): Check => (s) => !(k in s.features) || `features.${k} should be absent (${s.features[k]})`;
+const print = (part: PartName, type: string): Check => (s) => s.prints[part]?.type === type || `prints.${part} ${JSON.stringify(s.prints[part] ?? null)}`;
+const noPrints: Check = (s) => Object.keys(s.prints).length === 0 || `prints ${Object.keys(s.prints)}`;
+const noColor = (part: PartName): Check => (s) => !(part in s.colors) || `colors.${part} should be absent`;
+const fabric = (...words: string[]): Check => (s) => words.some((w) => s.fabric.includes(w)) || `fabric ${s.fabric}`;
+const hue = (name: "blue" | "red" | "green" | "grey" | "black" | "white" | "camel" | "navy" | "olive" | "beige", part?: PartName): Check => (s) => {
+  const h = part ? s.colors[part] : s.colors.body ?? s.colors.bodice ?? s.colors.skirt ?? s.colors.leg;
+  if (!h) return `no main colour`;
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+  const max = Math.max(r, g, b), min = Math.min(r, g, b), l = (max + min) / 2, sat = max - min;
+  const ok = {
+    blue: b > r && b >= g, navy: b > r && b >= g && l < 90, red: r > g + 40 && r > b + 30, green: g > r && g >= b - 10,
+    grey: sat < 30 && l > 60 && l < 200, black: l < 50, white: l > 220 && sat < 30,
+    camel: r > g && g > b && r > 150 && r - b > 50, olive: g >= b + 15 && r >= b + 15 && l < 140, beige: r > b && l > 170 && sat < 80,
+  }[name];
+  return ok || `colour ${h} is not ${name}`;
+};
+
+interface Case { name: string; lang: "en" | "de" | "es"; brief: string; parts: Sketch["parts"]; garment: Garment; checks: Check[] }
+const CASES: Case[] = [
+  // the three shirt chips (no regressions)
+  { name: "chip: oxford", lang: "en", brief: "Light blue oxford shirt, button-down collar, chest pocket", parts: SHIRT_POCKET, garment: "shirt",
+    checks: [is("collar", "button-down"), is("pocket", "chest"), fabric("oxford"), hue("blue"), noPrints] },
+  { name: "chip: linen", lang: "en", brief: "White linen shirt, mandarin collar, short sleeves", parts: SHIRT_SHORT, garment: "shirt",
+    checks: [is("collar", "mandarin"), is("sleeve", "short"), is("cuff", "none"), fabric("linen"), hue("white")] },
+  { name: "chip: striped", lang: "en", brief: "Striped poplin shirt, spread collar, French cuffs", parts: SHIRT, garment: "shirt",
+    checks: [is("collar", "spread"), is("cuff", "french"), print("body", "stripes"), fabric("poplin")] },
+  { name: "defaults", lang: "en", brief: "A shirt", parts: SHIRT, garment: "shirt",
+    checks: [is("fit", "regular"), is("cuff", "barrel-2"), is("sleeve", "long"), is("collar", "button-down"), fabric("oxford"), hue("white"),
+      (s) => Object.keys(s.features).length === 0 || `features ${JSON.stringify(s.features)}`] },
+  // the new demo chips
+  { name: "chip: wrap dress", lang: "en", brief: "Emerald silk wrap dress, V-neck, midi length, three-quarter sleeves", parts: NONE, garment: "dress",
+    checks: [is("sleeve", "three-quarter"), is("collar", "none"), fabric("silk"), feat("neckline", "v-neck", "wrap"), feat("length", "midi"), feat("silhouette", "wrap"), hue("green")] },
+  { name: "chip: trousers", lang: "en", brief: "High-waisted wide-leg trousers in camel wool", parts: NONE, garment: "trousers",
+    checks: [is("sleeve", "none"), is("collar", "none"), is("cuff", "none"), is("pocket", "none"), fabric("wool"), feat("rise", "high"), feat("leg", "wide"), hue("camel")] },
+  { name: "chip: coat", lang: "en", brief: "Black double-breasted wool coat with peak lapels", parts: NONE, garment: "coat",
+    checks: [is("collar", "none"), fabric("wool"), feat("breasted", "double"), feat("lapel", "peak"), hue("black"), noFeat("silhouette")] },
+  { name: "chip: hoodie (de)", lang: "de", brief: "Grauer Hoodie mit Kängurutasche und Kordelzug", parts: NONE, garment: "hoodie",
+    checks: [is("collar", "none"), feat("hood", "drawstring"), feat("pocket_style", "kangaroo"), hue("grey")] },
+  // more garments
+  { name: "skirt", lang: "en", brief: "Navy pleated midi skirt with a back zip", parts: NONE, garment: "skirt",
+    checks: [is("sleeve", "none"), is("collar", "none"), feat("length", "midi"), feat("silhouette", "pleated"), feat("closure", "back zip"), hue("navy")] },
+  { name: "t-shirt", lang: "en", brief: "White crew-neck cotton t-shirt, relaxed fit", parts: NONE, garment: "t-shirt",
+    checks: [is("collar", "none"), is("cuff", "none"), is("sleeve", "short"), feat("neckline", "crew"), is("fit", "oversized"), hue("white"), fabric("cotton", "jersey")] },
+  { name: "jacket", lang: "en", brief: "Indigo denim jacket with chest flap pockets and a front button closure", parts: NONE, garment: "jacket",
+    checks: [fabric("denim"), is("pocket", "two-flap", "chest"), feat("closure", "buttons"), hue("blue")] },
+  { name: "jumpsuit", lang: "en", brief: "Olive utility jumpsuit with cargo pockets and a front zip", parts: NONE, garment: "jumpsuit",
+    checks: [feat("pocket_style", "cargo"), feat("closure", "front zip"), hue("olive")] },
+  { name: "shorts", lang: "en", brief: "Beige cotton chino shorts, knee length", parts: NONE, garment: "shorts",
+    checks: [feat("length", "knee"), fabric("cotton", "twill", "chino"), hue("beige"), is("sleeve", "none")] },
+  { name: "blouse + dots", lang: "en", brief: "Navy blouse with white polka dots and puff sleeves", parts: NONE, garment: "blouse",
+    checks: [print("body", "dots"), feat("sleeve_style", "puff"), hue("navy")] },
+  { name: "floral dress", lang: "en", brief: "Floral cotton sundress with spaghetti straps, knee length", parts: NONE, garment: "dress",
+    checks: [feat("print", "floral"), feat("straps", "spaghetti"), is("sleeve", "none"), feat("length", "knee"), noPrints] },
+  { name: "belted hooded coat", lang: "en", brief: "Red wool coat with a hood and a belted waist", parts: NONE, garment: "coat",
+    checks: [feat("hood", "plain", "drawstring", "detachable"), feat("waist", "belted"), hue("red"), (s) => "belt" in s.colors || "no belt colour"] },
+  // German
+  { name: "de: suit trousers", lang: "de", brief: "Schwarze Anzughose aus Wolle mit Bundfalten und schmalem Bein", parts: NONE, garment: "trousers",
+    checks: [feat("pleats", "front"), feat("leg", "slim", "tapered"), hue("black"), fabric("wool")] },
+  { name: "de: linen shirt", lang: "de", brief: "Hellblaues Leinenhemd mit kurzen Ärmeln und Stehkragen", parts: SHIRT_SHORT, garment: "shirt",
+    checks: [fabric("linen"), is("sleeve", "short"), is("collar", "mandarin"), hue("blue")] },
+  { name: "de: dress", lang: "de", brief: "Ärmelloses rotes Etuikleid, knielang, mit Reißverschluss hinten", parts: NONE, garment: "dress",
+    checks: [is("sleeve", "none"), feat("silhouette", "sheath"), feat("length", "knee"), feat("closure", "back zip"), hue("red")] },
+  // Spanish
+  { name: "es: linen dress", lang: "es", brief: "Vestido largo de lino rojo sin mangas", parts: NONE, garment: "dress",
+    checks: [is("sleeve", "none"), feat("length", "maxi", "ankle"), fabric("linen"), hue("red")] },
+  { name: "es: gingham shirt", lang: "es", brief: "Camisa de cuadros vichy azul y blanco con cuello abotonado", parts: SHIRT, garment: "shirt",
+    checks: [print("body", "check"), is("collar", "button-down"), (s) => s.prints.body?.colors.length! >= 2 || "check needs 2 colours"] },
+  { name: "es: flared jeans", lang: "es", brief: "Pantalón vaquero acampanado de tiro alto", parts: NONE, garment: "trousers",
+    checks: [fabric("denim"), feat("leg", "flared", "bootcut"), feat("rise", "high"), hue("blue")] },
+  // contradictions with the sketch's parts (parts win)
+  { name: "parts: pocket asked, not drawn", lang: "en", brief: "Light blue oxford shirt, button-down collar, chest pocket", parts: SHIRT, garment: "shirt",
+    checks: [is("pocket", "none"), noColor("pocket")] },
+  { name: "parts: pocket drawn, not asked", lang: "en", brief: "White poplin shirt with a spread collar", parts: SHIRT_POCKET, garment: "shirt",
+    checks: [is("pocket", "chest"), (s) => "pocket" in s.colors || "pocket colour missing"] },
+  { name: "parts: sleeves asked, none drawn", lang: "en", brief: "Black evening dress with long sleeves", parts: P("bodice", "skirt"), garment: "dress",
+    checks: [is("sleeve", "none"), noColor("sleeve")] },
+  { name: "parts: hood asked, none drawn", lang: "en", brief: "Grey hoodie with a drawstring hood and kangaroo pocket", parts: P("body", "sleeve", "pocket", "cuff"), garment: "hoodie",
+    checks: [noFeat("hood"), feat("pocket_style", "kangaroo"), (s) => s.colors.hood === undefined || "hood coloured but not drawn"] },
+  // harder ones
+  { name: "two-tone shirt", lang: "en", brief: "Blue poplin shirt with a white contrast collar and white cuffs", parts: SHIRT, garment: "shirt",
+    checks: [hue("blue", "body"), hue("white", "collar"), hue("white", "cuff"), noPrints] },
+  { name: "tartan skirt", lang: "en", brief: "Red and green tartan wool mini skirt, A-line", parts: NONE, garment: "skirt",
+    checks: [print("skirt", "check"), (s) => s.prints.skirt?.colors.length! >= 2 || "tartan needs 2+ colours", feat("length", "mini"), feat("silhouette", "a-line"), fabric("wool")] },
+  { name: "slip dress", lang: "en", brief: "Ivory satin slip dress with a cowl neck and thin straps, maxi", parts: NONE, garment: "dress",
+    checks: [feat("silhouette", "slip"), feat("neckline", "cowl"), feat("straps", "spaghetti"), feat("length", "maxi"), is("sleeve", "none"), fabric("satin", "silk")] },
+  { name: "cropped jacket", lang: "en", brief: "Cropped boxy light-wash denim jacket", parts: NONE, garment: "jacket",
+    checks: [feat("length", "cropped"), feat("silhouette", "boxy"), fabric("denim"), hue("blue")] },
+  { name: "de: puff-sleeve dress", lang: "de", brief: "Kurzes schwarzes Kleid mit Puffärmeln und Rundhalsausschnitt", parts: NONE, garment: "dress",
+    checks: [feat("sleeve_style", "puff"), feat("neckline", "crew", "scoop"), feat("length", "mini"), hue("black"), is("sleeve", "short", "long", "three-quarter")] },
+  { name: "de: jumpsuit", lang: "de", brief: "Ärmelloser Overall in Senfgelb mit weitem Bein", parts: NONE, garment: "jumpsuit",
+    checks: [is("sleeve", "none"), feat("leg", "wide"), (s) => { const h = s.colors.bodice ?? s.colors.leg ?? ""; const [r, g, b] = [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)); return (r > b + 60 && g > b + 30) || `colour ${h} not mustard`; }] },
+  { name: "es: leather jacket", lang: "es", brief: "Chaqueta de cuero negra con cremallera", parts: NONE, garment: "jacket",
+    checks: [fabric("leather"), feat("closure", "front zip"), hue("black")] },
+  { name: "es: blouse", lang: "es", brief: "Blusa blanca de seda con lazo al cuello y mangas abullonadas", parts: NONE, garment: "blouse",
+    checks: [fabric("silk"), feat("sleeve_style", "puff", "bishop"), hue("white")] },
+  // vague briefs
+  { name: "vague: evening", lang: "en", brief: "Something elegant for an evening party", parts: NONE, garment: "dress", checks: [] },
+  { name: "vague: beach (es)", lang: "es", brief: "Algo fresco para la playa", parts: NONE, garment: "shirt",
+    checks: [(s) => ["linen", "cotton", "seersucker", "chambray", "poplin", "jersey"].some((f) => s.fabric.includes(f)) || `fabric ${s.fabric} for the beach?`] },
+];
+// "garment" in a vague case is a soft expectation: any garment passes, but we report it.
+const SOFT_GARMENT = new Set(["vague: beach (es)"]);
+
+// ---------- offline: validation + rules, no network ----------
+function offline() {
+  let ok = 0, n = 0;
+  const t = (name: string, f: () => boolean) => { n++; let r = false; try { r = f(); } catch { r = false; } if (r) ok++; console.log(`${r ? "pass" : "FAIL"}  ${name}`); };
+  const nullFeatures = Object.fromEntries(FEATURE_KEYS.map((k) => [k, null]));
+  const base: ModelSpec = { garment: "shirt", collar: "spread", pocket: "none", cuff: "french", sleeve: "long", fit: "regular", fabric: "poplin",
+    main_color: "#ffffff", part_colors: [], prints: [], features: nullFeatures as ModelSpec["features"] };
+  const parse = (m: unknown, parts = SHIRT) => parseModelAnswer("x", typeof m === "string" ? m : JSON.stringify(m), parts);
+  const throws = (m: unknown) => { try { parse(m); return false; } catch { return true; } };
+
+  t("rejects non-JSON", () => throws("Sure! {collar: spread"));
+  t("rejects collar outside the enum", () => throws({ ...base, collar: "wing" }));
+  t("rejects garment outside the enum", () => throws({ ...base, garment: "kimono" }));
+  t("rejects missing field", () => throws({ ...base, fit: undefined }));
+  t("rejects bad print colour", () => throws({ ...base, prints: [{ type: "stripes", colors: ["blue"], widthCm: 1, parts: ["body"] }] }));
+  t("rejects negative print width", () => throws({ ...base, prints: [{ type: "dots", colors: ["#000000"], widthCm: -2, parts: ["body"] }] }));
+  t("rejects a feature value outside the vocabulary", () => throws({ ...base, features: { ...nullFeatures, hem: "zigzag" } }));
+  t("accepts valid output", () => parse(base).collar === "spread");
+  t("drops features that don't belong to the garment (lapel on a shirt)", () => !("lapel" in parse({ ...base, features: { ...nullFeatures, lapel: "peak" } }).features));
+  t("trousers: shirt fields forced to none", () => {
+    const s = parse({ ...base, garment: "trousers", collar: "spread", cuff: "french", sleeve: "long", pocket: "chest" }, NONE);
+    return s.collar === "none" && s.cuff === "none" && s.sleeve === "none" && s.pocket === "none" && !("sleeve" in s.colors) && "leg" in s.colors && "waistband" in s.colors;
+  });
+  t("short sleeves -> no cuff", () => parse({ ...base, sleeve: "short" }).cuff === "none");
+  t("parts win: no pocket part -> pocket none", () => parse({ ...base, pocket: "chest" }, SHIRT).pocket === "none");
+  t("parts win: pocket part on a shirt -> chest", () => parse({ ...base, pocket: "none" }, SHIRT_POCKET).pocket === "chest");
+  t("parts win: no sleeve part -> sleeveless, no cuff", () => { const s = parse({ ...base, garment: "dress" }, P("bodice", "skirt")); return s.sleeve === "none" && s.cuff === "none"; });
+  t("parts win: no hood part -> no hood feature", () => !("hood" in parse({ ...base, garment: "hoodie", features: { ...nullFeatures, hood: "drawstring" } }, P("body", "sleeve")).features));
+  t("every sketch part gets a colour", () => { const s = parse({ ...base, main_color: "#112233" }, SHIRT); return (["body", "collar", "sleeve", "cuff", "placket"] as PartName[]).every((p) => s.colors[p] === "#112233"); });
+  t("part colour overrides main", () => parse({ ...base, part_colors: [{ part: "collar", color: "#FFF" }], main_color: "#9dbdeb" }).colors.collar === "#ffffff");
+  t("print without parts goes on the main fabric", () => { const s = parse({ ...base, prints: [{ type: "check", colors: ["#ffffff", "#3b5ba5"], widthCm: 0.6, parts: [] }] }); return s.prints.body?.type === "check"; });
+  t("empty fabric -> garment default", () => parse({ ...base, garment: "hoodie", fabric: " " }, NONE).fabric === "cotton fleece");
+  // describeSpec
+  const dress: Spec = { brief: "", garment: "dress", collar: "none", pocket: "none", cuff: "none", sleeve: "three-quarter", fit: "regular", fabric: "silk",
+    colors: { bodice: "#1f7a5a", skirt: "#1f7a5a", sleeve: "#1f7a5a" }, prints: {}, features: { neckline: "v-neck", length: "midi", silhouette: "wrap", closure: "wrap tie" } };
+  const d = { en: describeSpec(dress), de: describeSpec(dress, "de"), es: describeSpec(dress, "es-ES"), fr: describeSpec(dress, "fr") };
+  console.log("      describeSpec:", JSON.stringify(d));
+  t("describeSpec en", () => d.en === "Emerald silk dress · wrap · V-neck · midi · three-quarter sleeves");
+  t("describeSpec de", () => d.de.startsWith("Kleid aus Seide, smaragdgrün") && d.de.includes("Dreiviertelärmel"));
+  t("describeSpec es", () => d.es.startsWith("Vestido de seda, verde esmeralda") && d.es.includes("manga tres cuartos"));
+  t("describeSpec unknown language -> English", () => d.fr === d.en);
+  const twoTone: Spec = { brief: "", garment: "shirt", collar: "spread", pocket: "none", cuff: "barrel-2", sleeve: "long", fit: "regular", fabric: "poplin",
+    colors: { body: "#3b5ba5", sleeve: "#3b5ba5", placket: "#3b5ba5", collar: "#f5f5f2", cuff: "#f5f5f2" }, prints: {}, features: {} };
+  console.log("      describeSpec two-tone:", describeSpec(twoTone), "|", describeSpec(twoTone, "de"));
+  t("describeSpec names contrast parts", () => describeSpec(twoTone).includes("white collar") && describeSpec(twoTone, "de").includes("Kragen weiß"));
+  console.log(`offline: ${ok}/${n} pass\n`);
+  return ok === n;
+}
+
+// ---------- live suite ----------
+async function live(model?: string) {
+  let pass = 0, garmentOk = 0;
+  const times: number[] = [];
+  const fails: string[] = [];
+  for (const c of CASES) {
+    const r = await generateSpecServer(c.brief, c.parts, model);
+    times.push(r.ms);
+    const problems: string[] = [];
+    if (r.warning) problems.push("WARNING " + r.warning);
+    else {
+      if (r.spec.garment === c.garment) garmentOk++;
+      else if (!SOFT_GARMENT.has(c.name)) problems.push(`garment ${r.spec.garment} (want ${c.garment})`);
+      for (const ch of c.checks) { const v = ch(r.spec); if (v !== true) problems.push(v); }
+    }
+    if (!problems.length) pass++;
+    else fails.push(`${c.name}: ${problems.join("; ")}`);
+    console.log(`${r.model.padEnd(22)} ${String(r.ms).padStart(5)} ms  ${problems.length ? "FAIL" : "pass"}  [${c.lang}] ${c.name}${problems.length ? "  -> " + problems.join("; ") : ""}`);
+    if (process.env.VERBOSE) console.log(`      ${describeSpec(r.spec)}  |  ${describeSpec(r.spec, c.lang)}\n      ${JSON.stringify({ ...r.spec, brief: undefined })}`);
+  }
+  const s = [...times].sort((a, b) => a - b);
+  const q = (p: number) => s[Math.min(s.length - 1, Math.floor(p * s.length))];
+  const summary = `${model ?? "default"}: ${pass}/${CASES.length} pass (${Math.round((100 * pass) / CASES.length)}%), garment ${garmentOk}/${CASES.length}, median ${q(0.5)} ms, p90 ${q(0.9)} ms, max ${s.at(-1)} ms`;
+  console.log(summary + "\n");
+  return { summary, fails };
+}
+
+const offlineOk = offline();
+if (!process.env.OFFLINE) {
+  const models = process.argv.slice(2);
+  const results = [];
+  for (const m of models.length ? models : [undefined]) results.push(await live(m));
+  console.log("=== summary ===");
+  for (const r of results) console.log(r.summary + (r.fails.length ? "\n  fails: " + r.fails.join("\n         ") : ""));
+}
+process.exit(offlineOk ? 0 : 1);
