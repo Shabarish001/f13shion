@@ -129,18 +129,18 @@ class Component extends DCLogic {
       paper: {
         bg: "#f4f3ef", bgimg: "none", fg: "#111111", ln: "#d6d4cc", pn: "#ffffff", solid: "#ffffff",
         inv: "#111111", invfg: "#ffffff", mu: "#5c5b56", blur: "none", sh: "none",
-        sil: "brightness(0)", silinv: "brightness(0) invert(1)", vp: "linear-gradient(180deg, #f8f7f3 0%, #dcdad2 100%)", rblend: "lighten", patf: "invert(1)",
+        sil: "brightness(0)", silinv: "brightness(0) invert(1)", vp: "linear-gradient(180deg, #f8f7f3 0%, #dcdad2 100%)", rblend: "normal", patf: "invert(1)",
         grid: "#e8e6df", ink: "#111111",
       },
       glass: {
         bg: "#e9ecf0",
         bgimg: "radial-gradient(900px 520px at 12% -8%, #ffffff 0%, rgba(255,255,255,0) 70%), radial-gradient(800px 600px at 105% 110%, #d9dee6 0%, rgba(217,222,230,0) 70%), linear-gradient(180deg, #f7f8fa 0%, #e3e7ec 100%)",
-        fg: "#0b0c0e", ln: "rgba(11,12,14,0.22)", pn: "rgba(255,255,255,0.72)", solid: "#f6f7f9",
-        inv: "#0b0c0e", invfg: "#ffffff", mu: "#4a505c", blur: "blur(22px) saturate(170%)",
+        fg: "#0b0c0e", ln: "rgba(11,12,14,0.30)", pn: "rgba(255,255,255,0.82)", solid: "#f6f7f9",
+        inv: "#0b0c0e", invfg: "#ffffff", mu: "#3b414c", blur: "blur(22px) saturate(170%)",
         sh: "inset 0 1px 0 rgba(255,255,255,0.95), inset 0 -1px 0 rgba(11,12,14,0.04), 0 14px 34px rgba(18,22,30,0.08)",
-        sil: "brightness(0)", silinv: "brightness(0) invert(1)",
-        vp: "linear-gradient(180deg, #f4f6f8 0%, #cfd4dc 100%)", rblend: "lighten", patf: "invert(1)",
-        grid: "rgba(11,12,14,0.14)", ink: "#0b0c0e",
+        sil: "none", silinv: "none",
+        vp: "linear-gradient(180deg, #f4f6f8 0%, #cfd4dc 100%)", rblend: "normal", patf: "invert(1)",
+        grid: "rgba(11,12,14,0.10)", ink: "#0b0c0e",
       },
     };
     return { ...(T[this.props.theme ?? "glass"] ?? T.glass) };
