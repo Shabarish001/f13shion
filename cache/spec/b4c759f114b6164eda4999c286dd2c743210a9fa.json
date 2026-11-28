@@ -1,0 +1,34 @@
+{
+ "input": "gemini-3.1-flash-lite\nMint green hoodie with raglan sleeves\nbody,cuff,hem,hood,pocket,sleeve",
+ "value": {
+  "brief": "Mint green hoodie with raglan sleeves",
+  "garment": "hoodie",
+  "collar": "none",
+  "pocket": "none",
+  "cuff": "none",
+  "sleeve": "long",
+  "fit": "regular",
+  "fabric": "cotton fleece",
+  "colors": {
+   "body": "#b8e6cf",
+   "sleeve": "#b8e6cf",
+   "cuff": "#b8e6cf",
+   "pocket": "#b8e6cf",
+   "hood": "#b8e6cf",
+   "hem": "#b8e6cf"
+  },
+  "prints": {},
+  "features": {
+   "pocket_style": "kangaroo",
+   "sleeve_style": "raglan",
+   "hood": "plain"
+  },
+  "assumed": [
+   "fabric",
+   "features.pocket_style",
+   "fit",
+   "sleeve"
+  ]
+ },
+ "savedAt": "2026-11-28T15:49:56.751Z"
+}

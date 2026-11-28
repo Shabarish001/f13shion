@@ -1,0 +1,9 @@
+{
+ "input": "gemini-3.1-flash-lite\nLilac smocked midi dress with puff sleeves",
+ "value": {
+  "garment": "dress",
+  "description": "a lilac midi dress with a smocked bodice and puff sleeves",
+  "model": "gemini-3.1-flash-lite"
+ },
+ "savedAt": "2026-11-28T15:47:15.720Z"
+}

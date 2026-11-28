@@ -1,0 +1,30 @@
+{
+ "input": "gemini-3.1-flash-lite\nLilac smocked midi dress with puff sleeves\nbodice,cuff,skirt,sleeve",
+ "value": {
+  "brief": "Lilac smocked midi dress with puff sleeves",
+  "garment": "dress",
+  "collar": "none",
+  "pocket": "none",
+  "cuff": "none",
+  "sleeve": "short",
+  "fit": "regular",
+  "fabric": "crepe",
+  "colors": {
+   "sleeve": "#c8a2c8",
+   "cuff": "#c8a2c8",
+   "bodice": "#c8a2c8",
+   "skirt": "#c8a2c8"
+  },
+  "prints": {},
+  "features": {
+   "detail": "smocked",
+   "length": "midi",
+   "sleeve_style": "puff"
+  },
+  "assumed": [
+   "fabric",
+   "fit"
+  ]
+ },
+ "savedAt": "2026-11-28T15:49:30.586Z"
+}

@@ -1,0 +1,29 @@
+{
+ "input": "gemini-3.1-flash-lite\nFalda midi plisada color burdeos\nskirt,waistband",
+ "value": {
+  "brief": "Falda midi plisada color burdeos",
+  "garment": "skirt",
+  "collar": "none",
+  "pocket": "none",
+  "cuff": "none",
+  "sleeve": "none",
+  "fit": "regular",
+  "fabric": "crepe",
+  "colors": {
+   "skirt": "#6d1f2f",
+   "waistband": "#6d1f2f"
+  },
+  "prints": {},
+  "features": {
+   "length": "midi",
+   "pleats": "knife",
+   "silhouette": "pleated"
+  },
+  "assumed": [
+   "fabric",
+   "features.pleats",
+   "fit"
+  ]
+ },
+ "savedAt": "2026-11-28T15:50:33.194Z"
+}

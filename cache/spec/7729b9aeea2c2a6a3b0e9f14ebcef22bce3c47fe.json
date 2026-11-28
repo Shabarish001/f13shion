@@ -1,0 +1,24 @@
+{
+ "input": "gemini-3.1-flash-lite\nWeite Leinenhose in Salbeigrün mit Gummibund\nleg,waistband",
+ "value": {
+  "brief": "Weite Leinenhose in Salbeigrün mit Gummibund",
+  "garment": "trousers",
+  "collar": "none",
+  "pocket": "none",
+  "cuff": "none",
+  "sleeve": "none",
+  "fit": "oversized",
+  "fabric": "linen",
+  "colors": {
+   "waistband": "#a8b89a",
+   "leg": "#a8b89a"
+  },
+  "prints": {},
+  "features": {
+   "leg": "wide",
+   "waist": "elastic"
+  },
+  "assumed": []
+ },
+ "savedAt": "2026-11-28T15:50:20.947Z"
+}

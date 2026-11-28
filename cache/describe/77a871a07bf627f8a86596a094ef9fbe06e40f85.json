@@ -1,0 +1,9 @@
+{
+ "input": "gemini-3.1-flash-lite\njust make it look expensive",
+ "value": {
+  "garment": null,
+  "description": "an expensive-looking garment",
+  "model": "gemini-3.1-flash-lite"
+ },
+ "savedAt": "2026-11-28T15:47:12.184Z"
+}
