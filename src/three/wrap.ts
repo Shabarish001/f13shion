@@ -153,7 +153,12 @@ function buildFrame(pieces: Map<string, Piece>, seams: Seam[], av: Avatar): Fram
     quarter,
     arc: ellipseForGirth(quarter * 4, 0.72),
     front, yokeLine,
-    back: back ? { cx: (back.bbox[0] + back.bbox[2]) / 2, half: (back.bbox[2] - back.bbox[0]) / 2 } : null,
+    // a back cut in two halves (centre back seam, B's dresses) spans both: the frame is their union
+    back: back ? (() => {
+      const backs = all.filter((p) => p.pattern === back.pattern);
+      const x0 = Math.min(...backs.map((p) => p.bbox[0])), x1 = Math.max(...backs.map((p) => p.bbox[2]));
+      return { cx: (x0 + x1) / 2, half: (x1 - x0) / 2 };
+    })() : null,
     ridgeZ: -1.5,
     ridgeY0: av.neckPointY,
   };
@@ -414,20 +419,24 @@ function hoodMap(av: Avatar, p: Piece): Mapper {
 }
 
 /** Lowest y where the piece still has its full width (the hem's corners), so a curved hem keeps its girth. */
-function sideHemY(p: Piece): number {
-  const maxX = Math.max(...p.outline.map(([x]) => Math.abs(x - (p.bbox[0] + p.bbox[2]) / 2)));
-  const side = p.outline.filter(([x]) => Math.abs(x - (p.bbox[0] + p.bbox[2]) / 2) > maxX * 0.75);
+function sideHemY(p: Piece, cx = (p.bbox[0] + p.bbox[2]) / 2): number {
+  const maxX = Math.max(...p.outline.map(([x]) => Math.abs(x - cx)));
+  const side = p.outline.filter(([x]) => Math.abs(x - cx) > maxX * 0.75);
   return side.length ? Math.max(...side.map(([, y]) => y)) : p.bbox[3];
 }
 
 /** A skirt panel hangs from the waist: x round the body (front or back half), y down, girth from the panel. */
-function skirtMap(av: Avatar, p: Piece): Mapper {
+function skirtMap(av: Avatar, p: Piece, twins: Piece[] = [p]): Mapper {
   const back = /back/.test(p.pattern);
   const y0 = p.bbox[1];
   const yw = av.waistY;
-  const ySide = sideHemY(p);
+  const ySide = sideHemY(p, (Math.min(...twins.map((q) => q.bbox[0])) + Math.max(...twins.map((q) => q.bbox[2]))) / 2);
   return (x, y) => {
-    const [l, r] = sliceX(p.outline, Math.min(ySide - 1e-3, Math.max(y0 + 1e-3, y))) ?? [p.bbox[0], p.bbox[2]];
+    // a panel cut in halves (centre back seam) is placed as the whole panel it is half of
+    const yy = Math.min(ySide - 1e-3, Math.max(y0 + 1e-3, y));
+    let l = Infinity, r = -Infinity;
+    for (const q of twins) { const s = sliceX(q.outline, yy); if (s) { l = Math.min(l, s[0]); r = Math.max(r, s[1]); } }
+    if (!(r > l)) { l = p.bbox[0]; r = p.bbox[2]; }
     const half = Math.max(1, (r - l) / 2), cx = (l + r) / 2;
     const u = Math.max(-1, Math.min(1, (x - cx) / half));
     const th = back ? Math.PI - u * (Math.PI / 2) : u * (Math.PI / 2);
@@ -460,6 +469,9 @@ function legMap(av: Avatar, p: Piece): Mapper {
   { let best = Infinity; for (const [x, y] of p.outline) { if (s * x < best && y > p.bbox[1] + 10 && y < p.bbox[3] - 3) { best = s * x; rise = y; } } }   // not the hem's inner corner
   const y0 = p.bbox[1], y1 = p.bbox[3] - 0.5;   // a trouser hem is straight
   const yw = av.waistY;
+  // a leg longer than waist to floor (B's trousers break over the shoe) is laid a little shorter; the physics
+  // lets it down onto the floor
+  const kY = Math.min(1, (yw - 1.5) / Math.max(1, y1 - y0));
   const H = new THREE.Vector3(...leg.hip), K = new THREE.Vector3(...leg.knee), A = new THREE.Vector3(...leg.ankle);
   const axisAt = (Y: number) => {        // point on the leg axis at height Y
     if (Y >= K.y) return H.clone().lerp(K, Math.max(0, Math.min(1, (H.y - Y) / (H.y - K.y))));
@@ -469,7 +481,7 @@ function legMap(av: Avatar, p: Piece): Mapper {
     const [l, r] = sliceX(p.outline, Math.min(y1 - 1e-3, Math.max(y0 + 1e-3, y))) ?? [p.bbox[0], p.bbox[2]];
     const W = Math.max(1, r - l);
     const u = Math.max(0, Math.min(1, s > 0 ? (x - l) / W : (r - x) / W));   // 0 inside (centre / inseam), 1 side
-    const Y = yw - (y - y0);
+    const Y = yw - (y - y0) * kY;
     // round the hips
     const thH = s * (back ? Math.PI - u * (Math.PI / 2) : u * (Math.PI / 2));
     // round the hips the girth is the hip line's (the crotch extension below it is not girth)
@@ -641,7 +653,7 @@ export function placePieces(pieceList: Piece[], seams: Seam[], av: Avatar, opts:
         break;
       }
       case "stand": base = neckRing(av, p, "stand", standH, seams, pieces); break;
-      case "skirt": base = skirtMap(av, p); break;
+      case "skirt": base = skirtMap(av, p, pieceList.filter((q) => q.pattern === p.pattern)); break;
       case "waistband": base = waistbandMap(av, p); break;
       case "leg": base = legMap(av, p); break;
       case "hood": {

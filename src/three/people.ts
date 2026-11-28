@@ -39,7 +39,7 @@ export interface Pose {
 /** The base clothes worn under the garment (encargo 17): dark trousers and shoes under a top, a white T-shirt and
  *  shoes under a bottom, shoes alone with a dress. fitLegs: the garment covers the legs (trousers), so the leg skin
  *  is fitted inside the leg shapes; otherwise the legs keep the model's own shape. */
-export interface Outfit { slimHands?: boolean; fitLegs?: boolean; base?: "pants" | "tee" | "none" }
+export interface Outfit { slimHands?: boolean; fitLegs?: boolean | "thighs"; base?: "pants" | "tee" | "none" }
 
 export function personGroup(gltf: GLTF, av: Avatar, pose: Pose = {}, opts: Outfit = {}): THREE.Group {
   const root = gltf.scene;
@@ -89,6 +89,7 @@ export function personGroup(gltf: GLTF, av: Avatar, pose: Pose = {}, opts: Outfi
 
   const out = new THREE.Group();
   out.name = "person";
+  const kneeY = W(`calf${sideName(1)}`).y * k + 4;
   const meshes: THREE.SkinnedMesh[] = [];
   root.traverse((o) => { if ((o as THREE.SkinnedMesh).isSkinnedMesh) meshes.push(o as THREE.SkinnedMesh); });
   // free[i]: 0 = left as modelled, else the PART it is fitted into
@@ -113,7 +114,9 @@ export function personGroup(gltf: GLTF, av: Avatar, pose: Pose = {}, opts: Outfi
         : FREE.test(jn) ? 0 : partOf(jn);
       // where the skin is for the base clothes: its body part, or FOOT
       zone[i] = /^(foot|ball)_/.test(jn) ? FOOT : FREE.test(jn) ? 0 : partOf(jn);
-      if (!opts.fitLegs && (free[i] === LEG_L || free[i] === LEG_R)) free[i] = 0;
+      // legs keep their own shape unless the garment covers them; under a skirt only the hips and thighs are fitted
+      // (the skirt falls over them), the calves stay as modelled
+      if ((free[i] === LEG_L || free[i] === LEG_R) && (!opts.fitLegs || (opts.fitLegs === "thighs" && v.y < kneeY))) free[i] = 0;
       if (free[i] === TORSO && Math.abs(v.y - 127) < 6) { zSum += v.z; zN++; }
     }
     baked.push({ src: m, pos, free, zone });

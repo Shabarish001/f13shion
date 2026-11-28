@@ -18,6 +18,7 @@ import { DEFAULT_TOLERANCE, SEAM_TOLERANCE } from "../pattern/engine/seamCheck";
 import { DEFAULT_PHYSICS, type FabricPhysics } from "./fabric";
 
 const GRAVITY = -981;           // cm/s²
+const FLOOR = 0.4;              // cm: the floor's height (with a little room for the cloth)
 const MARGIN = 0.5;             // cm off the mannequin
 const SUBSTEPS = 6;
 const H = 1 / 60 / SUBSTEPS;    // fixed time step per substep (s)
@@ -536,6 +537,8 @@ export class Cloth {
     const P = this.pos, Q = this.prev, S = this.skirt;
     for (let i = 0; i < this.n; i++) {
       const k = 3 * i;
+      // the floor: a long hem rests on it
+      if (P[k + 1] < FLOOR) { P[k + 1] = FLOOR; Q[k] += (P[k] - Q[k]) * 0.8; Q[k + 2] += (P[k + 2] - Q[k + 2]) * 0.8; Q[k + 1] = P[k + 1]; }
       if ((S[i] ? this.skirtCollider : this.collider)(P, k)) {
         // friction: a particle in contact loses most of its velocity
         Q[k] += (P[k] - Q[k]) * 0.6; Q[k + 1] += (P[k + 1] - Q[k + 1]) * 0.6; Q[k + 2] += (P[k + 2] - Q[k + 2]) * 0.6;

@@ -4,4 +4,4 @@
 // C: add a garment here once the 3D places its pieces (bodice_*, skirt_*, leg_*, hood, neckband...).
 import type { Garment } from "../contract";
 
-export const EXACT_DRAPE_GARMENTS: readonly Garment[] = ["shirt"];
+export const EXACT_DRAPE_GARMENTS: readonly Garment[] = ["shirt", "t-shirt", "blouse", "dress", "skirt", "trousers", "shorts", "jacket", "coat", "hoodie", "jumpsuit"];
