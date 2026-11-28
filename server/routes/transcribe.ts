@@ -13,6 +13,10 @@ import { ai, MODELS } from "../ai.ts";
 const MODEL = process.env.AI_MODEL_TRANSCRIBE ?? MODELS.audio; // gemini-3.5-flash-lite
 const FALLBACK = process.env.AI_MODEL_TRANSCRIBE_FALLBACK ?? "gemini-3.1-flash-lite";
 const TIMEOUT_MS = 10_000;
+/** Identical requests raced per transcription; the first answer wins and the rest are cancelled. Gemini's
+ *  latency has a long tail (most calls ~0.8 s, some 1.5-2 s, the first after idle slower), and cost is not
+ *  a factor, so two in parallel keep the user under the 1.5 s target. TRANSCRIBE_PARALLEL=1 turns it off. */
+const PARALLEL = Math.max(1, Number(process.env.TRANSCRIBE_PARALLEL ?? 2));
 const NO_SPEECH = "<none>";
 
 const INSTRUCTIONS =
@@ -46,7 +50,7 @@ function formatOf(mime: string, name: string): "wav" | "mp3" | null {
   return null;
 }
 
-async function transcribeWith(model: string, data: string, format: "wav" | "mp3"): Promise<string> {
+async function transcribeWith(model: string, data: string, format: "wav" | "mp3", signal?: AbortSignal): Promise<string> {
   const r = await ai().chat.completions.create(
     {
       model,
@@ -55,13 +59,33 @@ async function transcribeWith(model: string, data: string, format: "wav" | "mp3"
         { role: "user", content: [{ type: "input_audio", input_audio: { data, format } }] },
       ],
     },
-    { timeout: TIMEOUT_MS, maxRetries: 0 },
+    // ai() uses a given signal instead of its timeout, so combine the two.
+    { maxRetries: 0, signal: AbortSignal.any([AbortSignal.timeout(TIMEOUT_MS), ...(signal ? [signal] : [])]) },
   );
   const text = (r.choices[0]?.message?.content ?? "").trim().replace(/^"(.*)"$/s, "$1");
   return text === NO_SPEECH || text.includes(NO_SPEECH) ? "" : fixHomophones(text);
 }
 
+/** Run `n` copies of a call; resolve with the first success and abort the others; reject only if all fail. */
+function race<T>(n: number, run: (signal: AbortSignal) => Promise<T>): Promise<T> {
+  const ctrls = Array.from({ length: n }, () => new AbortController());
+  return Promise.any(ctrls.map((c) => run(c.signal)))
+    .catch((e: AggregateError) => { throw e.errors?.[0] ?? e; })
+    .finally(() => ctrls.forEach((c) => c.abort()));
+}
+
 const router = Router();
+
+// The mic button calls this on press, so the connection to Gemini is open by the time the user lets go.
+let lastWarm = 0;
+router.post("/transcribe/warm", (_req, res) => {
+  res.status(204).end();
+  if (Date.now() - lastWarm < 20_000) return;
+  lastWarm = Date.now();
+  ai().chat.completions
+    .create({ model: MODEL, messages: [{ role: "user", content: "Reply with: ok" }], max_tokens: 2 }, { timeout: 5_000, maxRetries: 0 })
+    .catch(() => {});
+});
 
 router.post("/transcribe", upload.single("audio"), async (req, res) => {
   const file = req.file;
@@ -79,7 +103,7 @@ router.post("/transcribe", upload.single("audio"), async (req, res) => {
   let lastError: unknown;
   for (const model of MODEL === FALLBACK ? [MODEL] : [MODEL, FALLBACK]) {
     try {
-      const text = await transcribeWith(model, data, format);
+      const text = await race(PARALLEL, (signal) => transcribeWith(model, data, format, signal));
       const ms = Date.now() - started;
       console.log(`[transcribe] ${model} ${file.size} B in ${ms} ms: ${JSON.stringify(text)}`);
       res.json({ text, model, ms });

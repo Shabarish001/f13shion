@@ -162,13 +162,17 @@ for (const [file, want] of Object.entries(expected)) {
   check((await state(page)).brief.startsWith("Emerald silk wrap dress"), "chip starts a design", await status(page));
   await idle(page);
 
-  // Import: upload button with a big PNG (scaled down before upload), a JPEG, and an SVG.
-  const png = Buffer.from((await page.evaluate(() => {
-    const c = document.createElement("canvas"); c.width = 3000; c.height = 2000;
-    const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, 3000, 2000); g.strokeRect(1000, 400, 1000, 1400);
+  // Import with the repo's real garment samples (the server refuses drawings that aren't clothes).
+  // The hand-drawn dress is blown up to 2400x3200 first, so the bar must scale it down before upload.
+  const sample = (name) => readFileSync(new URL(`../sketch/samples/${name}`, import.meta.url));
+  const dressPng = sample("hand-drawn-dress.png");
+  const png = Buffer.from((await page.evaluate(async (b64) => {
+    const img = new Image(); img.src = `data:image/png;base64,${b64}`; await img.decode();
+    const c = document.createElement("canvas"); c.width = 2400; c.height = 3200;
+    c.getContext("2d").drawImage(img, 0, 0, 2400, 3200);
     return c.toDataURL("image/png");
-  })).split(",")[1], "base64");
-  const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><g id="component-1"><!--body--><rect x="20" y="20" width="60" height="70"/></g></svg>';
+  }, dressPng.toString("base64"))).split(",")[1], "base64");
+  const svg = sample("line-art-dress.svg").toString("utf8");
   let uploaded = null;
   await page.route("**/api/import", async (r) => { uploaded = r.request().postDataBuffer()?.length ?? 0; await r.continue(); });
   const importSeen = new Set();
@@ -178,7 +182,7 @@ for (const [file, want] of Object.entries(expected)) {
   await idle(page);
   clearInterval(watch2);
   check([...importSeen].includes("Reading your sketch…"), "upload PNG: progress", [...importSeen].join(" → "));
-  check((await state(page)).sketch.source === "import", "upload PNG: imported", `${await errorText(page) ?? "no error"}; server upload ${uploaded === null ? "none (client stub)" : `${uploaded} B`}`);
+  check((await state(page)).sketch.source === "import", "upload PNG: imported", `${await errorText(page) ?? "no error"}; ${png.length} B picked, ${uploaded === null ? "no server upload (client stub)" : `${uploaded} B uploaded`}`);
   check((await page.inputValue(".brief-input")) === (await state(page)).brief, "import fills the box with the brief it read");
 
   await page.setInputFiles("input[type=file]", { name: "sketch.svg", mimeType: "image/svg+xml", buffer: Buffer.from(svg) });
