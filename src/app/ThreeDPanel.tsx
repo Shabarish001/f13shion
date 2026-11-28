@@ -27,7 +27,14 @@ export function ThreeDPanel({ onView, fill }: { onView?: (v: ShirtView | null) =
   const garment = useStore((s) => s.spec.garment ?? "shirt");
   const drape = useStore((s) => drapeSource(s.spec, s.pieces, s.measurements));
   const drapes = drape !== null;
-  const { busy, source, startedAt } = useRenderState();
+  const { busy, source, startedAt, failed } = useRenderState();
+  // Esc closes the photo (back to the 3D)
+  useEffect(() => {
+    if (!renderImage) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") useStore.setState({ renderImage: null }); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [renderImage]);
   const physics = usePhysics();
   const opts = useView3D();
   // the view, for the ease suggestion (the panel's own onView is passed on)
@@ -114,6 +121,13 @@ export function ThreeDPanel({ onView, fill }: { onView?: (v: ShirtView | null) =
       {drapes && <label style={physicsBox} title={physics.info}>
         <input type="checkbox" checked={physics.on} onChange={(e) => setPhysics(e.target.checked)} /> Physics {physics.on ? (physics.status === "running" ? "· settling…" : physics.status === "failed" ? "· failed, showing the shirt without physics" : physics.status === "settled" && physics.eased ? `· ${physics.eased} seam${physics.eased > 1 ? "s" : ""} eased (lengths differ)` : "") : "off"}
       </label>}
+      {failed && !busy && !renderImage && drapes && (
+        <div role="alert" style={failNote}>
+          <span>Couldn't make the photo.</span>
+          <button style={toolBtn} onClick={() => void useStore.getState().render()}>Try again</button>
+          <button style={toolBtn} aria-label="Dismiss" onClick={() => useRenderState.setState({ failed: false })}>×</button>
+        </div>
+      )}
       {busy && (
         <div role="status" aria-live="polite" style={veil}>
           <div style={spinner} />
@@ -126,9 +140,10 @@ export function ThreeDPanel({ onView, fill }: { onView?: (v: ShirtView | null) =
           {source && <span style={badge}>{SOURCE_LABEL[source]}</span>}
           <button
             onClick={() => useStore.setState({ renderImage: null })}
-            aria-label="Close the render and show the 3D view"
-            style={{ position: "absolute", top: 8, right: 8, padding: "6px 10px" }}
-          >Close</button>
+            aria-label="Close the photo and go back to the 3D view (Esc)"
+            title="Back to 3D (Esc)"
+            style={backTo3d}
+          >← Back to 3D</button>
         </div>
       )}
       <style>{"@keyframes f13spin { to { transform: rotate(360deg) } }"}</style>
@@ -142,6 +157,8 @@ const tools: React.CSSProperties = { position: "absolute", left: 12, top: 52, di
 const toolBtn: React.CSSProperties = { height: 28, padding: "0 8px", fontSize: 12, borderRadius: 8, border: "1px solid var(--line-strong)", background: "rgba(255,255,255,0.9)", color: "var(--ink)", cursor: "pointer" };
 const toolOn: React.CSSProperties = { background: "var(--raised) var(--stitch)", color: "var(--ink)" };
 const legend: React.CSSProperties = { position: "absolute", left: "50%", transform: "translateX(-50%)", bottom: 76, display: "flex", gap: 8, alignItems: "center", fontSize: 12, color: "var(--ink)", background: "rgba(255,255,255,0.85)", padding: "4px 12px", borderRadius: 8 };
+const backTo3d: React.CSSProperties = { position: "absolute", top: 10, right: 10, padding: "8px 14px", fontSize: 14, fontWeight: 600, borderRadius: 6, border: "1px solid #222", background: "#fff", color: "#111", cursor: "pointer", zIndex: 3 };
+const failNote: React.CSSProperties = { position: "absolute", left: "50%", top: 56, transform: "translateX(-50%)", display: "flex", gap: 8, alignItems: "center", fontSize: 13, color: "#7a1d12", background: "rgba(255,255,255,0.95)", padding: "6px 10px", borderRadius: 6, boxShadow: "0 1px 4px rgba(0,0,0,0.15)", zIndex: 3 };
 const easeNote: React.CSSProperties = { position: "absolute", left: "50%", transform: "translateX(-50%)", bottom: 112, display: "flex", gap: 8, alignItems: "center", fontSize: 13, color: "#222", background: "rgba(255,255,255,0.92)", padding: "6px 10px", borderRadius: 6, boxShadow: "0 1px 4px rgba(0,0,0,0.12)", zIndex: 2 };
 const ghostNote: React.CSSProperties = { position: "absolute", left: "50%", transform: "translateX(-50%)", top: 12, fontSize: 12, color: "var(--ink)", background: "rgba(255,255,255,0.85)", padding: "4px 8px", borderRadius: 6 };
 const makeReal: React.CSSProperties = {

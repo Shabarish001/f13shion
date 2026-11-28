@@ -55,6 +55,8 @@ function applyQuery(view: ShirtView) {
   if (Q.get("body") === "woman" || Q.get("body") === "man") useBody.setState({ choice: Q.get("body") as "woman" | "man" });
   const preset = PRESETS[Q.get("preset") ?? ""];
   if (preset) variant(preset);
+  // ?color=111111: every part of the garment in that colour (and ?fabric= to name the cloth)
+  if (Q.get("color")) { const c = `#${Q.get("color")}`; const st = useStore.getState(); variant({ colors: Object.fromEntries(Object.keys(st.spec.colors).map((k) => [k, c])) as Spec["colors"] }); }
   if (Q.get("collar")) variant({ collar: Q.get("collar") as Spec["collar"] });
   if (Q.get("cuff")) variant({ cuff: Q.get("cuff") as Spec["cuff"] });
   if (Q.get("fabric")) variant({ fabric: Q.get("fabric")! });

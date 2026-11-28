@@ -10,8 +10,8 @@ import mockRenderUrl from "../../mocks/render.png";
 
 export type RenderSource = "astra" | "gemini" | "f13" | "mock";
 
-export const useRenderState = create<{ busy: boolean; source: RenderSource | null; ms: number | null; startedAt: number | null }>(() => ({
-  busy: false, source: null, ms: null, startedAt: null,
+export const useRenderState = create<{ busy: boolean; source: RenderSource | null; ms: number | null; startedAt: number | null; failed: boolean }>(() => ({
+  busy: false, source: null, ms: null, startedAt: null, failed: false,
 }));
 
 let capture: (() => string) | null = null;
@@ -62,7 +62,9 @@ export async function renderNow(): Promise<string | null> {
   if (!canDrape(s0.spec, s0.pieces, s0.measurements)) { useRenderState.setState({ busy: false, source: null }); return null; }
   const gen = ++generation;
   const t0 = performance.now();
-  useRenderState.setState({ busy: true, source: null, ms: null, startedAt: Date.now() });
+  useRenderState.setState({ busy: true, source: null, ms: null, startedAt: Date.now(), failed: false });
+  // the placeholder photo (another garment) only ever shows on the dev pages: in the app a failure says so
+  const dev = typeof location !== "undefined" && location.pathname.startsWith("/dev");
   try {
     let image = "";
     try { image = capture?.() ?? ""; } catch (e) { console.warn("[render] capture failed", e); }
@@ -85,10 +87,12 @@ export async function renderNow(): Promise<string | null> {
       if (!r.ok || typeof j.png !== "string") throw new Error(j.error ?? `HTTP ${r.status}`);
       console.info(`[render] ${j.source}${j.cached ? " (cache)" : ""} in ${j.ms} ms`, j.tried ?? "");
       if (stale()) return keep();
+      if (j.source === "mock" && !dev) { useRenderState.setState({ source: null, failed: true }); return null; }
       useRenderState.setState({ source: j.source });
       return j.png;
     } catch (e) {
-      console.warn("[render] /api/render failed, showing the bundled mock", e);
+      console.warn("[render] /api/render failed", e);
+      if (!dev) { if (stale()) return keep(); useRenderState.setState({ source: null, failed: true }); return null; }
       const mock = await toDataUrl(mockRenderUrl);
       if (stale()) return keep();
       useRenderState.setState({ source: "mock" });
