@@ -14,6 +14,9 @@ export interface Act { name: string; args: Record<string, unknown> }
 type Tri = [string, string, string];
 const L = (lang: Lang, t: Tri) => t[lang === "de" ? 1 : lang === "es" ? 2 : 0];
 const cap = (s: string) => (s ? s[0].toUpperCase() + s.slice(1) : s);
+/** Text spliced into the middle of a sentence: "On the collar: …" -> "on the collar: …". Keeps acronyms and
+ *  letter-words ("V-neck", "OK", "A-line") and lowercases only a capital followed by a lowercase letter. */
+export const midSentence = (s: string) => (/^\p{Lu}\p{Ll}/u.test(s) ? s[0].toLowerCase() + s.slice(1) : s);
 
 // Parts as spoken: [en, de, es], es gender, es plural.
 const PARTS: Record<string, { w: Tri; g: Gender; pl?: boolean; deG?: Gender; dePl?: boolean }> = {
@@ -107,7 +110,7 @@ export function phrase(a: Act, lang: Lang): string {
     }
     case "change_design": {
       const change = typeof args.change === "string" ? args.change.trim().replace(/[.!]+$/, "") : "";
-      return L(lang, [change ? `Redrawn with ${change}.` : "Redrawn.", "Neu gezeichnet.", "Redibujado."]);
+      return L(lang, [change ? `Redrawn with ${midSentence(change)}.` : "Redrawn.", "Neu gezeichnet.", "Redibujado."]);
     }
     case "place_graphic": {
       const motif = canonicalMotif(String(args.prompt ?? ""));
