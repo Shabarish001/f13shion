@@ -1,179 +1,267 @@
 // describeSpec(spec, language?): a one-line human summary of a Spec, for the UI, toasts and the edit loop.
-// Deterministic and instant (no AI call): "Emerald silk dress · wrap · V-neck · midi · three-quarter sleeves".
-// Languages: en (default), de, es. Anything else falls back to English.
-import type { Garment, Spec } from "../contract";
+// Deterministic and instant (no AI call):
+//   en "Emerald silk dress · V-neck · midi · three-quarter sleeves"
+//   de "Smaragdgrünes Kleid aus Seide · V-Ausschnitt · Midi · Dreiviertelärmel"
+//   es "Vestido verde esmeralda de seda · escote en V · midi · manga tres cuartos"
+// describeSpecParts() returns the same line as segments tagged with the spec paths they show and whether those
+// values were assumed (Spec.assumed), so the UI can style assumptions. Languages: en, de, es; others -> English.
+import type { Garment, PartName, Spec } from "../contract";
+import { colorName, type Gender } from "./colors";
 
 type Lang = "en" | "de" | "es";
 const pickLang = (l?: string): Lang => {
   const s = (l ?? "en").toLowerCase().slice(0, 2);
   return s === "de" || s === "es" ? s : "en";
 };
+const I = { en: 0, de: 1, es: 2 } as const;
 
-// ---- Colour names: nearest of a small fashion palette ----
-const PALETTE: [hex: string, en: string, de: string, es: string][] = [
-  ["#f5f5f2", "white", "weiß", "blanco"], ["#fffff0", "ivory", "elfenbein", "marfil"], ["#d8c8ad", "beige", "beige", "beige"],
-  ["#c19a6b", "camel", "camel", "camel"], ["#8b5a2b", "brown", "braun", "marrón"], ["#4a3426", "chocolate", "schokobraun", "chocolate"],
-  ["#1c1c1c", "black", "schwarz", "negro"], ["#3a3d42", "charcoal", "anthrazit", "gris marengo"], ["#8a8d91", "grey", "grau", "gris"],
-  ["#c8cacc", "light grey", "hellgrau", "gris claro"], ["#1f2a44", "navy", "marineblau", "azul marino"], ["#3b5ba5", "blue", "blau", "azul"],
-  ["#9dbdeb", "light blue", "hellblau", "azul claro"], ["#2a8fbd", "sky blue", "himmelblau", "celeste"], ["#1f7a7a", "teal", "petrol", "verde azulado"],
-  ["#1f7a5a", "emerald", "smaragdgrün", "verde esmeralda"], ["#3f8f3f", "green", "grün", "verde"], ["#6b6b3a", "olive", "oliv", "verde oliva"],
-  ["#a8c5a0", "sage", "salbeigrün", "verde salvia"], ["#b3262e", "red", "rot", "rojo"], ["#6d1f2f", "burgundy", "bordeaux", "burdeos"],
-  ["#e8a0b0", "pink", "rosa", "rosa"], ["#d1477a", "fuchsia", "fuchsia", "fucsia"], ["#e07b39", "orange", "orange", "naranja"],
-  ["#c75b39", "terracotta", "terrakotta", "terracota"], ["#e8c547", "yellow", "gelb", "amarillo"], ["#c9a227", "mustard", "senfgelb", "mostaza"],
-  ["#6a4c93", "purple", "lila", "morado"], ["#b9a5d6", "lavender", "lavendel", "lavanda"], ["#c0c0c0", "silver", "silber", "plateado"],
-];
-const rgb = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
-export function colorName(hex: string, language?: string): string {
-  const lang = pickLang(language);
-  const [r, g, b] = rgb(hex);
-  let best = PALETTE[0], bestD = Infinity;
-  for (const p of PALETTE) {
-    const [pr, pg, pb] = rgb(p[0]);
-    const rm = (r + pr) / 2; // "redmean" weighting: cheap and close to perceived difference
-    const d = (2 + rm / 256) * (r - pr) ** 2 + 4 * (g - pg) ** 2 + (2 + (255 - rm) / 256) * (b - pb) ** 2;
-    if (d < bestD) { bestD = d; best = p; }
-  }
-  return best[{ en: 1, de: 2, es: 3 }[lang]];
+export interface SummaryPart {
+  /** Text of this segment. */
+  text: string;
+  /** Separator printed before it: "" for the first, " " inside the head, " · " between details. */
+  sep: string;
+  /** Spec paths this segment shows, e.g. ["colors.body"], ["features.length"], ["sleeve"]. */
+  paths: string[];
+  /** True when every path it shows is in spec.assumed (the brief did not say it). */
+  assumed: boolean;
 }
 
-// ---- Words ----
-const GARMENT_WORD: Record<Garment, [string, string, string]> = {
-  shirt: ["shirt", "Hemd", "camisa"], blouse: ["blouse", "Bluse", "blusa"], "t-shirt": ["T-shirt", "T-Shirt", "camiseta"],
-  dress: ["dress", "Kleid", "vestido"], skirt: ["skirt", "Rock", "falda"], trousers: ["trousers", "Hose", "pantalón"],
-  shorts: ["shorts", "Shorts", "pantalón corto"], jacket: ["jacket", "Jacke", "chaqueta"], coat: ["coat", "Mantel", "abrigo"],
-  hoodie: ["hoodie", "Hoodie", "sudadera con capucha"], jumpsuit: ["jumpsuit", "Overall", "mono"],
+// ---- nouns with grammatical gender: [word, gender, plural?, es tail after the adjective?] ----
+interface Noun { de: [string, Gender, boolean?]; es: [string, Gender, boolean?, string?] }
+const GARMENT: Record<Garment, { en: string } & Noun> = {
+  shirt: { en: "shirt", de: ["Hemd", "n"], es: ["camisa", "f"] },
+  blouse: { en: "blouse", de: ["Bluse", "f"], es: ["blusa", "f"] },
+  "t-shirt": { en: "T-shirt", de: ["T-Shirt", "n"], es: ["camiseta", "f"] },
+  dress: { en: "dress", de: ["Kleid", "n"], es: ["vestido", "m"] },
+  skirt: { en: "skirt", de: ["Rock", "m"], es: ["falda", "f"] },
+  trousers: { en: "trousers", de: ["Hose", "f"], es: ["pantalón", "m"] },
+  shorts: { en: "shorts", de: ["Shorts", "f", true], es: ["pantalón corto", "m"] },
+  jacket: { en: "jacket", de: ["Jacke", "f"], es: ["chaqueta", "f"] },
+  coat: { en: "coat", de: ["Mantel", "m"], es: ["abrigo", "m"] },
+  hoodie: { en: "hoodie", de: ["Hoodie", "m"], es: ["sudadera", "f", false, "con capucha"] },
+  jumpsuit: { en: "jumpsuit", de: ["Overall", "m"], es: ["mono", "m"] },
 };
-const FABRIC_WORD: Record<string, [string, string]> = {
+const PART: Partial<Record<PartName, { en: string } & Noun>> = {
+  collar: { en: "collar", de: ["Kragen", "m"], es: ["cuello", "m"] },
+  cuff: { en: "cuffs", de: ["Manschetten", "f", true], es: ["puños", "m", true] },
+  sleeve: { en: "sleeves", de: ["Ärmel", "m", true], es: ["mangas", "f", true] },
+  pocket: { en: "pocket", de: ["Tasche", "f"], es: ["bolsillo", "m"] },
+  placket: { en: "placket", de: ["Knopfleiste", "f"], es: ["tapeta", "f"] },
+  waistband: { en: "waistband", de: ["Bund", "m"], es: ["cinturilla", "f"] },
+  hood: { en: "hood", de: ["Kapuze", "f"], es: ["capucha", "f"] },
+  lapel: { en: "lapels", de: ["Revers", "n", true], es: ["solapas", "f", true] },
+  belt: { en: "belt", de: ["Gürtel", "m"], es: ["cinturón", "m"] },
+  yoke: { en: "yoke", de: ["Passe", "f"], es: ["canesú", "m"] },
+  strap: { en: "straps", de: ["Träger", "m", true], es: ["tirantes", "m", true] },
+  lining: { en: "lining", de: ["Futter", "n"], es: ["forro", "m"] },
+  bodice: { en: "bodice", de: ["Oberteil", "n"], es: ["cuerpo", "m"] },
+  skirt: { en: "skirt", de: ["Rock", "m"], es: ["falda", "f"] },
+  hem: { en: "hem", de: ["Saum", "m"], es: ["bajo", "m"] },
+};
+
+const FABRIC: Record<string, [string, string]> = {
   silk: ["Seide", "seda"], wool: ["Wolle", "lana"], linen: ["Leinen", "lino"], cotton: ["Baumwolle", "algodón"],
-  denim: ["Denim", "vaquero"], oxford: ["Oxford", "oxford"], poplin: ["Popeline", "popelina"], crepe: ["Crêpe", "crepé"],
+  denim: ["Denim", "denim"], oxford: ["Oxford", "oxford"], poplin: ["Popeline", "popelina"], crepe: ["Crêpe", "crepé"],
   "cotton jersey": ["Baumwolljersey", "punto de algodón"], jersey: ["Jersey", "punto"], "cotton fleece": ["Baumwollfleece", "felpa de algodón"],
-  fleece: ["Fleece", "forro polar"], leather: ["Leder", "cuero"], velvet: ["Samt", "terciopelo"], satin: ["Satin", "satén"],
-  chiffon: ["Chiffon", "gasa"], tweed: ["Tweed", "tweed"], corduroy: ["Cord", "pana"], cashmere: ["Kaschmir", "cachemir"],
-  "cotton twill": ["Baumwolltwill", "sarga de algodón"], twill: ["Twill", "sarga"], knit: ["Strick", "punto"], chambray: ["Chambray", "chambray"],
+  fleece: ["Fleece", "forro polar"], leather: ["Leder", "cuero"], suede: ["Wildleder", "ante"], velvet: ["Samt", "terciopelo"],
+  satin: ["Satin", "satén"], chiffon: ["Chiffon", "gasa"], tweed: ["Tweed", "tweed"], corduroy: ["Cord", "pana"],
+  cashmere: ["Kaschmir", "cachemir"], "cotton twill": ["Baumwolltwill", "sarga de algodón"], twill: ["Twill", "sarga"],
+  chino: ["Chino", "chino"], knit: ["Strick", "punto"], chambray: ["Chambray", "chambray"], canvas: ["Canvas", "lona"],
+  nylon: ["Nylon", "nailon"], "cotton gabardine": ["Baumwollgabardine", "gabardina de algodón"], gabardine: ["Gabardine", "gabardina"], organza: ["Organza", "organza"], seersucker: ["Seersucker", "sirsaca"], viscose: ["Viskose", "viscosa"],
 };
-const SLEEVE_WORD: Record<string, [string, string, string]> = {
+export const SLEEVE_WORDS: Record<string, [string, string, string]> = {
   long: ["long sleeves", "lange Ärmel", "manga larga"], short: ["short sleeves", "kurze Ärmel", "manga corta"],
   "three-quarter": ["three-quarter sleeves", "Dreiviertelärmel", "manga tres cuartos"], none: ["sleeveless", "ärmellos", "sin mangas"],
 };
-const COLLAR_WORD: Record<string, [string, string, string]> = {
+export const COLLAR_WORDS: Record<string, [string, string, string]> = {
   "button-down": ["button-down collar", "Button-down-Kragen", "cuello abotonado"], spread: ["spread collar", "Haifischkragen", "cuello italiano"],
   cutaway: ["cutaway collar", "Cutaway-Kragen", "cuello francés"], mandarin: ["mandarin collar", "Stehkragen", "cuello mao"],
 };
-const CUFF_WORD: Record<string, [string, string, string]> = {
-  "barrel-1": ["one-button cuffs", "Manschette mit einem Knopf", "puño de un botón"],
-  "barrel-2": ["two-button cuffs", "Manschette mit zwei Knöpfen", "puño de dos botones"],
+const CUFF: Record<string, [string, string, string]> = {
+  "barrel-1": ["one-button cuffs", "Manschetten mit einem Knopf", "puños de un botón"],
+  "barrel-2": ["two-button cuffs", "Manschetten mit zwei Knöpfen", "puños de dos botones"],
   french: ["French cuffs", "Umschlagmanschetten", "puños dobles"],
 };
-const POCKET_WORD: Record<string, [string, string, string]> = {
+const POCKET: Record<string, [string, string, string]> = {
   chest: ["chest pocket", "Brusttasche", "bolsillo de pecho"], "two-flap": ["two flap pockets", "zwei Pattentaschen", "dos bolsillos con solapa"],
 };
-const FIT_WORD: Record<string, [string, string, string]> = { slim: ["slim fit", "tailliert", "entallado"], oversized: ["oversized", "oversized", "oversize"] };
-const PRINT_WORD: Record<string, [string, string, string]> = {
-  stripes: ["striped", "gestreift", "de rayas"], check: ["checked", "kariert", "de cuadros"], dots: ["dotted", "gepunktet", "de lunares"],
-};
-/** Feature value -> words. English is the value itself unless listed. */
-const FEATURE_WORD: Record<string, [string, string, string]> = {
+export const FIT_WORDS: Record<string, [string, string, string]> = { slim: ["slim fit", "tailliert", "entallado"], oversized: ["oversized", "oversized", "oversize"] };
+/** Print adjective: en; de stem (declined like a colour); es (invariable phrase). */
+const PRINT: Record<string, [string, string, string]> = { stripes: ["striped", "gestreift", "de rayas"], check: ["checked", "kariert", "de cuadros"], dots: ["dotted", "gepunktet", "de lunares"] };
+
+/** Feature value -> words. Missing entries print the English value. */
+export const FEATURE_WORDS: Record<string, [string, string, string]> = {
   "neckline:v-neck": ["V-neck", "V-Ausschnitt", "escote en V"], "neckline:crew": ["crew neck", "Rundhals", "cuello redondo"],
   "neckline:scoop": ["scoop neck", "U-Ausschnitt", "escote redondo"], "neckline:square": ["square neck", "Karree-Ausschnitt", "escote cuadrado"],
   "neckline:boat": ["boat neck", "U-Boot-Ausschnitt", "cuello barco"], "neckline:sweetheart": ["sweetheart neckline", "Herzausschnitt", "escote corazón"],
   "neckline:halter": ["halter neck", "Neckholder", "cuello halter"], "neckline:off-shoulder": ["off-shoulder", "schulterfrei", "hombros descubiertos"],
   "neckline:cowl": ["cowl neck", "Wasserfallausschnitt", "cuello drapeado"], "neckline:turtleneck": ["turtleneck", "Rollkragen", "cuello alto"],
   "neckline:mock-neck": ["mock neck", "Stehbund", "cuello perkins"], "neckline:wrap": ["wrap neckline", "Wickelausschnitt", "escote cruzado"],
-  "length:cropped": ["cropped", "cropped", "corto"], "length:mini": ["mini", "Mini", "mini"], "length:knee": ["knee-length", "knielang", "hasta la rodilla"],
-  "length:midi": ["midi", "Midi", "midi"], "length:maxi": ["maxi", "Maxi", "maxi"], "length:ankle": ["ankle-length", "knöchellang", "hasta el tobillo"],
+  "neckline:keyhole": ["keyhole neck", "Schlüssellochausschnitt", "escote cerradura"], "neckline:henley": ["henley neck", "Henley-Ausschnitt", "cuello henley"],
+  "neckline:polo": ["polo collar", "Polokragen", "cuello polo"],
+  "length:cropped": ["cropped", "kurz geschnitten", "corto"], "length:waist": ["waist-length", "taillenlang", "a la cintura"],
   "length:hip": ["hip-length", "hüftlang", "a la cadera"], "length:thigh": ["thigh-length", "oberschenkellang", "a medio muslo"],
-  "silhouette:wrap": ["wrap", "Wickel", "cruzado"], "silhouette:a-line": ["A-line", "A-Linie", "línea A"], "silhouette:sheath": ["sheath", "Etui", "tubo"],
-  "silhouette:pencil": ["pencil", "Bleistift", "lápiz"], "silhouette:pleated": ["pleated", "plissiert", "plisado"],
-  "silhouette:fit-and-flare": ["fit-and-flare", "tailliert ausgestellt", "entallado y con vuelo"],
-  "rise:high": ["high-waisted", "hohe Taille", "tiro alto"], "rise:low": ["low-rise", "tiefe Taille", "tiro bajo"],
-  "leg:wide": ["wide-leg", "weites Bein", "pierna ancha"], "leg:straight": ["straight-leg", "gerades Bein", "pierna recta"],
-  "leg:slim": ["slim-leg", "schmales Bein", "pierna estrecha"], "leg:skinny": ["skinny", "Skinny", "pitillo"],
-  "leg:flared": ["flared", "ausgestellt", "acampanado"], "leg:tapered": ["tapered", "zulaufend", "tobillero"],
-  "lapel:notch": ["notch lapels", "Kerbrevers", "solapa de muesca"], "lapel:peak": ["peak lapels", "spitze Revers", "solapa en pico"],
-  "lapel:shawl": ["shawl collar", "Schalkragen", "cuello chal"],
-  "breasted:double": ["double-breasted", "zweireihig", "cruzado"], "breasted:single": ["single-breasted", "einreihig", "de una fila"],
-  "hood:drawstring": ["drawstring hood", "Kapuze mit Kordelzug", "capucha con cordón"], "hood:plain": ["hood", "Kapuze", "capucha"],
-  "pocket_style:kangaroo": ["kangaroo pocket", "Kängurutasche", "bolsillo canguro"], "pocket_style:cargo": ["cargo pockets", "Cargotaschen", "bolsillos cargo"],
-  "pocket_style:patch": ["patch pockets", "aufgesetzte Taschen", "bolsillos de parche"],
-  "closure:back zip": ["back zip", "Reißverschluss hinten", "cremallera trasera"], "closure:front zip": ["front zip", "Frontreißverschluss", "cremallera delantera"],
-  "closure:wrap tie": ["wrap tie", "Bindeband", "lazada cruzada"], "closure:drawstring": ["drawstring", "Kordelzug", "cordón"],
-  "straps:spaghetti": ["spaghetti straps", "Spaghettiträger", "tirantes finos"], "straps:strapless": ["strapless", "trägerlos", "palabra de honor"],
-  "pleats:front": ["front pleats", "Bundfalten", "pinzas delanteras"], "waist:belted": ["belted", "mit Gürtel", "con cinturón"],
-  "closure:buttons": ["buttoned", "geknöpft", "con botones"], "closure:side zip": ["side zip", "seitlicher Reißverschluss", "cremallera lateral"],
-  "closure:half zip": ["half zip", "Halbreißverschluss", "media cremallera"], "closure:pullover": ["pullover", "zum Überziehen", "sin cierre"],
-  "closure:snaps": ["snaps", "Druckknöpfe", "automáticos"], "closure:toggles": ["toggles", "Knebelverschluss", "trenca"],
-  "closure:fly zip": ["zip fly", "Hosenschlitz mit Reißverschluss", "bragueta con cremallera"], "closure:elastic": ["elastic", "Gummizug", "elástico"],
-  "pocket_style:welt": ["welt pockets", "Paspeltaschen", "bolsillos de vivo"], "pocket_style:flap": ["flap pockets", "Pattentaschen", "bolsillos con solapa"],
-  "pocket_style:slash": ["slash pockets", "Schubtaschen", "bolsillos al bies"], "pocket_style:side-seam": ["side-seam pockets", "Nahttaschen", "bolsillos de costura"],
-  "pocket_style:jetted": ["jetted pockets", "Leistentaschen", "bolsillos ribeteados"],
-  "pleats:box": ["box pleats", "Kellerfalten", "tablas"], "pleats:knife": ["knife pleats", "Messerfalten", "pliegues"],
+  "length:mini": ["mini", "Mini", "mini"], "length:knee": ["knee-length", "knielang", "hasta la rodilla"], "length:midi": ["midi", "Midi", "midi"],
+  "length:ankle": ["ankle-length", "knöchellang", "hasta el tobillo"], "length:maxi": ["maxi", "Maxi", "maxi"], "length:full": ["full-length", "bodenlang", "largo"],
+  "silhouette:fitted": ["fitted", "tailliert", "entallado"], "silhouette:a-line": ["A-line", "A-Linie", "línea A"], "silhouette:sheath": ["sheath", "Etui", "tubo"],
+  "silhouette:wrap": ["wrap", "Wickel", "cruzado"], "silhouette:shift": ["shift", "gerade", "recto"], "silhouette:bodycon": ["bodycon", "figurbetont", "ceñido"],
+  "silhouette:fit-and-flare": ["fit-and-flare", "tailliert ausgestellt", "entallado y con vuelo"], "silhouette:empire": ["empire", "Empire", "imperio"],
+  "silhouette:slip": ["slip", "Slip", "lencero"], "silhouette:shirt": ["shirt-style", "Hemdblusen-Schnitt", "camisero"],
+  "silhouette:straight": ["straight", "gerade", "recto"], "silhouette:pencil": ["pencil", "Bleistift", "lápiz"], "silhouette:pleated": ["pleated", "plissiert", "plisado"],
+  "silhouette:circle": ["circle", "Teller", "capa"], "silhouette:tiered": ["tiered", "Stufen", "de volantes"], "silhouette:boxy": ["boxy", "kastig", "recto amplio"],
+  "silhouette:peplum": ["peplum", "Schößchen", "peplum"], "silhouette:cocoon": ["cocoon", "Kokon", "capullo"], "silhouette:balloon": ["balloon", "Ballon", "globo"],
+  "style:bomber": ["bomber", "Bomber", "bomber"], "style:biker": ["biker", "Biker", "motero"], "style:blazer": ["blazer", "Blazer", "blazer"],
+  "style:trucker": ["trucker", "Trucker", "trucker"], "style:utility": ["utility", "Utility", "utilitario"], "style:field": ["field jacket", "Fieldjacket", "de campo"],
+  "style:puffer": ["puffer", "Steppjacke", "acolchada"], "style:parka": ["parka", "Parka", "parka"], "style:trench": ["trench", "Trenchcoat", "gabardina"],
+  "style:peacoat": ["peacoat", "Caban", "chaquetón marinero"], "style:varsity": ["varsity", "College-Jacke", "universitaria"],
+  "style:harrington": ["harrington", "Harrington", "harrington"], "style:shacket": ["shacket", "Hemdjacke", "sobrecamisa"],
+  "style:overshirt": ["overshirt", "Overshirt", "sobrecamisa"], "style:safari": ["safari", "Safari", "safari"], "style:kimono": ["kimono", "Kimono", "kimono"],
+  "style:cardigan": ["cardigan", "Cardigan", "cárdigan"], "style:smock": ["smock", "Kittel", "blusón"], "style:workwear": ["workwear", "Workwear", "de trabajo"],
+  "closure:buttons": ["buttoned", "geknöpft", "con botones"], "closure:front zip": ["front zip", "Frontreißverschluss", "cremallera delantera"],
+  "closure:back zip": ["back zip", "Reißverschluss hinten", "cremallera trasera"], "closure:side zip": ["side zip", "seitlicher Reißverschluss", "cremallera lateral"],
+  "closure:half zip": ["half zip", "Halbreißverschluss", "media cremallera"], "closure:wrap tie": ["wrap tie", "Bindeband", "lazada cruzada"],
+  "closure:pullover": ["pullover", "zum Überziehen", "sin cierre"], "closure:drawstring": ["drawstring", "Kordelzug", "cordón"],
+  "closure:snaps": ["snaps", "Druckknöpfe", "automáticos"], "closure:toggles": ["toggles", "Knebelverschluss", "trabillas"],
+  "closure:fly zip": ["zip fly", "Reißverschluss-Schlitz", "bragueta con cremallera"], "closure:elastic": ["elastic", "Gummizug", "elástico"],
   "waist:high": ["high waist", "hohe Taille", "talle alto"], "waist:low": ["low waist", "tiefe Taille", "talle bajo"],
   "waist:empire": ["empire waist", "Empire-Taille", "talle imperio"], "waist:drop": ["drop waist", "tiefe Taille", "talle bajo"],
   "waist:elastic": ["elastic waist", "Gummibund", "cintura elástica"], "waist:drawstring": ["drawstring waist", "Tunnelzug", "cintura con cordón"],
-  "length:waist": ["waist-length", "taillenlang", "a la cintura"], "length:full": ["full-length", "lang", "largo completo"],
-  "silhouette:shift": ["shift", "gerade", "recto"], "silhouette:bodycon": ["bodycon", "figurbetont", "ceñido"], "silhouette:empire": ["empire", "Empire", "imperio"],
-  "silhouette:slip": ["slip", "Slip", "lencero"], "silhouette:shirt": ["shirt-style", "Hemdblusen-", "camisero"], "silhouette:straight": ["straight", "gerade", "recto"],
-  "silhouette:circle": ["circle", "Teller", "capa"], "silhouette:tiered": ["tiered", "Stufen-", "de volantes"], "silhouette:boxy": ["boxy", "kastig", "recto amplio"],
-  "silhouette:peplum": ["peplum", "Schößchen", "peplum"], "silhouette:trench": ["trench", "Trench", "gabardina"], "silhouette:fitted": ["fitted", "tailliert", "entallado"],
-  "leg:barrel": ["barrel-leg", "Barrel-Bein", "pierna barril"], "leg:jogger": ["jogger", "Jogger", "jogger"], "leg:cargo": ["cargo", "Cargo", "cargo"],
-  "leg:bootcut": ["bootcut", "Bootcut", "bootcut"], "hood:detachable": ["detachable hood", "abnehmbare Kapuze", "capucha desmontable"],
-  "neckline:keyhole": ["keyhole neck", "Schlüssellochausschnitt", "escote cerradura"], "neckline:henley": ["henley", "Henley", "cuello henley"],
-  "neckline:polo": ["polo collar", "Polokragen", "cuello polo"],
-  "straps:wide": ["wide straps", "breite Träger", "tirantes anchos"], "straps:halter": ["halter straps", "Neckholder", "halter"],
-  "straps:one-shoulder": ["one-shoulder", "One-Shoulder", "asimétrico"],
+  "waist:belted": ["belted", "mit Gürtel", "con cinturón"],
+  "rise:high": ["high-waisted", "hohe Leibhöhe", "tiro alto"], "rise:low": ["low-rise", "tiefe Leibhöhe", "tiro bajo"],
+  "leg:wide": ["wide-leg", "weites Bein", "pierna ancha"], "leg:straight": ["straight-leg", "gerades Bein", "pierna recta"],
+  "leg:slim": ["slim-leg", "schmales Bein", "pierna estrecha"], "leg:skinny": ["skinny", "Skinny", "pitillo"], "leg:tapered": ["tapered", "zulaufend", "tobillero"],
+  "leg:flared": ["flared", "ausgestellt", "acampanado"], "leg:bootcut": ["bootcut", "Bootcut", "bootcut"], "leg:barrel": ["barrel-leg", "Barrel-Bein", "pierna barril"],
+  "leg:jogger": ["jogger", "Jogger", "jogger"], "leg:cargo": ["cargo leg", "Cargo-Bein", "pierna cargo"],
+  "lapel:notch": ["notch lapels", "Kerbrevers", "solapa de muesca"], "lapel:peak": ["peak lapels", "spitze Revers", "solapa en pico"],
+  "lapel:shawl": ["shawl collar", "Schalkragen", "cuello chal"],
+  "breasted:single": ["single-breasted", "einreihig", "de una fila"], "breasted:double": ["double-breasted", "zweireihig", "cruzado"],
+  "hood:drawstring": ["drawstring hood", "Kapuze mit Kordelzug", "capucha con cordón"], "hood:plain": ["hood", "Kapuze", "capucha"],
+  "hood:detachable": ["detachable hood", "abnehmbare Kapuze", "capucha desmontable"],
+  "pocket_style:kangaroo": ["kangaroo pocket", "Kängurutasche", "bolsillo canguro"], "pocket_style:patch": ["patch pockets", "aufgesetzte Taschen", "bolsillos de parche"],
+  "pocket_style:welt": ["welt pockets", "Paspeltaschen", "bolsillos de vivo"], "pocket_style:flap": ["flap pockets", "Pattentaschen", "bolsillos con solapa"],
+  "pocket_style:slash": ["slash pockets", "Schubtaschen", "bolsillos al bies"], "pocket_style:cargo": ["cargo pockets", "Cargotaschen", "bolsillos cargo"],
+  "pocket_style:side-seam": ["side-seam pockets", "Nahttaschen", "bolsillos de costura"], "pocket_style:jetted": ["jetted pockets", "Leistentaschen", "bolsillos ribeteados"],
+  "pocket_style:five-pocket": ["five-pocket", "Five-Pocket", "cinco bolsillos"], "pocket_style:utility": ["utility pockets", "Utility-Taschen", "bolsillos utilitarios"],
+  "hem:curved": ["curved hem", "abgerundeter Saum", "bajo curvo"], "hem:split": ["split hem", "Saumschlitze", "bajo con aberturas"],
+  "hem:ribbed": ["ribbed hem", "Rippbund", "bajo de canalé"], "hem:raw": ["raw hem", "offene Kante", "bajo deshilachado"],
+  "hem:asymmetric": ["asymmetric hem", "asymmetrischer Saum", "bajo asimétrico"], "hem:high-low": ["high-low hem", "Vokuhila-Saum", "bajo asimétrico"],
+  "hem:turn-up": ["turn-ups", "Umschlag", "dobladillo vuelto"], "hem:ruffled": ["ruffled hem", "Rüschensaum", "bajo con volantes"],
+  "hem:elastic": ["elastic hem", "Gummisaum", "bajo elástico"],
+  "cuff_style:ribbed": ["ribbed cuffs", "Rippbündchen", "puños de canalé"], "cuff_style:elastic": ["elastic cuffs", "Gummibündchen", "puños elásticos"],
+  "cuff_style:buttoned": ["buttoned cuffs", "Knopfmanschetten", "puños abotonados"], "cuff_style:turn-up": ["turn-up cuffs", "Ärmelaufschläge", "puños vueltos"],
+  "cuff_style:raw": ["raw cuffs", "offene Ärmelkanten", "puños deshilachados"], "cuff_style:ruffled": ["ruffled cuffs", "Rüschenbündchen", "puños con volantes"],
+  "cuff_style:tab": ["cuff tabs", "Ärmelriegel", "trabillas en puños"],
+  "vent:single": ["single vent", "Mittelschlitz", "abertura central"], "vent:double": ["double vents", "Seitenschlitze", "aberturas laterales"],
+  "sleeve_style:raglan": ["raglan sleeves", "Raglanärmel", "manga ranglan"], "sleeve_style:puff": ["puff sleeves", "Puffärmel", "mangas abullonadas"],
+  "sleeve_style:bishop": ["bishop sleeves", "Bischofsärmel", "mangas obispo"], "sleeve_style:cap": ["cap sleeves", "Flügelärmel", "manga casquillo"],
+  "sleeve_style:bell": ["bell sleeves", "Trompetenärmel", "mangas acampanadas"], "sleeve_style:flutter": ["flutter sleeves", "Volantärmel", "mangas con volante"],
+  "sleeve_style:drop-shoulder": ["drop shoulders", "überschnittene Schultern", "hombro caído"], "sleeve_style:kimono": ["kimono sleeves", "Kimonoärmel", "mangas kimono"],
+  "straps:spaghetti": ["spaghetti straps", "Spaghettiträger", "tirantes finos"], "straps:wide": ["wide straps", "breite Träger", "tirantes anchos"],
+  "straps:halter": ["halter straps", "Neckholder", "halter"], "straps:one-shoulder": ["one-shoulder", "One-Shoulder", "asimétrico"],
+  "straps:strapless": ["strapless", "trägerlos", "palabra de honor"],
+  "pleats:front": ["front pleats", "Bundfalten", "pinzas delanteras"], "pleats:box": ["box pleats", "Kellerfalten", "tablas"],
+  "pleats:knife": ["knife pleats", "Messerfalten", "pliegues"], "pleats:pintuck": ["pintuck pleats", "Biesenfalten", "alforzas"],
+  "lining:full": ["fully lined", "voll gefüttert", "forrado"], "lining:half": ["half-lined", "halb gefüttert", "medio forro"], "lining:unlined": ["unlined", "ungefüttert", "sin forro"],
+  "detail:smocked": ["smocked", "gesmokt", "con nido de abeja"], "detail:ruffles": ["ruffles", "Rüschen", "volantes"], "detail:shirring": ["shirring", "Raffungen", "fruncidos"],
+  "detail:pintucks": ["pintucks", "Biesen", "alforzas"], "detail:embroidery": ["embroidery", "Stickerei", "bordado"], "detail:quilted": ["quilted", "gesteppt", "acolchado"],
+  "detail:piping": ["piping", "Paspeln", "vivos"], "detail:fringe": ["fringe", "Fransen", "flecos"], "detail:lace trim": ["lace trim", "Spitzenbesatz", "ribete de encaje"],
+  "detail:cut-out": ["cut-out", "Cut-out", "abertura"], "detail:bow": ["bow", "Schleife", "lazo"], "detail:ruching": ["ruching", "Raffung", "drapeado"],
+  "detail:topstitching": ["topstitching", "Ziernähte", "pespuntes"], "detail:patchwork": ["patchwork", "Patchwork", "patchwork"],
   "print:floral": ["floral", "geblümt", "de flores"], "print:paisley": ["paisley", "Paisley", "cachemira"], "print:animal": ["animal print", "Animal-Print", "estampado animal"],
+  "print:camouflage": ["camouflage", "Camouflage", "camuflaje"], "print:tie-dye": ["tie-dye", "Batik", "tie-dye"], "print:houndstooth": ["houndstooth", "Hahnentritt", "pata de gallo"],
+  "print:herringbone": ["herringbone", "Fischgrat", "espiga"], "print:geometric": ["geometric print", "geometrisches Muster", "estampado geométrico"],
+  "print:abstract": ["abstract print", "abstraktes Muster", "estampado abstracto"],
 };
-const PART_WORD: Partial<Record<string, [string, string, string]>> = {
-  collar: ["collar", "Kragen", "cuello"], cuff: ["cuffs", "Manschetten", "puños"], sleeve: ["sleeves", "Ärmel", "mangas"],
-  pocket: ["pocket", "Tasche", "bolsillo"], placket: ["placket", "Knopfleiste", "tapeta"], waistband: ["waistband", "Bund", "cinturilla"],
-  hood: ["hood", "Kapuze", "capucha"], lapel: ["lapels", "Revers", "solapas"], belt: ["belt", "Gürtel", "cinturón"],
-  yoke: ["yoke", "Passe", "canesú"], strap: ["straps", "Träger", "tirantes"], lining: ["lining", "Futter", "forro"],
-  bodice: ["bodice", "Oberteil", "cuerpo"], skirt: ["skirt", "Rock", "falda"], hem: ["hem", "Saum", "bajo"],
-};
+/** Features worth naming, in order. */
+const NAMED = ["print", "style", "silhouette", "breasted", "neckline", "lapel", "rise", "leg", "length", "hood", "pocket_style", "straps",
+  "pleats", "cuff_style", "sleeve_style", "detail", "closure", "waist", "lining", "vent", "hem"];
+/** Values that mean absence or default: never printed. */
+const SILENT = new Set(["none", "natural", "straight", "set-in", "mid", "pullover", ""]);
+/** Values another word already says: don't repeat them. */
+const REDUNDANT = (spec: Spec, k: string, v: string) =>
+  (k === "closure" && (v === "wrap tie" && spec.features.silhouette === "wrap" || v === "buttons" && Boolean(spec.features.breasted))) ||
+  (k === "hem" && v === "ribbed" && spec.features.style === "bomber");
 
-/** The features worth naming, in order, per garment family. */
-const NAMED_FEATURES = ["print", "silhouette", "breasted", "neckline", "lapel", "rise", "leg", "length", "hood", "pocket_style", "straps", "pleats", "closure", "waist"];
+const MAIN: PartName[] = ["body", "bodice", "skirt", "leg"];
+/** Spanish feature adjectives that agree with the garment (falda plisada, vestido plisado). */
+const ES_AGREE = new Set(["plisado", "entallado", "cruzado", "recto", "ceñido", "acampanado", "forrado", "acolchado", "corto",
+  "utilitario", "motero", "camisero", "lencero", "estrecho", "amplio", "abotonado", "elástico", "drapeado"]);
+function esAgree(phrase: string, gender: Gender): string {
+  if (gender !== "f") return phrase;
+  return phrase.split(" ").map((w) => (ES_AGREE.has(w) ? w.slice(0, -1) + "a" : w)).join(" ");
+}
+const deBlue = (gender: Gender, plural?: boolean) => "blau" + (plural ? "e" : { m: "er", f: "e", n: "es" }[gender]);
+const cap = (s: string) => (s ? s[0].toUpperCase() + s.slice(1) : s);
 
-const idx = (l: Lang) => ({ en: 0, de: 1, es: 2 }[l]);
-const featureWord = (k: string, v: string, l: Lang) => FEATURE_WORD[`${k}:${v}`]?.[idx(l)] ?? (l === "en" ? v : v);
+export function describeSpecParts(spec: Spec, language?: string): SummaryPart[] {
+  const l = pickLang(language), i = I[l];
+  const assumed = new Set(spec.assumed ?? []);
+  const isAssumed = (paths: string[]) => paths.length > 0 && paths.every((p) => assumed.has(p));
+  const out: SummaryPart[] = [];
+  const add = (text: string, paths: string[], sep: string) => { if (text) out.push({ text, sep, paths, assumed: isAssumed(paths) }); };
+  const detail = (text: string, paths: string[]) => add(text, paths, " · ");
 
-export function describeSpec(spec: Spec, language?: string): string {
-  const l = pickLang(language);
-  const i = idx(l);
-  const main = spec.colors.body ?? spec.colors.bodice ?? spec.colors.skirt ?? spec.colors.leg ?? Object.values(spec.colors)[0];
-  const colour = main ? colorName(main, l) : "";
-  const fabric = l === "en" ? spec.fabric : (FABRIC_WORD[spec.fabric]?.[i - 1] ?? spec.fabric);
-  const garment = GARMENT_WORD[spec.garment][i];
-  const mainPrint = Object.values(spec.prints)[0];
-  const printWord = mainPrint ? PRINT_WORD[mainPrint.type][i] : "";
+  const mainPart = MAIN.find((p) => spec.colors[p]) ?? (Object.keys(spec.colors)[0] as PartName | undefined);
+  const mainHex = mainPart ? spec.colors[mainPart] : undefined;
+  const colourPath = mainPart ? [`colors.${mainPart}`] : [];
+  const printPart = (mainPart && spec.prints[mainPart] ? mainPart : Object.keys(spec.prints)[0]) as PartName | undefined;
+  const print = printPart ? spec.prints[printPart] : undefined;
+  const g = GARMENT[spec.garment];
+  const fabric = l === "en" ? spec.fabric : (FABRIC[spec.fabric]?.[i - 1] ?? spec.fabric);
 
-  let head: string;
-  if (l === "en") head = [cap(colour), printWord, fabric, garment].filter(Boolean).join(" ");
-  else if (l === "de") head = [garment, "aus", fabric].join(" ") + `, ${[colour, printWord].filter(Boolean).join(", ")}`;
-  else head = [cap(garment), "de", fabric].join(" ") + `, ${[colour, printWord].filter(Boolean).join(", ")}`;
-  if (l !== "en") head = cap(head);
-
-  const bits: string[] = [];
-  for (const k of NAMED_FEATURES) {
-    const v = spec.features[k];
-    if (v && !(k === "closure" && spec.features.silhouette === "wrap")) bits.push(featureWord(k, v, l));
+  // ---- head: colour + print + garment + fabric, with agreement ----
+  const head: [string, string[]][] = [];
+  // "Denim blue denim trousers" -> "Blue denim trousers"
+  const plainBlue = mainHex && /denim/.test(spec.fabric) && colorName(mainHex) === "denim blue";
+  const colourWord = (lang: Lang, gender?: Gender, plural?: boolean) =>
+    plainBlue ? ({ en: "blue", de: deBlue(gender!, plural), es: plural ? "azules" : "azul" })[lang] : colorName(mainHex!, lang, gender, plural);
+  if (l === "en") {
+    if (mainHex) head.push([colourWord("en"), colourPath]);
+    if (print) head.push([PRINT[print.type][0], [`prints.${printPart}`]]);
+    head.push([fabric, ["fabric"]], [g.en, ["garment"]]);
+  } else if (l === "de") {
+    const [noun, gender, plural] = g.de;
+    if (mainHex) head.push([colourWord("de", gender, plural), colourPath]);
+    if (print) head.push([PRINT[print.type][1] + (plural ? "e" : { m: "er", f: "e", n: "es" }[gender]), [`prints.${printPart}`]]);
+    head.push([noun, ["garment"]], ["aus", []], [fabric, ["fabric"]]);
+  } else {
+    const [noun, gender, plural, tail] = g.es;
+    head.push([noun, ["garment"]]);
+    if (mainHex) head.push([colourWord("es", gender, plural), colourPath]);
+    if (tail) head.push([tail, ["garment"]]);
+    if (print) head.push([PRINT[print.type][2], [`prints.${printPart}`]]);
+    head.push(["de", []], [fabric, ["fabric"]]);
   }
-  // contrast parts: "white collar", "Kragen weiß"
-  if (main) {
-    const mainName = colorName(main, l);
-    for (const [part, hex] of Object.entries(spec.colors)) {
-      const word = PART_WORD[part]?.[i];
-      const name = hex ? colorName(hex, l) : "";
-      if (word && name && name !== mainName) bits.push(l === "en" ? `${name} ${word}` : `${word} ${name}`);
+  head[0][0] = cap(head[0][0]);
+  head.forEach(([text, paths], k) => add(text, paths, k ? " " : ""));
+
+  // ---- details ----
+  for (const k of NAMED) {
+    const v = spec.features[k];
+    if (!v || SILENT.has(v) || REDUNDANT(spec, k, v)) continue;
+    const word = FEATURE_WORDS[`${k}:${v}`]?.[i] ?? v;
+    detail(l === "es" ? esAgree(word, GARMENT[spec.garment].es[1]) : word, [`features.${k}`]);
+  }
+  if (mainHex) {
+    const mainName = colorName(mainHex);
+    for (const [part, hex] of Object.entries(spec.colors) as [PartName, string][]) {
+      const noun = PART[part];
+      if (!noun || !hex || colorName(hex) === mainName) continue;
+      if (l === "en") detail(`${colorName(hex)} ${noun.en}`, [`colors.${part}`]);
+      else if (l === "de") detail(`${cap(colorName(hex, "de", noun.de[1], noun.de[2]))} ${noun.de[0]}`, [`colors.${part}`]);
+      else detail(`${noun.es[0]} ${colorName(hex, "es", noun.es[1], noun.es[2])}`, [`colors.${part}`]);
     }
   }
-  if (spec.collar !== "none") bits.push(COLLAR_WORD[spec.collar][i]);
-  if (spec.pocket !== "none") bits.push(POCKET_WORD[spec.pocket][i]);
-  const sleevesMatter = !["skirt", "trousers", "shorts"].includes(spec.garment);
-  if (sleevesMatter && (spec.sleeve !== "long" || !["shirt", "jacket", "coat", "hoodie"].includes(spec.garment))) bits.push(SLEEVE_WORD[spec.sleeve][i]);
-  if (spec.cuff !== "none" && spec.cuff !== "barrel-2") bits.push(CUFF_WORD[spec.cuff][i]);
-  if (spec.fit !== "regular") bits.push(FIT_WORD[spec.fit][i]);
-  return [head, ...bits].join(" · ");
+  if (spec.collar !== "none") detail(COLLAR_WORDS[spec.collar][i], ["collar"]);
+  if (spec.pocket !== "none") detail(POCKET[spec.pocket][i], ["pocket"]);
+  const hasSleeves = !["skirt", "trousers", "shorts"].includes(spec.garment);
+  const longIsNormal = ["shirt", "jacket", "coat", "hoodie"].includes(spec.garment);
+  if (hasSleeves && (spec.sleeve !== "long" || !longIsNormal)) detail(SLEEVE_WORDS[spec.sleeve][i], ["sleeve"]);
+  if (spec.cuff !== "none" && spec.cuff !== "barrel-2") detail(CUFF[spec.cuff][i], ["cuff"]);
+  if (spec.fit !== "regular") detail(FIT_WORDS[spec.fit][i], ["fit"]);
+  return out;
 }
 
-const cap = (s: string) => (s ? s[0].toUpperCase() + s.slice(1) : s);
+export function describeSpec(spec: Spec, language?: string): string {
+  return describeSpecParts(spec, language).map((p) => p.sep + p.text).join("");
+}

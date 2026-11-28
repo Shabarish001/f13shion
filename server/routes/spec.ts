@@ -11,7 +11,8 @@ import { FEATURES, GARMENT_RULES } from "../../src/spec/vocab.ts";
 /** Brief -> spec runs in the live loop, so it takes the best model that answers in under 2 s.
  *  Measured with src/spec/check.ts; override with AI_MODEL_SPEC. */
 export const SPEC_MODEL = process.env.AI_MODEL_SPEC ?? MODELS.fast;
-const TIMEOUT_MS = 6000;
+/** Per-attempt timeout. The live loop keeps it short; raise AI_SPEC_TIMEOUT_MS to compare slow models offline. */
+const TIMEOUT_MS = Number(process.env.AI_SPEC_TIMEOUT_MS ?? 6000);
 
 const vocab = Object.entries(GARMENT_RULES)
   .map(([g, r]) => `  ${g}: ${r.features.join(", ")}`)
@@ -35,9 +36,12 @@ Shirt-style fields:
 - sleeve: long, short, three-quarter, or "none" for sleeveless garments and for skirts, trousers and shorts.
 - fit: slim, regular, oversized (relaxed/loose/weit/holgado = oversized; tailored/fitted/tailliert/entallado = slim).
 
-Features: fill only the keys that belong to the garment, from this list (others stay null):
+Features: a list of "key:value" pairs, only keys that belong to the garment, from this list:
 ${vocab}
 Use what the brief says and the obvious implications (a wrap dress has silhouette "wrap" and closure "wrap tie";
+a bomber jacket has style "bomber", cuff_style "ribbed" and hem "ribbed"; a utility jumpsuit has style "utility";
+ribbed/elastic cuffs on a jacket, coat, hoodie, dress or blouse go in cuff_style (Spec.cuff is only for shirt cuffs);
+smocking, ruffles, shirring, pintucks, embroidery, quilting go in detail;
 a hoodie with Kordelzug has hood "drawstring"; "Kängurutasche" is pocket_style "kangaroo"; "peak lapels" is lapel "peak";
 double-breasted is breasted "double"; wide-leg is leg "wide"; high-waisted trousers have rise "high").
 Set a feature ONLY when the brief states it or it is the defining trait of the style the brief names. Never fill
@@ -45,8 +49,11 @@ in generic defaults the brief does not mention (no "set-in" sleeves, "buttons" o
 "natural" waist or a silhouette unless asked). A plain shirt brief gives no features at all.
 
 Colours: main_color is the main fabric colour as hex #rrggbb. Translate colour words into a realistic fabric shade
-in any language (light blue oxford ~ #9dbdeb, white ~ #f5f5f2, black ~ #1c1c1c, navy ~ #1f2a44, grey/grau/gris ~ #8a8d91,
-camel ~ #c19a6b, emerald ~ #1f7a5a, burgundy ~ #6d1f2f, olive ~ #6b6b3a, beige ~ #d8c8ad, red/rot/rojo ~ #b3262e).
+in any language (light blue oxford ~ #9dbdeb, white ~ #f5f5f2, cream ~ #f2ead8, black ~ #1c1c1c, navy ~ #1f2a44,
+denim blue ~ #3b5b8a, grey/grau/gris ~ #8a8d91, camel ~ #c19a6b, khaki ~ #c3b091, emerald ~ #1f7a5a, sage ~ #a8b89a,
+mint ~ #b8e6cf, burgundy ~ #6d1f2f, olive ~ #6b6b3a, beige ~ #d8c8ad, red/rot/rojo ~ #b3262e, pink ~ #e8a0b0,
+pastel pink/rosa pastel ~ #f8c8dc, blush ~ #ecc5c0, lilac/lila/flieder ~ #c8a2c8, lavender ~ #b9a5d6, mustard ~ #c9a227).
+Jeans or denim with no colour named are denim blue #3b5b8a, not navy.
 part_colors lists only parts whose colour differs (e.g. "white collar on a blue shirt").
 Prints: stripes, check (gingham, plaid, tartan, Karo, cuadros) and dots go in prints, with ground colour first,
 the parts that carry them (a striped shirt: body, sleeve, collar, cuff, placket) and the repeat width in cm
@@ -55,11 +62,23 @@ colour plus a classic mid blue #3b5ba5. Other prints (floral, paisley, animal, c
 
 Fabric: the main fabric in English, one or two lowercase words (Seide/seda = silk, Wolle/lana = wool, Leinen/lino =
 linen, Baumwolle/algodón = cotton, Jeans/vaquero = denim). If none is named, choose the usual fabric for the garment
-(shirt oxford, t-shirt cotton jersey, hoodie cotton fleece, trousers/jacket/coat wool, dress/blouse crepe).
+(a named style first: bomber nylon, biker leather, trench cotton gabardine, puffer nylon, trucker denim; otherwise
+shirt oxford, t-shirt cotton jersey, hoodie cotton fleece, trousers/jacket/coat wool, dress/blouse crepe).
 
 PARTS: you get the parts present in the sketch. When the brief and the parts disagree, the parts win: no "pocket"
 in parts means pocket "none" even if the brief asks for one; no "sleeve" means sleeve "none"; a part that is present
 exists even if the brief does not mention it.
+
+Briefs can have typos, slang and fragments ("blak lether jaket", "smth comfy"): read them generously.
+For vague briefs ("make it look expensive", "something for a wedding") make tasteful, specific choices.
+
+WHAT THE BRIEF SAYS: set garment_named, fabric_named and color_named to true only when the brief itself names the
+garment, the fabric, or a colour ("jeans" names the garment and the fabric denim but no colour; "no sleeves" names no colour).
+Then list in "assumed" every other field you inferred instead of reading it from the brief: "fit" unless the brief says
+slim/regular/relaxed/oversized, shirt fields you chose, and every features.* you set that the brief does not state
+(e.g. a lining, a length or straps you chose). Do not list values the brief states or directly implies
+(a "wrap dress" states features.silhouette; "no sleeves"/"ärmellos"/"sin mangas" states sleeve).
+Do not list "none" values forced by the garment.
 
 Defaults for a shirt when the brief does not say: fit regular, cuff barrel-2, sleeve long, collar button-down,
 fabric oxford, colour white #f5f5f2.`;
@@ -77,24 +96,12 @@ export function parseModelAnswer(brief: string, content: string, parts: Sketch["
   return SpecSchema.parse(toSpec(brief, m, parts));
 }
 
-// Most Gemini 3.x models take reasoning_effort "none" (FAST); a few (gemini-3.5-flash-lite) reject it with a 400
-// and want "minimal". Learn that once per model instead of hard-coding model names.
-const effort = new Map<string, "none" | "minimal">();
-const isBadArg = (e: unknown) => e instanceof Error && /400|INVALID_ARGUMENT/.test(e.message);
-
+// ai() maps reasoning_effort "none" to each model's fastest accepted thinking setting.
 async function askModel(brief: string, parts: Sketch["parts"], model: string): Promise<Spec> {
-  try {
-    return await askModelOnce(brief, parts, model, effort.get(model) ?? FAST.reasoning_effort);
-  } catch (e) {
-    if (!effort.has(model) && isBadArg(e)) {
-      effort.set(model, "minimal");
-      return askModelOnce(brief, parts, model, "minimal");
-    }
-    throw e;
-  }
+  return askModelOnce(brief, parts, model, FAST.reasoning_effort);
 }
 
-async function askModelOnce(brief: string, parts: Sketch["parts"], model: string, reasoning_effort: "none" | "minimal"): Promise<Spec> {
+async function askModelOnce(brief: string, parts: Sketch["parts"], model: string, reasoning_effort: "none"): Promise<Spec> {
   const res = await ai().chat.completions.create(
     {
       model,

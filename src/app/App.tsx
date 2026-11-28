@@ -5,6 +5,7 @@ import { SketchPanel } from "../sketch/SketchPanel";
 import { CommandBar } from "./CommandBar";
 import { PatternPanel } from "./PatternPanel";
 import { ThreeDPanel } from "./ThreeDPanel";
+import { DesignPanel } from "./DesignPanel";
 import { describeSpec } from "../spec/describe";
 import { useStore } from "../store";
 
@@ -50,14 +51,17 @@ export function App() {
             {packing ? "Opening…" : "Factory pack"}
           </button>
           <nav className="dev-links" aria-label="Dev pages">
-            <a href="/dev/brief">brief</a> · <a href="/dev/sketch">sketch</a> · <a href="/dev/spec">spec</a> · <a href="/dev/edit">edit</a>
+            <a href="/dev/brief">brief</a> · <a href="/dev/sketch">sketch</a> · <a href="/dev/spec">spec</a> · <a href="/dev/edit">edit</a> · <a href="/dev/pattern">pattern</a>
           </nav>
         </div>
       </header>
       <main className="panels">
         <section className="panel"><h2>Sketch</h2><SketchPanel /></section>
-        <section className="panel"><h2>Pattern</h2><PatternPanel /></section>
-        <section className="panel"><h2>3D</h2><ThreeDPanel /></section>
+        <section className="panel"><h2>Design</h2><DesignPanel /></section>
+        <div className="panel-stack">
+          <section className="panel"><h2>Pattern</h2><PatternPanel /></section>
+          <section className="panel"><h2>3D</h2><ThreeDPanel /></section>
+        </div>
       </main>
       {error && <div className="error-banner" role="alert">{error}</div>}
       <CommandBar />

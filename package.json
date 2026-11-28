@@ -8,7 +8,8 @@
     "dev:app": "vite",
     "dev:server": "NODE_USE_ENV_PROXY=1 NODE_NO_WARNINGS=1 tsx watch --env-file-if-exists=.env server/index.ts",
     "build": "tsc -b && vite build",
-    "typecheck": "tsc -b"
+    "typecheck": "tsc -b",
+    "check:pattern": "tsx src/pattern/engine/check.ts && tsx src/pattern/actions.check.ts"
   },
   "dependencies": {
     "dompurify": "^3.5.0",

@@ -1,0 +1,67 @@
+{
+ "input": {
+  "v": 2,
+  "model": "gemini-4-argon",
+  "lang": "pt",
+  "design": {
+   "brief": "Emerald silk wrap dress, V-neck, midi length, three-quarter sleeves",
+   "garment": "dress",
+   "fit": "regular",
+   "fabric": "silk",
+   "collar": "none",
+   "cuff": "none",
+   "sleeve": "three-quarter",
+   "pocket": "none",
+   "colors": {
+    "bodice": "#0f7b5a",
+    "skirt": "#0f7b5a",
+    "sleeve": "#0f7b5a",
+    "belt": "#0f7b5a"
+   },
+   "prints": {},
+   "features": {
+    "neckline": "v-neck",
+    "length": "midi",
+    "silhouette": "wrap",
+    "closure": "wrap tie"
+   }
+  },
+  "pattern": null
+ },
+ "value": {
+  "construction": [
+   "Termocolar entretela leve de malha (25 g/m²) nas vistas da frente e do decote traseiro; aplicar fita de estabilização sem elasticidade ao longo da linha do decote em V para evitar deformação no enviesado.",
+   "Fechar pences do corpinho e unir frentes às costas pelos ombros e laterais utilizando costura inglesa (ISO 4915 2.04.03) com margem total de 12 mm (5 mm na primeira passagem, 7 mm na segunda), agulha ponta fina Nm 65/9 e 14 a 16 pontos por 3 cm (ISO 301).",
+   "Confeccionar as duas faixas de amarração dobrando ao meio no sentido do fio, fechar com ponto fixo (ISO 301) a 7 mm da borda, virar para o direito e passar a ferro; deixar abertura na costura lateral direita na altura da cintura (15 mm, acabamento com caseado travete) para passagem da faixa interna.",
+   "Unir a saia midi ao corpinho na linha da cintura com ponto fixo (ISO 301) e chuleado de 3 fios (ISO 504), margem de 10 mm, embutindo as faixas de amarração nas extremidades do transpasse frontal.",
+   "Unir as vistas do decote em V e da abertura frontal transpassada ao corpo com ponto fixo (ISO 301) e margem de 7 mm; fazer pesponto de retenção (understitch) a 1,5 mm na vista para que não vire para o direito.",
+   "Fechar as mangas 3/4 na costura inferior com costura inglesa (12 mm) e pregar nas cavas com ponto fixo (ISO 301) e acabamento em overloque 3 fios (ISO 504) com margem de 10 mm, distribuindo o embebimento na cabeça da manga sem formar pregas.",
+   "Executar bainha de lenço (dupla dobra estreita de 3 mm + 3 mm, ISO 4915 6.03.01) na barra das mangas 3/4 e em toda a extensão da barra da saia midi e frentes transpassadas com ponto fixo (ISO 301) a 15 pontos por 3 cm.",
+   "Passadoria final a vapor em baixa temperatura utilizando sapata de teflon no ferro para evitar brilho na seda esmeralda."
+  ],
+  "care": [
+   "Lavar à mão em água fria com detergente neutro para peças delicadas",
+   "Não usar alvejante",
+   "Não secar em tambor; secar na horizontal à sombra",
+   "Passar a ferro em temperatura baixa (máx. 110 °C) pelo avesso e sem vapor direto",
+   "Limpeza a seco profissional com tetracloroetileno em processo suave"
+  ],
+  "quality": [
+   "Verificar ausência de franzimento (puckering) ou fios puxados nas costuras inglesas e no decote em V.",
+   "Confirmar se o decote em V mantém a medida da tabela sem ceder e se a vista permanece totalmente voltada para o interior.",
+   "Testar a resistência das faixas de amarração e do travete na abertura de passagem lateral.",
+   "Inspecionar a regularidade da bainha de lenço de 3 mm na barra da saia e nas mangas, sem torção no sentido do viés.",
+   "Verificar a superfície do tecido sob luz branca para garantir ausência de marcas de brilho de ferro, manchas de água ou furos de agulha."
+  ],
+  "careSymbols": [
+   "hand-wash",
+   "no-bleach",
+   "no-tumble",
+   "iron-low",
+   "dry-clean-p"
+  ],
+  "fibre": "100% Seda"
+ },
+ "ms": 14499,
+ "savedAt": "2026-11-28T15:22:20.954Z"
+}

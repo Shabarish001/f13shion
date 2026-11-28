@@ -1,0 +1,106 @@
+/* Person B's 2D editor: pattern pieces at true scale on a green cutting mat. Units inside the SVG are cm. */
+.pe {
+  --pe-mat: #22443a;
+  --pe-mat-line: rgba(232, 240, 228, 0.07);
+  --pe-mat-line-major: rgba(232, 240, 228, 0.2);
+  --pe-paper: #eadcb6;
+  --pe-ink: #1e2622;
+  --pe-chalk: #f6f3ea;
+  --pe-thread: #ffc93c;
+  --pe-muted: #5d6b64;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  height: calc(100% - 22px);
+  min-height: 320px;
+  font-variant-numeric: tabular-nums;
+}
+
+.pe-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; font-size: 13px; color: var(--pe-ink); }
+.pe-seg { display: inline-flex; border: 1px solid #cfd6d2; border-radius: 6px; overflow: hidden; }
+.pe-seg button { border: 0; background: #fff; padding: 5px 10px; font: inherit; color: var(--pe-muted); cursor: pointer; }
+.pe-seg button + button { border-left: 1px solid #cfd6d2; }
+.pe-seg button[aria-pressed="true"] { background: var(--pe-mat); color: var(--pe-chalk); }
+.pe-size { display: inline-flex; align-items: center; gap: 6px; color: var(--pe-muted); }
+.pe-size select { font: inherit; padding: 3px 4px; }
+.pe-stat { color: var(--pe-muted); margin-right: auto; }
+.pe-ghost { border: 1px solid #cfd6d2; background: #fff; border-radius: 6px; padding: 4px 9px; font: inherit; font-size: 12px; cursor: pointer; color: var(--pe-ink); }
+.pe-ghost:hover { border-color: var(--pe-mat); }
+.pe button:focus-visible, .pe select:focus-visible, .pe input:focus-visible { outline: 2px solid var(--pe-thread); outline-offset: 1px; }
+
+.pe-mat { flex: 1; min-height: 0; width: 100%; background: var(--pe-mat); border-radius: 6px; touch-action: none; user-select: none; }
+.pe-bg { cursor: grab; }
+.pe-bg:active { cursor: grabbing; }
+.pe-grid-minor { fill: none; stroke: var(--pe-mat-line); stroke-width: 0.05; }
+.pe-grid-major { fill: none; stroke: var(--pe-mat-line-major); stroke-width: 0.12; }
+
+.pe-piece { cursor: pointer; outline: none; }
+.pe-piece.is-copy { animation: pe-cut-in 500ms 450ms both; }
+@keyframes pe-cut-in { from { opacity: 0; } to { opacity: 1; } }
+/* the seam allowance, drawn as pattern paper around the sewing line */
+.pe-allow { fill: var(--pe-paper); stroke: var(--pe-paper); stroke-linejoin: round; }
+.pe-sew { fill: none; stroke: var(--pe-ink); stroke-width: 0.12; stroke-dasharray: 0.6 0.35; }
+.pe-notch { fill: var(--pe-ink); }
+.pe-label { fill: var(--pe-ink); fill-opacity: 0.7; text-anchor: middle; dominant-baseline: middle; pointer-events: none; font-weight: 600; }
+.pe-piece:hover .pe-allow { stroke: #f4ead0; fill: #f4ead0; }
+.pe-piece.is-selected .pe-allow, .pe-piece:focus-visible .pe-allow { stroke: var(--pe-chalk); fill: var(--pe-chalk); }
+.pe-piece.is-selected .pe-sew { stroke-width: 0.2; }
+.pe-graphic { cursor: move; }
+.pe-graphic.is-selected { outline: 0.15px dashed var(--pe-ink); }
+.pe[data-mode="fabric"] .pe-graphic { cursor: pointer; }
+
+.pe-bolt rect { fill: rgba(246, 243, 234, 0.1); stroke: var(--pe-chalk); stroke-width: 0.3; stroke-dasharray: 2 1; }
+.pe-bolt text { fill: var(--pe-chalk); font-size: 3px; }
+
+.pe-seam-hit { fill: none; stroke: transparent; stroke-width: 1.6; stroke-linecap: round; pointer-events: stroke; cursor: help; }
+.pe-seam-line { fill: none; stroke: transparent; stroke-width: 0.45; stroke-linecap: round; pointer-events: none; }
+.pe-seam.is-lit .pe-seam-line { stroke: var(--pe-thread); }
+.pe-seam.is-closure.is-lit .pe-seam-line { stroke-dasharray: 1 0.8; }
+.pe-seam circle { fill: var(--pe-thread); }
+.pe-seam text { fill: var(--pe-ink); font-size: 1.4px; font-weight: 700; text-anchor: middle; pointer-events: none; }
+
+.pe-info { min-height: 44px; font-size: 13px; color: var(--pe-ink); }
+.pe-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; }
+.pe-row label { display: inline-flex; align-items: center; gap: 6px; color: var(--pe-muted); }
+.pe-actions { display: inline-flex; gap: 6px; }
+.pe-hint, .pe-note { color: var(--pe-muted); }
+.pe-note { flex-basis: 100%; }
+
+.pe-primary { border: 0; background: var(--pe-mat); color: var(--pe-chalk); border-radius: 6px; padding: 6px 12px; font: inherit; font-weight: 600; cursor: pointer; }
+.pe-primary:hover { background: #2d574a; }
+.pe-warn { border: 1px solid #e3a400; background: #fff7dc; color: #6b4b00; border-radius: 6px; padding: 4px 9px; font: inherit; font-size: 12px; cursor: pointer; }
+.pe-bad { color: #a33a1f; }
+.pe-check { display: inline-flex; align-items: center; gap: 6px; color: var(--pe-muted); }
+.pe-stepper { display: inline-flex; align-items: center; gap: 6px; color: var(--pe-muted); }
+.pe-stepper output { min-width: 1.5em; text-align: center; color: var(--pe-ink); font-weight: 600; }
+.pe-ghost:disabled { opacity: 0.4; cursor: default; }
+.pe-ghost[aria-pressed="true"] { background: var(--pe-mat); color: var(--pe-chalk); }
+
+/* the "Make pattern" moment: pieces start together, then fly to their places on the fabric */
+.pe-piece { transition: transform 700ms cubic-bezier(0.3, 0.7, 0.2, 1), opacity 500ms; }
+.pe.is-gathering .pe-piece { transition: none; opacity: 0; }
+.pe-piece.is-moving { transition: none; cursor: grabbing; }
+.pe[data-mode="fabric"] .pe-piece { cursor: grab; }
+.pe-piece.is-problem .pe-allow { stroke: #e8795a; fill: #e8795a; }
+
+.pe-handle { fill: var(--pe-chalk); stroke: var(--pe-ink); stroke-width: 0.06; cursor: grab; }
+.pe-handle:hover, .pe-handle.is-active { fill: var(--pe-thread); }
+.pe-handle.is-picked { fill: var(--pe-thread); stroke-width: 0.15; }
+.pe-mat.is-joining .pe-handle { cursor: crosshair; }
+.pe-join-edge { fill: none; stroke: var(--pe-thread); stroke-width: 0.6; stroke-linecap: round; pointer-events: none; }
+.pe-seam.is-bad .pe-seam-line { stroke: #e8795a; }
+.pe-seam.is-bad.is-lit .pe-seam-line { stroke: #ff8f6b; }
+.pe-seam-start { fill: var(--pe-ink); stroke: var(--pe-thread); stroke-width: 0.15; pointer-events: none; }
+
+.pe-mark-place { fill: none; stroke: var(--pe-ink); stroke-width: 0.1; stroke-dasharray: 0.6 0.3; opacity: 0.7; pointer-events: none; }
+.pe-mark-button { fill: none; stroke: var(--pe-ink); stroke-width: 0.12; pointer-events: none; }
+.pe-mark-hole { stroke: var(--pe-ink); stroke-width: 0.18; pointer-events: none; }
+
+.pe-soon { justify-content: center; align-items: flex-start; padding: 24px; background: var(--pe-mat); color: var(--pe-chalk); border-radius: 6px; }
+.pe-soon p { margin: 0 0 8px; max-width: 46ch; line-height: 1.5; color: rgba(246, 243, 234, 0.75); }
+.pe-soon .pe-soon-title { font-size: 17px; font-weight: 600; color: var(--pe-chalk); }
+
+@media (prefers-reduced-motion: reduce) {
+  .pe-piece { transition: none; }
+  .pe-piece.is-copy { animation: none; }
+}
