@@ -1,37 +1,43 @@
-.as-controls { display: inline-flex; gap: 6px; align-items: center; }
-.as-controls button { font: inherit; font-size: 14px; padding: 6px 12px; border: 1px solid #ccc; border-radius: 6px; background: #fff; cursor: pointer; }
-.as-controls button:focus-visible { outline: 2px solid #4a6cf7; outline-offset: 2px; }
-.as-voice[aria-pressed="true"] { border-color: #1d6b34; color: #1d6b34; }
-.as-voice--speaking { background: #e3f4e7 !important; }
-.as-talk[aria-pressed="true"] { background: #1d1d22; color: #fff; border-color: #1d1d22; }
-.as-talk .as-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #bbb; margin-right: 6px; vertical-align: middle;
-  box-shadow: 0 0 0 calc(var(--level, 0) * 8px) rgba(220, 40, 40, .25); transition: box-shadow 60ms linear; }
-.as-talk[aria-pressed="true"] .as-dot { background: #e33; }
-.as-talk[data-phase="hearing"] .as-dot { background: #e33; }
-.as-talk[data-phase="thinking"] .as-dot { background: #f0a020; }
-.as-talk[data-phase="speaking"] .as-dot { background: #2a9d4a; }
-.as-status { font-size: 12px; color: #666; min-width: 7em; }
+/* Voice controls in the header: the same 32 px buttons as the rest of the header (tokens from src/app/app.css). */
+.as-controls { display: inline-flex; gap: 8px; align-items: center; }
+.as-controls button {
+  display: inline-flex; align-items: center; gap: 8px; height: 32px; padding: 0 12px; font-size: 14px;
+  border: 1px solid var(--line-strong, #ccc); border-radius: var(--r-control, 8px); background: var(--surface, #fff); cursor: pointer;
+  transition: background-color 140ms var(--ease, ease-out);
+}
+.as-controls button:hover { background: var(--raised, #efefec); }
+.as-icon { flex: none; color: var(--ink-2, #575b57); }
+/* on: the sewing line under it, like every other pressed control; speaking: a raised step while it talks */
+.as-voice[aria-pressed="true"] { background: var(--surface, #fff) var(--stitch); }
+.as-voice--speaking, .as-voice--speaking:hover { background: var(--raised, #efefec) var(--stitch); }
+.as-talk[aria-pressed="true"] { background: var(--accent, #22443a); color: var(--on-accent, #fff); border-color: var(--accent, #22443a); }
+.as-talk .as-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--ink-3, #bbb); margin-right: 8px; vertical-align: middle;
+  box-shadow: 0 0 0 calc(var(--level, 0) * 8px) rgba(168, 38, 29, .2); transition: box-shadow 60ms linear; }
+.as-talk[aria-pressed="true"] .as-dot { background: #e5484d; }
+.as-talk[data-phase="hearing"] .as-dot { background: #e5484d; }
+.as-talk[data-phase="thinking"] .as-dot { background: #d4a020; }
+.as-talk[data-phase="speaking"] .as-dot { background: #4cc38a; }
+.as-status { font-size: 12px; color: var(--ink-2, #666); min-width: 7em; }
 
 .as-log { display: flex; flex-direction: column; gap: 4px; font-size: 14px; overflow: auto; max-height: 100%; }
 .as-line { display: grid; grid-template-columns: 3.6em 1fr auto; gap: 8px; align-items: baseline; padding: 4px 8px; border-radius: 6px; }
-.as-line--you { background: #eef2ff; }
-.as-line--heard { background: #f5f5f3; color: #888; font-style: italic; }
-.as-line--did { color: #555; font-family: ui-monospace, monospace; font-size: 12px; }
-.as-line--said { background: #e9f6ec; }
-.as-who { font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: #888; }
-.as-ms { font-size: 11px; color: #999; }
-.as-empty { color: #999; font-size: 14px; margin: 0; }
+.as-line--you { background: var(--raised, #efefec); }
+.as-line--heard { color: var(--ink-3, #767a75); }
+.as-line--did { color: var(--ink-2, #555); font-family: var(--mono, ui-monospace, monospace); font-size: 12px; }
+.as-line--said { background: var(--good-bg, #e6efe9); }
+.as-who { font-size: 12px; color: var(--ink-3, #767a75); }
+.as-ms { font-size: 12px; font-family: var(--mono, ui-monospace, monospace); color: var(--ink-3, #767a75); }
+.as-empty { color: var(--ink-3, #767a75); font-size: 14px; margin: 0; }
 
 .as-dev { max-width: 1100px; margin: 0 auto; padding: 16px; display: grid; gap: 12px; }
 .as-dev header { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
 .as-dev h1 { font-size: 18px; margin: 0; }
 .as-dev-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
 .as-dev-grid > section { background: #fff; border: 1px solid #e3e3e0; border-radius: 8px; padding: 12px; min-height: 0; }
-.as-dev-grid h2 { margin: 0 0 8px; font-size: 13px; text-transform: uppercase; letter-spacing: .05em; color: #777; }
+.as-dev-grid h2 { margin: 0 0 8px; font-size: 14px; font-weight: 500; color: var(--ink-2, #575b57); }
 .as-dev form { display: flex; gap: 8px; }
 .as-dev input { flex: 1; font: inherit; padding: 8px; border: 1px solid #ccc; border-radius: 6px; min-width: 0; }
 .as-dev button { font: inherit; font-size: 14px; padding: 6px 12px; border: 1px solid #ccc; border-radius: 6px; background: #fff; cursor: pointer; }
-.as-dev button:focus-visible, .as-dev input:focus-visible { outline: 2px solid #4a6cf7; outline-offset: 2px; }
 .as-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .as-chips button { font-size: 13px; padding: 4px 10px; border-radius: 999px; }
 .as-stats { font-size: 12px; color: #666; font-family: ui-monospace, monospace; }

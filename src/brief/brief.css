@@ -1,77 +1,79 @@
-.brief-bar { min-width: 0; max-width: 100vw; padding: 10px 16px 12px; border-top: 1px solid #ddd; background: #fff; }
+/* The brief bar along the bottom. Tokens (colours, radii, the sewing line) come from src/app/app.css;
+   the example chips share their style with the Design panel's (.brief-chip in app.css). */
+.brief-bar { min-width: 0; max-width: 100vw; padding: 12px 24px; border-top: 1px solid var(--line, #e6e6e3); background: var(--surface, #fff); }
 /* min-width: 0 so the long chip row scrolls inside the bar instead of widening the app's grid column. */
 
 /* Chips: one row that scrolls sideways, so the bar never changes height. */
 .brief-chips {
-  display: flex; gap: 6px; margin: 0 -16px 8px; padding: 2px 16px; overflow-x: auto; scrollbar-width: none;
-  -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 16px, #000 calc(100% - 24px), transparent 100%);
-  mask-image: linear-gradient(90deg, transparent 0, #000 16px, #000 calc(100% - 24px), transparent 100%);
+  display: flex; gap: 8px; margin: 0 -24px 12px; padding: 0 24px; overflow-x: auto; scrollbar-width: none;
+  -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 24px, #000 calc(100% - 24px), transparent 100%);
+  mask-image: linear-gradient(90deg, transparent 0, #000 24px, #000 calc(100% - 24px), transparent 100%);
 }
 .brief-chips::-webkit-scrollbar { display: none; }
-.brief-chip {
-  flex: none; border: 1px solid #ccd; background: #f6f7fb; color: #333; border-radius: 999px;
-  padding: 5px 12px; font-size: 13px; cursor: pointer; white-space: nowrap;
-}
-.brief-chip:hover:not(:disabled) { background: #e9ecf7; }
-.brief-chip:disabled { opacity: 0.5; cursor: default; }
+.brief-chip { flex: none; white-space: nowrap; }
 
 .brief-row { display: flex; gap: 8px; align-items: center; }
 .brief-input {
-  flex: 1; min-width: 0; height: 44px; padding: 0 12px; font-size: 16px; border: 1px solid #bbb; border-radius: 8px;
+  flex: 1; min-width: 0; height: 44px; padding: 0 12px; font-size: 16px; background: var(--surface, #fff);
+  border: 1px solid var(--line-strong, #ccc); border-radius: 10px;
 }
+.brief-input::placeholder { color: var(--ink-3, #767a75); }
 .brief-send {
-  height: 44px; padding: 0 18px; font-size: 15px; border-radius: 8px; border: 1px solid #223; background: #223;
-  color: #fff; cursor: pointer;
+  height: 44px; padding: 0 20px; font-size: 15px; font-weight: 500; border-radius: 10px; border: 1px solid var(--accent, #22443a);
+  background: var(--accent, #22443a); color: var(--on-accent, #fff); cursor: pointer; transition: background-color 140ms var(--ease, ease-out);
 }
+.brief-send:hover:not(:disabled) { background: var(--accent-hover, #2d574a); }
+.brief-send:active:not(:disabled) { transform: scale(0.98); }
 .brief-send:disabled { opacity: 0.4; cursor: default; }
 .brief-icon {
-  width: 44px; height: 44px; flex: none; border-radius: 50%; border: 1px solid #bbb; background: #fff; color: #333;
-  display: grid; place-items: center; cursor: pointer; padding: 0;
+  width: 44px; height: 44px; flex: none; border-radius: 10px; border: 1px solid var(--line-strong, #ccc); background: var(--surface, #fff);
+  color: var(--ink-2, #555); display: grid; place-items: center; cursor: pointer; padding: 0;
+  transition: background-color 140ms var(--ease, ease-out), color 140ms var(--ease, ease-out);
 }
-.brief-icon:hover:not(:disabled) { background: #f3f3f6; }
+.brief-icon:hover:not(:disabled) { background: var(--raised, #efefec); color: var(--ink, #1b1d1b); }
 .brief-icon:disabled { opacity: 0.4; cursor: default; }
 
+/* the mic is live while held: red, with a ring that follows the input level */
 .brief-mic { --level: 0; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
-.brief-mic--starting { border-color: #d55; color: #d55; }
+.brief-mic--starting { border-color: var(--bad, #a8261d); color: var(--bad, #a8261d); }
 .brief-mic--recording {
-  background: #d22; border-color: #d22; color: #fff;
-  box-shadow: 0 0 0 calc(3px + var(--level) * 12px) rgba(221, 34, 34, 0.25);
+  background: var(--bad, #a8261d); border-color: var(--bad, #a8261d); color: #fff;
+  box-shadow: 0 0 0 calc(3px + var(--level) * 12px) rgba(168, 38, 29, 0.18);
   transition: box-shadow 60ms linear;
 }
-.brief-mic--recording:hover:not(:disabled) { background: #c11; }
+.brief-mic--recording:hover:not(:disabled) { background: #8f1f18; color: #fff; }
 
-.brief-bar :focus-visible { outline: 3px solid #4a7dff; outline-offset: 2px; }
 .brief-input:focus-visible { outline-offset: 0; }
 
 .brief-status {
-  display: flex; align-items: center; gap: 8px; height: 20px; margin-top: 6px; font-size: 13px; color: #555;
+  display: flex; align-items: center; gap: 8px; height: 20px; margin-top: 8px; font-size: 13px; color: var(--ink-2, #555);
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
-.brief-hint { color: #999; }
+.brief-hint { color: var(--ink-3, #767a75); }
 .brief-spinner {
-  width: 12px; height: 12px; flex: none; border-radius: 50%; border: 2px solid #ccd; border-top-color: #334;
+  width: 12px; height: 12px; flex: none; border-radius: 50%; border: 2px solid var(--line-strong, #ccc); border-top-color: var(--ink-2, #555);
   animation: brief-spin 0.8s linear infinite;
 }
 @keyframes brief-spin { to { transform: rotate(360deg); } }
 
 .brief-drop {
   position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; pointer-events: none;
-  background: rgba(34, 34, 51, 0.35); backdrop-filter: blur(2px);
+  background: rgba(27, 29, 27, 0.32);
 }
 .brief-drop-card {
-  display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 28px 40px; border-radius: 16px;
-  background: #fff; border: 2px dashed #4a7dff; color: #223; font-size: 15px;
+  display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 28px 40px; border-radius: 16px;
+  background: var(--surface, #fff); border: 1.5px dashed var(--accent, #22443a); color: var(--ink, #1b1d1b); font-size: 15px;
 }
-.brief-drop-card svg { width: 32px; height: 32px; color: #4a7dff; }
-.brief-drop-card span { font-size: 13px; color: #666; }
+.brief-drop-card svg { width: 32px; height: 32px; color: var(--accent, #22443a); }
+.brief-drop-card span { font-size: 13px; color: var(--ink-2, #555); }
 
-.brief-error { background: #fde8e8; color: #a00; padding: 8px 16px; }
+.brief-error { background: var(--bad-bg, #f9e9e7); color: var(--bad, #a8261d); padding: 8px 24px; }
 
 @media (max-width: 600px) {
-  .brief-bar { padding: 8px 12px 10px; }
-  .brief-chips { margin: 0 -12px 8px; padding: 2px 12px; }
-  .brief-row { gap: 6px; }
-  .brief-send { padding: 0 14px; }
+  .brief-bar { padding: 8px 12px 12px; }
+  .brief-chips { margin: 0 -12px 8px; padding: 0 12px; }
+  .brief-row { gap: 8px; }
+  .brief-send { padding: 0 16px; }
   .brief-hint { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {

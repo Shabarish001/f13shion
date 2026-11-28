@@ -26,7 +26,7 @@ export function AssistantControls() {
         onClick={() => { unlockAudio(); useSpeaker.getState().setMuted(!muted); }}
         title={muted ? "Talk-back is off: the app won't speak" : "Talk-back is on: the app answers out loud"}
       >
-        <span aria-hidden="true">{muted ? "🔇" : speaking ? "🔊" : "🔈"}</span> {muted ? "Voice off" : "Voice on"}
+        <VolumeIcon state={muted ? "off" : speaking ? "speaking" : "on"} /> {muted ? "Voice off" : "Voice on"}
       </button>
       {speaking && (
         <button type="button" className="as-stop" onClick={() => stop()} title="Stop talking">Stop</button>
@@ -35,7 +35,19 @@ export function AssistantControls() {
   );
 }
 
-const WHO: Record<Who, string> = { you: "You", heard: "Heard", did: "Did", said: "Said" };
+/** Speaker line icon (lucide volume, volume-1 and volume-x shapes), 16 px, 1.5 stroke, in the text colour. */
+function VolumeIcon({ state }: { state: "off" | "on" | "speaking" }) {
+  return (
+    <svg className="as-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.5"
+      strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M11 4.7a.7.7 0 0 0-1.2-.5L6.4 7.6A1.4 1.4 0 0 1 5.4 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.4a1.4 1.4 0 0 1 1 .4l3.4 3.4a.7.7 0 0 0 1.2-.5z" />
+      {state === "off" ? <><path d="m22 9-6 6" /><path d="m16 9 6 6" /></>
+        : <><path d="M16 9a5 5 0 0 1 0 6" />{state === "speaking" && <path d="M19.4 18.4a9 9 0 0 0 0-12.8" />}</>}
+    </svg>
+  );
+}
+
+const WHO: Record<Who, string> ={ you: "You", heard: "Heard", did: "Did", said: "Said" };
 
 export function ChatLog({ max = 30 }: { max?: number }) {
   const lines = useChat((s) => s.lines).slice(-max);
