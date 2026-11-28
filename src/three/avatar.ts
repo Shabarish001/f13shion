@@ -1,0 +1,231 @@
+// The mannequin: a fixed size-M dress form built from simple shapes, 1 unit = 1 cm, y up, facing +z,
+// wearer's left at +x. The same shapes drive the rendered mesh, the no-physics wrap (push-out) and the
+// cloth collisions (task 3), so they are exported as plain geometry, not just a mesh.
+import * as THREE from "three";
+import type { Measurements } from "../contract";
+
+export type V3 = [number, number, number];
+
+/** Elliptic cross-section of the torso at height y, centred on (0, y, zc). */
+export interface Section { y: number; a: number; b: number; zc: number }
+
+/** Torso: a stack of elliptic sections, smoothly interpolated (Catmull-Rom) between them. */
+export interface Loft { kind: "loft"; sections: Section[] }
+
+/** Tapered capsule: segment a→b, radius ra at a and rb at b. */
+export interface Capsule { kind: "capsule"; name: string; a: V3; b: V3; ra: number; rb: number }
+
+export interface Avatar {
+  torso: Loft;
+  capsules: Capsule[];             // neck, upper arms, forearms
+  /** Key landmarks the wrap uses. */
+  neckPointY: number;              // height of the shoulder line at the side of the neck
+  neckCenter: V3;                  // base of the neck, on its axis
+  neckRadius: number;
+  shoulderSlope: number;           // drop in y per cm out along the shoulder
+  arms: { side: 1 | -1; joint: V3; dir: V3; up: V3; fwd: V3; length: number; radius: (t: number) => number }[];
+}
+
+const M_CHEST = 104;
+
+/** Builds the size-M dress form from its measurements (grading.M). */
+export function makeAvatar(m: Omit<Measurements, "size">): Avatar {
+  const k = m.chest / M_CHEST;          // width scale
+  const kn = m.neck / 40;
+  const np = 150;                       // neck point height (cm above the floor)
+  const s = (y: number, a: number, b: number, zc = 0): Section => ({ y, a: a * k, b: b * k, zc });
+  const neckR = (m.neck / (2 * Math.PI)) * 0.98;
+  const sections: Section[] = [
+    s(68, 16.5, 12.0),
+    s(72, 18.0, 13.0),
+    s(86, 17.8, 12.6),
+    s(100, 16.2, 11.4),
+    s(114, 17.2, 12.2),
+    s(127, 19.0, 13.5),
+    s(137, 19.6, 12.9),
+    s(142.5, 19.4, 11.6),
+    s(145.5, 17.6, 10.0),
+    s(147.8, 13.2, 8.4),
+    s(149.4, 9.0, 7.2, -0.3),
+    { y: 150.6, a: neckR * 1.02 * kn, b: neckR * 0.98 * kn, zc: -0.5 },
+  ];
+
+  const neckCenter: V3 = [0, 149, -0.5];
+  const capsules: Capsule[] = [
+    { kind: "capsule", name: "neck", a: [0, 147, -0.5], b: [0, 162, -1.2], ra: neckR, rb: neckR * 0.95 },
+  ];
+
+  // Arms in an A pose, 45° out from the body.
+  const ang = (45 * Math.PI) / 180;
+  const upperLen = 31, foreLen = 31;
+  const arms: Avatar["arms"] = [];
+  for (const side of [1, -1] as const) {
+    const joint: V3 = [side * 18.2 * k, 141.0, 0];
+    const dir: V3 = [side * Math.sin(ang), -Math.cos(ang), 0];
+    const up: V3 = [side * Math.cos(ang), Math.sin(ang), 0];      // away from the body, perpendicular to dir
+    const fwd: V3 = [0, 0, 1];
+    const rShoulder = 5.6 * k, rElbow = 4.1 * k, rWrist = (m.wrist / (2 * Math.PI)) * 0.98;
+    const elbow = add(joint, scale(dir, upperLen));
+    const wrist = add(elbow, scale(dir, foreLen));
+    capsules.push({ kind: "capsule", name: side > 0 ? "upper_arm_left" : "upper_arm_right", a: joint, b: elbow, ra: rShoulder, rb: rElbow });
+    capsules.push({ kind: "capsule", name: side > 0 ? "forearm_left" : "forearm_right", a: elbow, b: wrist, ra: rElbow, rb: rWrist });
+    // Hand: a short flat-ish capsule past the wrist.
+    capsules.push({ kind: "capsule", name: side > 0 ? "hand_left" : "hand_right", a: add(wrist, scale(dir, 2)), b: add(wrist, scale(dir, 10)), ra: rWrist * 1.05, rb: rWrist * 0.8 });
+    const radius = (t: number) =>
+      t <= upperLen ? lerp(rShoulder, rElbow, t / upperLen) : lerp(rElbow, rWrist, Math.min(1, (t - upperLen) / foreLen));
+    arms.push({ side, joint, dir, up, fwd, length: upperLen + foreLen, radius });
+  }
+
+  return {
+    torso: { kind: "loft", sections },
+    capsules,
+    neckPointY: np,
+    neckCenter,
+    neckRadius: neckR,
+    shoulderSlope: 0.285,
+    arms,
+  };
+}
+
+// ---------- shape queries ----------
+
+/** Torso section at height y (Catmull-Rom between the sections), or null outside the torso. */
+export function sectionAt(loft: Loft, y: number): Section | null {
+  const S = loft.sections;
+  if (y < S[0].y || y > S[S.length - 1].y) return null;
+  let i = 0;
+  while (i < S.length - 2 && y > S[i + 1].y) i++;
+  const p0 = S[Math.max(0, i - 1)], p1 = S[i], p2 = S[i + 1], p3 = S[Math.min(S.length - 1, i + 2)];
+  const t = (y - p1.y) / (p2.y - p1.y);
+  const cr = (a: number, b: number, c: number, d: number) =>
+    0.5 * (2 * b + (-a + c) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (-a + 3 * b - 3 * c + d) * t * t * t);
+  return {
+    y,
+    a: Math.max(0.5, cr(p0.a, p1.a, p2.a, p3.a)),
+    b: Math.max(0.5, cr(p0.b, p1.b, p2.b, p3.b)),
+    zc: cr(p0.zc, p1.zc, p2.zc, p3.zc),
+  };
+}
+
+function loftF(loft: Loft, x: number, y: number, z: number, margin: number): number | null {
+  const s = sectionAt(loft, y);
+  if (!s) return null;
+  const A = s.a + margin, B = s.b + margin, dz = z - s.zc;
+  return Math.sqrt((x / A) ** 2 + (dz / B) ** 2) - 1;
+}
+
+/**
+ * Pushes p (in place) out of every avatar shape, plus `margin` cm. Returns true if it moved.
+ * Torso: Newton steps along the gradient of the normalised elliptic radius, so shoulders support from above.
+ */
+export function pushOut(av: Avatar, p: THREE.Vector3 | { x: number; y: number; z: number }, margin: number): boolean {
+  let moved = false;
+  // torso
+  for (let it = 0; it < 3; it++) {
+    const f = loftF(av.torso, p.x, p.y, p.z, margin);
+    if (f === null || f >= 0) break;
+    const h = 0.05;
+    let gx = ((loftF(av.torso, p.x + h, p.y, p.z, margin) ?? f) - (loftF(av.torso, p.x - h, p.y, p.z, margin) ?? f)) / (2 * h);
+    let gy = ((loftF(av.torso, p.x, p.y + h, p.z, margin) ?? f) - (loftF(av.torso, p.x, p.y - h, p.z, margin) ?? f)) / (2 * h);
+    let gz = ((loftF(av.torso, p.x, p.y, p.z + h, margin) ?? f) - (loftF(av.torso, p.x, p.y, p.z - h, margin) ?? f)) / (2 * h);
+    let g2 = gx * gx + gy * gy + gz * gz;
+    if (g2 < 1e-10) { gx = 0; gy = 0; gz = 1; g2 = 1; }
+    const step = -f / g2;
+    p.x += gx * step * 1.02; p.y += gy * step * 1.02; p.z += gz * step * 1.02;
+    moved = true;
+  }
+  for (const c of av.capsules) {
+    const ab = sub(c.b, c.a);
+    const ap: V3 = [p.x - c.a[0], p.y - c.a[1], p.z - c.a[2]];
+    const L2 = dot(ab, ab);
+    const t = Math.max(0, Math.min(1, dot(ap, ab) / L2));
+    const cx = c.a[0] + ab[0] * t, cy = c.a[1] + ab[1] * t, cz = c.a[2] + ab[2] * t;
+    const r = lerp(c.ra, c.rb, t) + margin;
+    let dx = p.x - cx, dy = p.y - cy, dz = p.z - cz;
+    const d = Math.hypot(dx, dy, dz);
+    if (d >= r) continue;
+    if (d < 1e-6) { dx = 0; dy = 0; dz = 1; } else { dx /= d; dy /= d; dz /= d; }
+    p.x = cx + dx * r; p.y = cy + dy * r; p.z = cz + dz * r;
+    moved = true;
+  }
+  return moved;
+}
+
+// ---------- rendered mesh ----------
+
+export function avatarMesh(av: Avatar): THREE.Group {
+  const g = new THREE.Group();
+  g.name = "avatar";
+  const mat = new THREE.MeshStandardMaterial({ color: 0xe9e4dc, roughness: 0.85, metalness: 0 });
+
+  // Torso loft as a lathe-like surface of elliptic rings.
+  const S = av.torso.sections;
+  const y0 = S[0].y, y1 = S[S.length - 1].y;
+  const rings = 80, segs = 48;
+  const pos: number[] = [], idx: number[] = [];
+  for (let i = 0; i <= rings; i++) {
+    const y = y0 + ((y1 - y0) * i) / rings;
+    const s = sectionAt(av.torso, y)!;
+    for (let j = 0; j <= segs; j++) {
+      const th = (j / segs) * Math.PI * 2;
+      pos.push(Math.sin(th) * s.a, y, s.zc + Math.cos(th) * s.b);
+    }
+  }
+  for (let i = 0; i < rings; i++)
+    for (let j = 0; j < segs; j++) {
+      const a = i * (segs + 1) + j, b = a + segs + 1;
+      idx.push(a, a + 1, b, b, a + 1, b + 1);
+    }
+  const tg = new THREE.BufferGeometry();
+  tg.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  tg.setIndex(idx);
+  tg.computeVertexNormals();
+  g.add(new THREE.Mesh(tg, mat));
+  // bottom cap
+  const sb = S[0];
+  const cap = new THREE.Mesh(new THREE.CircleGeometry(1, 48), mat);
+  cap.scale.set(sb.a, sb.b, 1);
+  cap.rotation.x = Math.PI / 2;
+  cap.position.set(0, sb.y, sb.zc);
+  g.add(cap);
+
+  for (const c of av.capsules) g.add(taperedCapsule(c, mat));
+
+  // Stand: pole and base.
+  const metal = new THREE.MeshStandardMaterial({ color: 0x8a8a8a, roughness: 0.4, metalness: 0.6 });
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.2, sb.y, 16), metal);
+  pole.position.set(0, sb.y / 2, 0);
+  g.add(pole);
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(18, 20, 2.5, 48), metal);
+  base.position.set(0, 1.25, 0);
+  g.add(base);
+  // neck cap
+  const top = av.capsules[0];
+  const nc = new THREE.Mesh(new THREE.CylinderGeometry(top.rb, top.rb, 0.4, 32), new THREE.MeshStandardMaterial({ color: 0x6b5f52, roughness: 0.7 }));
+  nc.position.set(top.b[0], top.b[1] + top.rb * 0.2, top.b[2]);
+  g.add(nc);
+  g.traverse((o) => { if ((o as THREE.Mesh).isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+  return g;
+}
+
+function taperedCapsule(c: Capsule, mat: THREE.Material): THREE.Mesh {
+  const a = new THREE.Vector3(...c.a), b = new THREE.Vector3(...c.b);
+  const len = a.distanceTo(b);
+  // A lathe profile: hemisphere ra, cone, hemisphere rb, along +y, then oriented a→b.
+  const pts: THREE.Vector2[] = [];
+  const n = 10;
+  for (let i = 0; i <= n; i++) { const t = -Math.PI / 2 + (i / n) * (Math.PI / 2); pts.push(new THREE.Vector2(Math.cos(t) * c.ra, Math.sin(t) * c.ra)); }
+  for (let i = 0; i <= n; i++) { const t = (i / n) * (Math.PI / 2); pts.push(new THREE.Vector2(Math.cos(t) * c.rb, len + Math.sin(t) * c.rb)); }
+  const geo = new THREE.LatheGeometry(pts, 32);
+  const m = new THREE.Mesh(geo, mat);
+  m.position.copy(a);
+  m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize());
+  return m;
+}
+
+// ---------- small vector helpers ----------
+export const add = (a: V3, b: V3): V3 => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
+export const sub = (a: V3, b: V3): V3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+export const scale = (a: V3, s: number): V3 => [a[0] * s, a[1] * s, a[2] * s];
+export const dot = (a: V3, b: V3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+export const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
