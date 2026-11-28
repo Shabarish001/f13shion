@@ -1,0 +1,70 @@
+{
+ "input": {
+  "v": 2,
+  "model": "gemini-4-argon",
+  "lang": "pt",
+  "design": {
+   "brief": "Black double-breasted wool coat with peak lapels",
+   "garment": "coat",
+   "fit": "regular",
+   "fabric": "wool",
+   "collar": "none",
+   "cuff": "none",
+   "sleeve": "long",
+   "pocket": "none",
+   "colors": {
+    "body": "#1c1c1c",
+    "collar": "#1c1c1c",
+    "sleeve": "#1c1c1c",
+    "cuff": "#1c1c1c",
+    "pocket": "#1c1c1c",
+    "lapel": "#1c1c1c",
+    "lining": "#1c1c1c"
+   },
+   "prints": {},
+   "features": {
+    "lapel": "peak",
+    "breasted": "double",
+    "pocket_style": "flap",
+    "lining": "full"
+   }
+  },
+  "pattern": null
+ },
+ "value": {
+  "construction": [
+   "Termocolar entretela tecida de gramagem média nas frentes, vistas, lapelas em bico, gola superior, abas dos bolsos e bainhas (bainha inferior de 40 mm e mangas de 30 mm). Aplicar fita de reforço na linha de quebra da lapela e cavas.",
+   "Fechar pences e costuras verticais do corpo (costas e frentes) com ponto corrido ISO 301 (10-12 pontos por 3 cm) e margem de costura de 15 mm. Abrir todas as costuras a ferro com vapor.",
+   "Executar bolsos embutidos com dois vivos e aba nas frentes inferiores. Cortar a abertura, virar os fundos do bolso em forro para o interior, fixar as extremidades com mosca de reforço e passar a ferro.",
+   "Unir ombros do tecido principal com costura de 15 mm aberta a ferro. Preparar e aplicar a gola à caixa do decote e vistas, formando o recorte das lapelas em bico com margem de 10 mm; aparar os cantos, virar e subcosturar (understitch) a margem na parte inferior da lapela para garantir a viragem limpa.",
+   "Montar as mangas de duas folhas (costura anterior e posterior de 15 mm abertas a ferro), embeber a copa da manga e pregar na cava com ponto ISO 301. Aplicar chouriço de manga (sleeve head) e ombreiras na margem da cava.",
+   "Montar o forro completo em acetato/viscose com prega de folga de 20 mm no centro das costas. Unir o forro às vistas frontais e bainhas (deixando folga de comprimento de 15 mm na bainha). Virar a peça por uma abertura na costura da manga do forro.",
+   "Fixar internamente as margens da bainha do corpo e das mangas à entretela com ponto invisível (ISO 103). Fechar a abertura de viragem na manga do forro com pesponto a 1 mm da borda.",
+   "Executar casas de botão com ilhós (keyhole buttonholes) e mosca na frente direita e casas planas para o abotoamento interno, conforme marcação de trespasse duplo. Pregar botões em duas filas paralelas com pé de linha enrolado e contra-botão interno para não repuxar a lã."
+  ],
+  "care": [
+   "Não lavar com água",
+   "Não usar lixívia ou branqueador",
+   "Não secar na máquina de secar",
+   "Engomar a baixa temperatura (máx. 110 °C) com pano húmido, sem pressionar o pelo",
+   "Limpeza a seco profissional com percloroetileno (ciclo suave)"
+  ],
+  "quality": [
+   "Verificar a simetria exata das pontas das lapelas em bico, altura das golas e o alinhamento horizontal das abas dos bolsos.",
+   "Confirmar o alinhamento do trespasse duplo (botões em duas colunas paralelas) e garantir que a frente não abre nem forma papos quando abotoada.",
+   "Inspecionar a superfície exterior para garantir ausência de bolhas de termocolagem, brilhos de ferro ou marcas das margens de costura.",
+   "Verificar se o forro completo não repuxa as bainhas do tecido exterior nem aparece na orla inferior ou nos punhos das mangas.",
+   "Testar a resistência da prega dos botões (com pé e contra-botão) e verificar se as casas de ilhós estão limpas e sem fios soltos."
+  ],
+  "careSymbols": [
+   "no-wash",
+   "no-bleach",
+   "no-tumble",
+   "iron-low",
+   "dry-clean-p"
+  ],
+  "fibre": "Exterior: 100% Lã / Forro: 100% Viscose"
+ },
+ "ms": 18592,
+ "savedAt": "2026-11-28T15:35:47.941Z"
+}

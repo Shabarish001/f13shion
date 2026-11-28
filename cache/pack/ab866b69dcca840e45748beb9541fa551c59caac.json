@@ -1,0 +1,66 @@
+{
+ "input": {
+  "v": 2,
+  "model": "gemini-4-argon",
+  "lang": "tr",
+  "design": {
+   "brief": "High-waisted wide-leg trousers in camel wool",
+   "garment": "trousers",
+   "fit": "regular",
+   "fabric": "wool",
+   "collar": "none",
+   "cuff": "none",
+   "sleeve": "none",
+   "pocket": "none",
+   "colors": {
+    "placket": "#c19a6b",
+    "waistband": "#c19a6b",
+    "leg": "#c19a6b"
+   },
+   "prints": {},
+   "features": {
+    "rise": "high",
+    "leg": "wide",
+    "closure": "fly zip"
+   }
+  },
+  "pattern": null
+ },
+ "value": {
+  "construction": [
+   "Bel kemeri, patlet ve pat karşılığı parçalarına 55 g/m² dokuma yapışkan tela (140°C, 12 saniye, 3 bar) presleyin.",
+   "Tüm iç dikim kenarlarına (yan dikişler, iç boy ve ağ kavisi) birleştirmeden önce 3 iplik overlok (ISO 504, 3 cm'de 11 dikiş) çekin.",
+   "Ön ve arka bel penslerini (varsa) düz dikiş (ISO 301, 3 cm'de 12 dikiş) ile dikin, pens uçlarını 1.5 cm iplik payı bırakarak düğümleyin ve ortaya doğru ütüleyin.",
+   "Ön ağda fermuar patını 1.5 cm dikiş payı ile birleştirin; naylon dişli fermuarı yerleştirip ön pat üst çima ve 3.2 cm genişliğinde J-dikişini (ISO 301) çekin, pat alt ucuna punteriz vurun.",
+   "İç bacak ve yan boy dikişlerini 1.5 cm dikiş payı ile düz dikiş (ISO 301, 3 cm'de 12 dikiş) kullanarak birleştirin ve dikiş paylarını iki yana açarak ara ütü yapın.",
+   "Ön ve arka ağ kavisini 1.5 cm dikiş payı ile çift sıra düz dikiş veya esnek zincir dikiş (ISO 401) kullanarak birleştirin.",
+   "4 cm bitmiş genişlikteki telalı bel kemerini 1 cm dikiş payı ile pantolon beline takın; kemer içini temiz kapatıp dikiş nehrinden (stitch-in-the-ditch) üstten sabitleyin.",
+   "Sol bel kemer ucuna 1 adet gözlü ilik (ISO 304) açın ve sağ tarafa karşılık düğmesini (veya pantolon kancasını) dikin.",
+   "Paça ucunu 4 cm içe kıvırın ve dışarıdan dikiş izi belli olmayacak şekilde gizli baskı dikişi (ISO 103) ile tamamlayın."
+  ],
+  "care": [
+   "Yıkamayınız",
+   "Ağartıcı kullanmayınız",
+   "Tamburlu kurutma yapmayınız",
+   "Ütü taban sıcaklığı en çok 150°C olacak şekilde nemli bez altında ütüleyiniz",
+   "Tetrakloroetilen ve F sembolü altında listelenen tüm çözücülerle profesyonel kuru temizleme, normal işlem"
+  ],
+  "quality": [
+   "Bel, basen, ağ yüksekliği, iç boy ve paça genişliği ölçülerini ölçü tablosu toleranslarına (±0.5 cm - 1 cm) göre kontrol edin.",
+   "Fermuar patının düz durduğunu, fermuarın takılmadan çalıştığını ve pat altındaki punteriz dikişinin sağlamlığını doğrulayın.",
+   "Kامل (camel) yün kumaş yüzeyinde son ütü kaynaklı parlama (ayna izi), dikiş payı izi veya hav yatması olmadığını kontrol edin.",
+   "Sağ ve sol paça boylarının eşit olduğunu ve gizli paça baskı dikişinin ön yüzden çekme yapmadığını denetleyin.",
+   "Tüm parçalar arasında (kemer, pat, bacak panelleri) renk ve ton farkı (lot farkı) bulunmadığını ışık kabininde kontrol edin."
+  ],
+  "careSymbols": [
+   "no-wash",
+   "no-bleach",
+   "no-tumble",
+   "iron-medium",
+   "dry-clean-p"
+  ],
+  "fibre": "%100 Yün"
+ },
+ "ms": 14855,
+ "savedAt": "2026-11-28T15:35:27.040Z"
+}

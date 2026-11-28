@@ -1,0 +1,80 @@
+{
+ "input": {
+  "v": 2,
+  "model": "gemini-4-argon",
+  "lang": "pt",
+  "design": {
+   "brief": "Light blue oxford shirt, button-down collar, chest pocket",
+   "garment": "shirt",
+   "fit": "regular",
+   "fabric": "oxford",
+   "collar": "button-down",
+   "cuff": "barrel-2",
+   "sleeve": "long",
+   "pocket": "chest",
+   "colors": {
+    "body": "#9dbdeb",
+    "collar": "#9dbdeb",
+    "sleeve": "#9dbdeb",
+    "cuff": "#9dbdeb",
+    "pocket": "#9dbdeb",
+    "placket": "#9dbdeb",
+    "yoke": "#9dbdeb",
+    "hem": "#9dbdeb"
+   },
+   "prints": {},
+   "features": {}
+  },
+  "pattern": {
+   "seamAllowanceCm": [
+    1
+   ],
+   "seamNotes": [
+    "Pocket is topstitched on all sides except the top, at this point (its top-left corner) on the front.",
+    "Back is 6 cm longer here: a 3 cm box pleat at centre back.",
+    "Sleeve cap is up to 3 cm longer than the armhole: ease it in.",
+    "Sleeve hem is wider than the cuff: two 2.5 cm pleats near the placket.",
+    "Buttoned, not sewn: lay left over right with the centre-front lines (3.5 cm in from these edges) on top of each other."
+   ],
+   "fabricWidthCm": 150
+  }
+ },
+ "value": {
+  "construction": [
+   "Termocolar entretela tecida de algodão na gola superior, pé de gola exterior, punhos exteriores e carcela da frente esquerda. Valor de costura padrão de 1 cm em todas as costuras; densidade de ponto de 14 a 16 pontos por 3 cm (ponto corrido ISO 301).",
+   "Formar as vistas da frente. A frente não é cosida entre si: sobrepor a frente esquerda sobre a frente direita alinhando as linhas do centro da frente (situadas a 3,5 cm das bordas).",
+   "Bainhar a abertura superior do bolso de peito, dobrar as margens de 1 cm a ferro e pespontar à frente esquerda em todas as laterais exceto no topo, posicionando o canto superior esquerdo do bolso exatamente no pique de marcação, com pesponto a 1,5 mm e mosca de reforço nos cantos superiores.",
+   "Formar uma prega macho de 3 cm no centro das costas (absorvendo os 6 cm de excesso do molde das costas) e unir ao escapulário com costura embutida e pesponto de segurança a 1,5 mm da borda. Unir as frentes ao escapulário nos ombros com costura embutida.",
+   "Montar a gola button-down e o pé de gola. Assentar o pé de gola no decote e rebater a 1,5 mm. Abrir duas casas de botão pequenas nas pontas da gola e pregar os respetivos botões na frente.",
+   "Montar as mangas na cava distribuindo até 3 cm de embebimento na copa da manga sem formar pregas. Costurar com costura inglesa de duas agulhas (ISO 401/301) com 6 mm de largura.",
+   "Executar a carcela da manga. Fechar as costuras laterais e a parte inferior da manga numa única operação com costura inglesa de duas agulhas.",
+   "Formar duas pregas de 2,5 cm na base da manga junto à carcela para ajustar a largura da manga ao punho. Assentar os punhos de 2 botões com pesponto a 1,5 mm em todo o contorno. Fazer a bainha da base com dupla dobra de 5 mm.",
+   "Abrir casas de botão verticais na carcela da frente, horizontal no pé de gola e duas horizontais em cada punho, além da casa na carcela da manga. Pregar botões em ponto cruz com remate de segurança. Passar a ferro com vapor e abotoar para embalagem."
+  ],
+  "care": [
+   "Lavar à máquina a temperatura máxima de 40 °C, ciclo normal",
+   "Não utilizar lixívia ou branqueador",
+   "Secar em tambor a baixa temperatura",
+   "Engomar a temperatura média (máximo 150 °C)",
+   "Limpeza a seco profissional com percloroetileno, processo normal",
+   "Lavar com cores semelhantes"
+  ],
+  "quality": [
+   "Verificar a distribuição uniforme do embebimento (até 3 cm) na copa da manga, garantindo ausência de pregas ou franzidos visíveis na cava.",
+   "Confirmar o posicionamento exato do bolso pelo canto superior esquerdo, o esquadro da peça e a resistência dos remates nos cantos superiores.",
+   "Controlar a medida e simetria da prega macho de 3 cm no centro das costas e das duas pregas de 2,5 cm junto à carcela de cada punho.",
+   "Verificar a sobreposição correta das frentes (esquerda sobre direita com linhas de centro a 3,5 cm da borda alinhadas), alinhamento entre casas e botões e resistência à tração dos botões, incluindo os da gola button-down.",
+   "Inspecionar a regularidade do ponto (14-16 pontos por 3 cm), ausência de pontas de linha soltas, manchas de óleo ou brilho de prensagem no tecido Oxford."
+  ],
+  "careSymbols": [
+   "wash-40",
+   "no-bleach",
+   "tumble-low",
+   "iron-medium",
+   "dry-clean-p"
+  ],
+  "fibre": "100% Algodão"
+ },
+ "ms": 18628,
+ "savedAt": "2026-11-28T15:32:08.582Z"
+}

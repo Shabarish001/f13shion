@@ -1,0 +1,126 @@
+{
+ "input": {
+  "v": 2,
+  "model": "gemini-4-argon",
+  "lang": "tr",
+  "design": {
+   "brief": "Striped poplin shirt, spread collar, French cuffs",
+   "garment": "shirt",
+   "fit": "regular",
+   "fabric": "poplin",
+   "collar": "spread",
+   "cuff": "french",
+   "sleeve": "long",
+   "pocket": "none",
+   "colors": {
+    "body": "#f5f5f2",
+    "collar": "#f5f5f2",
+    "sleeve": "#f5f5f2",
+    "cuff": "#f5f5f2",
+    "placket": "#f5f5f2",
+    "yoke": "#f5f5f2"
+   },
+   "prints": {
+    "body": {
+     "type": "stripes",
+     "colors": [
+      "#f5f5f2",
+      "#3b5ba5"
+     ],
+     "widthCm": 1
+    },
+    "collar": {
+     "type": "stripes",
+     "colors": [
+      "#f5f5f2",
+      "#3b5ba5"
+     ],
+     "widthCm": 1
+    },
+    "sleeve": {
+     "type": "stripes",
+     "colors": [
+      "#f5f5f2",
+      "#3b5ba5"
+     ],
+     "widthCm": 1
+    },
+    "cuff": {
+     "type": "stripes",
+     "colors": [
+      "#f5f5f2",
+      "#3b5ba5"
+     ],
+     "widthCm": 1
+    },
+    "placket": {
+     "type": "stripes",
+     "colors": [
+      "#f5f5f2",
+      "#3b5ba5"
+     ],
+     "widthCm": 1
+    },
+    "yoke": {
+     "type": "stripes",
+     "colors": [
+      "#f5f5f2",
+      "#3b5ba5"
+     ],
+     "widthCm": 1
+    }
+   },
+   "features": {}
+  },
+  "pattern": {
+   "seamAllowanceCm": [
+    1
+   ],
+   "seamNotes": [
+    "Pocket is topstitched on all sides except the top, at this point (its top-left corner) on the front.",
+    "Back is 6 cm longer here: a 3 cm box pleat at centre back.",
+    "Sleeve cap is up to 3 cm longer than the armhole: ease it in.",
+    "Sleeve hem is wider than the cuff: two 2.5 cm pleats near the placket.",
+    "Buttoned, not sewn: lay left over right with the centre-front lines (3.5 cm in from these edges) on top of each other."
+   ],
+   "fabricWidthCm": 150
+  }
+ },
+ "value": {
+  "construction": [
+   "Tüm dikiş payları 1 cm'dir. Poplin kumaş için dikiş sıklığı 3 cm'de 18-20 adım (301 kilit dikiş) olarak ayarlanmalıdır; ince numara (Nm 70) iğne kullanınız.",
+   "Üst yaka (ayrık yaka / spread), yaka ayağı, Fransız manşetler ve ön patlara dokuma yapışkan tela (140°C, 12 sn, 3 bar) presleyiniz. Bu model cep içermemektedir (cepsiz).",
+   "Ön patları 1 cm dikiş payı ile katlayıp çima (1 mm) ile sabitleyiniz; ilikleme sırasında sol ön sağ önün üzerine gelecek ve ön ortası çizgileri (kenardan 3.5 cm içeride) üst üste çakışacaktır.",
+   "Arka ortasında 6 cm'lik fazlalığı kullanarak 3 cm'lik kutu pili (box pleat) kırıp ütüleyiniz. Çift kat roba (yoke) içerisine arka bedeni ve ön omuzları gizli dikiş (tulum çevirme) ile 1 cm payla birleştiriniz.",
+   "Açık yaka ve yaka ayağını birleştirip çeviriniz, yaka uçlarını netleştirip kenardan 1 mm çima dikişi çekiniz ve yakayı yaka evine 1 cm dikiş payı ile takınız.",
+   "Kol yırtmaç patlarını hazırlayınız. Kol tepesindeki 3 cm'ye kadar olan yedirme (mola) payını büzgü yapmadan kol evine 1 cm payla yedirerek takınız ve çift iğne sarma dikişi (ISO 4915 301 / 401) ile kapatınız.",
+   "Yan dikişleri ve kol altı dikişlerini tek operasyonda 1 cm genişliğinde çift iğne sarma (gömlek dikişi) ile birleştiriniz, koltuk altı kesişim noktalarını dengeleyiniz.",
+   "Kol ağzında yırtmaç patı yakınına iki adet 2.5 cm'lik pili kırarak kol ağzını manşet ölçüsüne getiriniz. Çift katlı Fransız manşetleri 1 cm payla kol ağzına takınız, etek ucunu 0.5 cm + 0.5 cm dar kıvırma aparatı ile dikiniz.",
+   "Ön pat ve yaka ayağına standart gömlek iliği (304 zikzak kilit) açıp düğmeleri dikiniz; Fransız manşetlerin her iki katına kol düğmesi kullanımı için karşılıklı 4'er adet ilik açınız ve son buharlı ütüyü yapınız."
+  ],
+  "care": [
+   "40°C'de makinede benzer renklerle yıkayınız.",
+   "Ağartıcı (çamaşır suyu) kullanmayınız.",
+   "Tamburlu kurutma yapmayınız, asarak kurutunuz.",
+   "Orta sıcaklıkta (maksimum 150°C) nemli iken ütüleyiniz.",
+   "Perkloretilen ile profesyonel kuru temizleme yapılabilir."
+  ],
+  "quality": [
+   "1 cm genişliğindeki (#f5f5f2 / #3b5ba5) çizgilerin ön pat kapanışında (kenardan 3.5 cm içerideki ön ortası hattında), roba ve yaka simetrisinde tam eşleştiğini kontrol ediniz.",
+   "Kol tepesindeki 3 cm'ye kadar olan yedirme (mola) payının pürüzsüz dağıldığını, kol evinde pili veya büzgü oluşmadığını doğrulayınız.",
+   "Arka ortasındaki 3 cm'lik kutu pilinin ve her iki kol ağzındaki ikişer adet 2.5 cm'lik pililerin ölçü ve simetrisini kontrol ediniz.",
+   "Dikiş adım sıklığının 3 cm'de 18-20 adım olduğunu, dikiş hattında büzülme (puckering) veya iğne kesiği bulunmadığını denetleyiniz.",
+   "Fransız manşet katlandığında karşılıklı kol düğmesi iliklerinin tam üst üste geldiğini ve yaka-manşet telalarında kabarma (delaminasyon) olmadığını kontrol ediniz."
+  ],
+  "careSymbols": [
+   "wash-40",
+   "no-bleach",
+   "no-tumble",
+   "iron-medium",
+   "dry-clean-p"
+  ],
+  "fibre": "%100 Pamuk"
+ },
+ "ms": 21547,
+ "savedAt": "2026-11-28T15:34:10.381Z"
+}

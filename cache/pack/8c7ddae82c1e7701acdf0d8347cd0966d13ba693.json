@@ -1,0 +1,76 @@
+{
+ "input": {
+  "v": 2,
+  "model": "gemini-4-argon",
+  "lang": "tr",
+  "design": {
+   "brief": "White linen shirt, mandarin collar, short sleeves",
+   "garment": "shirt",
+   "fit": "regular",
+   "fabric": "linen",
+   "collar": "mandarin",
+   "cuff": "none",
+   "sleeve": "short",
+   "pocket": "none",
+   "colors": {
+    "body": "#f5f5f2",
+    "collar": "#f5f5f2",
+    "sleeve": "#f5f5f2",
+    "placket": "#f5f5f2",
+    "yoke": "#f5f5f2"
+   },
+   "prints": {},
+   "features": {}
+  },
+  "pattern": {
+   "seamAllowanceCm": [
+    1
+   ],
+   "seamNotes": [
+    "Pocket is topstitched on all sides except the top, at this point (its top-left corner) on the front.",
+    "Back is 6 cm longer here: a 3 cm box pleat at centre back.",
+    "Sleeve cap is up to 3 cm longer than the armhole: ease it in.",
+    "Sleeve hem is wider than the cuff: two 2.5 cm pleats near the placket.",
+    "Buttoned, not sewn: lay left over right with the centre-front lines (3.5 cm in from these edges) on top of each other."
+   ],
+   "fabricWidthCm": 150
+  }
+ },
+ "value": {
+  "construction": [
+   "Tüm dikişlerde dikiş payı 1 cm'dir. Dikiş sıklığı 3 cm'de 12-14 vuruş (ISO 301 düz dikiş) olarak ayarlanmalıdır. Cep ve manşet bulunmamaktadır.",
+   "Hakim yaka dış katına ve ön patlara ketene uygun dokuma tela (130-140°C, 12 sn) yapıştırın.",
+   "Ön patları kenardan 3.5 cm ön ortası hattı oluşacak şekilde katlayıp ütüleyin ve 0.1 cm kenar çima dikişi ile sabitleyin. Önleri dikmeyin; sol önü sağ önün üzerine ön ortası hatları çakışacak şekilde kapatıp ilik-düğme ile birleştirin.",
+   "Arka ortasında 6 cm'lik fazlalığı 3 cm derinliğinde pili kaşe (kutu pili) olarak kırın ve geçici olarak tutturun.",
+   "Arka bedeni çift kat roba arasına yerleştirerek 1 cm dikiş payı ile birleştirin (torba dikiş), çevirip ütüleyin ve roba kenarına 0.1 cm çima çekin. Ön omuzları roba arasına torba dikişle kapatın.",
+   "Hakim yakayı 1 cm dikiş payı ile birleştirip çevirin. Yaka ayağını yaka evine takın, iç yakayı 1 cm katlayarak 0.1 cm çima dikişi ile kapatın ve yaka çevresine çima çekin.",
+   "Kol tepe fazlalığını (3 cm'ye kadar) kol evine yedirme (büzgüsüz mola) yaparak takın. Dikiş paylarını 5 iplik overlok (ISO 516) veya Fransız dikişi ile temizleyin, payı bedene yatırıp ütüleyin.",
+   "Kol alt ve yan dikişleri 1 cm pay ile tek seferde kapatın (5 iplik emniyetli overlok veya çift iğne kapama dikişi).",
+   "Kısa kol ağzını ve etek ucunu 1 cm + 1 cm çift katlayarak 0.1 cm kenar dikişi (ISO 301) ile reçme/düz dikiş yapın. Hakim yakaya yatay, sol ön pata dikey bıçaklı ilik (ISO 304) açın ve sağ ön pata karşılık gelen düğmeleri dikin."
+  ],
+  "care": [
+   "30°C'de makinede hassas yıkama yapınız",
+   "Ağartıcı kullanmayınız",
+   "Tamburlu kurutma yapmayınız, asarak kurutunuz",
+   "Yüksek ısıda (maksimum 200°C) buharlı ütü yapınız",
+   "Perkloretilen ile kuru temizleme yapılabilir"
+  ],
+  "quality": [
+   "Kol evinde 3 cm'lik yedirme (mola) payının pili veya kırma yapmadan pürüzsüz dağıldığını kontrol edin.",
+   "Ön kapamada sol önün sağ ön üzerine bindiğinde ön ortası hatlarının (kenardan 3.5 cm) tam çakıştığını ve ilik-düğme hizalamasını doğrulayın.",
+   "Arka ortasındaki 3 cm'lik kutu pilinin (pili kaşe) simetrik, dik ve düzgün ütülenmiş olduğunu kontrol edin.",
+   "Hakim yaka uçlarının simetrisini, tela kabarması veya parlaması olmadığını ve dikiş sıklığının 3 cm'de 12-14 vuruş olduğunu doğrulayın.",
+   "Beyaz keten kumaşta yağ, kir, iplik kalıntısı veya iğne kesiği bulunmadığını ışık altında kontrol edin."
+  ],
+  "careSymbols": [
+   "wash-30",
+   "no-bleach",
+   "no-tumble",
+   "iron-high",
+   "dry-clean-p"
+  ],
+  "fibre": "%100 Keten"
+ },
+ "ms": 17629,
+ "savedAt": "2026-11-28T15:33:21.193Z"
+}

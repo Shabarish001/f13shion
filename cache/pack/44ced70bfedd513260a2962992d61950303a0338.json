@@ -1,0 +1,76 @@
+{
+ "input": {
+  "v": 2,
+  "model": "gemini-4-argon",
+  "lang": "pt",
+  "design": {
+   "brief": "White linen shirt, mandarin collar, short sleeves",
+   "garment": "shirt",
+   "fit": "regular",
+   "fabric": "linen",
+   "collar": "mandarin",
+   "cuff": "none",
+   "sleeve": "short",
+   "pocket": "none",
+   "colors": {
+    "body": "#f5f5f2",
+    "collar": "#f5f5f2",
+    "sleeve": "#f5f5f2",
+    "placket": "#f5f5f2",
+    "yoke": "#f5f5f2"
+   },
+   "prints": {},
+   "features": {}
+  },
+  "pattern": {
+   "seamAllowanceCm": [
+    1
+   ],
+   "seamNotes": [
+    "Pocket is topstitched on all sides except the top, at this point (its top-left corner) on the front.",
+    "Back is 6 cm longer here: a 3 cm box pleat at centre back.",
+    "Sleeve cap is up to 3 cm longer than the armhole: ease it in.",
+    "Sleeve hem is wider than the cuff: two 2.5 cm pleats near the placket.",
+    "Buttoned, not sewn: lay left over right with the centre-front lines (3.5 cm in from these edges) on top of each other."
+   ],
+   "fabricWidthCm": 150
+  }
+ },
+ "value": {
+  "construction": [
+   "Termocolar entretela tecida fina (35-45 g/m²) na vista frontal e na parte exterior da gola mandarim (prensa a 150°C, 12 segundos).",
+   "Regulação geral de costura: ponto corrido ISO 301 com 12-14 pontos por 3 cm e agulha ponta bola fina Nm 75/11. Valor de costura padrão de 1 cm em todos os moldes.",
+   "Formar uma prega macho de 3 cm no centro das costas (absorvendo os 6 cm de excesso do molde traseiro) e fixar no topo com ponto corrido. Montar o escapulário duplo embutindo as costas e os ombros da frente (costura embutida a 1 cm), virar e pespontar a 0,15 cm.",
+   "Dobrar e engomar as vistas da frente conforme os piques, garantindo que a linha de centro frente fica a 3,5 cm da orla; pespontar a vista a 0,5 cm (ISO 301). Não aplicar bolso nem punhos neste modelo.",
+   "Montar a gola mandarim unindo as duas partes pelo contorno superior a 1 cm, aparar a margem para 0,5 cm na curva, virar, engomar e aplicar no decote embutindo a margem inferior com pesponto em toda a volta a 0,15 cm.",
+   "Encaixar as mangas curtas nas cavas abertas distribuindo o embebido de até 3 cm na cabeça da manga sem formar pregas; coser a 1 cm com costura inglesa ou ponto de segurança de 5 fios (ISO 516) e pespontar a cava a 0,15 cm.",
+   "Fechar as ilhargas e a parte inferior das mangas numa única operação a 1 cm em costura inglesa ou ISO 516.",
+   "Fazer bainha de dupla dobra de 1,5 cm na manga curta e de 1 cm na base da camisa, fixando com pesponto simples (ISO 301) a 0,15 cm da dobra interna.",
+   "Casear casas retas verticais na vista esquerda (e horizontal no pé de gola) com 14 pontos/cm e pregar botões na vista direita alinhados a 3,5 cm da orla (sobrepondo a frente esquerda sobre a direita)."
+  ],
+  "care": [
+   "Lavar à máquina a 40°C no máximo, ciclo delicado",
+   "Não utilizar lixívia nem branqueadores",
+   "Não secar em tambor; secar pendurado em cabide à sombra",
+   "Passar a ferro a temperatura alta (máx. 200°C), de preferência com a peça húmida ou a vapor",
+   "Limpeza a seco profissional com tetracloroetileno (P), processo normal"
+  ],
+  "quality": [
+   "Verificar a simetria da gola mandarim (pontas curvas iguais) e o alinhamento exato do abotoamento com sobreposição esquerda sobre direita na linha de 3,5 cm.",
+   "Confirmar que o embebido da cabeça da manga (até 3 cm) está uniforme e isento de franzidos ou pregas acidentais.",
+   "Conferir se a prega macho central das costas mede exatamente 3 cm de profundidade e está centrada e aprumada.",
+   "Inspecionar a regularidade dos pespontos (12-14 pontos por 3 cm), ausência de pontos saltados, fios soltos e marcas de brilho de engomagem.",
+   "Inspecionar o tecido branco sob luz forte para garantir ausência total de manchas de óleo, sujidade ou amarelecimento da entretela."
+  ],
+  "careSymbols": [
+   "wash-40",
+   "no-bleach",
+   "no-tumble",
+   "iron-high",
+   "dry-clean-p"
+  ],
+  "fibre": "100% Linho"
+ },
+ "ms": 23020,
+ "savedAt": "2026-11-28T15:33:03.245Z"
+}
