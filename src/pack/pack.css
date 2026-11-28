@@ -100,7 +100,10 @@
 .print-footer { display: none; }
 
 @media (max-width: 760px) {
-  .sheet { min-height: 0; padding: 18px 14px; }
+  .sheet { min-height: 0; padding: 18px 14px; overflow-x: auto; }
+  .pack-bar { padding: 10px 12px; }
+  .pack-lang { flex-wrap: wrap; }
+  .pack-lang select { max-width: 100%; }
   .sketches, .care-quality { grid-template-columns: 1fr; }
   .cover-facts { grid-template-columns: repeat(2, 1fr); }
   .steps { columns: 1; }
