@@ -40,6 +40,8 @@ function applyQuery(view: ShirtView) {
   if (v === "no-collar") variant({ collar: "none" });
   if (v === "dress") variant({ garment: "dress" });
   if (Q.get("case") === "spiky") spiky();
+  const preset = PRESETS[Q.get("preset") ?? ""];
+  if (preset) variant(preset);
   if (Q.get("collar")) variant({ collar: Q.get("collar") as Spec["collar"] });
   if (Q.get("cuff")) variant({ cuff: Q.get("cuff") as Spec["cuff"] });
   if (Q.get("fabric")) variant({ fabric: Q.get("fabric")! });
@@ -54,6 +56,44 @@ function applyQuery(view: ShirtView) {
   if (cam === "close") view.setView([40, 160, 85], [0, 145, 0]);
   if (cam === "collar") view.setView([28, 156, 62], [0, 145, 4]);
   if (cam === "cuff") view.setView([95, 95, 60], [62, 98, 0]);
+}
+
+/** The three example shirts of the app's chips, as specs (for side-by-side checks without a Gemini key). */
+const PRESETS: Record<string, Partial<Spec>> = {
+  oxford: {
+    brief: "Light blue oxford shirt, button-down collar, chest pocket", garment: "shirt", collar: "button-down", pocket: "chest",
+    cuff: "barrel-2", sleeve: "long", fit: "regular", fabric: "oxford", prints: {}, features: {},
+    colors: { body: "#9dbdeb", collar: "#9dbdeb", sleeve: "#9dbdeb", cuff: "#9dbdeb", pocket: "#9dbdeb", placket: "#9dbdeb" },
+  },
+  linen: {
+    brief: "White linen shirt, mandarin collar, short sleeves", garment: "shirt", collar: "mandarin", pocket: "none",
+    cuff: "none", sleeve: "short", fit: "regular", fabric: "linen", prints: {}, features: {},
+    colors: { body: "#eeedf0", collar: "#eeedf0", sleeve: "#eeedf0", pocket: "#eeedf0", placket: "#eeedf0" },
+  },
+  striped: {
+    brief: "Striped poplin shirt, spread collar, French cuffs", garment: "shirt", collar: "spread", pocket: "none",
+    cuff: "french", sleeve: "long", fit: "regular", fabric: "poplin", features: {},
+    colors: { body: "#ffffff", collar: "#ffffff", sleeve: "#ffffff", cuff: "#ffffff", pocket: "#ffffff", placket: "#ffffff" },
+    prints: { body: { type: "stripes", colors: ["#ffffff", "#a9c3f1"], widthCm: 0.8 }, sleeve: { type: "stripes", colors: ["#ffffff", "#a9c3f1"], widthCm: 0.8 } },
+  },
+};
+
+/** ?sketch=<cache id>: the saved F13 drawing next to the 3D (served from cache/ by the dev server). */
+function SketchSide() {
+  const id = Q.get("sketch");
+  const [url, setUrl] = useState<string | null>(null);
+  useEffect(() => {
+    if (!id || !/^[0-9a-f]{6,40}$/.test(id)) return;
+    void fetch(`/cache/${id}.json`).then((r) => r.json()).then((j: { svg?: string }) => {
+      if (j.svg) setUrl("data:image/svg+xml;charset=utf-8," + encodeURIComponent(j.svg));
+    }).catch(() => {});
+  }, [id]);
+  if (!id) return null;
+  return (
+    <div style={{ width: "42%", background: "#fff", display: "flex", alignItems: "center", justifyContent: "center", borderRight: "1px solid #e3e0da" }}>
+      {url ? <img src={url} alt="F13 sketch" style={{ maxWidth: "92%", maxHeight: "92%" }} /> : <span style={{ color: "#888" }}>loading sketch…</span>}
+    </div>
+  );
 }
 
 /** Luc's case: hand-dragged points that make spikes and seams that no longer match (like the 2D editor can). */
@@ -126,8 +166,11 @@ export function Dev3D() {
       </div>
       <DebugLine view={view} />
       <MockCommandBar actions={s} />
-      <div style={{ position: "relative", minHeight: 0 }}>
+      <div style={{ position: "relative", minHeight: 0, display: "flex" }}>
+        <SketchSide />
+        <div style={{ position: "relative", flex: 1, minWidth: 0 }}>
         <ThreeDPanel onView={onView} fill />
+        </div>
       </div>
     </div>
   );

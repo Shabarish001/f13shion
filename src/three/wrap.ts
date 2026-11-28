@@ -366,7 +366,7 @@ function neckRing(av: Avatar, piece: Piece, kind: "stand" | "collar", standHeigh
         r = R + 0.75 + e * Math.sin(beta);
         Y = ynl + standHeight + sf - e * Math.cos(beta);
         // the folded leaf lies on a wider circle (covers less angle), and at the front the points open sideways
-        const a2 = alpha * (1 - 0.35 * (1 - (R + 0.75) / r)) - Math.sign(alpha) * front * e * 0.12;
+        const a2 = alpha * (1 - 0.35 * (1 - (R + 0.75) / r)) - Math.sign(alpha) * front * e * 0.06;
         // the leaf lies over the fronts: away from the body by the fronts' own gap and more, growing from the fold
         const pt = new THREE.Vector3(nx + Math.sin(a2) * r, Y, nz - Math.cos(a2) * r);
         pushOut(av, pt, SKIN_GAP + 1.9 * smooth(0.2, 2.2, e));

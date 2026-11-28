@@ -304,7 +304,8 @@ export class ShirtView {
           const v = alt(f[2 * i], f[2 * i + 1]);
           pos[3 * i] = v.x; pos[3 * i + 1] = v.y; pos[3 * i + 2] = v.z;
         }
-        if (distorted(o.flat, pos)) {
+        // the collar is folded on purpose (its leaf is squeezed into a smaller angle): never hidden for that
+        if (distorted(o.flat, pos) && p.pattern !== "collar") {
           console.warn(`[3d] piece "${p.id}" (${p.pattern}) cannot be draped cleanly: hidden`);
           this.hidden.push(p.id);
           o.mesh.visible = false;
