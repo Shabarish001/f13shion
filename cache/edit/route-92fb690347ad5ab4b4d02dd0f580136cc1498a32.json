@@ -1,0 +1,58 @@
+{
+ "kind": "route",
+ "key": {
+  "v": "a24d6208783a1b5f903b377b0336968f2a2e8c0e",
+  "model": "gemini-3.5-flash-lite@low",
+  "text": "add stripes in navy",
+  "garment": "dress",
+  "parts": [
+   "belt",
+   "bodice",
+   "skirt",
+   "sleeve"
+  ],
+  "pieceIds": [
+   "bodice_back",
+   "bodice_front_left",
+   "bodice_front_right",
+   "neck_binding",
+   "skirt_back",
+   "skirt_front_left",
+   "skirt_front_right",
+   "sleeve_left",
+   "sleeve_right"
+  ],
+  "size": "M",
+  "measurements": {
+   "chest": 104,
+   "neck": 40,
+   "backLength": 78,
+   "shoulder": 46,
+   "sleeve": 64,
+   "wrist": 17.5
+  }
+ },
+ "value": {
+  "calls": [
+   {
+    "name": "set_print",
+    "args": {
+     "part": "all",
+     "type": "stripes"
+    }
+   },
+   {
+    "name": "recolor",
+    "args": {
+     "part": "all",
+     "color": "#1f2a44",
+     "colorName": "navy"
+    }
+   }
+  ],
+  "dropped": [],
+  "model": "gemini-3.5-flash-lite@low",
+  "ms": 679
+ },
+ "savedAt": "2026-11-28T22:11:09.978Z"
+}

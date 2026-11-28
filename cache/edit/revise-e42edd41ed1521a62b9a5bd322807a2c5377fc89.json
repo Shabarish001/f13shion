@@ -1,0 +1,22 @@
+{
+ "kind": "revise",
+ "key": {
+  "v": "ec05ab634f94761709bcc73a611bea7119604dd3",
+  "model": "gemini-3.8-flash",
+  "garment": "dress",
+  "brief": "somethin for a summer weding, flowy, pastel pink, no sleeves",
+  "request": "a sleeveless flowy pastel pink dress, front view, laid flat",
+  "change": "maxi length"
+ },
+ "value": {
+  "brief": "somethin for a summer weding, flowy, pastel pink, no sleeves, maxi length",
+  "request": "a sleeveless flowy pastel pink crepe maxi dress, A-line silhouette, no collar, no pockets, front view, laid flat",
+  "changed": [
+   "length"
+  ],
+  "keepColors": true,
+  "model": "gemini-3.8-flash",
+  "ms": 2614
+ },
+ "savedAt": "2026-11-28T22:27:04.744Z"
+}

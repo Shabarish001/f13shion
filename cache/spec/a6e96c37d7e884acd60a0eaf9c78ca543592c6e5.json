@@ -1,0 +1,30 @@
+{
+ "input": "gemini-3.1-flash-lite\nFalda plisada azul marino larga hasta los tobillos\nsleeve,waistband",
+ "value": {
+  "brief": "Falda plisada azul marino larga hasta los tobillos",
+  "garment": "skirt",
+  "collar": "none",
+  "pocket": "none",
+  "cuff": "none",
+  "sleeve": "none",
+  "fit": "regular",
+  "fabric": "crepe",
+  "colors": {
+   "skirt": "#1f2a44",
+   "waistband": "#1f2a44"
+  },
+  "prints": {},
+  "features": {
+   "length": "ankle",
+   "pleats": "knife",
+   "silhouette": "pleated"
+  },
+  "assumed": [
+   "fabric",
+   "features.length",
+   "features.pleats",
+   "fit"
+  ]
+ },
+ "savedAt": "2026-11-28T22:24:04.126Z"
+}

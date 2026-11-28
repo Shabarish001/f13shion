@@ -1,0 +1,22 @@
+{
+ "kind": "revise",
+ "key": {
+  "v": "ec05ab634f94761709bcc73a611bea7119604dd3",
+  "model": "gemini-3.8-flash",
+  "garment": "coat",
+  "brief": "Black double-breasted wool coat with peak lapels",
+  "request": "a black double-breasted wool coat with peak lapels, front view, laid flat",
+  "change": "maxi length"
+ },
+ "value": {
+  "brief": "Black maxi-length double-breasted wool coat with peak lapels",
+  "request": "a black double-breasted wool coat, maxi length, peak lapels, long sleeves with plain sleeve hems, no pockets, front view, laid flat",
+  "changed": [
+   "length"
+  ],
+  "keepColors": true,
+  "model": "gemini-3.8-flash",
+  "ms": 3789
+ },
+ "savedAt": "2026-11-28T22:17:11.021Z"
+}

@@ -1,0 +1,22 @@
+{
+ "kind": "revise",
+ "key": {
+  "v": "ec05ab634f94761709bcc73a611bea7119604dd3",
+  "model": "gemini-3.8-flash",
+  "garment": "hoodie",
+  "brief": "Grauer Hoodie mit Kängurutasche und Kordelzug",
+  "request": "a grey hoodie with a kangaroo pocket and a drawstring, front view, laid flat",
+  "change": "maxi length"
+ },
+ "value": {
+  "brief": "Grauer Hoodie in Maxilänge mit Kängurutasche und Kordelzug",
+  "request": "a grey maxi length hoodie dress in cotton fleece, with long sleeves, ribbed cuffs, a ribbed hem, a drawstring hood, and a kangaroo pocket, front view, laid flat",
+  "changed": [
+   "length"
+  ],
+  "keepColors": true,
+  "model": "gemini-3.8-flash",
+  "ms": 2500
+ },
+ "savedAt": "2026-11-28T22:20:27.044Z"
+}

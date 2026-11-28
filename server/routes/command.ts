@@ -7,6 +7,9 @@
 // Models (measured, see src/voice/check.ts): COMMAND_MODEL for the live router, REVISE_MODEL for the rewrite that
 // runs while the user is already waiting 10-30 s on F13. Both switchable by env var.
 import { Router } from "express";
+import { createHash } from "node:crypto";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
+import path from "node:path";
 import { ai, FAST } from "../ai.ts";
 import { fixHomophones, TOOL_DEFS, validateCalls, type Call, type CommandState } from "../../src/voice/tools.ts";
 
@@ -39,6 +42,35 @@ const tools = TOOL_DEFS.map((t) => ({ type: "function" as const, function: t }))
 const router = Router();
 
 export interface RouteOut { calls: Call[]; reply?: string; dropped: string[]; model: string; ms: number }
+
+// ---- Answer cache (cache/edit/): the same input always gives the same answer ----
+// F13 is cached by its exact request text. The router and the rewrite are language models, so without this the same
+// chip could word its F13 request differently on every run and miss the F13 cache in demo mode (CACHE_ONLY=1).
+// Keys include the model and a hash of the prompt, so a prompt or model change starts fresh. EDIT_CACHE=0 turns it off.
+const EDIT_CACHE_DIR = path.resolve(import.meta.dirname, "../../cache/edit");
+const sha1 = (x: unknown) => createHash("sha1").update(typeof x === "string" ? x : JSON.stringify(x)).digest("hex");
+const norm = (t: string) => t.trim().replace(/\s+/g, " ").toLowerCase();
+
+async function cached<T extends object>(kind: string, key: unknown, make: () => Promise<T>): Promise<T & { cached?: boolean }> {
+  if (process.env.EDIT_CACHE === "0") return (await make()) as T & { cached?: boolean };
+  const file = path.join(EDIT_CACHE_DIR, `${kind}-${sha1(key)}.json`);
+  try {
+    return { ...(JSON.parse(await readFile(file, "utf8")).value as T), cached: true };
+  } catch { /* miss */ }
+  const value = await make();
+  await mkdir(EDIT_CACHE_DIR, { recursive: true });
+  await writeFile(file, JSON.stringify({ kind, key, value, savedAt: new Date().toISOString() }, null, 1));
+  return value as T & { cached?: boolean };
+}
+
+/** What the router's answer depends on (not colours or history: they don't change which command a sentence means). */
+function routeKey(text: string, state: CommandState | undefined, model: string) {
+  const s = state ?? ({} as Partial<CommandState>);
+  return {
+    v: sha1(SYSTEM + JSON.stringify(TOOL_DEFS)), model, text: norm(text), garment: s.garment,
+    parts: [...(s.parts ?? [])].sort(), pieceIds: [...(s.pieceIds ?? [])].sort(), size: s.size, measurements: s.measurements,
+  };
+}
 
 /** text + state -> validated tool calls. Shared by the route and src/voice/check.ts. */
 export async function routeCommand(text: string, state: unknown, model = COMMAND_MODEL): Promise<RouteOut> {
@@ -77,9 +109,11 @@ router.post("/command", async (req, res) => {
     return;
   }
   try {
-    const out = await routeCommand(text, state);
+    const answer = (await cached("route", routeKey(text, state, COMMAND_MODEL), () => routeCommand(text, state))) as RouteOut & { cached?: boolean };
+    // A cached answer still goes through today's validation and homophone rules.
+    const out = { ...answer, calls: fixHomophones(text, validateCalls(answer.calls as { name: string; args: unknown }[]).calls), ms: answer.cached ? 0 : answer.ms };
     if (out.dropped.length) console.warn("[command] dropped", out.dropped);
-    console.log(`[command] ${out.model} ${out.ms} ms ${JSON.stringify(text)} -> ${out.calls.map((c) => c.name).join(", ") || "(reply)"}`);
+    console.log(`[command] ${out.model}${answer.cached ? " (cached)" : ""} ${out.ms} ms ${JSON.stringify(text)} -> ${out.calls.map((c) => c.name).join(", ") || "(reply)"}`);
     res.json(out);
   } catch (e) {
     console.error("[command]", e);
@@ -144,11 +178,16 @@ router.post("/command/revise", async (req, res) => {
     return;
   }
   try {
-    const out = await revise({
+    const input = {
       brief: typeof brief === "string" ? brief : "", request: typeof request === "string" ? request : "",
       change, garment: typeof garment === "string" ? garment : undefined, spec,
-    });
-    console.log(`[command/revise] ${out.model} ${out.ms} ms ${JSON.stringify(change)} -> ${JSON.stringify(out.request)} changed=${out.changed.join(",")}`);
+    };
+    // Keyed by what the drawing depends on: the current request and brief plus the change (spec facts are hints only).
+    const key = { v: sha1(REVISE_SYSTEM + JSON.stringify(REVISE_SCHEMA)), model: REVISE_MODEL, garment: input.garment,
+      brief: input.brief, request: input.request, change: norm(change) };
+    const hit = await cached("revise", key, () => revise(input));
+    const out = hit.cached ? { ...hit, ms: 0 } : hit;
+    console.log(`[command/revise] ${out.model}${out.cached ? " (cached)" : ""} ${out.ms} ms ${JSON.stringify(change)} -> ${JSON.stringify(out.request)} changed=${out.changed.join(",")}`);
     res.json(out);
   } catch (e) {
     console.error("[command/revise]", e);

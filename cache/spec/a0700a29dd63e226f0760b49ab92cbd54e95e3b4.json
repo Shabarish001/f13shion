@@ -1,0 +1,28 @@
+{
+ "input": "gemini-3.1-flash-lite\nHigh-waisted wide-leg maxi trousers in camel wool\nleg,placket,waistband",
+ "value": {
+  "brief": "High-waisted wide-leg maxi trousers in camel wool",
+  "garment": "trousers",
+  "collar": "none",
+  "pocket": "none",
+  "cuff": "none",
+  "sleeve": "none",
+  "fit": "regular",
+  "fabric": "wool",
+  "colors": {
+   "placket": "#c19a6b",
+   "waistband": "#c19a6b",
+   "leg": "#c19a6b"
+  },
+  "prints": {},
+  "features": {
+   "rise": "high",
+   "leg": "wide",
+   "length": "maxi"
+  },
+  "assumed": [
+   "fit"
+  ]
+ },
+ "savedAt": "2026-11-28T22:14:01.527Z"
+}

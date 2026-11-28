@@ -1,0 +1,22 @@
+{
+ "kind": "revise",
+ "key": {
+  "v": "ec05ab634f94761709bcc73a611bea7119604dd3",
+  "model": "gemini-3.8-flash",
+  "garment": "trousers",
+  "brief": "High-waisted wide-leg trousers in camel wool",
+  "request": "a pair of high-waisted wide-leg trousers in camel wool, front view, laid flat",
+  "change": "maxi length"
+ },
+ "value": {
+  "brief": "High-waisted wide-leg maxi trousers in camel wool",
+  "request": "a pair of high-waisted wide-leg maxi-length trousers in camel wool, no pockets, fly zip closure, front view, laid flat",
+  "changed": [
+   "length"
+  ],
+  "keepColors": true,
+  "model": "gemini-3.8-flash",
+  "ms": 2959
+ },
+ "savedAt": "2026-11-28T22:13:47.013Z"
+}

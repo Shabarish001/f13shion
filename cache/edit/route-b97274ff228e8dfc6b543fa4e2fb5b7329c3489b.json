@@ -1,0 +1,50 @@
+{
+ "kind": "route",
+ "key": {
+  "v": "a24d6208783a1b5f903b377b0336968f2a2e8c0e",
+  "model": "gemini-3.5-flash-lite@low",
+  "text": "make it maxi length",
+  "garment": "hoodie",
+  "parts": [
+   "body",
+   "cuff",
+   "hem",
+   "hood",
+   "pocket",
+   "sleeve"
+  ],
+  "pieceIds": [
+   "back",
+   "cuff_left",
+   "cuff_right",
+   "front",
+   "hood_left",
+   "hood_right",
+   "sleeve_left",
+   "sleeve_right"
+  ],
+  "size": "M",
+  "measurements": {
+   "chest": 104,
+   "neck": 40,
+   "backLength": 78,
+   "shoulder": 46,
+   "sleeve": 64,
+   "wrist": 17.5
+  }
+ },
+ "value": {
+  "calls": [
+   {
+    "name": "change_design",
+    "args": {
+     "change": "maxi length"
+    }
+   }
+  ],
+  "dropped": [],
+  "model": "gemini-3.5-flash-lite@low",
+  "ms": 736
+ },
+ "savedAt": "2026-11-28T22:20:24.134Z"
+}

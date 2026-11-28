@@ -1,0 +1,30 @@
+{
+ "input": "gemini-3.1-flash-lite\nsomethin for a summer weding, flowy, pastel pink, no sleeves, maxi length\nbodice,collar,skirt",
+ "value": {
+  "brief": "somethin for a summer weding, flowy, pastel pink, no sleeves, maxi length",
+  "garment": "dress",
+  "collar": "none",
+  "pocket": "none",
+  "cuff": "none",
+  "sleeve": "none",
+  "fit": "regular",
+  "fabric": "crepe",
+  "colors": {
+   "collar": "#f8c8dc",
+   "bodice": "#f8c8dc",
+   "skirt": "#f8c8dc"
+  },
+  "prints": {},
+  "features": {
+   "length": "maxi",
+   "silhouette": "a-line"
+  },
+  "assumed": [
+   "fabric",
+   "features.silhouette",
+   "fit",
+   "garment"
+  ]
+ },
+ "savedAt": "2026-11-28T22:27:19.143Z"
+}

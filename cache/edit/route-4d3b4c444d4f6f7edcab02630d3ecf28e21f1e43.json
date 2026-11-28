@@ -1,0 +1,59 @@
+{
+ "kind": "route",
+ "key": {
+  "v": "a24d6208783a1b5f903b377b0336968f2a2e8c0e",
+  "model": "gemini-3.5-flash-lite@low",
+  "text": "make the sleeves red and size l",
+  "garment": "coat",
+  "parts": [
+   "body",
+   "collar",
+   "cuff",
+   "lapel",
+   "lining",
+   "pocket",
+   "sleeve"
+  ],
+  "pieceIds": [
+   "back",
+   "collar",
+   "facing_left",
+   "facing_right",
+   "front_left",
+   "front_right",
+   "sleeve_left",
+   "sleeve_right"
+  ],
+  "size": "M",
+  "measurements": {
+   "chest": 104,
+   "neck": 40,
+   "backLength": 78,
+   "shoulder": 46,
+   "sleeve": 64,
+   "wrist": 17.5
+  }
+ },
+ "value": {
+  "calls": [
+   {
+    "name": "recolor",
+    "args": {
+     "part": "sleeve",
+     "color": "#c8102e",
+     "colorName": "red"
+    }
+   },
+   {
+    "name": "set_size",
+    "args": {
+     "size": "L"
+    }
+   }
+  ],
+  "dropped": [],
+  "model": "gemini-3.5-flash-lite@low",
+  "ms": 766
+ },
+ "savedAt": "2026-11-28T22:15:44.612Z"
+}

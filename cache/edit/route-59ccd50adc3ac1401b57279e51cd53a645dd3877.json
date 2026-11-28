@@ -1,0 +1,44 @@
+{
+ "kind": "route",
+ "key": {
+  "v": "a24d6208783a1b5f903b377b0336968f2a2e8c0e",
+  "model": "gemini-3.5-flash-lite@low",
+  "text": "mach den kragen schwarz",
+  "garment": "trousers",
+  "parts": [
+   "leg",
+   "placket",
+   "waistband"
+  ],
+  "pieceIds": [
+   "leg_back_left",
+   "leg_back_right",
+   "leg_front_left",
+   "leg_front_right",
+   "waistband"
+  ],
+  "size": "M",
+  "measurements": {
+   "chest": 104,
+   "neck": 40,
+   "backLength": 78,
+   "shoulder": 46,
+   "sleeve": 64,
+   "wrist": 17.5
+  }
+ },
+ "value": {
+  "calls": [
+   {
+    "name": "reply",
+    "args": {
+     "message": "Hosen haben keinen Kragen. Möchtest du stattdessen den Bund oder die Beine schwarz färben?"
+    }
+   }
+  ],
+  "dropped": [],
+  "model": "gemini-3.5-flash-lite@low",
+  "ms": 1033
+ },
+ "savedAt": "2026-11-28T22:12:50.344Z"
+}

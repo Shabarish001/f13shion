@@ -1,0 +1,22 @@
+{
+ "kind": "revise",
+ "key": {
+  "v": "ec05ab634f94761709bcc73a611bea7119604dd3",
+  "model": "gemini-3.8-flash",
+  "garment": "skirt",
+  "brief": "Falda plisada azul marino hasta la rodilla",
+  "request": "a navy blue knee-length pleated skirt, front view, laid flat",
+  "change": "maxi length"
+ },
+ "value": {
+  "brief": "Falda plisada azul marino larga hasta los tobillos",
+  "request": "a navy blue maxi-length pleated crepe skirt with knife pleats, no pockets, front view, laid flat",
+  "changed": [
+   "length"
+  ],
+  "keepColors": true,
+  "model": "gemini-3.8-flash",
+  "ms": 4395
+ },
+ "savedAt": "2026-11-28T22:23:48.447Z"
+}
