@@ -11,6 +11,7 @@ import { drawBackView } from "./generate";
 import { redrawImported } from "./import";
 import { PhotoSlider } from "./PhotoSlider";
 import { colorDistance, hexToRgb, patternId, patternSvg, rgbToHex, SWATCHES } from "./prints";
+import { SELECTION_CSS, selectPartAt, useSelectionHighlight } from "./link";
 import { setSketchUi, useSketchUi } from "./state";
 import { RULE_LABEL, ruledOut, suppressedIds } from "./suppress";
 const COVER_FROM: PartName[] = ["body", "bodice", "skirt", "leg", "placket"];
@@ -48,7 +49,7 @@ export function SketchPanel() {
   const brief = useStore((s) => s.brief);
   const features = useStore((s) => s.spec.features);
   const [showRuledOut, setShowRuledOut] = useState(false);
-  const { view, back, backBusy, backError, original, stage, importDescription } = useSketchUi();
+  const { view, back, backBusy, backError, original, stage, importDescription, partClick } = useSketchUi();
   const [hidden, setHidden] = useState<PartName[]>([]);
   const [hover, setHover] = useState<PartName | null>(null);
   const [menu, setMenu] = useState<{ part: PartName; x: number; y: number } | null>(null);
@@ -193,6 +194,9 @@ export function SketchPanel() {
     } else if (orig) svg.setAttribute("viewBox", orig);
   }, [html, sketch, view, baseline, colors, prints, hidden, hover, menu, fit, ruledIds, coveredIds, idToPart]);
 
+  // Selected piece (from here, the pattern or the 3D) -> outline its part in the drawing.
+  useSelectionHighlight(host, sketch, view, html);
+
   const partAt = (target: EventTarget | null): PartName | null => {
     const g = (target as Element | null)?.closest?.('g[id^="component-"]');
     return g ? idToPart.get(g.id) ?? null : null;
@@ -248,7 +252,7 @@ export function SketchPanel() {
 
   return (
     <div className="sk" onKeyDown={(e) => { if (e.key === "Escape") setMenu(null); }}>
-      <style>{CSS_TEXT}</style>
+      <style>{CSS_TEXT + SELECTION_CSS}</style>
       <div className="sk-bar" role="toolbar" aria-label="Sketch tools">
         <div className="sk-seg" role="group" aria-label="View">
           <button aria-pressed={view === "front"} onClick={() => setSketchUi({ view: "front" })}>Front</button>
@@ -287,13 +291,18 @@ export function SketchPanel() {
             onClick={(e) => {
               const part = partAt(e.target);
               if (!part) { setMenu(null); return; }
+              selectPartAt(part, host.current, { x: e.clientX }, view);
+              if (partClick === "select") { setMenu(null); return; }
               const r = host.current!.getBoundingClientRect();
               setMenu({ part, x: Math.max(110, Math.min(r.width - 110, e.clientX - r.left)), y: e.clientY - r.top });
             }}
             onKeyDown={(e) => {
               if (e.key !== "Enter" && e.key !== " ") return;
               const part = partAt(e.target);
-              if (part) { e.preventDefault(); openMenu(part, e.target as Element); }
+              if (!part) return;
+              e.preventDefault();
+              selectPartAt(part, host.current, { el: e.target as Element }, view);
+              if (partClick !== "select") openMenu(part, e.target as Element);
             }}
             onFocus={(e) => setHover(partAt(e.target))}
             onBlur={() => setHover(null)}
@@ -341,7 +350,8 @@ export function SketchPanel() {
               onClick={(e) => {
                 if (hidden.includes(p)) { setHidden((h) => h.filter((x) => x !== p)); return; }
                 const g = host.current?.querySelector(`#${CSS.escape(sketch.parts[p]![0])}`);
-                openMenu(p, g ?? e.currentTarget);
+                selectPartAt(p, host.current, { el: g }, view);
+                if (partClick !== "select") openMenu(p, g ?? e.currentTarget);
               }}>
               <span className="dot" style={{ background: prints[p] ? `repeating-linear-gradient(90deg, ${prints[p]!.colors[0]} 0 3px, ${prints[p]!.colors[1] ?? "#fff"} 3px 5px)` : shown[p] ?? "#ddd" }} />
               {PART_LABEL[p]}{hidden.includes(p) ? " (hidden)" : ""}

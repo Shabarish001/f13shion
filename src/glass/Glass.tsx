@@ -20,7 +20,7 @@ import { useImport } from "../brief/useImport";
 import { describeSpec } from "../spec/describe";
 import { colorName } from "../spec/colors";
 import { DESIGNS, EDITS, Conflicts } from "../app/DesignPanel";
-import { useSketchUi } from "../sketch/state";
+import { setSketchUi, useSketchUi } from "../sketch/state";
 import { usePhysics, setPhysics } from "../three/physics";
 import { physicsOf, weaveOf } from "../three/fabric";
 import { useView3D } from "../three/viewOptions";
@@ -244,6 +244,7 @@ function Reply({ placeholder = "Say or type what to change…" }: { placeholder?
 
 function SketchScreen() {
   const brief = useStore((s) => s.brief);
+  const partClick = useSketchUi((s) => s.partClick);
   const busy = useStore((s) => s.busy.sketch || s.busy.spec);
   const hasSketch = useStore((s) => !!s.sketch);
   const mode = useVersions((s) => s.mode);
@@ -265,15 +266,16 @@ function SketchScreen() {
       <section className="gl-panel gl-sketch" aria-label="Sketch">
         <div className="gl-toolbar">
           <div role="toolbar" aria-label="Tools" className="gl-seg">
-            <button type="button" className="gl-btn" aria-pressed={mode === "select"} aria-keyshortcuts="V" title="Click a part of the drawing to recolour it or give it a print (V)" onClick={() => setMode("select")}>Recolour</button>
+            <button type="button" className="gl-btn" aria-pressed={mode === "select" && partClick === "select"} onClick={() => { setMode("select"); setSketchUi({ partClick: "select" }); }}
+              title="Click a part of the drawing to select it in the pattern and the 3D">Select</button>
             <button type="button" className="gl-btn" aria-pressed={mode === "comment"} aria-keyshortcuts="C" disabled={!hasSketch} title="Click a part and leave a comment: F13 draws a new version with it (C)" onClick={() => setMode(mode === "comment" ? "select" : "comment")}>Comment</button>
-            <NotBuilt id="tool-modes">Select</NotBuilt>
+            <button type="button" className="gl-btn" aria-pressed={mode === "select" && partClick === "recolour"} aria-keyshortcuts="V" title="Click a part of the drawing to select it and recolour it or give it a print (V)" onClick={() => { setMode("select"); setSketchUi({ partClick: "recolour" }); }}>Recolour</button>
           </div>
           <VersionStrip />
         </div>
         <div className="gl-sketch-body vr-host" ref={body}><SketchPanel /><PinLayer root={body} /><VersionStage /></div>
         <div className="gl-foot">
-          <span className="gl-label">{mode === "comment" ? "Click a part to pin a comment · F13 redraws the whole garment with it as a new version" : "Click a part to recolour it · press C to comment on a part · front/back and SVG download are in the sketch bar"}</span>
+          <span className="gl-label">{mode === "comment" ? "Click a part to pin a comment · F13 redraws the whole garment with it as a new version" : `Click a part to select it in the pattern and 3D${partClick === "recolour" ? " and recolour it" : ""} · press C to comment on a part · front/back and SVG download are in the sketch bar`}</span>
           <button type="button" className="gl-cta" onClick={() => go("pattern")}>Continue to pattern <Arrow /></button>
         </div>
       </section>

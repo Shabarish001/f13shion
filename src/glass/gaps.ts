@@ -10,7 +10,6 @@ export const GAPS: Gap[] = [
   { id: "account", screen: "all", what: "Account avatar / sign-in", owner: "A", note: "No users yet; the demo is single-user." },
   { id: "brief-lang", screen: "start", what: "Language picker on the brief", owner: "Brief", note: "Language is detected automatically from what you type or say; there is no manual picker." },
   { id: "front-back", screen: "start", what: "Draw front + back in one go", owner: "Sketch", note: "The back view is drawn only when you open it (Back button on the sketch)." },
-  { id: "tool-modes", screen: "sketch", what: "Select / Comment / Recolour tool modes", owner: "Sketch", note: "Clicking a part always opens the colour menu; there are no separate modes." },
   { id: "reply-chips", screen: "sketch", what: "Answer buttons under the assistant's questions", owner: "Voice assistant", note: "The assistant can ask (\"Should the back get a box pleat?\") but its answers are plain text, not buttons." },
   { id: "piece-dims", screen: "pattern", what: "Per-piece dimensions (sleeve length, cap height, cuff width)", owner: "B", note: "The inspector edits body measurements (chest, sleeve, …), not the selected piece's own dimensions." },
   { id: "seam-ease", screen: "pattern", what: "Ease per seam (armhole +3.1 cm, pleats)", owner: "B", note: "Seams list their lengths; the ease between the two sides is not reported." },

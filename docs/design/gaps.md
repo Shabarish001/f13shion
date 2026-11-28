@@ -22,7 +22,6 @@ Source of truth: `src/glass/gaps.ts` (delete an entry when the feature lands). O
 
 | Missing | Owner | Today |
 |---|---|---|
-| Select / Comment / Recolour tool modes | Sketch | Clicking a part always opens the colour menu; there are no separate modes. |
 | Answer buttons under the assistant's questions | Voice assistant | The assistant can ask ("Should the back get a box pleat?") but its answers are plain text, not buttons. |
 
 ## 02 Design & pattern (/pattern)

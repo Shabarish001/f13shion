@@ -33,11 +33,14 @@ interface SketchUi {
   /** The request whose photo is being fetched, and the last photo error. */
   photoBusy: string | null;
   photoError: string | null;
+  /** What a click on a part does. Both select its pattern piece (pattern + 3D highlight it); "recolour" also
+   *  opens the colour / print menu. */
+  partClick: "select" | "recolour";
 }
 
 export const useSketchUi = create<SketchUi>()(() => ({
   view: "front", back: null, backBusy: false, backError: null, original: null, garment: null, importDescription: null, stage: null,
-  photos: {}, photoBusy: null, photoError: null,
+  photos: {}, photoBusy: null, photoError: null, partClick: "recolour",
 }));
 
 export const sketchUi = () => useSketchUi.getState();
