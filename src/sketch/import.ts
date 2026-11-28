@@ -9,6 +9,9 @@ import { postDraw, toSketch } from "./generate";
 import { indexParts } from "./indexParts";
 import { requestFor } from "./request";
 import { setOriginal, setSketchUi, sketchUi } from "./state";
+import { store } from "../store";
+
+const shorten = (s: string, n = 70) => (s.length > n ? `${s.slice(0, n - 1).trimEnd()}…` : s);
 
 export interface ImportResult { sketch: Sketch; brief: string }
 
@@ -42,7 +45,9 @@ async function importImage(file: File): Promise<ImportResult> {
   const { dataUrl, previewUrl } = await toJpeg(file);
   setSketchUi({ stage: "Reading your sketch…" });
   const read = await readGarment(dataUrl);
-  setSketchUi({ stage: "Redrawing it as a clean vector…" });
+  // Show what was read right away: the redraw takes another 15-30 s.
+  store().setBrief(read.brief);
+  setSketchUi({ stage: `Read it as “${shorten(read.brief)}”. Redrawing it as a clean vector…` });
   const r = await postDraw({ request: requestFor(read.description, "front") });
   setOriginal({ url: previewUrl, name: file.name, kind: "image" });
   setSketchUi({ view: "front", back: null, backError: null, garment: read.garment ?? r.garment, importDescription: read.description });
