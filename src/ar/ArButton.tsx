@@ -73,7 +73,7 @@ function ArDialog({ onClose }: { onClose: () => void }) {
         </p>
         <a href={url} target="_blank" rel="noreferrer" style={link}>{url.replace("https://", "")}</a>
         <button type="button" onClick={() => void download()} disabled={state.busy} style={primary}>Download .glb</button>
-        <label style={check}><input type="checkbox" checked={body} onChange={(e) => setBody(e.target.checked)} /> Include the dress form</label>
+        <label style={check}><input type="checkbox" checked={body} onChange={(e) => setBody(e.target.checked)} /> Include the body</label>
         <p role="status" style={{ ...status, color: state.error ? "#a00" : "#555" }}>{state.note}</p>
       </div>
       <style>{".f13ar::backdrop { background: rgba(0, 0, 0, 0.6) }"}</style>

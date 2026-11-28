@@ -9,6 +9,7 @@ import { setPhysics, usePhysics } from "../three/physics";
 import { drapeSource } from "../three/sync";
 import { bodyFor, useBody, type BodyChoice } from "../three/body";
 import { ArButton } from "../ar/ArButton";
+import { ViewControls } from "../ar/ViewControls";
 
 const SOURCE_LABEL: Record<RenderSource, string> = {
   astra: "Astra",
@@ -42,6 +43,7 @@ export function ThreeDPanel({ onView, fill }: { onView?: (v: ShirtView | null) =
       )}
       <button onClick={() => void useStore.getState().render()} disabled={busy || !drapes} style={makeReal}>Make it real</button>
       <ArButton />
+      <ViewControls />
       {drape === "approximate" && <span style={approx}>Approximate 3D preview · exact pattern coming soon</span>}
       <select
         aria-label="Body shown in 3D"

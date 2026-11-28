@@ -93,7 +93,8 @@ function buildExportScene(view: ShirtView, opts: ExportOptions): { scene: THREE.
   });
   if (!root.children.length) throw new Error("The 3D view shows no garment yet");
   if (opts.includeBody) {
-    view.scene.getObjectByName("avatar")?.traverseVisible((node) => {
+    // the realistic person once it has loaded; the dress form (hidden then) until that
+    (view.scene.getObjectByName("person") ?? view.scene.getObjectByName("avatar"))?.traverseVisible((node) => {
       if ((node as THREE.Mesh).isMesh) addPlain(root, node as THREE.Mesh, textures, owned);
     });
   }
