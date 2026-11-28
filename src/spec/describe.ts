@@ -69,11 +69,11 @@ const FABRIC: Record<string, [string, string]> = {
   chino: ["Chino", "chino"], knit: ["Strick", "punto"], chambray: ["Chambray", "chambray"], canvas: ["Canvas", "lona"],
   nylon: ["Nylon", "nailon"], organza: ["Organza", "organza"], seersucker: ["Seersucker", "sirsaca"], viscose: ["Viskose", "viscosa"],
 };
-const SLEEVE: Record<string, [string, string, string]> = {
+export const SLEEVE_WORDS: Record<string, [string, string, string]> = {
   long: ["long sleeves", "lange Ärmel", "manga larga"], short: ["short sleeves", "kurze Ärmel", "manga corta"],
   "three-quarter": ["three-quarter sleeves", "Dreiviertelärmel", "manga tres cuartos"], none: ["sleeveless", "ärmellos", "sin mangas"],
 };
-const COLLAR: Record<string, [string, string, string]> = {
+export const COLLAR_WORDS: Record<string, [string, string, string]> = {
   "button-down": ["button-down collar", "Button-down-Kragen", "cuello abotonado"], spread: ["spread collar", "Haifischkragen", "cuello italiano"],
   cutaway: ["cutaway collar", "Cutaway-Kragen", "cuello francés"], mandarin: ["mandarin collar", "Stehkragen", "cuello mao"],
 };
@@ -85,12 +85,12 @@ const CUFF: Record<string, [string, string, string]> = {
 const POCKET: Record<string, [string, string, string]> = {
   chest: ["chest pocket", "Brusttasche", "bolsillo de pecho"], "two-flap": ["two flap pockets", "zwei Pattentaschen", "dos bolsillos con solapa"],
 };
-const FIT: Record<string, [string, string, string]> = { slim: ["slim fit", "tailliert", "entallado"], oversized: ["oversized", "oversized", "oversize"] };
+export const FIT_WORDS: Record<string, [string, string, string]> = { slim: ["slim fit", "tailliert", "entallado"], oversized: ["oversized", "oversized", "oversize"] };
 /** Print adjective: en; de stem (declined like a colour); es (invariable phrase). */
 const PRINT: Record<string, [string, string, string]> = { stripes: ["striped", "gestreift", "de rayas"], check: ["checked", "kariert", "de cuadros"], dots: ["dotted", "gepunktet", "de lunares"] };
 
 /** Feature value -> words. Missing entries print the English value. */
-const FEATURE: Record<string, [string, string, string]> = {
+export const FEATURE_WORDS: Record<string, [string, string, string]> = {
   "neckline:v-neck": ["V-neck", "V-Ausschnitt", "escote en V"], "neckline:crew": ["crew neck", "Rundhals", "cuello redondo"],
   "neckline:scoop": ["scoop neck", "U-Ausschnitt", "escote redondo"], "neckline:square": ["square neck", "Karree-Ausschnitt", "escote cuadrado"],
   "neckline:boat": ["boat neck", "U-Boot-Ausschnitt", "cuello barco"], "neckline:sweetheart": ["sweetheart neckline", "Herzausschnitt", "escote corazón"],
@@ -110,8 +110,8 @@ const FEATURE: Record<string, [string, string, string]> = {
   "silhouette:straight": ["straight", "gerade", "recto"], "silhouette:pencil": ["pencil", "Bleistift", "lápiz"], "silhouette:pleated": ["pleated", "plissiert", "plisado"],
   "silhouette:circle": ["circle", "Teller", "capa"], "silhouette:tiered": ["tiered", "Stufen", "de volantes"], "silhouette:boxy": ["boxy", "kastig", "recto amplio"],
   "silhouette:peplum": ["peplum", "Schößchen", "peplum"], "silhouette:cocoon": ["cocoon", "Kokon", "capullo"], "silhouette:balloon": ["balloon", "Ballon", "globo"],
-  "style:bomber": ["bomber", "Bomber", "bomber"], "style:biker": ["biker", "Biker", "motera"], "style:blazer": ["blazer", "Blazer", "blazer"],
-  "style:trucker": ["trucker", "Trucker", "trucker"], "style:utility": ["utility", "Utility", "utilitaria"], "style:field": ["field jacket", "Fieldjacket", "de campo"],
+  "style:bomber": ["bomber", "Bomber", "bomber"], "style:biker": ["biker", "Biker", "motero"], "style:blazer": ["blazer", "Blazer", "blazer"],
+  "style:trucker": ["trucker", "Trucker", "trucker"], "style:utility": ["utility", "Utility", "utilitario"], "style:field": ["field jacket", "Fieldjacket", "de campo"],
   "style:puffer": ["puffer", "Steppjacke", "acolchada"], "style:parka": ["parka", "Parka", "parka"], "style:trench": ["trench", "Trenchcoat", "gabardina"],
   "style:peacoat": ["peacoat", "Caban", "chaquetón marinero"], "style:varsity": ["varsity", "College-Jacke", "universitaria"],
   "style:harrington": ["harrington", "Harrington", "harrington"], "style:shacket": ["shacket", "Hemdjacke", "sobrecamisa"],
@@ -183,6 +183,15 @@ const REDUNDANT = (spec: Spec, k: string, v: string) =>
   (k === "hem" && v === "ribbed" && spec.features.style === "bomber");
 
 const MAIN: PartName[] = ["body", "bodice", "skirt", "leg"];
+/** Spanish feature adjectives that agree with the garment (falda plisada, vestido plisado). */
+const ES_AGREE = new Set(["plisado", "entallado", "cruzado", "recto", "ceñido", "acampanado", "forrado", "acolchado", "corto",
+  "utilitario", "motero", "camisero", "lencero", "estrecho"]);
+function esAgree(phrase: string, gender: Gender): string {
+  if (gender !== "f") return phrase;
+  const [first, ...rest] = phrase.split(" ");
+  return ES_AGREE.has(first) ? [first.slice(0, -1) + "a", ...rest].join(" ") : phrase;
+}
+const deBlue = (gender: Gender, plural?: boolean) => "blau" + (plural ? "e" : { m: "er", f: "e", n: "es" }[gender]);
 const cap = (s: string) => (s ? s[0].toUpperCase() + s.slice(1) : s);
 
 export function describeSpecParts(spec: Spec, language?: string): SummaryPart[] {
@@ -203,19 +212,23 @@ export function describeSpecParts(spec: Spec, language?: string): SummaryPart[] 
 
   // ---- head: colour + print + garment + fabric, with agreement ----
   const head: [string, string[]][] = [];
+  // "Denim blue denim trousers" -> "Blue denim trousers"
+  const plainBlue = mainHex && /denim/.test(spec.fabric) && colorName(mainHex) === "denim blue";
+  const colourWord = (lang: Lang, gender?: Gender, plural?: boolean) =>
+    plainBlue ? ({ en: "blue", de: deBlue(gender!, plural), es: plural ? "azules" : "azul" })[lang] : colorName(mainHex!, lang, gender, plural);
   if (l === "en") {
-    if (mainHex) head.push([colorName(mainHex), colourPath]);
+    if (mainHex) head.push([colourWord("en"), colourPath]);
     if (print) head.push([PRINT[print.type][0], [`prints.${printPart}`]]);
     head.push([fabric, ["fabric"]], [g.en, ["garment"]]);
   } else if (l === "de") {
     const [noun, gender, plural] = g.de;
-    if (mainHex) head.push([colorName(mainHex, "de", gender, plural), colourPath]);
+    if (mainHex) head.push([colourWord("de", gender, plural), colourPath]);
     if (print) head.push([PRINT[print.type][1] + (plural ? "e" : { m: "er", f: "e", n: "es" }[gender]), [`prints.${printPart}`]]);
     head.push([noun, ["garment"]], ["aus", []], [fabric, ["fabric"]]);
   } else {
     const [noun, gender, plural, tail] = g.es;
     head.push([noun, ["garment"]]);
-    if (mainHex) head.push([colorName(mainHex, "es", gender, plural), colourPath]);
+    if (mainHex) head.push([colourWord("es", gender, plural), colourPath]);
     if (tail) head.push([tail, ["garment"]]);
     if (print) head.push([PRINT[print.type][2], [`prints.${printPart}`]]);
     head.push(["de", []], [fabric, ["fabric"]]);
@@ -227,7 +240,8 @@ export function describeSpecParts(spec: Spec, language?: string): SummaryPart[] 
   for (const k of NAMED) {
     const v = spec.features[k];
     if (!v || SILENT.has(v) || REDUNDANT(spec, k, v)) continue;
-    detail(FEATURE[`${k}:${v}`]?.[i] ?? v, [`features.${k}`]);
+    const word = FEATURE_WORDS[`${k}:${v}`]?.[i] ?? v;
+    detail(l === "es" ? esAgree(word, GARMENT[spec.garment].es[1]) : word, [`features.${k}`]);
   }
   if (mainHex) {
     const mainName = colorName(mainHex);
@@ -239,13 +253,13 @@ export function describeSpecParts(spec: Spec, language?: string): SummaryPart[] 
       else detail(`${noun.es[0]} ${colorName(hex, "es", noun.es[1], noun.es[2])}`, [`colors.${part}`]);
     }
   }
-  if (spec.collar !== "none") detail(COLLAR[spec.collar][i], ["collar"]);
+  if (spec.collar !== "none") detail(COLLAR_WORDS[spec.collar][i], ["collar"]);
   if (spec.pocket !== "none") detail(POCKET[spec.pocket][i], ["pocket"]);
   const hasSleeves = !["skirt", "trousers", "shorts"].includes(spec.garment);
   const longIsNormal = ["shirt", "jacket", "coat", "hoodie"].includes(spec.garment);
-  if (hasSleeves && (spec.sleeve !== "long" || !longIsNormal)) detail(SLEEVE[spec.sleeve][i], ["sleeve"]);
+  if (hasSleeves && (spec.sleeve !== "long" || !longIsNormal)) detail(SLEEVE_WORDS[spec.sleeve][i], ["sleeve"]);
   if (spec.cuff !== "none" && spec.cuff !== "barrel-2") detail(CUFF[spec.cuff][i], ["cuff"]);
-  if (spec.fit !== "regular") detail(FIT[spec.fit][i], ["fit"]);
+  if (spec.fit !== "regular") detail(FIT_WORDS[spec.fit][i], ["fit"]);
   return out;
 }
 

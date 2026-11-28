@@ -36,7 +36,7 @@ Shirt-style fields:
 - sleeve: long, short, three-quarter, or "none" for sleeveless garments and for skirts, trousers and shorts.
 - fit: slim, regular, oversized (relaxed/loose/weit/holgado = oversized; tailored/fitted/tailliert/entallado = slim).
 
-Features: fill only the keys that belong to the garment, from this list (others stay null):
+Features: a list of "key:value" pairs, only keys that belong to the garment, from this list:
 ${vocab}
 Use what the brief says and the obvious implications (a wrap dress has silhouette "wrap" and closure "wrap tie";
 a bomber jacket has style "bomber", cuff_style "ribbed" and hem "ribbed"; a utility jumpsuit has style "utility";
@@ -71,11 +71,13 @@ exists even if the brief does not mention it.
 Briefs can have typos, slang and fragments ("blak lether jaket", "smth comfy"): read them generously.
 For vague briefs ("make it look expensive", "something for a wedding") make tasteful, specific choices.
 
-ASSUMED: list in "assumed" every field whose value you inferred instead of reading it from the brief:
-"garment" if the brief names no garment, "main_color" if it names no colour, "fabric" if it names no fabric,
-"fit" unless it says slim/regular/relaxed/oversized, and every features.* you set that the brief does not state
+WHAT THE BRIEF SAYS: set garment_named, fabric_named and color_named to true only when the brief itself names the
+garment, the fabric, or a colour ("jeans" names the garment and the fabric denim but no colour; "no sleeves" names no colour).
+Then list in "assumed" every other field you inferred instead of reading it from the brief: "fit" unless the brief says
+slim/regular/relaxed/oversized, shirt fields you chose, and every features.* you set that the brief does not state
 (e.g. a lining, a length or straps you chose). Do not list values the brief states or directly implies
-(a "wrap dress" states features.silhouette; "jeans" state fabric denim). Do not list "none" values forced by the garment.
+(a "wrap dress" states features.silhouette; "no sleeves"/"ärmellos"/"sin mangas" states sleeve).
+Do not list "none" values forced by the garment.
 
 Defaults for a shirt when the brief does not say: fit regular, cuff barrel-2, sleeve long, collar button-down,
 fabric oxford, colour white #f5f5f2.`;
@@ -93,24 +95,12 @@ export function parseModelAnswer(brief: string, content: string, parts: Sketch["
   return SpecSchema.parse(toSpec(brief, m, parts));
 }
 
-// Most Gemini 3.x models take reasoning_effort "none" (FAST); a few (gemini-3.5-flash-lite) reject it with a 400
-// and want "minimal". Learn that once per model instead of hard-coding model names.
-const effort = new Map<string, "none" | "minimal">();
-const isBadArg = (e: unknown) => e instanceof Error && /Request contains an invalid argument/i.test(e.message);
-
+// ai() maps reasoning_effort "none" to each model's fastest accepted thinking setting.
 async function askModel(brief: string, parts: Sketch["parts"], model: string): Promise<Spec> {
-  try {
-    return await askModelOnce(brief, parts, model, effort.get(model) ?? FAST.reasoning_effort);
-  } catch (e) {
-    if (!effort.has(model) && isBadArg(e)) {
-      effort.set(model, "minimal");
-      return askModelOnce(brief, parts, model, "minimal");
-    }
-    throw e;
-  }
+  return askModelOnce(brief, parts, model, FAST.reasoning_effort);
 }
 
-async function askModelOnce(brief: string, parts: Sketch["parts"], model: string, reasoning_effort: "none" | "minimal"): Promise<Spec> {
+async function askModelOnce(brief: string, parts: Sketch["parts"], model: string, reasoning_effort: "none"): Promise<Spec> {
   const res = await ai().chat.completions.create(
     {
       model,

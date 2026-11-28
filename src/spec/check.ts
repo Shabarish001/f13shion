@@ -9,7 +9,6 @@ import type { Garment, PartName, Sketch, Spec } from "../contract";
 import { colorName } from "./colors";
 import { describeSpec, describeSpecParts } from "./describe";
 import type { ModelSpec } from "./schema";
-import { FEATURE_KEYS } from "./vocab";
 
 // ---------- parts fixtures (what the sketch indexer would return) ----------
 const P = (...names: PartName[]): Sketch["parts"] => Object.fromEntries(names.map((n, i) => [n, [`component-${i + 1}`]]));
@@ -72,7 +71,7 @@ const CASES: Case[] = [
   { name: "chip: trousers", lang: "en", brief: "High-waisted wide-leg trousers in camel wool", parts: NONE, garment: "trousers",
     checks: [is("sleeve", "none"), is("collar", "none"), is("cuff", "none"), is("pocket", "none"), fabric("wool"), feat("rise", "high"), feat("leg", "wide"), hue("camel")] },
   { name: "chip: coat", lang: "en", brief: "Black double-breasted wool coat with peak lapels", parts: NONE, garment: "coat",
-    checks: [is("collar", "none"), fabric("wool"), feat("breasted", "double"), feat("lapel", "peak"), hue("black"), noFeat("silhouette")] },
+    checks: [is("collar", "none"), fabric("wool"), feat("breasted", "double"), feat("lapel", "peak"), hue("black"), (s) => !s.features.silhouette || (s.assumed ?? []).includes("features.silhouette") || `unstated silhouette ${s.features.silhouette} not marked assumed`] },
   { name: "chip: hoodie (de)", lang: "de", brief: "Grauer Hoodie mit Kängurutasche und Kordelzug", parts: NONE, garment: "hoodie",
     checks: [is("collar", "none"), feat("hood", "drawstring"), feat("pocket_style", "kangaroo"), hue("grey")] },
   // more garments
@@ -171,9 +170,9 @@ const SOFT_GARMENT = new Set(["vague: beach (es)", "r3: look expensive"]);
 function offline() {
   let ok = 0, n = 0;
   const t = (name: string, f: () => boolean) => { n++; let r = false; try { r = f(); } catch { r = false; } if (r) ok++; console.log(`${r ? "pass" : "FAIL"}  ${name}`); };
-  const nullFeatures = Object.fromEntries(FEATURE_KEYS.map((k) => [k, null]));
+  const F = (o: Record<string, string>) => Object.entries(o).map(([k, v]) => `${k}:${v}`);
   const base: ModelSpec = { garment: "shirt", collar: "spread", pocket: "none", cuff: "french", sleeve: "long", fit: "regular", fabric: "poplin",
-    main_color: "#ffffff", part_colors: [], prints: [], features: nullFeatures as ModelSpec["features"], assumed: [] };
+    main_color: "#ffffff", part_colors: [], prints: [], features: [], assumed: [], garment_named: true, fabric_named: true, color_named: true };
   const parse = (m: unknown, parts = SHIRT) => parseModelAnswer("x", typeof m === "string" ? m : JSON.stringify(m), parts);
   const throws = (m: unknown) => { try { parse(m); return false; } catch { return true; } };
 
@@ -183,9 +182,9 @@ function offline() {
   t("rejects missing field", () => throws({ ...base, fit: undefined }));
   t("rejects bad print colour", () => throws({ ...base, prints: [{ type: "stripes", colors: ["blue"], widthCm: 1, parts: ["body"] }] }));
   t("rejects negative print width", () => throws({ ...base, prints: [{ type: "dots", colors: ["#000000"], widthCm: -2, parts: ["body"] }] }));
-  t("rejects a feature value outside the vocabulary", () => throws({ ...base, features: { ...nullFeatures, hem: "zigzag" } }));
+  t("rejects a feature value outside the vocabulary", () => throws({ ...base, features: F({ hem: "zigzag" }) }));
   t("accepts valid output", () => parse(base).collar === "spread");
-  t("drops features that don't belong to the garment (lapel on a shirt)", () => !("lapel" in parse({ ...base, features: { ...nullFeatures, lapel: "peak" } }).features));
+  t("drops features that don't belong to the garment (lapel on a shirt)", () => !("lapel" in parse({ ...base, features: F({ lapel: "peak" }) }).features));
   t("trousers: shirt fields forced to none", () => {
     const s = parse({ ...base, garment: "trousers", collar: "spread", cuff: "french", sleeve: "long", pocket: "chest" }, NONE);
     return s.collar === "none" && s.cuff === "none" && s.sleeve === "none" && s.pocket === "none" && !("sleeve" in s.colors) && "leg" in s.colors && "waistband" in s.colors;
@@ -194,7 +193,7 @@ function offline() {
   t("parts win: no pocket part -> pocket none", () => parse({ ...base, pocket: "chest" }, SHIRT).pocket === "none");
   t("parts win: pocket part on a shirt -> chest", () => parse({ ...base, pocket: "none" }, SHIRT_POCKET).pocket === "chest");
   t("parts win: no sleeve part -> sleeveless, no cuff", () => { const s = parse({ ...base, garment: "dress" }, P("bodice", "skirt")); return s.sleeve === "none" && s.cuff === "none"; });
-  t("parts win: no hood part -> no hood feature", () => !("hood" in parse({ ...base, garment: "hoodie", features: { ...nullFeatures, hood: "drawstring" } }, P("body", "sleeve")).features));
+  t("parts win: no hood part -> no hood feature", () => !("hood" in parse({ ...base, garment: "hoodie", features: F({ hood: "drawstring" }) }, P("body", "sleeve")).features));
   t("every sketch part gets a colour", () => { const s = parse({ ...base, main_color: "#112233" }, SHIRT); return (["body", "collar", "sleeve", "cuff", "placket"] as PartName[]).every((p) => s.colors[p] === "#112233"); });
   t("part colour overrides main", () => parse({ ...base, part_colors: [{ part: "collar", color: "#FFF" }], main_color: "#9dbdeb" }).colors.collar === "#ffffff");
   t("print without parts goes on the main fabric", () => { const s = parse({ ...base, prints: [{ type: "check", colors: ["#ffffff", "#3b5ba5"], widthCm: 0.6, parts: [] }] }); return s.prints.body?.type === "check"; });
@@ -239,13 +238,13 @@ function offline() {
   // vocabulary gaps
   t("bomber: style + ribbed cuffs, cuff part coloured", () => {
     const s = parse({ ...base, garment: "jacket", collar: "none", cuff: "none", fabric: "nylon", main_color: "#6b6b3a",
-      features: { ...nullFeatures, style: "bomber", cuff_style: "ribbed", hem: "ribbed" } }, NONE);
+      features: F({ style: "bomber", cuff_style: "ribbed", hem: "ribbed" }) }, NONE);
     return s.features.style === "bomber" && s.features.cuff_style === "ribbed" && "cuff" in s.colors && describeSpec(s).includes("ribbed cuffs");
   });
   // assumed
   t("assumed: main_color expands to colours, forced values dropped", () => {
-    const s = parse({ ...base, garment: "dress", collar: "spread", fabric: "silk", features: { ...nullFeatures, length: "midi", lining: "full" },
-      assumed: ["main_color", "fabric", "features.lining", "features.length", "collar", "features.hood"] }, NONE);
+    const s = parse({ ...base, garment: "dress", collar: "spread", fabric: "silk", features: F({ length: "midi", lining: "full" }),
+      color_named: false, fabric_named: false, assumed: ["features.lining", "features.length", "collar", "features.hood"] }, NONE);
     const a = new Set(s.assumed);
     return a.has("colors.bodice") && a.has("colors.skirt") && a.has("fabric") && a.has("features.lining") && a.has("features.length")
       && !a.has("features.hood") && !a.has("main_color");
@@ -255,12 +254,25 @@ function offline() {
     return JSON.stringify(s.assumed) === JSON.stringify(["fit"]);
   });
   t("assumed colour + denim -> denim blue, not navy", () => {
-    const s = parse({ ...base, garment: "trousers", fabric: "denim", main_color: "#1f2a44", assumed: ["main_color"] }, NONE);
-    return s.colors.leg === "#3b5b8a" && describeSpec(s).startsWith("Denim blue denim trousers");
+    const s = parse({ ...base, garment: "trousers", fabric: "denim", main_color: "#1f2a44", color_named: false }, NONE);
+    return s.colors.leg === "#3b5b8a" && describeSpec(s).startsWith("Blue denim trousers") && describeSpec(s, "de").startsWith("Blaue Hose aus Denim");
   });
   t("stated colour + denim keeps the stated colour", () => parse({ ...base, garment: "trousers", fabric: "denim", main_color: "#1c1c1c" }, NONE).colors.leg === "#1c1c1c");
+  t("assumed guard: stated words un-assume (midi, bomber, Ärmellos, entallado)", () => {
+    const p2 = (brief: string, m: object) => parseModelAnswer(brief, JSON.stringify({ ...base, ...m }), NONE);
+    const a = p2("Pastel pink linen midi dress", { garment: "dress", features: ["length:midi", "lining:full"], assumed: ["features.length", "features.lining"] }).assumed;
+    const b = p2("Olive bomber jacket", { garment: "jacket", features: ["style:bomber"], assumed: ["features.style"] }).assumed;
+    const c = p2("Ärmelloses Kleid", { garment: "dress", sleeve: "none", assumed: ["sleeve"] }).assumed;
+    const d = p2("Vestido entallado", { garment: "dress", fit: "slim", assumed: ["fit"] }).assumed;
+    return JSON.stringify(a) === JSON.stringify(["features.lining"]) && b!.length === 0 && c!.length === 0 && d!.length === 0;
+  });
+  t("es feature adjectives agree: falda plisada, vestido plisado", () =>
+    describeSpec({ ...dress, garment: "skirt", colors: { skirt: "#6d1f2f" }, features: { silhouette: "pleated" } }, "es").includes("plisada")
+    && describeSpec({ ...dress, colors: { bodice: "#6d1f2f" }, features: { silhouette: "pleated" } }, "es").includes("plisado"));
+  t("absent shirt parts are not 'assumed'", () => !(parse({ ...base, garment: "dress", collar: "none", pocket: "none", assumed: ["collar", "pocket", "fit"] }, NONE).assumed ?? []).includes("collar"));
+  t("pleats on a skirt imply a pleated silhouette", () => parse({ ...base, garment: "skirt", features: ["pleats:knife"] }, NONE).features.silhouette === "pleated");
   t("describeSpecParts tags assumed segments", () => {
-    const s = parse({ ...base, garment: "dress", fabric: "silk", features: { ...nullFeatures, length: "midi" }, assumed: ["fabric", "features.length"] }, NONE);
+    const s = parse({ ...base, garment: "dress", fabric: "silk", features: F({ length: "midi" }), fabric_named: false, assumed: ["features.length"] }, NONE);
     const ps = describeSpecParts(s);
     return ps.find((p) => p.text === "silk")?.assumed === true && ps.find((p) => p.text === "midi")?.assumed === true && ps.find((p) => p.text === "dress")?.assumed === false
       && ps.map((p) => p.sep + p.text).join("") === describeSpec(s);
