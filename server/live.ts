@@ -1,10 +1,12 @@
-// f13shion live relay: the audience's phones see the garment on stage. This is NOT the app's API server: it holds
-// no key, calls no service, reads no file of the project and keeps one .glb in memory.
+// f13shion live relay: a review room. The client's phone sees the garment on the designer's screen, asks for changes
+// and votes between variants; the designer decides. This is NOT the app's API server: it holds no key, calls no
+// service, reads no file of the project and keeps one .glb and a few short lists in memory.
 //
-//   127.0.0.1:8799  the only thing the tunnel shows the world: GET /live/version, GET /live/garment.glb, and
-//                   POST /live/suggest (the audience asks for a drawing; it only waits in a list in memory)
+//   127.0.0.1:8799  the only thing the tunnel shows the world: GET /live/version, GET /live/garment.glb,
+//                   POST /live/suggest (a change request; it only waits in a list) and POST /live/vote
 //   127.0.0.1:8798  this laptop only, never tunnelled: POST /live/garment (the app sends the garment), GET /live/version,
-//                   GET /live/suggestions and POST /live/suggestions/done (the presenter approves or skips)
+//                   GET /live/suggestions, POST /live/suggestions/done (skipped), POST /live/changes (approved and
+//                   applied), POST /live/poll and POST /live/poll/end (the vote)
 //
 // Two ports on purpose: whatever arrives through the tunnel also comes from 127.0.0.1, so the way to be sure a
 // stranger cannot upload is to have no upload on the port the tunnel points at.
@@ -40,8 +42,12 @@ const json = (res: ServerResponse, value: unknown) =>
   answer(res, 200, JSON.stringify(value), { "Content-Type": "application/json", "Cache-Control": "no-store" });
 const versionInfo = () => ({
   version: garment?.version ?? null, bytes: garment?.bytes.length ?? 0, updatedAt: garment?.updatedAt ?? null,
-  design: garment?.design ?? null,      // the latest request from the audience that is on the garment
+  design: garment?.design ?? null,      // the latest drawing from a client that is on the garment
   suggest: true,                        // the page shows its request box
+  poll,                                 // the vote on screen (or the last one), with its counts
+  votes: allVotes,                      // all votes since this relay started
+  approved,                             // all changes approved since this relay started
+  changes: changes.slice(-8).reverse(), // the latest of them, newest first
 });
 const pathOf = (req: IncomingMessage) => (req.url ?? "").split("?")[0];
 const mayRead = (origin: string) => origin === PAGES_ORIGIN || LOCAL_ORIGIN.test(origin);
@@ -61,15 +67,24 @@ function readBody(req: IncomingMessage, limit: number): Promise<Buffer | null> {
   });
 }
 
-// ---------- the audience's requests: kept in memory until the presenter decides; no key, no call to anyone ----------
+// ---------- change requests and votes: kept in memory; no key, no call to anyone ----------
 
 const GAP_MS = Number(process.env.LIVE_SUGGEST_SECONDS ?? 30) * 1000;    // one request per sender in this time
 const QUEUE_MAX = 50;
 const TEXT_MAX = 60;
-const ZONES = ["chest", "back", "sleeve"];
-const waiting: { id: string; text: string; zone: string; at: string }[] = [];
+const VOTERS_MAX = 5000;
+const PER_ADDRESS = Number(process.env.LIVE_VOTES_PER_ADDRESS ?? 300);   // a whole room can share one address
+const waiting: { id: string; text: string; at: string }[] = [];
 const lastFrom = new Map<string, number>();
 let asked = 0;
+
+const changes: { text: string; at: string }[] = [];                      // approved and applied by the designer
+let approved = 0;
+
+let poll: { id: string; options: string[]; votes: number[]; open: boolean; winner: number | null } | null = null;
+const voted = new Map<string, number>();         // phone -> its option, this vote
+const votesFrom = new Map<string, number>();     // address -> votes, this vote
+let polls = 0, allVotes = 0;
 
 // A first net only: nothing reaches the garment without the presenter's approval. English, German, Spanish.
 const BANNED_WORDS = new Set(("ass arse cock dick fag rape raped sex cum tit tits nazi nazis hitler kkk swastika retard twat " +
@@ -86,48 +101,82 @@ function offensive(text: string): boolean {
   const words = plain.split(/[^a-zñ]+/).filter(Boolean);
   // letters spelled apart ("f u c k") are read together, and stretched ones ("fuuuck") shortened
   const spelled = plain.match(/(?<![a-zñ])(?:[a-zñ][^a-zñ]+){2,}[a-zñ](?![a-zñ])/g)?.map((m) => m.replace(/[^a-zñ]/g, "")) ?? [];
-  return [...words, ...spelled].some((w) => [w, w.replace(/(.)\1{2,}/g, "$1"), w.replace(/(.)\1{2,}/g, "$1$1")]
-    .some((v) => BANNED_WORDS.has(v) || BANNED_STEMS.some((stem) => v.startsWith(stem))));
+  const rude = (w: string, inside: boolean) => [w, w.replace(/(.)\1{2,}/g, "$1"), w.replace(/(.)\1{2,}/g, "$1$1")]
+    .some((v) => BANNED_WORDS.has(v) || BANNED_STEMS.some((stem) => (inside ? v.includes(stem) : v.startsWith(stem))));
+  // among letters spelled apart a one-letter word may come first ("a f u c k"): a stem counts anywhere in them
+  return words.some((w) => rude(w, false)) || spelled.some((w) => rude(w, true));
 }
 
 /** One line of plain text: no control or invisible characters, single spaces. */
 const tidy = (text: string) => text.normalize("NFC").replace(/[\p{Cc}\p{Cf}]/gu, " ").replace(/\s+/g, " ").trim();
 
-async function suggest(req: IncomingMessage, res: ServerResponse) {
+/** Cloudflare names the visitor; it overwrites whatever a visitor claims. */
+const senderOf = (req: IncomingMessage) => String(req.headers["cf-connecting-ip"] ?? req.socket.remoteAddress ?? "?");
+
+const reply = (res: ServerResponse, status: number, value: Record<string, unknown>, headers: Record<string, string> = {}) =>
+  answer(res, status, JSON.stringify(value), { "Content-Type": "application/json", "Cache-Control": "no-store", ...headers });
+
+/** A small JSON object from a visitor, or null when the answer has been given already. */
+async function visitorJson(req: IncomingMessage, res: ServerResponse): Promise<Record<string, unknown> | null> {
   const origin = req.headers.origin;
-  if (origin && !mayRead(origin)) return answer(res, 403, "Not from this page");
-  if (req.method === "OPTIONS")
-    return answer(res, 204, undefined, { "Access-Control-Allow-Methods": "POST", "Access-Control-Allow-Headers": "Content-Type", "Access-Control-Max-Age": "600" });
-  const reply = (status: number, value: Record<string, unknown>, headers: Record<string, string> = {}) =>
-    answer(res, status, JSON.stringify(value), { "Content-Type": "application/json", "Cache-Control": "no-store", ...headers });
-  if (!String(req.headers["content-type"] ?? "").startsWith("application/json")) return reply(415, { error: "json" });
+  if (origin && !mayRead(origin)) { answer(res, 403, "Not from this page"); return null; }
+  if (req.method === "OPTIONS") {
+    answer(res, 204, undefined, { "Access-Control-Allow-Methods": "POST", "Access-Control-Allow-Headers": "Content-Type", "Access-Control-Max-Age": "600" });
+    return null;
+  }
+  if (!String(req.headers["content-type"] ?? "").startsWith("application/json")) { reply(res, 415, { error: "json" }); return null; }
   const body = await readBody(req, 1024);
-  if (!body) return reply(413, { error: "too long" });
-  let text = "", zone = "";
+  if (!body) { reply(res, 413, { error: "too long" }); return null; }
   try {
-    const j = JSON.parse(body.toString("utf8")) as { text?: unknown; zone?: unknown };
-    if (typeof j.text === "string") text = tidy(j.text);
-    if (typeof j.zone === "string") zone = j.zone;
-  } catch { return reply(400, { error: "json" }); }
-  if (!text || [...text].length > TEXT_MAX || !ZONES.includes(zone)) return reply(400, { error: `send text (1-${TEXT_MAX} characters) and zone (${ZONES.join(", ")})` });
-  if (offensive(text)) return reply(422, { error: "words" });
-  // Cloudflare names the visitor; it overwrites whatever a visitor claims
-  const sender = String(req.headers["cf-connecting-ip"] ?? req.socket.remoteAddress ?? "?");
-  const now = Date.now(), wait = (lastFrom.get(sender) ?? 0) + GAP_MS - now;
-  if (wait > 0) return reply(429, { error: "wait", seconds: Math.ceil(wait / 1000) }, { "Retry-After": String(Math.ceil(wait / 1000)) });
-  if (waiting.length >= QUEUE_MAX) return reply(429, { error: "full" }, { "Retry-After": "60" });
-  if (lastFrom.size > 5000) lastFrom.clear();
-  lastFrom.set(sender, now);
-  waiting.push({ id: `r${now.toString(36)}-${++asked}`, text, zone, at: new Date(now).toISOString() });
-  console.log(`[live] audience asks: "${text}" on the ${zone} (${waiting.length} waiting)`);
-  reply(201, { ok: true, seconds: GAP_MS / 1000 });
+    const j: unknown = JSON.parse(body.toString("utf8"));
+    if (j && typeof j === "object") return j as Record<string, unknown>;
+  } catch { /* answered below */ }
+  reply(res, 400, { error: "json" });
+  return null;
 }
 
-// ---------- the public side: read only ----------
+async function suggest(req: IncomingMessage, res: ServerResponse) {
+  const j = await visitorJson(req, res);
+  if (!j) return;
+  const text = typeof j.text === "string" ? tidy(j.text) : "";
+  if (!text || [...text].length > TEXT_MAX) return reply(res, 400, { error: `send text (1-${TEXT_MAX} characters)` });
+  if (offensive(text)) return reply(res, 422, { error: "words" });
+  const sender = senderOf(req), now = Date.now(), wait = (lastFrom.get(sender) ?? 0) + GAP_MS - now;
+  if (wait > 0) return reply(res, 429, { error: "wait", seconds: Math.ceil(wait / 1000) }, { "Retry-After": String(Math.ceil(wait / 1000)) });
+  if (waiting.length >= QUEUE_MAX) return reply(res, 429, { error: "full" }, { "Retry-After": "60" });
+  if (lastFrom.size > 5000) lastFrom.clear();
+  lastFrom.set(sender, now);
+  waiting.push({ id: `r${now.toString(36)}-${++asked}`, text, at: new Date(now).toISOString() });
+  console.log(`[live] a client asks: "${text}" (${waiting.length} waiting)`);
+  reply(res, 201, { ok: true, seconds: GAP_MS / 1000 });
+}
+
+/** One vote per phone: the page sends a random name it keeps; a limit per address stops a script. */
+async function vote(req: IncomingMessage, res: ServerResponse) {
+  const j = await visitorJson(req, res);
+  if (!j) return;
+  const { poll: id, option, voter } = j;
+  if (typeof voter !== "string" || !/^[A-Za-z0-9-]{8,64}$/.test(voter)) return reply(res, 400, { error: "voter" });
+  if (!poll || !poll.open || id !== poll.id) return reply(res, 410, { error: "closed" });
+  if (typeof option !== "number" || !Number.isInteger(option) || option < 0 || option >= poll.options.length) return reply(res, 400, { error: "option" });
+  const had = voted.get(voter);
+  if (had !== undefined) return reply(res, 409, { error: "voted", option: had });
+  const sender = senderOf(req), from = votesFrom.get(sender) ?? 0;
+  if (from >= PER_ADDRESS || voted.size >= VOTERS_MAX) return reply(res, 429, { error: "full" });
+  voted.set(voter, option);
+  votesFrom.set(sender, from + 1);
+  poll.votes[option]++;
+  allVotes++;
+  console.log(`[live] vote for "${poll.options[option]}" (${poll.votes.join(" : ")})`);
+  reply(res, 201, { ok: true, option, poll });
+}
+
+// ---------- the public side: read, ask, vote ----------
 
 function publicSide(req: IncomingMessage, res: ServerResponse) {
   const path = pathOf(req), method = req.method ?? "";
-  const asking = path === "/live/suggest" && (method === "POST" || method === "OPTIONS");
+  const taking = path === "/live/suggest" ? suggest : path === "/live/vote" ? vote : null;
+  const asking = taking && (method === "POST" || method === "OPTIONS") ? taking : null;
   const reading = (path === "/live/version" || path === "/live/garment.glb") && ["GET", "HEAD", "OPTIONS"].includes(method);
   if (!asking && !reading) return answer(res, 404, "Not found");
   const origin = req.headers.origin;
@@ -136,7 +185,7 @@ function publicSide(req: IncomingMessage, res: ServerResponse) {
     res.setHeader("Access-Control-Allow-Origin", origin);
     res.setHeader("Access-Control-Expose-Headers", "ETag");
   }
-  if (asking) return void suggest(req, res).catch((e) => { console.error("[live] request failed", e); if (!res.writableEnded) answer(res, 500, "Failed"); });
+  if (asking) return void asking(req, res).catch((e) => { console.error("[live] request failed", e); if (!res.writableEnded) answer(res, 500, "Failed"); });
   if (method === "OPTIONS") return answer(res, 204, undefined, { "Access-Control-Allow-Methods": "GET, HEAD", "Access-Control-Allow-Headers": "If-None-Match" });
   if (path === "/live/version") return json(res, versionInfo());
   if (!garment) return answer(res, 404, "No garment yet", { "Cache-Control": "no-store" });
@@ -150,7 +199,40 @@ function publicSide(req: IncomingMessage, res: ServerResponse) {
   answer(res, 200, method === "HEAD" ? undefined : body, headers);
 }
 
-// ---------- this laptop's side: the app sends the garment ----------
+// ---------- this laptop's side: the app sends the garment, the designer decides ----------
+
+const line = (value: unknown) => (typeof value === "string" ? [...tidy(value)].slice(0, TEXT_MAX).join("") : "");
+const drop = (id: unknown) => {
+  const at = waiting.findIndex((r) => r.id === id);
+  if (at >= 0) waiting.splice(at, 1);
+};
+
+/** What the app may tell the relay; each returns why it cannot be done, or nothing. */
+const decisions: Record<string, (j: Record<string, unknown>) => string | void> = {
+  "/live/suggestions/done": ({ id }) => drop(id),                       // skipped
+  "/live/changes": ({ id, text }) => {                                  // approved, and on the garment
+    const change = line(text);
+    if (!change) return "Send { text }";
+    drop(id);
+    changes.push({ text: change, at: new Date().toISOString() });
+    if (changes.length > 50) changes.shift();
+    approved++;
+    console.log(`[live] approved: "${change}"`);
+  },
+  "/live/poll": ({ options }) => {
+    const list = Array.isArray(options) ? options.map(line).filter(Boolean) : [];
+    if (list.length < 2 || list.length > 3) return "Send { options } with 2 or 3 texts";
+    poll = { id: `v${Date.now().toString(36)}-${++polls}`, options: list, votes: list.map(() => 0), open: true, winner: null };
+    voted.clear();
+    votesFrom.clear();
+    console.log(`[live] vote: ${list.map((o) => `"${o}"`).join(" or ")}`);
+  },
+  "/live/poll/end": ({ id, winner }) => {
+    if (!poll || id !== poll.id) return "That vote is gone";
+    poll.open = false;
+    if (typeof winner === "number" && poll.options[winner] !== undefined) poll.winner = winner;
+  },
+};
 
 function uploadSide(req: IncomingMessage, res: ServerResponse) {
   const from = req.socket.remoteAddress ?? "", host = req.headers.host ?? "", origin = req.headers.origin;
@@ -164,14 +246,15 @@ function uploadSide(req: IncomingMessage, res: ServerResponse) {
   if (req.method === "OPTIONS") return answer(res, 204, undefined, { "Access-Control-Allow-Methods": "GET, POST", "Access-Control-Allow-Headers": "Content-Type, X-Design" });
   if (req.method === "GET" && path === "/live/version") return json(res, versionInfo());
   if (req.method === "GET" && path === "/live/suggestions") return json(res, { waiting });
-  if (req.method === "POST" && path === "/live/suggestions/done") {
+  const decision = req.method === "POST" ? decisions[path] : undefined;
+  if (decision) {
     if (req.headers["content-type"] !== "application/json") return answer(res, 415, "Send JSON");
-    return void readBody(req, 1024).then((body) => {
-      let id = "";
-      try { id = String((JSON.parse(String(body)) as { id?: unknown }).id ?? ""); } catch { return answer(res, 400, "Send { id }"); }
-      const at = waiting.findIndex((r) => r.id === id);
-      if (at >= 0) waiting.splice(at, 1);
-      json(res, { waiting });
+    return void readBody(req, 2048).then((body) => {
+      let j: Record<string, unknown>;
+      try { j = Object(JSON.parse(String(body))) as Record<string, unknown>; } catch { return answer(res, 400, "Send JSON"); }
+      const problem = decision(j);
+      if (problem) return answer(res, 400, problem);
+      json(res, { waiting, ...versionInfo() });
     });
   }
   if (req.method !== "POST" || path !== "/live/garment") return answer(res, 404, "Not found");
