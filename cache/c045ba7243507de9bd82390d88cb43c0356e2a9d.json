@@ -1,0 +1,14 @@
+{
+ "body": {
+  "model": "espresso",
+  "messages": [
+   {
+    "role": "user",
+    "content": "a heart, a single isolated motif, centered, flat vector graphic, no garment, no background"
+   }
+  ]
+ },
+ "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" version=\"1.0\" width=\"1024\" height=\"768\" viewBox=\"0 0 1024 768\" preserveAspectRatio=\"xMidYMid meet\">\n<g id=\"component-1\" data-component-id=\"1\"><g fill=\"#000000\" stroke=\"none\"><!--heart--><path fill-rule=\"nonzero\" d=\"M704.5 43.2C743.9 41.0 786.2 50.6 819.8 71.5C898.2 120.6 938.1 226.5 915.3 315.6C893.7 400.2 839.9 474.4 776.3 532.9C741.4 564.9 702.7 591.6 664.3 619.1C625.5 646.9 589.8 678.1 553.0 708.3C537.3 721.3 525.6 709.1 512.9 698.6C483.1 674.0 454.0 649.3 423.0 626.4C395.8 606.3 368.3 586.8 342.1 565.4C225.3 470.0 113.9 309.2 193.6 156.5C207.9 128.9 227.8 102.7 253.2 84.4C315.5 39.6 409.8 32.8 475.7 74.1C499.3 88.9 512.5 108.6 528.0 131.3C535.3 141.9 541.5 139.4 548.2 129.8C560.1 112.8 571.3 96.8 587.1 83.2C619.2 55.7 663.3 45.5 704.5 43.2Z\" fill=\"#ff0b0a\" /></g></g>\n</svg>",
+ "ms": 17857,
+ "savedAt": "2026-11-28T15:03:28.072Z"
+}
