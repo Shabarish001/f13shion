@@ -3,12 +3,14 @@
 // rebuilds only the textures.
 import { useStore } from "../store";
 import type { ShirtView } from "./scene";
+import { onTextureChange } from "./texture";
 
 export function attachSync(view: ShirtView): () => void {
   let prev = useStore.getState();
   view.update({ pieces: prev.pieces, seams: prev.seams, spec: prev.spec, changed: [] });
   view.setSelected(prev.selectedPieceId);
-  return useStore.subscribe((s) => {
+  const offTex = onTextureChange((ids) => view.refreshTextures(ids));
+  const off = useStore.subscribe((s) => {
     const geom = s.pieces !== prev.pieces || s.seams !== prev.seams || s.version !== prev.version;
     const tex = s.spec.colors !== prev.spec.colors || s.spec.prints !== prev.spec.prints;
     if (geom) view.update({ pieces: s.pieces, seams: s.seams, spec: s.spec, changed: s.changedPieceIds ?? [] });
@@ -16,4 +18,5 @@ export function attachSync(view: ShirtView): () => void {
     if (s.selectedPieceId !== prev.selectedPieceId) view.setSelected(s.selectedPieceId);
     prev = s;
   });
+  return () => { off(); offTex(); };
 }

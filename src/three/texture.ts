@@ -1,22 +1,34 @@
-// The one place the 3D gets a piece texture. B's src/pattern/texture.ts wins as soon as it exists
-// (found at build time with import.meta.glob, so nothing breaks while it is missing); until then the mock
-// texture from mocks/texture.ts, plus the piece's graphics drawn on top so they show in 3D already.
+// The one place the 3D gets a piece texture. B's src/pattern/texture.ts wins when it exists (found at build
+// time with import.meta.glob, so nothing breaks if it is missing); otherwise the mock texture from
+// mocks/texture.ts plus the piece's graphics. /dev/3d can force the mock (5 cm grid + piece name) to check
+// stretching and orientation: setDebugTexture(true).
 import * as THREE from "three";
 import type { Piece, Spec } from "../contract";
 import { mockPieceTexture } from "../../mocks/texture";
 
 type PieceTextureFn = (pieceId: string, pxPerCm?: number) => HTMLCanvasElement | OffscreenCanvas | ImageBitmap | HTMLImageElement;
-const real = import.meta.glob("../pattern/texture.ts", { eager: true }) as Record<string, { pieceTexture?: PieceTextureFn }>;
-const pieceTexture: PieceTextureFn | undefined = Object.values(real)[0]?.pieceTexture;
+type OnChange = (cb: (pieceIds: string[]) => void) => () => void;
+const real = import.meta.glob("../pattern/texture.ts", { eager: true }) as Record<string, { pieceTexture?: PieceTextureFn; onTextureChange?: OnChange }>;
+const mod = Object.values(real)[0];
+const pieceTexture: PieceTextureFn | undefined = mod?.pieceTexture;
 
 export const PX_PER_CM = 10;
-export const textureSource = pieceTexture ? "src/pattern/texture.ts" : "mocks/texture.ts";
+let debug = false;
+/** Force the mock texture (grid + piece name). */
+export function setDebugTexture(on: boolean) { debug = on; }
+export const textureSource = () => (pieceTexture && !debug ? "src/pattern/texture.ts" : "mocks/texture.ts");
+
+/** B's texture tells when a late F13 graphic finished loading; the mock draws its own and needs no hook. */
+export function onTextureChange(cb: (pieceIds: string[]) => void): () => void {
+  return mod?.onTextureChange?.(cb) ?? (() => {});
+}
 
 /** Canvas texture for a piece; `onUpdate` fires when late content (graphics) lands. */
 export function makePieceTexture(piece: Piece, spec: Spec, onUpdate?: () => void): THREE.Texture {
   let tex: THREE.Texture;
-  if (pieceTexture) {
-    const src = pieceTexture(piece.id, PX_PER_CM);
+  if (pieceTexture && !debug) {
+    let src: ReturnType<PieceTextureFn>;
+    try { src = pieceTexture(piece.id, PX_PER_CM); } catch (e) { console.warn(`[3d] pieceTexture(${piece.id})`, e); src = mockPieceTexture(piece, spec, PX_PER_CM); }
     tex = src instanceof HTMLCanvasElement ? new THREE.CanvasTexture(src) : new THREE.Texture(src as HTMLImageElement);
     tex.needsUpdate = true;
   } else {

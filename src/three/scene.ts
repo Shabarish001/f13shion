@@ -40,6 +40,7 @@ export class ShirtView {
   readonly objects = new Map<string, PieceObject>();
   maps = new Map<string, Mapper>();
   seams: Seam[] = [];
+  spec: Spec | null = null;
   selectedId: string | null = null;
   /** Called after the wrapped shirt is rebuilt (physics hooks in here). */
   onRebuilt: ((changed: string[]) => void) | null = null;
@@ -169,6 +170,7 @@ export class ShirtView {
       }
     }
 
+    this.spec = spec;
     if (texturesOnly) {
       for (const p of pieces) {
         const o = this.objects.get(p.id);
@@ -246,6 +248,12 @@ export class ShirtView {
     o.material.map = makePieceTexture(o.piece, spec, () => { o.material.needsUpdate = true; });
     o.material.needsUpdate = true;
     old?.dispose();
+  }
+
+  /** Redraws the textures of these pieces (all when omitted). */
+  refreshTextures(ids?: string[]) {
+    if (!this.spec) return;
+    for (const [id, o] of this.objects) if (!ids || ids.includes(id)) this.setTexture(o, this.spec);
   }
 
   setSelected(id: string | null) {
