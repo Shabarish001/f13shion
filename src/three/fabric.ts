@@ -28,6 +28,27 @@ const LOOK: Record<Weave, { tileCm: number; normal: number; roughness: number; s
 };
 export const lookOf = (w: Weave) => LOOK[w];
 
+/**
+ * How each fabric moves in the cloth simulation. bend: pull back to the drape's shape (stiffness of the cloth);
+ * compress: share of a squeezed edge pushed back (low = it folds and wrinkles easily); stretch: share of a
+ * stretched edge pulled back each pass (low = elastic); maxStretch: hard strain limit; damp: velocity kept per
+ * substep (low = it stops swinging sooner); weight: gravity factor (heavier cloth hangs straighter); cling: how
+ * much the cloth below the hips falls in towards the legs, cm/s² (a low drape coefficient: silk hugs, denim stands).
+ */
+export interface FabricPhysics { bend: number; compress: number; stretch: number; maxStretch: number; damp: number; weight: number; cling: number }
+
+const PHYSICS: Record<Weave, FabricPhysics> = {
+  poplin: { bend: 0.14, compress: 0.25, stretch: 1, maxStretch: 1.3, damp: 0.992, weight: 1, cling: 60 },      // the default
+  oxford: { bend: 0.2, compress: 0.3, stretch: 1, maxStretch: 1.25, damp: 0.99, weight: 1.1, cling: 40 },
+  linen: { bend: 0.24, compress: 0.1, stretch: 1, maxStretch: 1.2, damp: 0.985, weight: 1.1, cling: 40 },      // creases
+  silk: { bend: 0.03, compress: 0.12, stretch: 1, maxStretch: 1.25, damp: 0.996, weight: 0.7, cling: 400 },     // falls loose, hugs
+  denim: { bend: 0.6, compress: 0.55, stretch: 1, maxStretch: 1.15, damp: 0.98, weight: 1.6, cling: 0 },      // stiff, heavy
+  knit: { bend: 0.1, compress: 0.3, stretch: 0.92, maxStretch: 1.4, damp: 0.99, weight: 1, cling: 150 },     // stretches
+  wool: { bend: 0.45, compress: 0.45, stretch: 1, maxStretch: 1.2, damp: 0.98, weight: 1.4, cling: 10 },       // thick, stiff
+};
+export const physicsOf = (fabric: string | undefined): FabricPhysics => PHYSICS[weaveOf(fabric)];
+export const DEFAULT_PHYSICS = PHYSICS.poplin;
+
 const N = 256;
 const normals = new Map<Weave, THREE.CanvasTexture>();
 

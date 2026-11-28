@@ -2,6 +2,7 @@
 // wrapped shirt; when off, or after a failure, the view shows the task-1 (no-physics) shirt.
 import { create } from "zustand";
 import { Cloth, type ClothStatus } from "./cloth";
+import { physicsOf } from "./fabric";
 import type { ShirtView } from "./scene";
 import { isSide, sidePoint, walkSide } from "./seams";
 import { boundaryPoint } from "./report";
@@ -35,7 +36,7 @@ export function attachPhysics(view: ShirtView): () => void {
       attached.push({ obj, host, at: s.a.at, bboxMin: [obj.piece.bbox[0], obj.piece.bbox[1]] as [number, number], lift: 0.2 });
     }
     try {
-      cloth = current = new Cloth(view.avatar, sim, view.seams, attached, clothPins);
+      cloth = current = new Cloth(view.avatar, sim, view.seams, attached, clothPins, physicsOf(view.spec?.fabric));
       frames = 0; msSum = 0; t0 = performance.now(); debt = 0;
       (window as unknown as { __cloth?: Cloth }).__cloth = cloth;
       usePhysics.setState({ status: "running", info: `${cloth.n} particles`, eased: 0 });

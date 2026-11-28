@@ -6,6 +6,9 @@ import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment
 import type { Measurements, Piece, Seam, Spec } from "../contract";
 import { type Avatar, type Body, avatarMesh, makeAvatar } from "./avatar";
 import { loadPerson, type Pose, personGroup } from "./people";
+import { fitMaterial, paintFit } from "./fitmap";
+import { disposeGhost, sizeGhost } from "./compare";
+import { disposeGraphicMesh, type GraphicMode, graphicMeshes } from "./graphics";
 import { buildFlatMesh, type FlatMesh } from "./mesh";
 import { makePieceTexture } from "./texture";
 import { applyWeave, makeFabricMaterial } from "./fabric";
@@ -67,6 +70,15 @@ export class ShirtView {
   hoveredId: string | null = null;
   /** Shape changes (size, piece, spec) blend from the old drape to the new one in this time (s). */
   morphSeconds = 0.4;
+  /** Fit map on: the cloth shows its strain (fitmap.ts) instead of its fabric. */
+  private fitMat: THREE.MeshStandardMaterial | null = null;
+  private fitTick = 0;
+  /** Compare sizes: the other size's measurements and its ghost (compare.ts). */
+  private compareM: Omit<Measurements, "size"> | null = null;
+  private ghost: THREE.Group | null = null;
+  /** F13 graphics drawn sharp on their own patches (graphics.ts): printed or embroidered. */
+  graphicMode: GraphicMode = "print";
+  private decals: THREE.Mesh[] = [];
   /** Called when a rebuild starts (the physics drops its cloth: the pieces are about to change). */
   onRebuildStart: (() => void) | null = null;
   /** The blend from the old drape to the new one; the physics starts when it ends. */
@@ -220,9 +232,10 @@ export class ShirtView {
     const size = new THREE.Vector2();
     this.renderer.getSize(size);
     const pos = this.camera.position.clone(), target = this.controls.target.clone(), aspect = this.camera.aspect;
-    const sel = this.selectedId;
+    const sel = this.selectedId, hov = this.hoveredId, fit = !!this.fitMat;
     try {
-      this.selectedId = null; this.applySelection();
+      this.selectedId = null; this.hoveredId = null; this.applySelection();
+      this.setFitMap(false);   // the photo shows the fabric, not the fit map
       this.renderer.setSize(768, 1024, false);
       this.camera.aspect = 768 / 1024;
       this.camera.position.set(55, 140, 235);
@@ -238,7 +251,8 @@ export class ShirtView {
       this.controls.target.copy(target);
       this.camera.updateProjectionMatrix();
       this.controls.update();
-      this.selectedId = sel; this.applySelection();
+      this.selectedId = sel; this.hoveredId = hov; this.applySelection();
+      this.setFitMap(fit);
     }
   }
 
@@ -250,6 +264,9 @@ export class ShirtView {
   }
 
   /** Rebuilds what changed: flat meshes and textures of changed pieces, the wrap of all (it is cheap). */
+  /** True once the realistic person is on screen (or when it is turned off). */
+  get personReady() { return !this.showPerson || !!this.person; }
+
   /** Rebuilds the realistic person for the current body and pose (async: the model loads once per body). */
   refreshPerson() {
     const body = this.body, av = this.avatar, pose = this.pose, slimHands = this.slimHands;
@@ -331,6 +348,7 @@ export class ShirtView {
         o.piece = p;
         this.setTexture(o, spec);
       }
+      this.rebuildGraphics();
       return [];
     }
 
@@ -401,6 +419,8 @@ export class ShirtView {
     this.applySelection();
     console.info(`[3d] rebuilt ${rebuilt.length} piece(s), wrapped ${this.objects.size} in ${(performance.now() - t0).toFixed(0)} ms`);
     const changedIds = all ? [...this.objects.keys()] : rebuilt;
+    if (this.compareM) this.rebuildGhost();
+    this.rebuildGraphics();
     if (morphs.length && !texturesOnly) this.morph = { t: 0, items: morphs, changed: changedIds };
     else this.onRebuilt?.(changedIds);
     return rebuilt;
@@ -440,6 +460,55 @@ export class ShirtView {
     }
     this.stitches?.update();
     this.buttons?.update();
+    if (this.fitMat && this.fitTick++ % 3 === 0) this.paintFitMap();
+  }
+
+  setGraphicMode(mode: GraphicMode) {
+    if (mode === this.graphicMode) return;
+    this.graphicMode = mode;
+    this.rebuildGraphics();
+  }
+
+  private rebuildGraphics() {
+    for (const m of this.decals) disposeGraphicMesh(m);
+    this.decals = [];
+    for (const o of this.objects.values()) {
+      if (!o.mesh.visible || !o.piece.graphics.length) continue;
+      for (const m of graphicMeshes(o, this.graphicMode, () => {})) { m.visible = !this.fitMat; this.garment.add(m); this.decals.push(m); }
+    }
+  }
+
+  /** Lays another size over the garment as a ghost (null: off). */
+  setCompare(m: Omit<Measurements, "size"> | null) {
+    if (m === this.compareM) return;
+    this.compareM = m;
+    this.rebuildGhost();
+  }
+
+  private rebuildGhost() {
+    if (this.ghost) { disposeGhost(this.ghost); this.ghost = null; }
+    const spec = this.lastInput?.spec;
+    if (!this.compareM || !spec || !this.objects.size) return;
+    this.ghost = sizeGhost(spec, this.compareM, this.avatar);
+    this.scene.add(this.ghost);
+  }
+
+  /** Fit map on or off (the legend lives in the panel). */
+  setFitMap(on: boolean) {
+    if (on === !!this.fitMat) return;
+    for (const m of this.decals) m.visible = !on;
+    if (on) { this.fitMat = fitMaterial(); this.paintFitMap(); return; }
+    for (const o of this.objects.values()) o.mesh.material = o.material;
+    this.fitMat?.dispose();
+    this.fitMat = null;
+  }
+
+  private paintFitMap() {
+    for (const o of this.objects.values()) {
+      if (!o.mesh.visible) continue;
+      paintFit(o.mesh.geometry, o.flat, this.avatar);
+      o.mesh.material = this.fitMat!;
+    }
   }
 
   /** Winds every triangle so its front face looks away from the body (the inside face is drawn darker). */
@@ -465,6 +534,13 @@ export class ShirtView {
     if (sum >= 0) return;
     for (let i = 0; i < idx.length; i += 3) { const t = idx[i + 1]; idx[i + 1] = idx[i + 2]; idx[i + 2] = t; }
     o.mesh.geometry.index!.needsUpdate = true;
+  }
+
+  /** Drops the cloth again from the wrapped positions (same pieces; e.g. a new fabric with other physics). */
+  redrape() {
+    this.onRebuildStart?.();
+    this.showRest();
+    this.onRebuilt?.([...this.objects.keys()]);
   }
 
   /** Puts every piece back on its wrapped (no-physics) positions. */

@@ -2,7 +2,7 @@
 // store (B's real set_size replaces this outside the dev page).
 import { useCallback, useEffect, useState } from "react";
 import * as THREE from "three";
-import type { Piece, Seam, Spec } from "../contract";
+import type { Piece, Seam, Size, Spec } from "../contract";
 import { useStore } from "../store";
 import { MockCommandBar } from "../../mocks/commands";
 import piecesM from "../../mocks/pieces_M.json";
@@ -11,6 +11,7 @@ import beeSvg from "../../mocks/graphics/bee.svg?raw";
 import { ThreeDPanel } from "../app/ThreeDPanel";
 import { currentCloth, runFrames, setPhysics } from "./physics";
 import { useBody } from "./body";
+import { useView3D } from "./viewOptions";
 import { draped } from "./sync";
 import { setDebugTexture, textureSource } from "./texture";
 import type { ShirtView } from "./scene";
@@ -38,6 +39,10 @@ function applyQuery(view: ShirtView) {
   if (Q.get("person") === "0") { view.showPerson = false; view.refreshPerson(); }
   if (Q.get("garment") === "0") view.garment.visible = false;
   if (Q.get("size") === "L") loadSize(piecesL);
+  else if (Q.get("size")) useStore.getState().set_size(Q.get("size") as Size);   // B's engine (XS, S, XL)
+  if (Q.has("fit")) useView3D.setState({ fitMap: true });
+  if (Q.get("compare")) useView3D.setState({ compare: Q.get("compare") as Size });
+  if (Q.get("graphics") === "embroidery") useView3D.setState({ graphics: "embroidery" });
   const v = Q.get("variant");
   if (v === "sleeveless") variant({ sleeve: "none", cuff: "none" });
   if (v === "three-quarter") variant({ sleeve: "three-quarter", cuff: "none" });
@@ -90,10 +95,14 @@ function demo(view: ShirtView, kind: string) {
     return new THREE.Vector3().fromArray(o.mesh.geometry.getAttribute("position").array as Float32Array, 3 * vi);
   };
   // the cloth is stepped here, not by the screen: a headless GPU draws only a few frames a second
-  let tries = 0;
+  let tries = 0, seen: ReturnType<typeof currentCloth> = null;
   const go = () => {
-    if (!currentCloth() && Q.get("physics") !== "0" && ++tries < 100) { setTimeout(go, 100); return; }
+    // wait for the last drape of the page's set-up (a fabric or size from the URL drops the cloth again)
+    const c = currentCloth();
+    if ((Q.get("physics") !== "0" || !view.personReady) && ++tries < 100 && (!c || c !== seen || !view.personReady)) { seen = c; setTimeout(go, 400); return; }
     runFrames(view, 600);   // settle
+    const hem = (() => { const o = view.objects.get("skirt_front"); if (!o) return ""; const P = o.mesh.geometry.getAttribute("position").array as Float32Array; let a = 1e9, b = -1e9; for (let i = 0; i < P.length; i += 3) if (P[i + 1] < 40) { a = Math.min(a, P[i]); b = Math.max(b, P[i]); } return (b - a).toFixed(1); })();
+    document.body.dataset.demo = `${kind} cloth=${currentCloth()?.status ?? "none"} t=${currentCloth()?.t.toFixed(2)} tries=${tries} hem=${hem}`;
     if (kind === "hover") ev("pointermove", screen(vertexOf("sleeve_left", 0.5, 0.45)), 0);
     if (kind === "pull" || kind === "release") {
       const p = vertexOf("front_left", 0.75, 0.9), to = p.clone().add(new THREE.Vector3(22, 6, 8));
@@ -103,6 +112,11 @@ function demo(view: ShirtView, kind: string) {
       if (kind === "release") { ev("pointerup", screen(to), 0); runFrames(view, 600); }
     }
     if (kind === "morph") { view.morphSeconds = 3; loadSize(piecesL); }
+    // draw now and pin that frame over the canvas: a headless GPU may present no new frame before the screenshot
+    const shot = new Image();
+    shot.src = view.capture();
+    Object.assign(shot.style, { position: "absolute", inset: "0", width: "100%", height: "100%", pointerEvents: "none" });
+    canvas.parentElement?.appendChild(shot);
   };
   setTimeout(go, 300);
 }

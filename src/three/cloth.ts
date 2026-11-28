@@ -5,7 +5,7 @@
 // gradually to 0; softer where a seam has ease on purpose), collisions with the mannequin (+0.5 cm), gravity
 // 981 cm/s² and damping. It stops once the motion drops under a threshold.
 // Mismatched seams (two sides differing by more than their deliberate ease, e.g. after a hand edit) must not
-// break the drape: edges are strain-limited (never past MAX_STRETCH of their flat length), and such a seam is
+// break the drape: edges are strain-limited (never past maxStretch of their flat length), and such a seam is
 // sewn softly, so the longer side gathers instead of tearing the shorter one; it is reported in `eased`.
 // If an edge still overstretches, the seams around it are softened further, per seam, and the drape goes on;
 // no piece is ever dropped. Only a NaN (or overstretch that softening can't fix) throws the drape away and
@@ -15,6 +15,7 @@ import { type Avatar, makeCollider } from "./avatar";
 import type { PieceObject } from "./scene";
 import { isSide, seamMatches, walkSide, type Walk } from "./seams";
 import { DEFAULT_TOLERANCE, SEAM_TOLERANCE } from "../pattern/engine/seamCheck";
+import { DEFAULT_PHYSICS, type FabricPhysics } from "./fabric";
 
 const GRAVITY = -981;           // cm/s²
 const MARGIN = 0.5;             // cm off the mannequin
@@ -22,16 +23,12 @@ const SUBSTEPS = 6;
 const H = 1 / 60 / SUBSTEPS;    // fixed time step per substep (s)
 const GRAB_SPEED = 60;          // cm/s: how fast a pulled point follows the pointer
 const GRAB_R = 3.5;             // cm: the patch of cloth a pull pinches
-const DAMP = 0.992;             // velocity kept per substep
-const BEND_K = 0.14;
 const BEND_STIFF = 0.85;          // interfaced parts keep their shape
 const STIFF_PATTERNS = new Set(["collar", "collar_stand", "cuff"]);
-const COMPRESS = 0.25;           // share of an edge's compression that is pushed back
 const SEAM_CLOSE_S = 0.5;       // seconds to pull seams shut
 const SETTLE_SPEED = 0.6;       // cm/s: below this (max particle speed) for SETTLE_FRAMES, the cloth is settled
 const SETTLE_FRAMES = 12;
 const MAX_TIME = 6;             // s of simulated time before stopping anyway
-const MAX_STRETCH = 1.3;        // strain limit: an edge never ends a substep longer than this × its flat length
 const EASED_K = 0.35;           // stiffness of a seam whose sides differ by more than their ease
 const OVERSTRETCH = 2.5;        // an edge past this × its length: soften the seams around it
 const MAX_RELAX = 3;            // softening rounds before giving up
@@ -81,7 +78,7 @@ export class Cloth {
   /** Inverse mass per particle: 0 for a pinned one. */
   private w: Float32Array = new Float32Array(0);
 
-  constructor(private av: Avatar, private objs: PieceObject[], seams: Seam[], attachedObjs: { obj: PieceObject; host: PieceObject; at: [number, number]; bboxMin: [number, number]; lift: number }[], pin: (o: PieceObject) => boolean | ((x: number, y: number) => boolean) = () => false) {
+  constructor(private av: Avatar, private objs: PieceObject[], seams: Seam[], attachedObjs: { obj: PieceObject; host: PieceObject; at: [number, number]; bboxMin: [number, number]; lift: number }[], pin: (o: PieceObject) => boolean | ((x: number, y: number) => boolean) = () => false, private phys: FabricPhysics = DEFAULT_PHYSICS) {
     this.collider = makeCollider(av, MARGIN);
     let n = 0;
     for (const o of objs) { this.offsets.set(o.piece.id, n); n += o.rest.length / 3; }
@@ -95,7 +92,7 @@ export class Cloth {
     for (const o of objs) {
       const off = this.offsets.get(o.piece.id)!;
       const f = o.flat.flat, T = o.flat.tris;
-      const kb = STIFF_PATTERNS.has(o.piece.pattern) ? BEND_STIFF : BEND_K;
+      const kb = STIFF_PATTERNS.has(o.piece.pattern) ? BEND_STIFF : this.phys.bend;
       const seen = new Map<string, number>();     // edge -> opposite vertex of the first triangle
       for (let i = 0; i < T.length; i += 3) {
         const tri = [T[i], T[i + 1], T[i + 2]];
@@ -270,7 +267,7 @@ export class Cloth {
       this.t += H;
       const close = Math.min(1, this.t / SEAM_CLOSE_S);
       // integrate
-      const g = GRAVITY * H * H;
+      const g = GRAVITY * this.phys.weight * H * H, DAMP = this.phys.damp;
       for (let i = 0; i < n; i++) {
         const k = 3 * i;
         const x = P[k], y = P[k + 1], z = P[k + 2];
@@ -279,6 +276,7 @@ export class Cloth {
         P[k + 2] += (z - Q[k + 2]) * DAMP;
         Q[k] = x; Q[k + 1] = y; Q[k + 2] = z;
       }
+      this.cling();
       this.pull(true);
       this.solveSeams(close);
       this.solveEdges();
@@ -288,7 +286,9 @@ export class Cloth {
       this.limitStrain();
       if (this.grab) { this.limitStrain(); this.limitStrain(); }   // carry the pull further along the cloth
       this.collide();
-      this.limitStrain();   // collisions push the neck and shoulders out: keep those edges in limit too
+      // collisions push the neck and shoulders out: keep those edges in limit too (a few passes, so a heavy
+      // skirt hanging from the shoulders spreads its pull instead of stretching the neckline's edges)
+      this.limitStrain(); this.limitStrain(); this.limitStrain();
       this.holdPins();
       this.pull(false);
     }
@@ -325,19 +325,19 @@ export class Cloth {
       const wa = W[a / 3], wb = W[b / 3], ws = wa + wb;
       if (ws === 0) continue;
       // fabric resists stretching, but buckles under compression (that is how seam ease becomes gathers)
-      const c = ((d > R[e] ? 1 : COMPRESS) * (d - R[e])) / d / ws;
+      const c = ((d > R[e] ? this.phys.stretch : this.phys.compress) * (d - R[e])) / d / ws;
       P[a] += dx * c * wa; P[a + 1] += dy * c * wa; P[a + 2] += dz * c * wa;
       P[b] -= dx * c * wb; P[b + 1] -= dy * c * wb; P[b + 2] -= dz * c * wb;
     }
   }
 
-  /** Strain limiting: no edge ends a substep longer than MAX_STRETCH × its flat length. */
+  /** Strain limiting: no edge ends a substep longer than maxStretch (per fabric) × its flat length. */
   private limitStrain() {
     const P = this.pos, E = this.edges, R = this.edgeRest, W = this.w;
     for (let e = 0, m = R.length; e < m; e++) {
       const a = 3 * E[2 * e], b = 3 * E[2 * e + 1];
       const dx = P[b] - P[a], dy = P[b + 1] - P[a + 1], dz = P[b + 2] - P[a + 2];
-      const d = Math.sqrt(dx * dx + dy * dy + dz * dz), max = MAX_STRETCH * R[e];
+      const d = Math.sqrt(dx * dx + dy * dy + dz * dz), max = this.phys.maxStretch * R[e];
       if (d <= max || d < 1e-9) continue;
       const wa = W[a / 3], wb = W[b / 3], ws = wa + wb;
       if (ws === 0) continue;
@@ -451,6 +451,27 @@ export class Cloth {
     this.status = "running";
     this.calm = 0;
     this.t = Math.max(SEAM_CLOSE_S + 0.01, Math.min(this.t, MAX_TIME - 4));
+  }
+
+  /**
+   * Below the hips the cloth falls in towards the nearer leg, by the fabric's cling (cm/s², eased in over the
+   * first 15 cm under the hip line): silk hugs the legs, denim stands away. The collisions stop it at the body.
+   */
+  private cling() {
+    const a = this.phys.cling * H * H;
+    if (a <= 0 || !this.av.legs.length) return;
+    const P = this.pos, hipY = this.av.hipY;
+    for (let i = 0, n = this.n; i < n; i++) {
+      const k = 3 * i, y = P[k + 1];
+      if (y >= hipY || this.w[i] === 0) continue;
+      const leg = this.av.legs.find((l) => l.side === (P[k] >= 0 ? 1 : -1)) ?? this.av.legs[0];
+      const [u, v] = y > leg.knee[1] ? [leg.hip, leg.knee] : [leg.knee, leg.ankle];
+      const t = Math.max(0, Math.min(1, (y - u[1]) / (v[1] - u[1] || 1)));
+      const dx = u[0] + (v[0] - u[0]) * t - P[k], dz = u[2] + (v[2] - u[2]) * t - P[k + 2], d = Math.hypot(dx, dz);
+      if (d < 1e-3) continue;
+      const s = (a * Math.min(1, (hipY - y) / 15)) / d;
+      P[k] += dx * s; P[k + 2] += dz * s;
+    }
   }
 
   /** Moves the anchor a step towards the target and holds the grabbed particle on it. */

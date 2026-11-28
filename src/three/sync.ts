@@ -59,6 +59,8 @@ export function attachSync(view: ShirtView): () => void {
     prevShown = shown;
     if (geom) view.update({ ...shown, spec: s.spec, changed });
     if (tex) view.update({ ...shown, spec: s.spec, changed: [], texturesOnly: true });
+    // a new fabric moves differently: drop the cloth again with its physics
+    if (!geom && s.spec.fabric !== prev.spec.fabric) view.redrape();
     if (s.selectedPieceId !== prev.selectedPieceId) view.setSelected(s.selectedPieceId);
     // the realistic photo shows one design: a new design (or size) makes it stale, for the panel and the pack
     if ((s.spec !== prev.spec || s.version !== prev.version) && s.renderImage && s.renderImage === prev.renderImage) {

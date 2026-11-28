@@ -4,6 +4,7 @@ import { useStore } from "../store";
 import { ShirtView } from "./scene";
 import { attachSync } from "./sync";
 import { attachInteraction } from "./interact";
+import { useView3D } from "./viewOptions";
 import { attachPhysics, currentCloth, usePhysics } from "./physics";
 import { bodyFor, useBody } from "./body";
 import { drapeReport } from "./report";
@@ -25,6 +26,15 @@ export function Shirt3D({ onView }: { onView?: (v: ShirtView | null) => void }) 
     applyBody();
     const offBody = useBody.subscribe(applyBody);
     const offGarment = useStore.subscribe((s, p) => { if (s.spec.garment !== p.spec.garment) applyBody(); });
+    // fit map, compare sizes, printed or embroidered graphics
+    const applyOptions = () => {
+      const o = useView3D.getState(), grading = useStore.getState().grading;
+      view.setGraphicMode(o.graphics);
+      view.setFitMap(o.fitMap);
+      view.setCompare(o.compare ? grading[o.compare] ?? null : null);
+    };
+    applyOptions();
+    const offOptions = useView3D.subscribe(applyOptions);
     // click (not drag) selects
     let down: [number, number] | null = null;
     const onDown = (e: PointerEvent) => { down = [e.clientX, e.clientY]; };
@@ -48,7 +58,7 @@ export function Shirt3D({ onView }: { onView?: (v: ShirtView | null) => void }) 
     return () => {
       canvas.removeEventListener("pointerdown", onDown);
       canvas.removeEventListener("pointerup", onUp);
-      offBody(); offGarment();
+      offBody(); offGarment(); offOptions();
       detachInteraction();
       detachPhysics();
       detach();
