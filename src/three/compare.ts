@@ -2,7 +2,8 @@
 // outline, on the same body and in the same pose. The other size comes from B's engine (generatePattern, like
 // set_size) or, for garments B does not draft yet, from the approximate pattern; it is laid out without physics.
 import * as THREE from "three";
-import { PATTERN_GARMENTS, type Measurements, type Piece, type Seam, type Spec } from "../contract";
+import { EXACT_DRAPE_GARMENTS } from "./drapeGarments";
+import { type Measurements, type Piece, type Seam, type Spec } from "../contract";
 import { generatePattern } from "../pattern/engine";
 import type { Avatar } from "./avatar";
 import { layoutGarment } from "./layout";
@@ -12,7 +13,7 @@ export const GHOST_COLOR = 0xff6a1a;
 
 export function patternFor(spec: Spec, m: Omit<Measurements, "size">): { pieces: Piece[]; seams: Seam[] } | null {
   try {
-    if (PATTERN_GARMENTS.includes(spec.garment ?? "shirt")) return generatePattern(spec, m);
+    if (EXACT_DRAPE_GARMENTS.includes(spec.garment ?? "shirt")) return generatePattern(spec, m);
     return proxyPattern(spec, m);
   } catch (e) {
     console.warn("[3d] compare: no pattern for that size", e);

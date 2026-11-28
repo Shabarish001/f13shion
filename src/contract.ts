@@ -5,14 +5,19 @@
 //     Commands.undo. All additions: a shirt spec from v1 is still a valid v2 spec.
 //     B and C: build patterns / drape only for garments in PATTERN_GARMENTS; show a "coming soon" state otherwise.
 // v2.1: Spec.assumed (optional): which values the spec inferred rather than read from the brief.
+// v2.2: PATTERN_GARMENTS = every garment (B drafts all 11); optional Measurements waist/hip/hipDepth/rise/inseam.
+//       The 3D's exact-drape list moved to src/three/drapeGarments.ts (C owns it).
 
 export type Size = "XS" | "S" | "M" | "L" | "XL";
 export type Garment =
   | "shirt" | "blouse" | "t-shirt" | "dress" | "skirt" | "trousers" | "shorts"
   | "jacket" | "coat" | "hoodie" | "jumpsuit";
 
-/** Garments B's pattern engine and C's drape support today. Everything else: sketch, spec and factory pack only. */
-export const PATTERN_GARMENTS: readonly Garment[] = ["shirt"];
+/** Garments B drafts an exact sewing pattern for (all of them since 28 Nov, docs/handoffs/b-all-garments.md).
+ *  The 3D keeps its own list of what it drapes exactly: src/three/drapeGarments.ts (C). */
+export const PATTERN_GARMENTS: readonly Garment[] = [
+  "shirt", "blouse", "t-shirt", "dress", "skirt", "trousers", "shorts", "jacket", "coat", "hoodie", "jumpsuit",
+];
 
 export type PartName =
   | "body" | "collar" | "sleeve" | "cuff" | "pocket" | "placket"           // v1, shirts
@@ -44,9 +49,14 @@ export interface Spec {
   assumed?: string[];
 }
 
+/** The six measurements every garment has (the optional v2.2 ones are not settable by command yet). */
+export type CoreMeasurement = "chest" | "neck" | "backLength" | "shoulder" | "sleeve" | "wrist";
+
 export interface Measurements {
   size: Size;
   chest: number; neck: number; backLength: number; shoulder: number; sleeve: number; wrist: number;
+  /** v2.2, optional (B derives them from chest and back length when absent). */
+  waist?: number; hip?: number; hipDepth?: number; rise?: number; inseam?: number;
 }
 
 export interface Graphic {
@@ -121,7 +131,7 @@ export interface Commands {
   recolor(part: PartName, color: string): void;               // A
   place_graphic(prompt: string, pieceId: string): Promise<void>; // A asks F13, B places
   set_size(size: Size): void;                                 // B
-  set_measurement(name: keyof Omit<Measurements, "size">, cm: number): void; // B
+  set_measurement(name: CoreMeasurement, cm: number): void; // B
   add_piece(type: "pocket" | "flap" | "loop" | "patch"): void; // B
   remove_piece(id: string): void;                             // B
   factory_pack(language: string): Promise<void>;              // A

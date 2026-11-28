@@ -3,7 +3,8 @@
 // rebuilds only the textures.
 // Garments B does not draft yet (not in PATTERN_GARMENTS) drape an approximate pattern made by the 3D itself
 // (src/three/proxyPatterns.ts); the panel labels it. B's exact pattern always wins when there is one.
-import { PATTERN_GARMENTS, type Measurements, type Piece, type Seam, type Spec } from "../contract";
+import { EXACT_DRAPE_GARMENTS } from "./drapeGarments";
+import { type Measurements, type Piece, type Seam, type Spec } from "../contract";
 import { useStore } from "../store";
 import type { ShirtView } from "./scene";
 import { onTextureChange } from "./texture";
@@ -27,7 +28,7 @@ export function approximatePattern(spec: Spec, m: Measurements): { pieces: Piece
 
 /** Where the 3D gets its pattern: B's exact one, an approximate one, or none. */
 export function drapeSource(spec: Spec, pieces: Piece[], m?: Measurements): DrapeSource | null {
-  if (PATTERN_GARMENTS.includes(spec.garment ?? "shirt")) return pieces.some((p) => p.drape) ? "exact" : null;
+  if (EXACT_DRAPE_GARMENTS.includes(spec.garment ?? "shirt")) return pieces.some((p) => p.drape) ? "exact" : null;
   if (!m) return "approximate";
   return approximatePattern(spec, m)?.pieces.some((p) => p.drape) ? "approximate" : null;
 }
