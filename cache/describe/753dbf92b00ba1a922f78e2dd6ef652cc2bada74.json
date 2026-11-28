@@ -1,0 +1,9 @@
+{
+ "input": "gemini-3.1-flash-lite\nStriped poplin shirt, spread collar, French cuffs",
+ "value": {
+  "garment": "shirt",
+  "description": "a striped poplin shirt with a spread collar and French cuffs",
+  "model": "gemini-3.1-flash-lite"
+ },
+ "savedAt": "2026-11-28T14:53:38.848Z"
+}
