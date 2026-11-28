@@ -4,7 +4,7 @@ import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import type { Measurements, Piece, Seam, Spec } from "../contract";
-import { type Avatar, avatarMesh, makeAvatar } from "./avatar";
+import { type Avatar, type Body, avatarMesh, makeAvatar } from "./avatar";
 import { buildFlatMesh, type FlatMesh } from "./mesh";
 import { makePieceTexture } from "./texture";
 import { applyWeave, makeFabricMaterial } from "./fabric";
@@ -40,7 +40,11 @@ export class ShirtView {
   readonly scene = new THREE.Scene();
   readonly camera: THREE.PerspectiveCamera;
   readonly controls: OrbitControls;
-  readonly avatar: Avatar;
+  avatar: Avatar;
+  body: Body = "man";
+  private avatarGroup: THREE.Group;
+  private lastInput: UpdateInput | null = null;
+  private measurementsM: Omit<Measurements, "size">;
   readonly garment = new THREE.Group();
   readonly objects = new Map<string, PieceObject>();
   maps = new Map<string, Mapper>();
@@ -134,8 +138,10 @@ export class ShirtView {
     floor.receiveShadow = true;
     this.scene.add(floor);
 
-    this.avatar = makeAvatar(measurementsM);
-    this.scene.add(avatarMesh(this.avatar));
+    this.measurementsM = measurementsM;
+    this.avatar = makeAvatar(measurementsM, this.body);
+    this.avatarGroup = avatarMesh(this.avatar);
+    this.scene.add(this.avatarGroup);
     this.scene.add(this.garment);
 
     this.ro = new ResizeObserver(() => this.resize());
@@ -224,7 +230,20 @@ export class ShirtView {
   }
 
   /** Rebuilds what changed: flat meshes and textures of changed pieces, the wrap of all (it is cheap). */
+  /** Man or woman dress form: rebuilds the mannequin and drapes the garment again on it. */
+  setBody(body: Body) {
+    if (body === this.body) return;
+    this.body = body;
+    this.avatarGroup.removeFromParent();
+    this.avatarGroup.traverse((o) => { const m = o as THREE.Mesh; if (m.geometry) { m.geometry.dispose(); (m.material as THREE.Material).dispose(); } });
+    this.avatar = makeAvatar(this.measurementsM, body);
+    this.avatarGroup = avatarMesh(this.avatar);
+    this.scene.add(this.avatarGroup);
+    if (this.lastInput) this.update({ ...this.lastInput, changed: [], texturesOnly: false });
+  }
+
   update(input: UpdateInput): string[] {
+    if (!input.texturesOnly) this.lastInput = input;
     let { pieces } = input;
     const { seams, spec, changed, texturesOnly } = input;
     const t0 = performance.now();

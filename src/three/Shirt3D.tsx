@@ -4,6 +4,7 @@ import { useStore } from "../store";
 import { ShirtView } from "./scene";
 import { attachSync } from "./sync";
 import { attachPhysics, currentCloth, usePhysics } from "./physics";
+import { bodyFor, useBody } from "./body";
 import { drapeReport } from "./report";
 import { registerCapture } from "../render/renderNow";
 
@@ -15,6 +16,11 @@ export function Shirt3D({ onView }: { onView?: (v: ShirtView | null) => void }) 
     const detach = attachSync(view);
     const unregister = registerCapture(() => view.captureProduct());
     const detachPhysics = attachPhysics(view);
+    // man or woman dress form, from the panel's choice and the garment
+    const applyBody = () => view.setBody(bodyFor(useBody.getState().choice, useStore.getState().spec.garment));
+    applyBody();
+    const offBody = useBody.subscribe(applyBody);
+    const offGarment = useStore.subscribe((s, p) => { if (s.spec.garment !== p.spec.garment) applyBody(); });
     // click (not drag) selects
     let down: [number, number] | null = null;
     const onDown = (e: PointerEvent) => { down = [e.clientX, e.clientY]; };
@@ -38,6 +44,7 @@ export function Shirt3D({ onView }: { onView?: (v: ShirtView | null) => void }) 
     return () => {
       canvas.removeEventListener("pointerdown", onDown);
       canvas.removeEventListener("pointerup", onUp);
+      offBody(); offGarment();
       detachPhysics();
       detach();
       unregister();

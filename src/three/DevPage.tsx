@@ -9,6 +9,7 @@ import piecesL from "../../mocks/pieces_L.json";
 import beeSvg from "../../mocks/graphics/bee.svg?raw";
 import { ThreeDPanel } from "../app/ThreeDPanel";
 import { setPhysics } from "./physics";
+import { useBody } from "./body";
 import { setDebugTexture, textureSource } from "./texture";
 import type { ShirtView } from "./scene";
 
@@ -40,6 +41,7 @@ function applyQuery(view: ShirtView) {
   if (v === "no-collar") variant({ collar: "none" });
   if (v === "dress") variant({ garment: "dress" });
   if (Q.get("case") === "spiky") spiky();
+  if (Q.get("body") === "woman" || Q.get("body") === "man") useBody.setState({ choice: Q.get("body") as "woman" | "man" });
   const preset = PRESETS[Q.get("preset") ?? ""];
   if (preset) variant(preset);
   if (Q.get("collar")) variant({ collar: Q.get("collar") as Spec["collar"] });

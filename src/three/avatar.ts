@@ -29,13 +29,29 @@ export interface Avatar {
 const M_CHEST = 104;
 
 /** Builds the size-M dress form from its measurements (grading.M). */
-export function makeAvatar(m: Omit<Measurements, "size">): Avatar {
+export type Body = "man" | "woman";
+
+/** Builds the dress form: a man (size M, from grading.M) or a woman (bust, narrower waist and shoulders, hips). */
+export function makeAvatar(m: Omit<Measurements, "size">, body: Body = "man"): Avatar {
   const k = m.chest / M_CHEST;          // width scale
   const kn = m.neck / 40;
   const np = 150;                       // neck point height (cm above the floor)
   const s = (y: number, a: number, b: number, zc = 0): Section => ({ y, a: a * k, b: b * k, zc });
-  const neckR = (m.neck / (2 * Math.PI)) * 0.98;
-  const sections: Section[] = [
+  const neckR = (m.neck / (2 * Math.PI)) * (body === "woman" ? 0.9 : 0.98);
+  const sections: Section[] = body === "woman" ? [
+    s(66, 17.0, 12.8),
+    s(72, 19.0, 14.2),        // hips
+    s(84, 18.6, 13.4),
+    s(100, 14.4, 10.4),       // waist
+    s(114, 15.6, 11.8),
+    s(124, 17.6, 14.0),       // bust
+    s(134, 17.4, 12.4),
+    s(141.5, 17.6, 10.8),
+    s(145.5, 15.6, 9.2),
+    s(147.8, 11.8, 7.8),
+    s(149.4, 8.0, 6.6, -0.3),
+    { y: 150.6, a: neckR * 0.95 * kn, b: neckR * 0.92 * kn, zc: -0.5 },
+  ] : [
     s(68, 16.5, 12.0),
     s(72, 18.0, 13.0),
     s(86, 17.8, 12.6),
@@ -60,11 +76,12 @@ export function makeAvatar(m: Omit<Measurements, "size">): Avatar {
   const upperLen = 31, foreLen = 31;
   const arms: Avatar["arms"] = [];
   for (const side of [1, -1] as const) {
-    const joint: V3 = [side * 18.2 * k, 141.0, 0];
+    const joint: V3 = [side * (body === "woman" ? 16.4 : 18.2) * k, body === "woman" ? 140.4 : 141.0, 0];
     const dir: V3 = [side * Math.sin(ang), -Math.cos(ang), 0];
     const up: V3 = [side * Math.cos(ang), Math.sin(ang), 0];      // away from the body, perpendicular to dir
     const fwd: V3 = [0, 0, 1];
-    const rShoulder = 5.6 * k, rElbow = 4.1 * k, rWrist = (m.wrist / (2 * Math.PI)) * 0.98;
+    const thin = body === "woman" ? 0.86 : 1;
+    const rShoulder = 5.6 * k * thin, rElbow = 4.1 * k * thin, rWrist = (m.wrist / (2 * Math.PI)) * 0.98;
     const elbow = add(joint, scale(dir, upperLen));
     const wrist = add(elbow, scale(dir, foreLen));
     capsules.push({ kind: "capsule", name: side > 0 ? "upper_arm_left" : "upper_arm_right", a: joint, b: elbow, ra: rShoulder, rb: rElbow });
