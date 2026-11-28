@@ -8,7 +8,7 @@ import { readFileSync } from "node:fs";
 import type { Garment, PartName } from "../contract.ts";
 import { ALIASES, components, indexParts, nameButtons, partOf } from "./indexParts.ts";
 import { detectGarment, negatedParts, positivePhrasing, withClosure, withView } from "./request.ts";
-import { dropRuledOut, ruledOut, suppressedIds } from "./suppress.ts";
+import { dropRuledOut, markRuledOut, ruledOut, suppressedIds } from "./suppress.ts";
 
 const API = process.env.API ?? `http://localhost:${process.env.PORT ?? 8787}`;
 let failures = 0;
@@ -63,6 +63,16 @@ for (const [text, want] of negs) {
   const names = components(svg).map((c) => c.name);
   ok(names.filter((n) => n === "button").length === 6 && names.filter((n) => n === "placket").length === 1,
     `nameButtons: ${names.filter((n) => n === "button").length} buttons, ${names.filter((n) => n === "placket").length} placket`);
+}
+// "No buttons": F13 still drew a placket and 3 buttons (chain check "no-buttons"). They are marked in the drawing.
+{
+  const raw = JSON.parse(readFileSync("cache/01814ee9c082e596226854ac7889796b093bb728.json", "utf8")).svg as string;
+  const svg = markRuledOut(nameButtons(raw), "Navy pullover shirt with no buttons, spread collar, long sleeves");
+  const named = components(svg).filter((c) => c.name && /\bbutton/.test(c.name)).length;
+  const parts = indexParts(svg, "shirt");
+  ok(named === 0 && suppressedIds({ svg, parts }, ["buttons"]).length === 3 && !Object.values(parts).flat().some((id) => /data-brief-out/.test(id)),
+    `markRuledOut: ${named} button groups left, ${suppressedIds({ svg, parts }, ["buttons"]).length} still covered by the panel`);
+  ok(markRuledOut(raw, "Navy shirt with buttons") === raw, "markRuledOut leaves a buttoned brief alone");
 }
 // "a clean plain chest" made F13 leave the buttons off a shirt, so shirt requests name their closure.
 ok(withClosure("a black shirt with a clean plain chest", "Black shirt, no pocket", "shirt").endsWith("with buttons down the front"), "withClosure adds a placket to a shirt");

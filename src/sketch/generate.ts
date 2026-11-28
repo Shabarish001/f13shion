@@ -4,7 +4,7 @@ import type { Garment, Sketch } from "../contract";
 import { store } from "../store";
 import { indexParts, nameButtons } from "./indexParts";
 import { detectGarment, type View } from "./request";
-import { dropRuledOut } from "./suppress";
+import { dropRuledOut, markRuledOut } from "./suppress";
 import { setOriginal, setSketchUi, sketchUi } from "./state";
 
 export { briefToRequest } from "./request";
@@ -38,7 +38,7 @@ export async function postDraw(body: Record<string, unknown>): Promise<DrawRespo
 }
 
 export function toSketch(r: Pick<DrawResponse, "svg" | "request" | "garment">, source: Sketch["source"] = "f13", brief = ""): Sketch {
-  const svg = nameButtons(r.svg);
+  const svg = markRuledOut(nameButtons(r.svg), brief);
   return { svg, parts: dropRuledOut(indexParts(svg, r.garment), brief, r.garment), source, request: r.request };
 }
 

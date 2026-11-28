@@ -37,7 +37,7 @@ export const ALIASES: Record<string, PartName | null> = {
   lining: "lining", "coat lining": "lining", "jacket lining": "lining",
   "bust cup": "bodice", cup: "bodice", bust: "bodice", hoodie: "hood",
   seam: null, "side seam": null, "vertical seam": null, "seam binding": null, topstitching: null,
-  button: null, buttons: null, buttonhole: null, "button hole": null, label: null, rivet: null, stitching: null,
+  button: null, buttons: null, "ruled out": null, buttonhole: null, "button hole": null, label: null, rivet: null, stitching: null,
   // Spanish (F13 es: cuerpo, manga, puño, cuello, puente, pala, bolsillo del pecho, botón, etiqueta, ...)
   cuerpo: "body", "cuerpo de la camisa": "body", delantero: "body", espalda: "body", "panel delantero": "body",
   cuello: "collar", puente: "collar", "interior del cuello": "collar", "pie de cuello": "collar",
