@@ -89,8 +89,11 @@ golden("L");
 
 const variants: Partial<Spec>[] = [];
 const NECKS: Record<string, string>[] = [{}, { neckline: "v-neck" }, { neckline: "scoop" }, { neckline: "boat" }, { neckline: "square" }, { neckline: "crew neck" }];
+const CLOSURES: Record<string, string>[] = [{}, { closure: "pullover" }, { closure: "front zip" }];
 for (const collar of ["button-down", "spread", "cutaway", "mandarin", "none"] as const)
-  for (const features of collar === "none" ? NECKS : [{}])
+  for (const neck of collar === "none" ? NECKS : [{}])
+  for (const closure of CLOSURES)
+  for (const features of [{ ...neck, ...closure }])
     for (const pocket of ["none", "chest", "two-flap"] as const)
       for (const [sleeve, cuff] of [["long", "barrel-1"], ["long", "barrel-2"], ["long", "french"], ["long", "none"], ["short", "none"],
         ["three-quarter", "none"], ["three-quarter", "barrel-1"], ["none", "none"]] as const)
@@ -98,11 +101,33 @@ for (const collar of ["button-down", "spread", "cutaway", "mandarin", "none"] as
 let n = 0;
 for (const size of Object.keys(grading))
   for (const v of variants)
-    for (const extras of [{ loop: false, patch: false }, { loop: true, patch: true }]) {
+    for (const extras of v.features?.closure ? [{ loop: true, patch: true }] : [{ loop: false, patch: false }, { loop: true, patch: true }]) {
       valid(`${size} ${JSON.stringify(v)} ${JSON.stringify(extras)}`, generatePattern(v, grading[size], extras));
       n++;
     }
 console.log(`variants: ${n} patterns checked`);
+
+// 3. Closure: a pullover has one front cut on the fold, no placket and no closure seam; buttons and zips keep two
+// fronts with a placket and the closure seam.
+for (const v of variants) {
+  const p = generatePattern(v, grading.M);
+  const ids = p.pieces.map((x) => x.id);
+  const label = `closure ${JSON.stringify(v)}`;
+  if (v.features?.closure === "pullover") {
+    const f = p.pieces.find((x) => x.id === "front");
+    if (!f || ids.includes("front_left") || ids.includes("front_right")) fail(`${label}: pullover needs one "front" piece, got ${ids.join(",")}`);
+    else {
+      if (f.side !== "center" || f.cutInFabric !== 1) fail(`${label}: pullover front must be centre, cut 1 (got ${f.side}, ${f.cutInFabric})`);
+      const xs = f.outline.map(([x]) => x);
+      if (Math.abs(Math.min(...xs) + Math.max(...xs)) > 0.02) fail(`${label}: pullover front is not symmetric about centre front`);
+    }
+    if (p.seams.some((s) => s.type === "closure")) fail(`${label}: pullover has a closure seam`);
+  } else {
+    if (!ids.includes("front_left") || !ids.includes("front_right") || ids.includes("front")) fail(`${label}: buttoned/zipped front needs front_left + front_right`);
+    if (p.seams.filter((s) => s.type === "closure").length !== 1) fail(`${label}: needs exactly one closure seam`);
+  }
+}
+console.log(`closure: ${variants.length} variants checked`);
 
 const t0 = performance.now();
 for (let i = 0; i < 200; i++) generatePattern(spec, grading.M);

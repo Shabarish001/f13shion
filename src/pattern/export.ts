@@ -71,7 +71,7 @@ export function exportPieceSvg(pieceId: string, size: Size = store().measurement
   const { pieces, seams } = patternAt(size);
   const pc = pieces.find((p) => p.id === pieceId);
   if (!pc) throw new Error(`exportPieceSvg: no piece "${pieceId}" at size ${size}`);
-  const marks = pieceMarks(pieces, seams, store().spec.collar).get(pieceId) ?? [];
+  const marks = pieceMarks(pieces, seams, store().spec.collar, store().spec.features?.closure).get(pieceId) ?? [];
   const m = 3;   // margin, cm
   const [x0, y0, x1, y1] = pc.bbox;
   const ruler = `<rect x="${m}" y="0.6" width="5" height="1" fill="none" stroke="#111" stroke-width="0.05"/><text x="${m + 5.4}" y="1.45" font-size="0.8">5 cm</text>`;
