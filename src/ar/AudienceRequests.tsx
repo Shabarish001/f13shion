@@ -29,7 +29,7 @@ export function AudienceRequests() {
 }
 
 // under the live switch, above the view buttons
-const box: React.CSSProperties = { position: "absolute", right: 8, top: 114, width: 210, maxWidth: "calc(100% - 16px)", maxHeight: "calc(100% - 196px)", minHeight: 44, overflowY: "auto", zIndex: 3, display: "flex", flexDirection: "column", gap: 4, padding: "6px 8px", borderRadius: 6, background: "rgba(255,255,255,0.95)", border: "1px solid #c9c4bc", color: "#222", fontSize: 12 };
+const box: React.CSSProperties = { position: "absolute", right: 12, top: 122, width: 200, maxWidth: "calc(100% - 24px)", maxHeight: "calc(100% - 204px)", minHeight: 44, overflowY: "auto", zIndex: 3, display: "flex", flexDirection: "column", gap: 4, padding: "6px 8px", borderRadius: 6, background: "rgba(255,255,255,0.95)", border: "1px solid #c9c4bc", color: "#222", fontSize: 12 };
 const title: React.CSSProperties = { fontSize: 12 };
 const quiet: React.CSSProperties = { color: "#666" };
 const alert: React.CSSProperties = { color: "#8f1d12" };

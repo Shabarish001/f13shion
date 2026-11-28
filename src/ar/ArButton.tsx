@@ -90,7 +90,7 @@ function ArDialog({ onClose }: { onClose: () => void }) {
 }
 
 // under the body selector: the bottom edge is taken by the panel's labels on narrow screens
-const openButton: React.CSSProperties = { position: "absolute", right: 8, top: 44, padding: "6px 12px", zIndex: 2 };
+const openButton: React.CSSProperties = { position: "absolute", right: 12, top: 52, padding: "6px 12px", zIndex: 2 };
 const box: React.CSSProperties = { border: 0, borderRadius: 12, padding: 0, background: "#fff", color: "#111", width: "min(380px, calc(100vw - 24px))", maxHeight: "calc(100vh - 24px)" };
 const inner: React.CSSProperties = { display: "flex", flexDirection: "column", alignItems: "center", gap: 10, padding: 16, textAlign: "center", fontFamily: "system-ui, sans-serif" };
 const head: React.CSSProperties = { display: "flex", justifyContent: "space-between", alignItems: "center", alignSelf: "stretch" };

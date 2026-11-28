@@ -22,6 +22,6 @@ export function LiveSwitch() {
 }
 
 // under "View on your phone"
-const box: React.CSSProperties = { position: "absolute", right: 8, top: 82, zIndex: 2, display: "flex", alignItems: "center", gap: 5, padding: "3px 8px", borderRadius: 4, background: "rgba(255,255,255,0.85)", color: "#222", fontSize: 13, cursor: "pointer" };
+const box: React.CSSProperties = { position: "absolute", right: 12, top: 90, zIndex: 2, display: "flex", alignItems: "center", gap: 5, padding: "3px 8px", borderRadius: 4, background: "rgba(255,255,255,0.85)", color: "#222", fontSize: 13, cursor: "pointer" };
 const note: React.CSSProperties = { display: "inline-flex", alignItems: "center", gap: 4 };
 const dot: React.CSSProperties = { width: 8, height: 8, borderRadius: "50%", background: "#d92d20" };
