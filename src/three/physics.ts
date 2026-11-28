@@ -24,7 +24,7 @@ export function attachPhysics(view: ShirtView): () => void {
     if (!usePhysics.getState().on) { view.showRest(); usePhysics.setState({ status: "off", info: "" }); return; }
     const objs = [...view.objects.values()];
     // the collar is interfaced: it keeps its folded shape (no sim) and stays sewn to the stand by the seam weld
-    const sim = objs.filter((o) => o.piece.drape && o.mesh.visible && o.piece.pattern !== "collar");
+    const sim = objs.filter((o) => o.piece.drape && o.mesh.visible && !RIGID.has(o.piece.pattern));
     if (!sim.length) { usePhysics.setState({ status: "off", info: "nothing to drape" }); return; }
     const attached = [];
     for (const s of view.seams) {
@@ -34,7 +34,7 @@ export function attachPhysics(view: ShirtView): () => void {
       attached.push({ obj, host, at: s.a.at, bboxMin: [obj.piece.bbox[0], obj.piece.bbox[1]] as [number, number], lift: 0.2 });
     }
     try {
-      cloth = current = new Cloth(view.avatar, sim, view.seams, attached);
+      cloth = current = new Cloth(view.avatar, sim, view.seams, attached, (o) => o.piece.pattern === "waistband");
       frames = 0; msSum = 0; t0 = performance.now(); debt = 0;
       (window as unknown as { __cloth?: Cloth }).__cloth = cloth;
       usePhysics.setState({ status: "running", info: `${cloth.n} particles`, eased: 0 });
@@ -68,7 +68,7 @@ export function attachPhysics(view: ShirtView): () => void {
       return;
     }
     cloth.write((o, pos) => view.setPositions(o, pos));
-    followStand(view);
+    followHosts(view);
     view.finishFrame();
     if (st === "settled") {
       const wall = (performance.now() - t0) / 1000;
@@ -83,18 +83,23 @@ export function attachPhysics(view: ShirtView): () => void {
   return () => { off(); view.onRebuilt = null; view.onFrame = null; };
 }
 
-/** The interfaced collar is not simulated: it moves rigidly with the stand it is sewn to (mean displacement). */
-function followStand(view: ShirtView) {
-  const collar = [...view.objects.values()].find((o) => o.piece.pattern === "collar" && o.mesh.visible);
-  const stand = [...view.objects.values()].find((o) => o.piece.pattern === "collar_stand" && o.mesh.visible);
-  if (!collar || !stand) return;
-  const P = (stand.mesh.geometry.getAttribute("position") as { array: Float32Array }).array, R = stand.rest;
-  let dx = 0, dy = 0, dz = 0;
-  const n = R.length / 3;
-  for (let i = 0; i < n; i++) { dx += P[3 * i] - R[3 * i]; dy += P[3 * i + 1] - R[3 * i + 1]; dz += P[3 * i + 2] - R[3 * i + 2]; }
-  dx /= n; dy /= n; dz /= n;
-  const out = new Float32Array(collar.rest.length);
-  for (let i = 0; i < out.length; i += 3) { out[i] = collar.rest[i] + dx; out[i + 1] = collar.rest[i + 1] + dy; out[i + 2] = collar.rest[i + 2] + dz; }
-  view.setPositions(collar, out);
-}
+/** Pieces that keep their shape and ride on a host (interfaced collar on its stand, a hood down on the back). */
+const RIGID = new Map<string, string[]>([["collar", ["collar_stand", "neckband"]], ["hood", ["back", "bodice_back"]]]);
 
+/** Each rigid piece moves with the mean displacement of its host. */
+function followHosts(view: ShirtView) {
+  const objs = [...view.objects.values()].filter((o) => o.mesh.visible);
+  for (const o of objs) {
+    const hosts = RIGID.get(o.piece.pattern);
+    const host = hosts && objs.find((h) => hosts.includes(h.piece.pattern));
+    if (!host) continue;
+    const P = (host.mesh.geometry.getAttribute("position") as { array: Float32Array }).array, R = host.rest;
+    let dx = 0, dy = 0, dz = 0;
+    const n = R.length / 3;
+    for (let i = 0; i < n; i++) { dx += P[3 * i] - R[3 * i]; dy += P[3 * i + 1] - R[3 * i + 1]; dz += P[3 * i + 2] - R[3 * i + 2]; }
+    dx /= n; dy /= n; dz /= n;
+    const out = new Float32Array(o.rest.length);
+    for (let i = 0; i < out.length; i += 3) { out[i] = o.rest[i] + dx; out[i + 1] = o.rest[i + 1] + dy; out[i + 2] = o.rest[i + 2] + dz; }
+    view.setPositions(o, out);
+  }
+}

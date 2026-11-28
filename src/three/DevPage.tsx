@@ -10,6 +10,7 @@ import beeSvg from "../../mocks/graphics/bee.svg?raw";
 import { ThreeDPanel } from "../app/ThreeDPanel";
 import { setPhysics } from "./physics";
 import { useBody } from "./body";
+import { draped } from "./sync";
 import { setDebugTexture, textureSource } from "./texture";
 import type { ShirtView } from "./scene";
 
@@ -72,6 +73,13 @@ const PRESETS: Record<string, Partial<Spec>> = {
     cuff: "none", sleeve: "short", fit: "regular", fabric: "linen", prints: {}, features: {},
     colors: { body: "#eeedf0", collar: "#eeedf0", sleeve: "#eeedf0", pocket: "#eeedf0", placket: "#eeedf0" },
   },
+  tshirt: { garment: "t-shirt", sleeve: "short", collar: "none", cuff: "none", pocket: "none", fabric: "cotton jersey", features: { neckline: "crew" }, prints: {}, colors: { body: "#2f6f5e", sleeve: "#2f6f5e" } },
+  dress: { garment: "dress", sleeve: "three-quarter", collar: "none", cuff: "none", pocket: "none", fabric: "silk crepe de chine", prints: {},
+    features: { neckline: "v-neck", length: "midi", silhouette: "a-line" }, colors: { bodice: "#0f7b5f", skirt: "#0f7b5f", sleeve: "#0f7b5f" } },
+  skirt: { garment: "skirt", sleeve: "none", collar: "none", cuff: "none", pocket: "none", fabric: "wool", prints: {}, features: { length: "knee", silhouette: "a-line" }, colors: { skirt: "#1f2a44", waistband: "#1f2a44" } },
+  trousers: { garment: "trousers", sleeve: "none", collar: "none", cuff: "none", pocket: "none", fabric: "camel wool", prints: {}, features: { rise: "high", leg: "wide" }, colors: { leg: "#b5895a", waistband: "#b5895a" } },
+  jacket: { garment: "jacket", sleeve: "long", collar: "spread", cuff: "none", pocket: "none", fabric: "wool", prints: {}, features: { closure: "buttons" }, colors: { body: "#2b2b2e", sleeve: "#2b2b2e", collar: "#2b2b2e" } },
+  hoodie: { garment: "hoodie", sleeve: "long", collar: "none", cuff: "none", pocket: "none", fabric: "fleece", prints: {}, features: { closure: "pullover" }, colors: { body: "#8a8d91", sleeve: "#8a8d91", hood: "#8a8d91" } },
   striped: {
     brief: "Striped poplin shirt, spread collar, French cuffs", garment: "shirt", collar: "spread", pocket: "none",
     cuff: "french", sleeve: "long", fit: "regular", fabric: "poplin", features: {},
@@ -115,7 +123,8 @@ function DebugLine({ view }: { view: ShirtView | null }) {
   const pieces = useStore((s) => s.pieces);
   const [, tick] = useState(0);
   useEffect(() => { const t = setInterval(() => tick((n) => n + 1), 500); return () => clearInterval(t); }, []);
-  const store = pieces.filter((p) => p.drape).map((p) => p.id);
+  const spec = useStore((s) => s.spec), measurements = useStore((s) => s.measurements), seams = useStore((s) => s.seams);
+  const store = draped({ spec, pieces, seams, measurements }).pieces.filter((p) => p.drape).map((p) => p.id);
   const shown = view ? [...view.objects.values()].filter((o) => o.mesh.visible).map((o) => o.piece.id) : [];
   const missing = store.filter((id) => !shown.includes(id));
   return (

@@ -341,7 +341,9 @@ export class ShirtView {
       // A piece that comes out torn or spiky (edges stretched past 2.2x or crushed under 0.3x): place it again
       // without seam snapping; if it is still distorted, hide it with a warning rather than show a spike.
       o.mesh.visible = true;
-      if (distorted(o.flat, pos)) {
+      // trouser legs fold round the crotch: a few more squeezed edges there are normal
+      const limit = /^leg_/.test(p.pattern) ? 0.04 : 0.02;
+      if (distorted(o.flat, pos, limit)) {
         const alt = placement.plain.get(p.id);
         if (alt) accepted.set(p.id, alt);
         if (alt) for (let i = 0; i < f.length / 2; i++) {
@@ -349,7 +351,7 @@ export class ShirtView {
           pos[3 * i] = v.x; pos[3 * i + 1] = v.y; pos[3 * i + 2] = v.z;
         }
         // the collar is folded on purpose (its leaf is squeezed into a smaller angle): never hidden for that
-        if (distorted(o.flat, pos) && p.pattern !== "collar") {
+        if (distorted(o.flat, pos, limit) && p.pattern !== "collar") {
           console.warn(`[3d] piece "${p.id}" (${p.pattern}) cannot be draped cleanly: hidden`);
           this.hidden.push(p.id);
           o.mesh.visible = false;
@@ -501,7 +503,7 @@ export class ShirtView {
 }
 
 /** True when a placed piece is torn or spiky: more than 2 % of its edges stretched past 2.2x or crushed under 0.3x. */
-export function distorted(flat: FlatMesh, pos: Float32Array): boolean {
+export function distorted(flat: FlatMesh, pos: Float32Array, limit = 0.02): boolean {
   const f = flat.flat, T = flat.tris;
   let bad = 0, n = 0;
   for (let i = 0; i < T.length; i += 3)
@@ -514,7 +516,7 @@ export function distorted(flat: FlatMesh, pos: Float32Array): boolean {
       n++;
       if (!(r < 2.2 && r > 0.3)) bad++;
     }
-  return n > 0 && bad / n > 0.02;
+  return n > 0 && bad / n > limit;
 }
 
 /** The topstitch seam that lays this piece on a host, if any. */

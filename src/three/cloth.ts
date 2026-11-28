@@ -71,7 +71,11 @@ export class Cloth {
   /** Settled or failed: time it took (simulated s). */
   settledAt = 0;
 
-  constructor(private av: Avatar, private objs: PieceObject[], seams: Seam[], attachedObjs: { obj: PieceObject; host: PieceObject; at: [number, number]; bboxMin: [number, number]; lift: number }[]) {
+  /** Particles held in place (a waistband gripping the waist), and where. */
+  private pinned: Int32Array = new Int32Array(0);
+  private pinnedAt: Float32Array = new Float32Array(0);
+
+  constructor(private av: Avatar, private objs: PieceObject[], seams: Seam[], attachedObjs: { obj: PieceObject; host: PieceObject; at: [number, number]; bboxMin: [number, number]; lift: number }[], pin: (o: PieceObject) => boolean = () => false) {
     this.collider = makeCollider(av, MARGIN);
     let n = 0;
     for (const o of objs) { this.offsets.set(o.piece.id, n); n += o.rest.length / 3; }
@@ -157,6 +161,13 @@ export class Cloth {
         this.seams.push(link);
       }
     }
+
+    // pinned pieces
+    const pins: number[] = [];
+    for (const o of objs) if (pin(o)) { const off = this.offsets.get(o.piece.id)!; for (let v = 0; v < o.rest.length / 3; v++) pins.push(off + v); }
+    this.pinned = Int32Array.from(pins);
+    this.pinnedAt = new Float32Array(pins.length * 3);
+    pins.forEach((i, k) => { this.pinnedAt.set(this.pos.subarray(3 * i, 3 * i + 3), 3 * k); });
 
     // topstitched pieces (pocket): ride on their host, not simulated
     for (const a of attachedObjs) this.attach(a);
@@ -249,6 +260,7 @@ export class Cloth {
       this.solveEdges();
       this.limitStrain();
       this.collide();
+      this.holdPins();
     }
     let sumV = 0;
     for (let i = 0; i < n; i++) {
@@ -344,6 +356,14 @@ export class Cloth {
         const k = 3 * I[j], w = W[j] * s;
         P[k] -= cx * w; P[k + 1] -= cy * w; P[k + 2] -= cz * w;
       }
+    }
+  }
+
+  private holdPins() {
+    const P = this.pos, Q = this.prev, I = this.pinned, A = this.pinnedAt;
+    for (let k = 0; k < I.length; k++) {
+      const i = 3 * I[k];
+      P[i] = Q[i] = A[3 * k]; P[i + 1] = Q[i + 1] = A[3 * k + 1]; P[i + 2] = Q[i + 2] = A[3 * k + 2];
     }
   }
 
