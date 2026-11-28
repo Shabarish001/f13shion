@@ -14,6 +14,8 @@ import type { PartName, Sketch, Spec } from "../contract";
 import { store, useStore } from "../store";
 import { briefUi } from "../brief/ui";
 import { PART_LABEL } from "../sketch/SketchPanel";
+import { useChat } from "../assistant/chat";
+import { useEditLog } from "../voice/router";
 
 export interface Version {
   n: number;
@@ -88,7 +90,12 @@ export async function comment(part: PartName, text: string, fx: number, fy: numb
   const pin: Pin = { n, part, text: t, fx, fy, on: vs().current ?? 1, made: null, status: "drawing", at: Date.now() };
   pending = n;
   setVs((st) => ({ pins: [...st.pins, pin], open: n, viewing: null, compare: null }));
-  await s.change_design(commentToChange(part, t));
+  const said = chatText(part, t);
+  useChat.getState().add({ who: "you", text: said });
+  const t0 = performance.now();
+  const change = commentToChange(part, t);
+  await s.change_design(change);
+  logComment(said, change, t0, pending === n ? store().error ?? "F13 didn't draw a new version." : undefined);
   // The redraw lands through the store subscription below; if nothing new was drawn, the comment failed.
   if (pending === n) {
     pending = null;
@@ -125,6 +132,26 @@ export function restoreVersion(n: number) {
   s.setSpec(v.spec);
   s.endStep();
   setVs({ current: n, viewing: null, compare: null });
+}
+
+// ---------- the chat: "Collar: Points a little longer", then what the app did ----------
+
+const chatText = (part: PartName, text: string) => `${partLabel(part)}: ${text}`;
+
+/** Log the finished comment in the edit log, as the router does for a typed or spoken change_design: the narrator
+ *  then adds the "did" line and says the change_design confirmation (instead of a generic "Here it is" for the
+ *  redraw). The "you" line was added when the comment was sent; it is moved to now so the narrator, which skips a
+ *  "you" line it saw in the last few seconds, doesn't log it twice after a long live redraw. */
+function logComment(said: string, change: string, t0: number, error?: string) {
+  useChat.setState((c) => {
+    let i = c.lines.length - 1;
+    while (i >= 0 && !(c.lines[i].who === "you" && c.lines[i].text === said)) i--;
+    return i < 0 ? {} : { lines: c.lines.map((l, j) => (j === i ? { ...l, at: Date.now() } : l)) };
+  });
+  const ms = Math.round(performance.now() - t0);
+  useEditLog.setState((st) => ({
+    entries: [{ text: said, calls: error ? [] : [`change_design · ${change}`], error, doneMs: ms, notWired: [] }, ...st.entries].slice(0, 50),
+  }));
 }
 
 // ---------- recording versions from the shared store ----------
