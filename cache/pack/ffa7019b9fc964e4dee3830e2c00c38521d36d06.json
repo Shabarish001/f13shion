@@ -1,0 +1,81 @@
+{
+ "input": {
+  "v": 2,
+  "model": "gemini-4-argon",
+  "lang": "tr",
+  "design": {
+   "brief": "Light blue oxford maxi-length shirt, button-down collar, chest pocket",
+   "garment": "shirt",
+   "fit": "regular",
+   "fabric": "oxford",
+   "collar": "button-down",
+   "cuff": "barrel-2",
+   "sleeve": "long",
+   "pocket": "chest",
+   "colors": {
+    "body": "#9dbdeb",
+    "collar": "#000000",
+    "sleeve": "#c8102e",
+    "cuff": "#9dbdeb",
+    "pocket": "#9dbdeb",
+    "placket": "#9dbdeb",
+    "yoke": "#9dbdeb",
+    "hem": "#9dbdeb"
+   },
+   "prints": {},
+   "features": {}
+  },
+  "pattern": {
+   "seamAllowanceCm": [
+    1
+   ],
+   "seamNotes": [
+    "Pocket is topstitched on all sides except the top, at this point (its top-left corner) on the front.",
+    "Back is 6 cm longer here: a 3 cm box pleat at centre back.",
+    "Sleeve cap is up to 3 cm longer than the armhole: ease it in.",
+    "Sleeve hem is wider than the cuff: two 2.5 cm pleats near the placket.",
+    "Buttoned, not sewn: lay left over right with the centre-front lines (3.5 cm in from these edges) on top of each other."
+   ],
+   "fabricWidthCm": 150
+  }
+ },
+ "value": {
+  "construction": [
+   "Tüm dikişlerde aksi belirtilmedikçe 1 cm dikiş payı ve 3 cm'de 15-16 adım (ISO 301 düz dikiş) kullanın. Üst yakaya (#000000), yaka ayağına, manşetlere (#9dbdeb) ve ön patlara 110 g/m² dokuma tela yapıştırın.",
+   "Göğüs cebinin (#9dbdeb) ağız kısmını 1 cm + 2.5 cm katlayıp 0.1 cm çima çekin. Cebi sol ön bedendeki işaret noktasından (sol üst köşe) hizalayarak üst kenar hariç üç kenarından 0.1 cm çima ile dikin, ağız köşelerini üçgen dikişle sağlamlaştırın.",
+   "Arka ortada 6 cm'lik fazlalığı 3 cm'lik tek kutu pili olarak kırın ve geçici teyel ile sabitleyin. Çift kat roba (#9dbdeb) arasına arka bedeni sandviç tekniği ile yerleştirip 1 cm dikiş payı ile birleştirin; omuz dikişlerini de torba dikişle kapatıp roba kenarlarına 0.1 cm çima çekin.",
+   "Ön patları (#9dbdeb) 3.5 cm genişliğinde katlayıp ütüleyin ve her iki kenarından 0.6 cm'den üst dikiş çekin. Kapatmada sol önü sağ önün üzerine, ön orta çizgileri (kenardan 3.5 cm içeride) üst üste gelecek şekilde yerleştirin.",
+   "Yaka uçlarında düğmeli yaka (button-down) için küçük ilikler açılacak şekilde siyah (#000000) yakayı ve yaka ayağını hazırlayın. Yakayı yaka oyuntusuna 1 cm payla takıp yaka ayağı alt kenarından 0.1 cm çima ile kapatın; yaka ucu karşılık düğmelerini ön bedene dikin.",
+   "Kırmızı (#c8102e) kolları kol evine yerleştirirken kol tepesindeki 3 cm'lik fazlalığı büzgü yapmadan yedirin. Kol takma işlemini çift iğne sarma dikiş (ISO 401/301, 0.6 cm iğne aralığı) ile tamamlayın.",
+   "Kol yırtmacına 1 cm bitmiş genişlikte üçgen tepeli kol patı çalışın. Yan dikişleri ve kol altı dikişlerini tek operasyonda çift iğne sarma dikiş ile birleştirin.",
+   "Kol ağzında patın yanına 2.5 cm'lik iki adet pili kırarak kol ağzını manşet ölçüsüne getirin. Çift düğmeli yuvarlak köşeli manşetleri (#9dbdeb) 1 cm dikiş payı ile takın ve manşet çevresine 0.1 cm çima çekin.",
+   "Maksi boy etek ucunu 1 cm + 1 cm çift katlayarak 0.1 cm'den düz dikiş ile bastırın. Sol ön pata dikey, yaka ayağına ve manşetlere yatay ilik (ISO 304) açın; karşılıklarına dört delikli düğmeleri çapraz dikişle dikin ve son ütüyü yapın."
+  ],
+  "care": [
+   "40°C'de makinede benzer renklerle yıkayınız.",
+   "Siyah yaka ve kırmızı kolların açık mavi gövdeye renk vermemesi için renk koruyucu mendil kullanınız ve suda bekletmeyiniz.",
+   "Ağartıcı (çamaşır suyu) kullanmayınız.",
+   "Düşük ısıda tamburlu kurutma yapılabilir.",
+   "Orta ısıda (maksimum 150°C) buharlı ütüleme yapınız.",
+   "Perkloroetilen ile profesyonel kuru temizleme yapılabilir."
+  ],
+  "quality": [
+   "Kontrast renkli parçaların (siyah yaka #000000, kırmızı kollar #c8102e ve açık mavi gövde #9dbdeb) dikişlerinde iplik rengi uyumunu ve renk akması/ boya transferi olmadığını kontrol edin.",
+   "Kol tepesindeki 3 cm'lik yedirmenin her iki kolda da pili veya kırışıklık yapmadan düzgün dağıldığını kontrol edin.",
+   "Arka ortadaki 3 cm'lik kutu pilinin ve her iki kol ağzındaki ikişer adet 2.5 cm'lik pilinin simetrisini ve ölçüsünü doğrulayın.",
+   "Ön kapamada sol önün sağ ön üzerine binmesini, kenardan 3.5 cm içerideki ön orta çizgilerinin tam çakıştığını ve düğme-ilik hizalamasını kontrol edin.",
+   "Göğüs cebinin sol üst köşe referans noktasına göre yerleşimini, terazi düzgünlüğünü ve ağız köşelerindeki sağlamlaştırma dikişlerini kontrol edin.",
+   "3 cm'de 15-16 adım dikiş sıklığını, düğmeli yaka uçlarının simetrisini ve maksi etek ucunun dönme yapmadan düzgün katlandığını kontrol edin."
+  ],
+  "careSymbols": [
+   "wash-40",
+   "no-bleach",
+   "tumble-low",
+   "iron-medium",
+   "dry-clean-p"
+  ],
+  "fibre": "%100 Pamuk"
+ },
+ "ms": 17229,
+ "savedAt": "2026-11-28T21:38:15.062Z"
+}
