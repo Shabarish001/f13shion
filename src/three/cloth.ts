@@ -20,6 +20,8 @@ const GRAVITY = -981;           // cm/s²
 const MARGIN = 0.5;             // cm off the mannequin
 const SUBSTEPS = 6;
 const H = 1 / 60 / SUBSTEPS;    // fixed time step per substep (s)
+const GRAB_SPEED = 60;          // cm/s: how fast a pulled point follows the pointer
+const GRAB_R = 3.5;             // cm: the patch of cloth a pull pinches
 const DAMP = 0.992;             // velocity kept per substep
 const BEND_K = 0.14;
 const BEND_STIFF = 0.85;          // interfaced parts keep their shape
@@ -277,16 +279,18 @@ export class Cloth {
         P[k + 2] += (z - Q[k + 2]) * DAMP;
         Q[k] = x; Q[k + 1] = y; Q[k + 2] = z;
       }
+      this.pull(true);
       this.solveSeams(close);
       this.solveEdges();
       this.solveBends();
       this.solveSeams(close);
       this.solveEdges();
       this.limitStrain();
+      if (this.grab) { this.limitStrain(); this.limitStrain(); }   // carry the pull further along the cloth
       this.collide();
       this.limitStrain();   // collisions push the neck and shoulders out: keep those edges in limit too
       this.holdPins();
-      this.pull();
+      this.pull(false);
     }
     let sumV = 0;
     for (let i = 0; i < n; i++) {
@@ -298,6 +302,8 @@ export class Cloth {
     this.meanV = sumV / n;
     this.maxV = maxV;
     let bad = this.check();
+    // pulled too hard: the hand gives way instead of the cloth tearing
+    if (bad.startsWith("edge") && this.grab) { this.yieldGrab(); bad = ""; }
     // overstretch: soften the seams pulling on it (per seam), up to MAX_RELAX rounds, before giving up
     if (bad.startsWith("edge") && this.relaxed < MAX_RELAX && this.relaxAround()) { this.relaxed++; bad = ""; }
     if (bad) { this.status = "failed"; this.failure = bad; this.settledAt = this.t; }
@@ -391,8 +397,16 @@ export class Cloth {
     }
   }
 
-  /** A point held by the mouse: pulled (softly, so nothing tears) towards its target each substep. */
-  private grab: { i: number; x: number; y: number; z: number } | null = null;
+  /**
+   * A point held by the mouse. It is pinned (weight 0) to an anchor that walks towards the pointer's target at
+   * GRAB_SPEED, so the constraints drag the cloth around it instead of tearing one edge; if an edge still
+   * overstretches, the anchor gives way towards its neighbours.
+   */
+  private grab: {
+    i: number; x: number; y: number; z: number; ax: number; ay: number; az: number;
+    /** The pinched patch: particles within GRAB_R cm of i on the flat piece, their start positions and weights. */
+    patch: Int32Array; start: Float32Array; w: Float32Array; x0: number; y0: number; z0: number; nb: number[];
+  } | null = null;
 
   /** Particle index of vertex `v` of a simulated piece, or -1. */
   particleOf(pieceId: string, v: number): number {
@@ -401,8 +415,35 @@ export class Cloth {
   }
 
   /** Holds particle i towards (x, y, z) until release(); wakes the cloth so it moves. */
-  setGrab(i: number, x: number, y: number, z: number) { this.grab = { i, x, y, z }; this.wake(); }
-  release() { this.grab = null; this.wake(); }
+  setGrab(i: number, x: number, y: number, z: number) {
+    if (this.grab?.i !== i) {
+      this.dropGrab();
+      const P = this.pos, k = 3 * i;
+      // a fingertip's worth of cloth, not one point: the pull spreads over the patch's rim
+      const patch: number[] = [i];
+      for (const o of this.objs) {
+        const off = this.offsets.get(o.piece.id)!, nv = o.rest.length / 3;
+        if (i < off || i >= off + nv) continue;
+        const f = o.flat.flat, v = i - off;
+        for (let u = 0; u < nv; u++) if (u !== v && (f[2 * u] - f[2 * v]) ** 2 + (f[2 * u + 1] - f[2 * v + 1]) ** 2 < GRAB_R * GRAB_R) patch.push(off + u);
+      }
+      const inPatch = new Set(patch), E = this.edges, nb: number[] = [];
+      for (let e = 0; e < E.length; e += 2) {
+        if (inPatch.has(E[e]) && !inPatch.has(E[e + 1])) nb.push(E[e + 1]);
+        else if (inPatch.has(E[e + 1]) && !inPatch.has(E[e])) nb.push(E[e]);
+      }
+      const start = new Float32Array(patch.length * 3), w = new Float32Array(patch.length);
+      patch.forEach((j, n) => { start.set(P.subarray(3 * j, 3 * j + 3), 3 * n); w[n] = this.w[j]; this.w[j] = 0; });
+      this.grab = { i, x, y, z, ax: P[k], ay: P[k + 1], az: P[k + 2], x0: P[k], y0: P[k + 1], z0: P[k + 2], patch: Int32Array.from(patch), start, w, nb };
+    } else { this.grab.x = x; this.grab.y = y; this.grab.z = z; }
+    this.wake();
+  }
+  release() { this.dropGrab(); this.wake(); }
+  private dropGrab() {
+    const g = this.grab;
+    if (g) g.patch.forEach((j, n) => { this.w[j] = g.w[n]; });
+    this.grab = null;
+  }
 
   /** Starts a settled cloth moving again (seams already sewn). */
   wake() {
@@ -412,13 +453,32 @@ export class Cloth {
     this.t = Math.max(SEAM_CLOSE_S + 0.01, Math.min(this.t, MAX_TIME - 4));
   }
 
-  private pull() {
-    if (!this.grab) return;
-    const P = this.pos, Q = this.prev, k = 3 * this.grab.i;
-    for (const [d, v] of [[0, this.grab.x], [1, this.grab.y], [2, this.grab.z]] as const) {
-      P[k + d] += (v - P[k + d]) * 0.5;
-      Q[k + d] = P[k + d];
+  /** Moves the anchor a step towards the target and holds the grabbed particle on it. */
+  private pull(advance: boolean) {
+    const g = this.grab;
+    if (!g) return;
+    if (advance) {
+      const dx = g.x - g.ax, dy = g.y - g.ay, dz = g.z - g.az, d = Math.hypot(dx, dy, dz);
+      const s = d > 1e-9 ? Math.min(1, (GRAB_SPEED * H) / d) : 0;
+      g.ax += dx * s; g.ay += dy * s; g.az += dz * s;
     }
+    // the patch moves with the anchor, as one piece
+    const P = this.pos, Q = this.prev, dx = g.ax - g.x0, dy = g.ay - g.y0, dz = g.az - g.z0, S = g.start;
+    for (let n = 0; n < g.patch.length; n++) {
+      const k = 3 * g.patch[n];
+      P[k] = Q[k] = S[3 * n] + dx; P[k + 1] = Q[k + 1] = S[3 * n + 1] + dy; P[k + 2] = Q[k + 2] = S[3 * n + 2] + dz;
+    }
+  }
+
+  /** An edge overstretched while pulling: the anchor gives way halfway to its neighbours' middle. */
+  private yieldGrab() {
+    const g = this.grab!, P = this.pos;
+    if (!g.nb.length) return;
+    let x = 0, y = 0, z = 0;
+    for (const j of g.nb) { x += P[3 * j]; y += P[3 * j + 1]; z += P[3 * j + 2]; }
+    const n = g.nb.length;
+    g.ax += (x / n - g.ax) * 0.5; g.ay += (y / n - g.ay) * 0.5; g.az += (z / n - g.az) * 0.5;
+    g.x = g.ax; g.y = g.ay; g.z = g.az;
   }
 
   private holdPins() {

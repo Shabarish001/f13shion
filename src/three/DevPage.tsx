@@ -1,6 +1,7 @@
 // /dev/3d: the 3D drape on its own, with test buttons. Size M / L load the mock patterns straight into the
 // store (B's real set_size replaces this outside the dev page).
 import { useCallback, useEffect, useState } from "react";
+import * as THREE from "three";
 import type { Piece, Seam, Spec } from "../contract";
 import { useStore } from "../store";
 import { MockCommandBar } from "../../mocks/commands";
@@ -8,7 +9,7 @@ import piecesM from "../../mocks/pieces_M.json";
 import piecesL from "../../mocks/pieces_L.json";
 import beeSvg from "../../mocks/graphics/bee.svg?raw";
 import { ThreeDPanel } from "../app/ThreeDPanel";
-import { setPhysics } from "./physics";
+import { currentCloth, runFrames, setPhysics } from "./physics";
 import { useBody } from "./body";
 import { draped } from "./sync";
 import { setDebugTexture, textureSource } from "./texture";
@@ -62,8 +63,48 @@ function applyQuery(view: ShirtView) {
   if (cam === "collar") view.setView([28, 156, 62], [0, 145, 4]);
   if (cam === "cuff") view.setView([95, 95, 60], [62, 98, 0]);
   if (cam === "front") view.setView([0, 120, 260], [0, 110, 0]);
+  const d = Q.get("demo");
+  if (d) demo(view, d);
   const at = Q.get("cam")?.split(",").map(Number);   // ?cam=x,y,z,tx,ty,tz
   if (at?.length === 6 && at.every(Number.isFinite)) view.setView([at[0], at[1], at[2]], [at[3], at[4], at[5]]);
+}
+
+/**
+ * Scripted interaction for screenshots (?demo=hover|pull|release|morph): once the cloth settles (or after 4 s),
+ * hover the left sleeve, pull the left front's hem 20 cm out and hold (or let go after 1.2 s), or change to size L
+ * with a slow 3 s blend.
+ */
+function demo(view: ShirtView, kind: string) {
+  const canvas = view.renderer.domElement;
+  const screen = (p: THREE.Vector3) => {
+    const r = canvas.getBoundingClientRect(), v = p.clone().project(view.camera);
+    return [r.left + ((v.x + 1) / 2) * r.width, r.top + ((1 - v.y) / 2) * r.height] as const;
+  };
+  const ev = (type: string, [x, y]: readonly [number, number], buttons: number) =>
+    canvas.dispatchEvent(new PointerEvent(type, { clientX: x, clientY: y, bubbles: true, pointerId: 1, button: 0, buttons, isPrimary: true }));
+  const vertexOf = (id: string, fx: number, fy: number) => {
+    const o = view.objects.get(id)!;
+    const f = o.flat.flat, [x0, y0, x1, y1] = o.piece.bbox, tx = x0 + (x1 - x0) * fx, ty = y0 + (y1 - y0) * fy;
+    let best = Infinity, vi = 0;
+    for (let i = 0; i < f.length / 2; i++) { const dd = (f[2 * i] - tx) ** 2 + (f[2 * i + 1] - ty) ** 2; if (dd < best) { best = dd; vi = i; } }
+    return new THREE.Vector3().fromArray(o.mesh.geometry.getAttribute("position").array as Float32Array, 3 * vi);
+  };
+  // the cloth is stepped here, not by the screen: a headless GPU draws only a few frames a second
+  let tries = 0;
+  const go = () => {
+    if (!currentCloth() && Q.get("physics") !== "0" && ++tries < 100) { setTimeout(go, 100); return; }
+    runFrames(view, 600);   // settle
+    if (kind === "hover") ev("pointermove", screen(vertexOf("sleeve_left", 0.5, 0.45)), 0);
+    if (kind === "pull" || kind === "release") {
+      const p = vertexOf("front_left", 0.75, 0.9), to = p.clone().add(new THREE.Vector3(22, 6, 8));
+      ev("pointerdown", screen(p), 1);
+      for (let k = 1; k <= 12; k++) { ev("pointermove", screen(p.clone().lerp(to, k / 12)), 1); runFrames(view, 4); }
+      runFrames(view, 60);
+      if (kind === "release") { ev("pointerup", screen(to), 0); runFrames(view, 600); }
+    }
+    if (kind === "morph") { view.morphSeconds = 3; loadSize(piecesL); }
+  };
+  setTimeout(go, 300);
 }
 
 /** The three example shirts of the app's chips, as specs (for side-by-side checks without a Gemini key). */

@@ -35,6 +35,9 @@ export interface UpdateInput {
 }
 
 const HIGHLIGHT = new THREE.Color(0xff9a1f);
+const HOVER = new THREE.Color(0xffffff);
+const BLACK = new THREE.Color(0);
+
 
 export class ShirtView {
   readonly renderer: THREE.WebGLRenderer;
@@ -61,6 +64,13 @@ export class ShirtView {
   seams: Seam[] = [];
   spec: Spec | null = null;
   selectedId: string | null = null;
+  hoveredId: string | null = null;
+  /** Shape changes (size, piece, spec) blend from the old drape to the new one in this time (s). */
+  morphSeconds = 0.4;
+  /** Called when a rebuild starts (the physics drops its cloth: the pieces are about to change). */
+  onRebuildStart: (() => void) | null = null;
+  /** The blend from the old drape to the new one; the physics starts when it ends. */
+  private morph: { t: number; items: { o: PieceObject; from: Float32Array }[]; changed: string[] } | null = null;
   /** Called after the wrapped shirt is rebuilt (physics hooks in here). */
   onRebuilt: ((changed: string[]) => void) | null = null;
   /** Called every frame before rendering (physics steps here). */
@@ -173,7 +183,8 @@ export class ShirtView {
     const now = performance.now();
     const dt = Math.min(0.05, (now - this.last) / 1000);
     this.last = now;
-    this.onFrame?.(dt);
+    if (this.morph) this.stepMorph(dt);
+    else this.onFrame?.(dt);
     this.controls.update();
     this.renderer.render(this.scene, this.camera);
   };
@@ -285,10 +296,23 @@ export class ShirtView {
     const { pieces } = input;
     const { seams, spec, changed, texturesOnly } = input;
     const t0 = performance.now();
+    // what is on screen now, for the blend to the new shape
+    const before = new Map<string, { nx: Float32Array; pos: Float32Array }>();
+    if (!texturesOnly) {
+      this.onRebuildStart?.();
+      for (const [id, o] of this.objects) {
+        if (!o.mesh.visible) continue;
+        const f = o.flat.flat, [x0, y0, x1, y1] = o.piece.bbox, nx = new Float32Array(f.length);
+        for (let i = 0; i < f.length; i += 2) { nx[i] = (f[i] - x0) / (x1 - x0 || 1); nx[i + 1] = (f[i + 1] - y0) / (y1 - y0 || 1); }
+        before.set(id, { nx, pos: (o.mesh.geometry.getAttribute("position").array as Float32Array).slice() });
+      }
+      this.morph = null;
+    }
     this.seams = seams;
     const shown = shownPieceIds(pieces, seams);
     const all = changed.length === 0;
     const rebuilt: string[] = [];
+    const morphs: { o: PieceObject; from: Float32Array }[] = [];
 
     // removed pieces
     for (const [id, o] of this.objects) {
@@ -360,7 +384,10 @@ export class ShirtView {
       o.rest = L.rest;
       o.mesh.visible = true;
       if (rebuilt.includes(p.id)) this.orient(o);
-      this.setPositions(o, o.rest);
+      const from = before.get(p.id);
+      const start = from && morphStart(from, o);
+      if (start) morphs.push({ o, from: start });
+      this.setPositions(o, start ?? o.rest);
     }
     this.weld = new SeamWeld(this.objects, seams);   // visible pieces only
     this.finishFrame();
@@ -373,8 +400,23 @@ export class ShirtView {
     if (!this.userMoved) this.frame();
     this.applySelection();
     console.info(`[3d] rebuilt ${rebuilt.length} piece(s), wrapped ${this.objects.size} in ${(performance.now() - t0).toFixed(0)} ms`);
-    this.onRebuilt?.(all ? [...this.objects.keys()] : rebuilt);
+    const changedIds = all ? [...this.objects.keys()] : rebuilt;
+    if (morphs.length && !texturesOnly) this.morph = { t: 0, items: morphs, changed: changedIds };
+    else this.onRebuilt?.(changedIds);
     return rebuilt;
+  }
+
+  /** One frame of the blend to the new shape; at the end the physics (if on) drops the cloth from it. */
+  private stepMorph(dt: number) {
+    const m = this.morph!;
+    m.t = Math.min(1, m.t + dt / this.morphSeconds);
+    const k = m.t * m.t * (3 - 2 * m.t);   // smoothstep
+    for (const { o, from } of m.items) {
+      const P = o.mesh.geometry.getAttribute("position").array as Float32Array, R = o.rest;
+      for (let i = 0; i < P.length; i++) P[i] = from[i] + (R[i] - from[i]) * k;
+    }
+    this.finishFrame();
+    if (m.t >= 1) { this.morph = null; this.onRebuilt?.(m.changed); }
   }
 
   /** Copies positions into a piece's mesh; call finishFrame() once all pieces are in. */
@@ -454,10 +496,9 @@ export class ShirtView {
       this.outline.removeFromParent(); this.outline.geometry.dispose(); (this.outline.material as THREE.Material).dispose();
       this.outline = null;
     }
+    this.applyGlow();
     for (const [id, o] of this.objects) {
       const on = id === this.selectedId;
-      o.material.emissive.copy(on ? HIGHLIGHT : new THREE.Color(0));
-      o.material.emissiveIntensity = on ? 0.3 : 0;
       if (on && o.mesh.visible) {
         // contour: the piece's own boundary loop, sharing its position buffer (so it follows the cloth)
         const g = new THREE.BufferGeometry();
@@ -469,6 +510,29 @@ export class ShirtView {
         this.garment.add(this.outline);
       }
     }
+  }
+
+  /** The piece under the cursor (interact.ts): a soft glow, under the selection's. */
+  setHovered(id: string | null) {
+    if (id === this.hoveredId) return;
+    this.hoveredId = id;
+    this.applyGlow();
+  }
+
+  private applyGlow() {
+    for (const [id, o] of this.objects) {
+      const sel = id === this.selectedId, hov = id === this.hoveredId;
+      o.material.emissive.copy(sel ? HIGHLIGHT : hov ? HOVER : BLACK);
+      o.material.emissiveIntensity = sel ? 0.3 : hov ? 0.14 : 0;
+    }
+  }
+
+  /** The user is handling the garment: no framing or slow turn until they leave it alone. */
+  holdStill() {
+    this.userMoved = true;
+    this.controls.autoRotate = false;
+    clearTimeout(this.idleTimer);
+    this.idleTimer = window.setTimeout(() => { this.controls.autoRotate = this.autoTurn; }, 12000);
   }
 
   /** Piece id under a client point, or null. */
@@ -505,3 +569,40 @@ export class ShirtView {
 }
 
 
+
+/**
+ * Where each vertex of a re-laid piece starts its blend: the old on-screen position of the nearest vertex at the
+ * same relative place in the pattern (pieces are matched by id, so a new size or a re-drafted sleeve morphs).
+ * Null when nothing moves (same mesh already at its rest).
+ */
+function morphStart(old: { nx: Float32Array; pos: Float32Array }, o: PieceObject): Float32Array | null {
+  const f = o.flat.flat, [x0, y0, x1, y1] = o.piece.bbox, nv = f.length / 2;
+  const G = 24, cells = new Map<number, number[]>();
+  const key = (u: number, v: number) => Math.max(0, Math.min(G - 1, Math.floor(u * G))) * G + Math.max(0, Math.min(G - 1, Math.floor(v * G)));
+  for (let j = 0; j < old.nx.length / 2; j++) {
+    const k = key(old.nx[2 * j], old.nx[2 * j + 1]);
+    let c = cells.get(k);
+    if (!c) cells.set(k, (c = []));
+    c.push(j);
+  }
+  const out = new Float32Array(nv * 3);
+  let moved = 0;
+  for (let i = 0; i < nv; i++) {
+    const u = (f[2 * i] - x0) / (x1 - x0 || 1), v = (f[2 * i + 1] - y0) / (y1 - y0 || 1);
+    const cu = Math.floor(u * G), cv = Math.floor(v * G);
+    let best = Infinity, bj = -1;
+    for (let r = 0; r < G && bj < 0; r++)
+      for (let a = cu - r; a <= cu + r; a++)
+        for (let b = cv - r; b <= cv + r; b++) {
+          if (Math.max(Math.abs(a - cu), Math.abs(b - cv)) !== r || a < 0 || b < 0 || a >= G || b >= G) continue;
+          for (const j of cells.get(a * G + b) ?? []) {
+            const d = (old.nx[2 * j] - u) ** 2 + (old.nx[2 * j + 1] - v) ** 2;
+            if (d < best) { best = d; bj = j; }
+          }
+        }
+    if (bj < 0) return null;
+    out[3 * i] = old.pos[3 * bj]; out[3 * i + 1] = old.pos[3 * bj + 1]; out[3 * i + 2] = old.pos[3 * bj + 2];
+    moved = Math.max(moved, Math.abs(out[3 * i] - o.rest[3 * i]), Math.abs(out[3 * i + 1] - o.rest[3 * i + 1]), Math.abs(out[3 * i + 2] - o.rest[3 * i + 2]));
+  }
+  return moved > 0.05 ? out : null;
+}

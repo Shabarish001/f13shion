@@ -47,6 +47,8 @@ export function attachPhysics(view: ShirtView): () => void {
   };
 
   view.onRebuilt = () => start();
+  // the pieces are about to change (and blend to their new shape): the old cloth stops now
+  view.onRebuildStart = () => { cloth = current = null; };
   // On a slow or throttled frame, run up to 4 cloth frames (within ~30 ms); on a fast display, skip frames.
   let debt = 0;
   view.onFrame = (dt) => {
@@ -82,6 +84,17 @@ export function attachPhysics(view: ShirtView): () => void {
   const off = usePhysics.subscribe((s, prev) => { if (s.on !== prev.on) start(); });
   start();
   return () => { off(); view.onRebuilt = null; view.onFrame = null; };
+}
+
+/** Runs up to n cloth frames now, without waiting for the screen (scripted /dev/3d demos on a slow headless GPU). */
+export function runFrames(view: ShirtView, n: number) {
+  const c = current;
+  if (!c) return;
+  for (let i = 0; i < n && c.status === "running"; i++) c.step();
+  if (c.status === "failed") return;
+  c.write((o, pos) => view.setPositions(o, pos));
+  followHosts(view);
+  view.finishFrame();
 }
 
 /** Pieces that keep their shape and ride on a host (interfaced collar on its stand, a hood down on the back). */

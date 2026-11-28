@@ -1,0 +1,133 @@
+// Hands on the 3D garment: pull the cloth with the mouse, see which piece is under the cursor.
+// - Press on the garment and drag: the nearest cloth particle follows the pointer on a plane facing the camera
+//   (at most MAX_PULL cm from where it was taken), the rest of the cloth follows with the physics; release and it
+//   settles again. The camera does not orbit while pulling. Dragging empty space orbits as before, and with the
+//   physics off (or on a piece that is not simulated, like the interfaced collar) a drag always orbits.
+// - Hover: the piece under the cursor glows softly and a small label names it ("Sleeve (left)").
+import * as THREE from "three";
+import { currentCloth } from "./physics";
+import type { ShirtView } from "./scene";
+
+const MAX_PULL = 25;   // cm
+
+export function attachInteraction(view: ShirtView, host: HTMLElement): () => void {
+  const canvas = view.renderer.domElement;
+  const ray = new THREE.Raycaster();
+  const ndc = new THREE.Vector2();
+  const label = document.createElement("div");
+  Object.assign(label.style, {
+    position: "absolute", pointerEvents: "none", padding: "3px 8px", borderRadius: "6px", font: "12px/1.3 system-ui, sans-serif",
+    background: "rgba(20, 20, 20, 0.78)", color: "#fff", whiteSpace: "nowrap", transform: "translate(12px, -28px)", display: "none", zIndex: "5",
+  } satisfies Partial<CSSStyleDeclaration>);
+  host.appendChild(label);
+
+  const hitAt = (x: number, y: number) => {
+    const r = canvas.getBoundingClientRect();
+    ndc.set(((x - r.left) / r.width) * 2 - 1, -((y - r.top) / r.height) * 2 + 1);
+    ray.setFromCamera(ndc, view.camera);
+    const meshes = [...view.objects.values()].filter((o) => o.mesh.visible).map((o) => o.mesh);
+    return ray.intersectObjects(meshes, false)[0] ?? null;
+  };
+
+  // ---- pulling ----
+  let drag: { particle: number; plane: THREE.Plane; origin: THREE.Vector3; pointer: number } | null = null;
+  const onDown = (e: PointerEvent) => {
+    if (e.button !== 0) return;
+    const cloth = currentCloth();
+    if (!cloth || cloth.status === "failed") return;
+    const hit = hitAt(e.clientX, e.clientY);
+    if (!hit?.face) return;
+    const pieceId = hit.object.userData.pieceId as string;
+    // the corner of the hit triangle nearest the hit point
+    const P = (hit.object as THREE.Mesh).geometry.getAttribute("position");
+    const v = new THREE.Vector3();
+    let best = Infinity, vi = -1;
+    for (const k of [hit.face.a, hit.face.b, hit.face.c]) {
+      const d = v.fromBufferAttribute(P, k).distanceToSquared(hit.point);
+      if (d < best) { best = d; vi = k; }
+    }
+    const particle = cloth.particleOf(pieceId, vi);
+    if (particle < 0) return;   // not simulated: orbit as usual
+    const origin = new THREE.Vector3().fromArray(cloth.pos, 3 * particle);
+    const normal = view.camera.getWorldDirection(new THREE.Vector3()).negate();
+    drag = { particle, plane: new THREE.Plane().setFromNormalAndCoplanarPoint(normal, hit.point), origin, pointer: e.pointerId };
+    view.controls.enabled = false;   // OrbitControls listens after us on the same canvas: it ignores this press
+    view.holdStill();
+    canvas.setPointerCapture(e.pointerId);
+    hover(null);
+  };
+  const target = new THREE.Vector3();
+  const onMove = (e: PointerEvent) => {
+    if (drag && e.pointerId === drag.pointer) {
+      const cloth = currentCloth();
+      if (!cloth) { endDrag(); return; }
+      const r = canvas.getBoundingClientRect();
+      ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+      ray.setFromCamera(ndc, view.camera);
+      if (!ray.ray.intersectPlane(drag.plane, target)) return;
+      const d = target.distanceTo(drag.origin);
+      if (d > MAX_PULL) target.sub(drag.origin).multiplyScalar(MAX_PULL / d).add(drag.origin);
+      cloth.setGrab(drag.particle, target.x, target.y, target.z);
+      return;
+    }
+    if (e.buttons) { hover(null); return; }   // orbiting
+    queueHover(e.clientX, e.clientY);
+  };
+  const endDrag = () => {
+    if (!drag) return;
+    if (canvas.hasPointerCapture(drag.pointer)) canvas.releasePointerCapture(drag.pointer);
+    drag = null;
+    currentCloth()?.release();
+    view.controls.enabled = true;
+  };
+  const onUp = (e: PointerEvent) => { if (drag && e.pointerId === drag.pointer) endDrag(); };
+
+  // ---- hover ----
+  let hovered: string | null = null, pending: [number, number] | null = null, raf = 0;
+  const hover = (id: string | null, x = 0, y = 0) => {
+    if (id !== hovered) { hovered = id; view.setHovered(id); }
+    if (!id) { label.style.display = "none"; return; }
+    const o = view.objects.get(id);
+    label.textContent = o ? pieceLabel(o.piece.name, o.piece.id) : id;
+    const r = host.getBoundingClientRect();
+    label.style.left = `${x - r.left}px`; label.style.top = `${y - r.top}px`;
+    label.style.display = "block";
+  };
+  const queueHover = (x: number, y: number) => {
+    pending = [x, y];
+    if (raf) return;
+    raf = requestAnimationFrame(() => {
+      raf = 0;
+      if (!pending || drag) return;
+      const [px, py] = pending;
+      const hit = hitAt(px, py);
+      hover((hit?.object.userData.pieceId as string | undefined) ?? null, px, py);
+    });
+  };
+  const onLeave = () => { pending = null; hover(null); };
+
+  canvas.addEventListener("pointerdown", onDown, { capture: true });
+  canvas.addEventListener("pointermove", onMove);
+  canvas.addEventListener("pointerup", onUp);
+  canvas.addEventListener("pointercancel", onUp);
+  canvas.addEventListener("pointerleave", onLeave);
+  return () => {
+    endDrag();
+    cancelAnimationFrame(raf);
+    canvas.removeEventListener("pointerdown", onDown, { capture: true });
+    canvas.removeEventListener("pointermove", onMove);
+    canvas.removeEventListener("pointerup", onUp);
+    canvas.removeEventListener("pointercancel", onUp);
+    canvas.removeEventListener("pointerleave", onLeave);
+    label.remove();
+  };
+}
+
+/** "sleeve_left" or "Sleeve left" → "Sleeve (left)". */
+export function pieceLabel(name: string, id: string): string {
+  const s = (name || id).replace(/_/g, " ").trim();
+  const m = /^(.*?)[\s(]+(left|right)\)?$/i.exec(s);
+  const base = m ? m[1] : s;
+  const cap = base.charAt(0).toUpperCase() + base.slice(1);
+  return m ? `${cap} (${m[2].toLowerCase()})` : cap;
+}

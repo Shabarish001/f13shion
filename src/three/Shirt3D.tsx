@@ -3,6 +3,7 @@ import { useEffect, useRef } from "react";
 import { useStore } from "../store";
 import { ShirtView } from "./scene";
 import { attachSync } from "./sync";
+import { attachInteraction } from "./interact";
 import { attachPhysics, currentCloth, usePhysics } from "./physics";
 import { bodyFor, useBody } from "./body";
 import { drapeReport } from "./report";
@@ -17,6 +18,7 @@ export function Shirt3D({ onView }: { onView?: (v: ShirtView | null) => void }) 
     const unregister = registerCapture(() => view.captureProduct());
     void import("../ar/exportGlb").then((ar) => ar.registerView(view)); // QR / AR (src/ar)
     const detachPhysics = attachPhysics(view);
+    const detachInteraction = attachInteraction(view, el);
     // man or woman dress form, from the panel's choice and the garment
     const applyBody = () => view.setBody(bodyFor(useBody.getState().choice, useStore.getState().spec.garment));
     applyBody();
@@ -46,6 +48,7 @@ export function Shirt3D({ onView }: { onView?: (v: ShirtView | null) => void }) 
       canvas.removeEventListener("pointerdown", onDown);
       canvas.removeEventListener("pointerup", onUp);
       offBody(); offGarment();
+      detachInteraction();
       detachPhysics();
       detach();
       unregister();
