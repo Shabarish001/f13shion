@@ -49,7 +49,11 @@ export function attachPhysics(view: ShirtView): () => void {
 
   view.onRebuilt = () => start();
   // the pieces are about to change (and blend to their new shape): the old cloth stops now
-  view.onRebuildStart = () => { cloth = current = null; };
+  // (integration fix: say so, so the panel shows "settling…" and checks don't read the old drape's "settled")
+  view.onRebuildStart = () => {
+    cloth = current = null;
+    if (usePhysics.getState().on) usePhysics.setState({ status: "running", info: "blending to the new shape", eased: 0 });
+  };
   // a new pose: the cloth collides with the moved body and settles again
   view.onAvatar = (av) => {
     if (!cloth || cloth.status === "failed") return false;
