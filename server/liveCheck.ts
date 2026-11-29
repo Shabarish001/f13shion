@@ -1,9 +1,9 @@
 // Live key check: does the F13 (Espresso) key, and the Gemini key, really work right now? Not just "is the env var set".
-// One tiny real call each at server start, then every 5 minutes. /api/health reports the result, the Glass header
+// F13: GET /models (the key check the API guide gives). Gemini: one tiny real call. Both at server start, then every 5 minutes. /api/health reports the result, the Glass header
 // shows it as a pill, so a dead key or a dead network shows up before the demo, not during it.
 //   ok          the service answered and accepted the key
 //   missing     no key configured
-//   rejected    the service refused the key (401/403, or Gemini's "API key" 400)
+//   rejected    the service refused the key (401/403, or Gemini's "API key" 400): expired or wrong
 //   unreachable no answer (offline, DNS, proxy down, timeout)
 //   error       it answered with something else (5xx...)
 //   checking    first check still running
@@ -23,15 +23,13 @@ async function checkEspresso(): Promise<[KeyState, string]> {
   const key = process.env.ESPRESSO_API_KEY;
   if (!key) return ["missing", "ESPRESSO_API_KEY is not set"];
   try {
-    // A chart is F13's fastest kind of answer (~2 s). Not cached on purpose: this checks the key itself.
-    const r = await fetch(F13_URL, {
-      method: "POST", signal: AbortSignal.timeout(TIMEOUT_MS),
-      headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}` },
-      body: JSON.stringify({ model: "espresso", messages: [{ role: "user", content: "a bar chart with one bar labelled ok" }] }),
+    // GET /models: the API's own key check. It uses no drawing capacity and answers in under a second.
+    const r = await fetch(F13_URL.replace(/chat\/completions$/, "models"), {
+      signal: AbortSignal.timeout(TIMEOUT_MS), headers: { Authorization: `Bearer ${key}` },
     });
     if (r.status === 401 || r.status === 403) return ["rejected", `F13 answered ${r.status}`];
-    // 422 (nothing drawable) and 429 (busy) still prove the key was accepted.
-    if (r.ok || r.status === 422 || r.status === 429) return ["ok", `F13 answered ${r.status}`];
+    // 429 (busy) still proves the key was accepted.
+    if (r.ok || r.status === 429) return ["ok", `F13 answered ${r.status}`];
     return ["error", `F13 answered ${r.status}`];
   } catch (e) {
     return ["unreachable", e instanceof Error ? `${e.name}: ${e.message}` : String(e)];

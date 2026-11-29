@@ -42,6 +42,7 @@ export function KeysPill() {
     : f === "missing" || f === "rejected" || g === "missing" || g === "rejected" ? (demo ? "warn" : "bad")
     : demo ? "warn" : "bad";
   const text = f === "ok" && g === "ok" ? `Live${demo ? " · demo cache" : ""}`
+    : f === "rejected" ? `F13 key rejected (expired or wrong) — get a new one${g !== "ok" ? ` · Gemini ${WORD[g]}` : ""}${demo ? " · demo cache" : ""}`
     : f === g ? `F13 + Gemini ${WORD[f]}${demo ? " · demo cache" : ""}`
     : `F13 ${WORD[f]} · Gemini ${WORD[g]}${demo ? " · demo cache" : ""}`;
   const title = [
