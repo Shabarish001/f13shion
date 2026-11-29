@@ -396,7 +396,7 @@ We scanned the repository with **Aikido** during the hack and fixed what it foun
 </tr>
 </table>
 
-The 14 left are open: request size and rate limits on the voice routes, the review relay having no login, outbound requests to fixed service addresses and a file read in a test script. Keys never leave the server, and `RATE_LIMIT` caps AI calls per visitor on the public deployment.
+The 14 left are still open; the top ones are resource limits on the voice and live routes, no login on the review relay and the live routes, outbound requests flagged as possible SSRF (to fixed service addresses) and a file read in a test script. Keys never leave the server, and `RATE_LIMIT` caps AI calls per visitor on the public deployment.
 
 ## License
 
