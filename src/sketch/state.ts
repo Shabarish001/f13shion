@@ -28,6 +28,8 @@ interface SketchUi {
   importDescription: string | null;
   /** Progress label while a drawing or import runs. */
   stage: string | null;
+  /** The garment a new drawing was asked for, while F13 draws it: the stage shows its outline (Ghost.tsx). */
+  drawingGarment: Garment | null;
   /** Photos by Sketch.request (kept out of the shared contract: ~1.5 MB each). */
   photos: Record<string, Photo>;
   /** The request whose photo is being fetched, and the last photo error. */
@@ -39,7 +41,7 @@ interface SketchUi {
 }
 
 export const useSketchUi = create<SketchUi>()(() => ({
-  view: "front", back: null, backBusy: false, backError: null, original: null, garment: null, importDescription: null, stage: null,
+  view: "front", back: null, backBusy: false, backError: null, original: null, garment: null, importDescription: null, stage: null, drawingGarment: null,
   photos: {}, photoBusy: null, photoError: null, partClick: "recolour",
 }));
 

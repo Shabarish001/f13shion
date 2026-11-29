@@ -47,7 +47,7 @@ export function toSketch(r: Pick<DrawResponse, "svg" | "request" | "garment">, s
 
 export async function generateSketch(brief: string, opts: SketchOptions = {}): Promise<Sketch> {
   if (!brief.trim()) throw new Error("Describe the garment first.");
-  setSketchUi({ stage: "Drawing your design…" });
+  setSketchUi({ stage: "Drawing your design…", drawingGarment: detectGarment(brief) });
   try {
     // photo: true makes F13 send a photorealistic PNG that lines up with this very SVG (the photo slider).
     const r = await drawWithPhoto({ brief, labels: opts.labels, language: opts.language, view: opts.view });
@@ -58,7 +58,7 @@ export async function generateSketch(brief: string, opts: SketchOptions = {}): P
     setPhoto(r.request, { png: r.png ? dataUrl(r.png) : null, svg: sketch.svg, exact: true });
     return sketch;
   } finally {
-    setSketchUi({ stage: null });
+    setSketchUi({ stage: null, drawingGarment: null });
   }
 }
 

@@ -14,6 +14,7 @@ import { PhotoSlider } from "./PhotoSlider";
 import { colorDistance, hexToRgb, patternId, patternSvg, rgbToHex, SWATCHES } from "./prints";
 import { SELECTION_CSS, selectPartAt, useSelectionHighlight } from "./link";
 import { setSketchUi, useSketchUi } from "./state";
+import { GarmentGhost, GHOST_CSS } from "./Ghost";
 import { RULE_LABEL, ruledOut, suppressedIds } from "./suppress";
 const COVER_FROM: PartName[] = ["body", "bodice", "skirt", "leg", "placket"];
 
@@ -50,7 +51,7 @@ export function SketchPanel() {
   const brief = useStore((s) => s.brief);
   const features = useStore((s) => s.spec.features);
   const [showRuledOut, setShowRuledOut] = useState(false);
-  const { view, back, backBusy, backError, original, stage, importDescription, partClick } = useSketchUi();
+  const { view, back, backBusy, backError, original, stage, importDescription, partClick, drawingGarment, garment: shownGarment } = useSketchUi();
   const [hidden, setHidden] = useState<PartName[]>([]);
   const [hover, setHover] = useState<PartName | null>(null);
   const [menu, setMenu] = useState<{ part: PartName; x: number; y: number } | null>(null);
@@ -61,6 +62,8 @@ export function SketchPanel() {
   const host = useRef<HTMLDivElement>(null);
   const busy = drawing || backBusy;
   const elapsed = useElapsed(busy);
+  // A new design of another garment: show that garment's outline, not the previous drawing faded out.
+  const ghost = drawing && drawingGarment && drawingGarment !== shownGarment ? drawingGarment : null;
 
   // The drawing on screen: the front, or the back view of the same request once it has been drawn.
   const backReady = back && front?.request && back.forRequest === front.request ? back.sketch : null;
@@ -259,14 +262,15 @@ export function SketchPanel() {
   if (!front) {
     return (
       <div className="placeholder" aria-live="polite">
-        {busy ? <span className="sk-spin">{label} {elapsed} s</span> : "No sketch yet. Describe a garment or import a sketch."}
+        {busy && drawingGarment ? <div className="sk-stage"><style>{CSS_TEXT + GHOST_CSS}</style><GarmentGhost garment={drawingGarment} label={`${label} ${elapsed} s`} /></div>
+          : busy ? <span className="sk-spin">{label} {elapsed} s</span> : "No sketch yet. Describe a garment or import a sketch."}
       </div>
     );
   }
 
   return (
     <div className="sk" onKeyDown={(e) => { if (e.key === "Escape") setMenu(null); }}>
-      <style>{CSS_TEXT + SELECTION_CSS}</style>
+      <style>{CSS_TEXT + SELECTION_CSS + GHOST_CSS}</style>
       <div className="sk-bar" role="toolbar" aria-label="Sketch tools">
         <div className="sk-seg" role="group" aria-label="View">
           <button aria-pressed={view === "front"} onClick={() => setSketchUi({ view: "front" })}>Front</button>
@@ -298,7 +302,7 @@ export function SketchPanel() {
         {sketch ? (
           <div
             ref={host}
-            className={`sketch sk-host${busy ? " is-drawing" : ""}`}
+            className={`sketch sk-host${busy ? " is-drawing" : ""}${ghost ? " is-replaced" : ""}`}
             data-testid="sketch"
             onMouseMove={(e) => setHover(partAt(e.target))}
             onMouseLeave={() => setHover(null)}
@@ -334,7 +338,8 @@ export function SketchPanel() {
         )}
         <PhotoSlider sketch={sketch} />
         {hover && !menu && <div className="sk-tip">{PART_LABEL[hover]}</div>}
-        {busy && sketch && <div className="sk-progress" aria-live="polite"><span className="sk-spin">{label} {elapsed} s</span></div>}
+        {ghost ? <GarmentGhost garment={ghost} label={`${label} ${elapsed} s`} />
+          : busy && sketch && <div className="sk-progress" aria-live="polite"><span className="sk-spin">{label} {elapsed} s</span></div>}
         {original && front.source === "import" && (
           <button className={`sk-original${bigOriginal ? " big" : ""}`} onClick={() => setBigOriginal((b) => !b)}
             title={bigOriginal ? "Make the original small" : "Your original: click to enlarge"}>
@@ -355,7 +360,7 @@ export function SketchPanel() {
         )}
       </div>
 
-      {sketch && partList.length > 0 && (
+      {sketch && !ghost && partList.length > 0 && (
         <div className="sk-parts" role="group" aria-label="Parts">
           {partList.map((p) => (
             <button key={p} className={`chip${menu?.part === p ? " on" : ""}${hidden.includes(p) ? " off" : ""}`}
@@ -435,6 +440,7 @@ const CSS_TEXT = `
 .sk-stage { position: relative; min-height: 240px; aspect-ratio: 4 / 3; max-height: 70vh; background: var(--surface, #fff); border-radius: var(--r-control, 8px); }
 .sk-host { width: 100%; height: 100%; transition: opacity 200ms var(--ease, ease-out); }
 .sk-host.is-drawing { opacity: .35; pointer-events: none; }
+.sk-host.is-replaced { visibility: hidden; }
 .sk-host svg { width: 100%; height: 100%; display: block; }
 .sk-host g[data-part] { cursor: pointer; outline: none; }
 .sk-host g.hl path, .sk-host g.hl circle, .sk-host g.hl rect, .sk-host g.hl polygon, .sk-host g.hl ellipse { stroke: var(--accent, #22443a); stroke-width: 3; stroke-dasharray: 6 4; paint-order: stroke; }
