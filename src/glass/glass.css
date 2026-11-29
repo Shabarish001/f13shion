@@ -582,3 +582,47 @@ body:has(.gl) .edit-toasts, .gl > .gl-error { bottom: 132px; }
   .gl .gl-sketch .sk-bar { position: static; transform: none; max-width: none; flex-wrap: wrap; }
   .gl-sketch .gl-toolbar { height: auto; flex-wrap: wrap; }
 }
+
+/* ---------- studio: adjustable split ---------- */
+.gl-2d { position: relative; overflow: visible; }
+.gl-split { position: absolute; left: calc(-1 * var(--gap) - 1px); top: 0; bottom: 0; width: calc(var(--gap) + 2px); z-index: 6; cursor: col-resize;
+  display: flex; align-items: center; justify-content: center; touch-action: none; }
+.gl-split i { width: 4px; height: 44px; border-radius: 4px !important; background: rgba(255,255,255,.75); box-shadow: 0 1px 4px rgba(26,20,35,.3); transition: height .15s ease, background .15s; }
+.gl-split:hover i, .gl-split:focus-visible i, body.gl-resizing .gl-split i { height: 88px; background: #fff; }
+.gl-split:focus-visible { outline: none; }
+body.gl-resizing, body.gl-resizing * { cursor: col-resize !important; user-select: none !important; }
+.gl-btn--icon { display: inline-flex; align-items: center; gap: 6px; }
+
+/* ---------- studio: immersive (the 3D fills the window, pattern and properties are drawers) ---------- */
+body.gl-immersive .gl > .gl-head { display: none; }
+.gl-grid--studio.is-immersive { position: absolute; inset: 0; z-index: 5; display: block; padding: 0; }
+.is-immersive > .gl-3d { position: absolute; inset: 0; border: 0 !important; box-shadow: none; background: transparent; }
+.is-immersive > .gl-3d > .gl-toolbar { position: relative; z-index: 8; background: var(--pn); backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur);
+  border-bottom: 1px solid var(--line); }
+.is-immersive > .gl-3d > .gl-foot { position: relative; z-index: 8; background: var(--pn); backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur); }
+.is-immersive > .gl-3d > .gl-foot:last-of-type { padding-bottom: 60px; }   /* room for the page dots */
+.is-immersive > .gl-2d, .is-immersive > .gl-props {
+  position: absolute; z-index: 9; top: 128px; bottom: 150px; border: 1px solid var(--edge) !important;
+  box-shadow: 0 30px 80px -20px rgba(26,20,35,.45); transition: transform .32s cubic-bezier(.2,.8,.2,1), opacity .25s; }
+.is-immersive > .gl-2d { left: 14px; width: min(440px, 34vw); }
+.is-immersive > .gl-props { right: 14px; width: 300px; overflow: auto; }
+.is-immersive > .gl-2d.is-closed { transform: translateX(calc(-100% - 30px)); opacity: 0; pointer-events: none; }
+.is-immersive > .gl-props.is-closed { transform: translateX(calc(100% + 30px)); opacity: 0; pointer-events: none; }
+@media (prefers-reduced-motion: reduce) { .is-immersive > .gl-2d, .is-immersive > .gl-props { transition: none; } }
+@media (max-width: 1100px) {
+  .gl-split { display: none; }
+  .gl-grid--studio:not(.is-immersive) { grid-template-columns: 1fr !important; }
+  .is-immersive > .gl-2d { width: calc(100vw - 28px); }
+  .is-immersive > .gl-props { width: calc(100vw - 28px); }
+}
+/* immersive: the canvas spans the whole window under the toolbars; the swatch tray floats at the bottom centre */
+.is-immersive > .gl-3d > .gl-3d-body { position: absolute; inset: 0; z-index: 1; }
+.is-immersive > .gl-3d > .gl-sim-foot { display: none; }
+.is-immersive > .gl-3d > .gl-foot:last-of-type { position: absolute; z-index: 8; left: 50%; bottom: 62px; transform: translateX(-50%); padding: 10px 14px !important;
+  width: auto; max-width: calc(100vw - 2 * 470px); border: 1px solid var(--edge); box-shadow: 0 20px 50px -16px rgba(26,20,35,.4); }
+.is-immersive > .gl-2d, .is-immersive > .gl-props { bottom: 62px; }
+@media (max-width: 1400px) { .is-immersive > .gl-3d > .gl-foot:last-of-type { max-width: calc(100vw - 2 * 330px); } }
+.is-immersive > .gl-3d > .gl-3d-body { top: 112px; }
+.is-immersive > .gl-2d { width: min(380px, 30vw); }
+.is-immersive > .gl-3d > .gl-foot:last-of-type { max-width: min(680px, calc(100vw - 2 * 400px)); }
+@media (max-width: 1400px) { .is-immersive > .gl-3d > .gl-foot:last-of-type { max-width: calc(100vw - 2 * 330px); } }

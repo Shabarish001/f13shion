@@ -691,7 +691,7 @@ const FABRICS_3D = ["oxford", "linen", "denim", "jersey", "silk", "wool"];
 // Typical fabric weights (g/m²) and how much each stretches: what a designer reads, not the engine's multipliers.
 const GSM: Record<string, number> = { oxford: 130, poplin: 110, linen: 160, silk: 80, satin: 110, denim: 340, knit: 180, wool: 280 };
 
-function StudioProps() {
+function StudioProps({ closed = false }: { closed?: boolean }) {
   const fabric = useStore((s) => s.spec.fabric);
   const brief = useStore((s) => s.brief);
   const { busy } = useRenderState();
@@ -699,7 +699,7 @@ function StudioProps() {
   const w = weaveOf(fabric);
   const [tab, setTab] = useState<"fabric" | "fit" | "review">(() => (Date.now() - useAudience.getState().back < 3000 ? "review" : "fabric"));
   return (
-    <aside className="gl-panel gl-props" aria-label="Properties">
+    <aside className={`gl-panel gl-props${closed ? " is-closed" : ""}`} aria-label="Properties" aria-hidden={closed || undefined}>
       <div role="tablist" aria-label="Properties" className="gl-tabs2">
         {([["fabric", "FABRIC"], ["fit", "FIT"], ["review", "CLIENT REVIEW"]] as const).map(([t, l]) => <button key={t} type="button" role="tab" aria-selected={tab === t} onClick={() => setTab(t)}>{l}</button>)}
       </div>
@@ -726,6 +726,44 @@ function StudioProps() {
   );
 }
 
+// Studio layout, adjustable: drag the line between the 3D and the pattern (double-click resets), or go immersive:
+// the 3D fills the window and the pattern and properties become drawers at the sides. Remembered in this browser.
+interface StudioLayout { split: number; immersive: boolean; pattern: boolean; props: boolean }
+const LAYOUT_KEY = "f13shion.studio.v1";
+const useStudioLayout = create<StudioLayout>(() => {
+  const d: StudioLayout = { split: 0.535, immersive: false, pattern: true, props: true };
+  try { return { ...d, ...JSON.parse(localStorage.getItem(LAYOUT_KEY) ?? "{}") }; } catch { return d; }
+});
+useStudioLayout.subscribe((s) => { try { localStorage.setItem(LAYOUT_KEY, JSON.stringify(s)); } catch { /* blocked */ } });
+const setLayout = (p: Partial<StudioLayout>) => useStudioLayout.setState(p);
+const clampSplit = (f: number) => Math.min(0.78, Math.max(0.28, f));
+
+function SplitHandle({ grid }: { grid: React.RefObject<HTMLDivElement | null> }) {
+  const split = useStudioLayout((l) => l.split);
+  const drag = (e: React.PointerEvent) => {
+    const g = grid.current, a = g?.querySelector<HTMLElement>(".gl-3d"), b = g?.querySelector<HTMLElement>(".gl-2d");
+    if (!g || !a || !b) return;
+    e.preventDefault();
+    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    const left = a.getBoundingClientRect().left, total = b.getBoundingClientRect().right - left;
+    const move = (ev: PointerEvent) => setLayout({ split: clampSplit((ev.clientX - left) / total) });
+    const up = () => { window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", up); document.body.classList.remove("gl-resizing"); };
+    document.body.classList.add("gl-resizing");
+    window.addEventListener("pointermove", move); window.addEventListener("pointerup", up);
+  };
+  return (
+    <div className="gl-split" role="separator" aria-orientation="vertical" aria-label="Resize 3D and pattern" tabIndex={0}
+      aria-valuemin={28} aria-valuemax={78} aria-valuenow={Math.round(split * 100)} title="Drag to resize · double-click to reset"
+      onPointerDown={drag} onDoubleClick={() => setLayout({ split: 0.535 })}
+      onKeyDown={(e) => {
+        if (e.key === "ArrowLeft" || e.key === "ArrowRight") { e.preventDefault(); e.stopPropagation(); setLayout({ split: clampSplit(split + (e.key === "ArrowRight" ? 0.04 : -0.04)) }); }
+      }}><i /></div>
+  );
+}
+
+const ExpandIcon = ({ out }: { out: boolean }) => <svg aria-hidden width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+  {out ? <path d="M9 3H3v6M15 3h6v6M9 21H3v-6M15 21h6v-6" /> : <path d="M3 9h6V3M21 9h-6V3M3 15h6v6M21 15h-6v6" />}</svg>;
+
 function StudioScreen() {
   const physics = usePhysics();
   const fitMap = useView3D((v) => v.fitMap);
@@ -733,9 +771,28 @@ function StudioScreen() {
   const c3 = useC3((s) => s.mode);
   const pat = useRef<HTMLDivElement>(null);
   usePatternMorph(pat);
+  const layout = useStudioLayout();
+  const grid = useRef<HTMLDivElement>(null);
+  const imm = layout.immersive;
+  // F toggles the immersive view, Esc leaves it (not while typing or when a photo is open over the 3D)
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const t = e.target as Element | null;
+      if (t?.closest?.("input, textarea, select, [contenteditable]") || e.metaKey || e.ctrlKey || e.altKey) return;
+      if (e.key === "f" || e.key === "F") { e.preventDefault(); setLayout({ immersive: !useStudioLayout.getState().immersive }); }
+      else if (e.key === "Escape" && useStudioLayout.getState().immersive && !useStore.getState().renderImage) setLayout({ immersive: false });
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+  useEffect(() => {
+    document.body.classList.toggle("gl-immersive", imm);
+    return () => document.body.classList.remove("gl-immersive");
+  }, [imm]);
   const status = !physics.on ? "STATIC" : physics.status === "settled" ? "SETTLED" : physics.status === "failed" ? "NO PHYSICS" : physics.status === "running" ? "SETTLING…" : "";
   return (
-    <div className="gl-grid gl-grid--studio">
+    <div ref={grid} className={`gl-grid gl-grid--studio${imm ? " is-immersive" : ""}`}
+      style={imm ? undefined : { gridTemplateColumns: `minmax(0, ${layout.split}fr) minmax(0, ${1 - layout.split}fr) 280px` }}>
       <section className={`gl-panel gl-3d${more ? " gl-3d--more" : ""}`} aria-label="3D window">
         <div className="gl-toolbar">
           <div role="toolbar" aria-label="3D tools" className="gl-seg">
@@ -749,6 +806,15 @@ function StudioScreen() {
             <button type="button" className="gl-btn" aria-expanded={more} onClick={() => setMore((m) => !m)} title="Size compare, pose, runway, graphics, view on your phone">MORE</button>
           </div>
           <div role="group" aria-label="Comment" className="gl-seg"><CommentToggle /></div>
+          <div role="group" aria-label="View" className="gl-seg">
+            {imm && <>
+              <button type="button" className="gl-btn" aria-pressed={layout.pattern} onClick={() => setLayout({ pattern: !layout.pattern })} title="Show or hide the pattern">PATTERN</button>
+              <button type="button" className="gl-btn" aria-pressed={layout.props} onClick={() => setLayout({ props: !layout.props })} title="Show or hide the properties">PROPERTIES</button>
+            </>}
+            <button type="button" className="gl-btn gl-btn--icon" aria-pressed={imm} aria-keyshortcuts="F"
+              onClick={() => setLayout({ immersive: !imm })} title={imm ? "Leave the immersive view (Esc)" : "Immersive: the 3D fills the window (F)"}>
+              <ExpandIcon out={!imm} /><span>{imm ? "EXIT" : "IMMERSIVE"}</span></button>
+          </div>
         </div>
         <div className="gl-toolbar"><StageBar /></div>
         <div className="gl-3d-body" data-agent-keep={c3 || undefined}><SimProgress /><ThreeDPanel fill chrome={more ? "glass-more" : "glass"} /></div>
@@ -756,11 +822,12 @@ function StudioScreen() {
         <div className="gl-foot gl-sim-foot gl-mono"><span>{physics.info || "—"}</span></div>
         <div className="gl-foot"><SwatchTray /></div>
       </section>
-      <section className="gl-panel gl-2d" aria-label="2D pattern window">
+      <section className={`gl-panel gl-2d${imm && !layout.pattern ? " is-closed" : ""}`} aria-label="2D pattern window" aria-hidden={imm && !layout.pattern ? true : undefined}>
+        {!imm && <SplitHandle grid={grid} />}
         <div className="gl-pat-body" ref={pat}><PatternEditor /></div>
         <div className="gl-foot gl-foot--dock"><OrbBar docked /></div>
       </section>
-      <StudioProps />
+      <StudioProps closed={imm && !layout.props} />
     </div>
   );
 }

@@ -191,3 +191,15 @@ the sketch ghost's pen path, the shader's no-GPU flag).
 loaders show), `after-*-reduced.webm`, `contact-sheet.jpg`, `perf.json`; `record.mjs` / `perf.mjs` / `contact.mjs` remake them.
 check:demo offline: 36/37 — step 22 (comment on the 3D sleeve: "no sleeve to click") fails the same way on the
 commit before this round in this container; not a motion regression.
+
+## Round 8: adjustable studio and an immersive 3D view (Luc)
+
+- **Split you can drag**: a handle between the 3D and the pattern (drag, ← → when focused, double-click resets to
+  the default). The ratio is remembered in this browser.
+- **Immersive** (button in the 3D toolbar, or F; Esc or EXIT leaves): the top bar goes away and the 3D fills the
+  window under its two toolbars. The pattern becomes a frosted drawer on the left and the properties one on the right;
+  PATTERN and PROPERTIES in the toolbar slide them in and out. The swatch tray floats at the bottom centre, above the
+  page dots. It's the same React tree, only CSS changes, so the 3D is not rebuilt when you switch.
+- Seen, not mine: the floating "Assistant" panel (another chat) sits over the properties at the right in both views.
+
+Shots: `r8-studio-{split,split-dragged,immersive,immersive-drawers-closed}.jpg`. check:demo offline: all 37 steps pass.
