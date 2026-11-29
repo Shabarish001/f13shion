@@ -1,4 +1,4 @@
-// The onboarding: six short slides after the entrance (src/glass/motion/Intro.tsx), before the start page.
+// The onboarding: seven short slides after the entrance (src/glass/motion/Intro.tsx), before the start page.
 // It shows, with real F13 Espresso drawings and real captures of the app, how one vector drawing with named parts
 // becomes a pattern, a garment in 3D, an edit and a factory pack. Once per browser (localStorage); the "…" menu
 // opens it again. Skip, Esc or a click outside closes it; arrows, a swipe or the button move on.
@@ -120,6 +120,26 @@ function VShot({ src, alt, chip, children }: { src: string; alt: string; chip: s
   );
 }
 
+// ---------- 5 · the vector and the 3D stay linked (real captures: the collar selected on the drawing and in 3D) ----------
+function VLink() {
+  return (
+    <div className="ob-v ob-v--link">
+      <figure className="ob-link-fig ob-link-fig--vec" style={{ aspectRatio: "690 / 565" }}>
+        <img src="/onboarding/link-sketch.webp" alt="The vector drawing with the collar selected" draggable={false} />
+        <span className="ob-link-ring" style={{ left: "50%", top: "13%" }} aria-hidden />
+        <figcaption>vector</figcaption>
+      </figure>
+      <div className="ob-link-wire" aria-hidden><span>collar</span></div>
+      <figure className="ob-link-fig ob-link-fig--3d" style={{ aspectRatio: "420 / 520" }}>
+        <img src="/onboarding/link-3d.webp" alt="The same collar lit on the garment in 3D" draggable={false} />
+        <span className="ob-link-ring ob-link-ring--late" style={{ left: "45%", top: "24%" }} aria-hidden />
+        <figcaption>3D</figcaption>
+      </figure>
+      <span className="ob-chip ob-chip--late">one part, everywhere</span>
+    </div>
+  );
+}
+
 // ---------- 6 · the same drawing, labelled in the factory's language ----------
 // The Turkish labels are F13 Espresso's own (a drawing it made for a factory in Turkey); the others are the same words.
 const LANGS: [string, Record<string, string>][] = [
@@ -163,9 +183,11 @@ const SLIDES: Slide[] = [
     visual: () => <VShot src="/onboarding/pattern.webp" alt="The pattern screen: the oxford shirt's pieces in cm" chip="from the named parts · cm" /> },
   { eyebrow: "04 · We sew it in 3D", title: "From vector to 3D.", line: "The pieces are sewn onto a person with cloth physics, each one linked to its part.",
     visual: () => <VShot src="/onboarding/studio.webp" alt="The 3D studio: the shirt on a person, next to its pattern" chip="each piece linked to its part" /> },
-  { eyebrow: "05 · We edit one part", title: "Change only the collar.", line: "By voice or with a mark: one named part is redrawn, the rest stays identical.",
+  { eyebrow: "05 · For designers", title: "See it worn before cutting fabric.", line: "Vector and 3D stay linked: touch a part in one, it lights up in the other. No physical samples, no pattern rounds.",
+    visual: () => <VLink /> },
+  { eyebrow: "06 · We edit one part", title: "Change only the collar.", line: "By voice or with a mark: one named part is redrawn, the rest stays identical.",
     visual: () => <VShot src="/onboarding/edit.webp" alt="V1 and V2 side by side: only the collar changed" chip="one named part redrawn" /> },
-  { eyebrow: "06 · F13 draws the factory pack", title: "From tech into fashion.", line: "Labels in the factory's language, size charts, costs and schedules: all drawn by F13 Espresso.", visual: () => <VLangs /> },
+  { eyebrow: "07 · F13 draws the factory pack", title: "From tech into fashion.", line: "Labels in the factory's language, size charts, costs and schedules: all drawn by F13 Espresso.", visual: () => <VLangs /> },
 ];
 
 export function Onboarding({ ready }: { ready: boolean }) {
