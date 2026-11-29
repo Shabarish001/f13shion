@@ -1,5 +1,5 @@
 /* Glass theme (docs/design/flow/Ac*.dc.html): light ground, white frosted panels, dark hairlines, sharp corners. */
-@import url("https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400..700&family=JetBrains+Mono:wght@400;500;600&family=Michroma&display=swap");
+/* Fonts are self-hosted (Fontsource, imported in Glass.tsx), so the stage works without Wi-Fi. */
 
 .gl {
   --bg: #e9ecf0;
@@ -16,7 +16,7 @@
   background-color: var(--bg);
   background-image: radial-gradient(900px 520px at 12% -8%, #fff 0%, rgba(255,255,255,0) 70%),
     radial-gradient(800px 600px at 105% 110%, #d9dee6 0%, rgba(217,222,230,0) 70%), linear-gradient(180deg, #f7f8fa 0%, #e3e7ec 100%);
-  color: var(--fg); font-family: "Instrument Sans", system-ui, sans-serif;
+  color: var(--fg); font-family: "Instrument Sans", "Instrument Sans Variable", system-ui, sans-serif;
 }
 .gl * { border-radius: 0 !important; }
 .gl .gl-orb, .gl .gl-orb *, .gl .gl-orb-ring { border-radius: 50% !important; }
@@ -266,7 +266,7 @@ kbd { font-family: var(--mono); border: 1px solid var(--ln); padding: 1px 6px; m
 /* edit toasts (voice): sharp, mono, never over the footers */
 body:has(.gl) .edit-toasts { top: 120px; bottom: auto; right: 14px; }
 body:has(.gl) .edit-toast:nth-last-child(n+3) { display: none; }
-body:has(.gl) .edit-toast { border-radius: 0; background: var(--inv, #0b0c0e); font-family: "Instrument Sans", system-ui, sans-serif; font-size: 13px; border-left-width: 3px; box-shadow: 0 14px 34px rgba(18,22,30,.18); }
+body:has(.gl) .edit-toast { border-radius: 0; background: var(--inv, #0b0c0e); font-family: "Instrument Sans", "Instrument Sans Variable", system-ui, sans-serif; font-size: 13px; border-left-width: 3px; box-shadow: 0 14px 34px rgba(18,22,30,.18); }
 body:has(.gl) .edit-toast-detail { font-family: "JetBrains Mono", ui-monospace, monospace; font-size: 11px; color: #c9ced6; }
 body:has(.gl) .edit-toast-x, body:has(.gl) .edit-toast-action { border-radius: 0; }
 

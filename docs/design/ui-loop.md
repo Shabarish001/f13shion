@@ -151,3 +151,9 @@ Gemini (`cache/edit/route-52d16cc…json`); the other chips on women's-chart gar
   Mono fall back to system fonts (`r6-after-english-chip-calm-ground.jpg` is from the offline check). Self-host them.
 
 check:demo offline 19/19.
+
+## Round 7: fonts without Wi-Fi
+
+Michroma, Instrument Sans (variable) and JetBrains Mono are self-hosted with Fontsource (`@fontsource/*`, imported
+in `Glass.tsx`); the Google Fonts `@import` is gone from `glass.css`. The offline check (browser limited to localhost)
+now renders the brand type: `r7-after-offline-fonts.jpg`. check:demo offline 19/19.
