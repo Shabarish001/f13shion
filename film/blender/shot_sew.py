@@ -26,7 +26,7 @@ grid = {'back': (-W / 2 - 0.05, 0.0), 'front': (W / 2 + 0.05, 0.0),
         'sleeveR': (-C / 2 - 0.12, -0.42), 'sleeveL': (C / 2 + 0.12, -0.42)}
 tee.shape_key_add(name='Basis')
 flat = tee.shape_key_add(name='Flat')
-for i, v in enumerate(flat_positions(tee, p, origin=(0.98, -0.05, 1.02), scale=0.62, place=grid, yaw=math.radians(-24))): flat.data[i].co = v
+for i, v in enumerate(flat_positions(tee, p, origin=(0.98, -0.05, 1.02), scale=0.62, place=grid, yaw=math.radians(-24), mirror=('back',))): flat.data[i].co = v
 mid = tee.shape_key_add(name='Mid')
 basis = [v.co.copy() for v in tee.data.vertices]
 clo = tee.shape_key_add(name='Closed')
@@ -61,7 +61,7 @@ for m in {s.material for s in tee.material_slots}:
     st = N['StampAmt'].inputs[1]
     for f, v in ((1, 0.0), (DRAFT1 - 6, 0.0), (DRAFT1 + 2, 1.0), (FLY0 - 2, 1.0), (MID, 0.0)): st.default_value = v; st.keyframe_insert('default_value', frame=f)
 finish(tee); finish(w)
-light_sweep(SWEEP, SWEEP + 24, z=1.3, energy=5000)
+light_sweep(SWEEP, SWEEP + 24, z=1.3, energy=1600)
 
 cam = camera(lens=40)
 key_cam(cam, 1, (0.55, -3.45, 1.30), (0.48, 0.0, 1.15), lens=40)          # wide: form left, pattern right

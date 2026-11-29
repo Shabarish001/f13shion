@@ -149,7 +149,7 @@ def build_tee(p=None, cy=-0.02, name='Tee'):
     tee['pat'] = {k: float(v) for k, v in p.items()}
     return tee, seams, p
 
-def flat_positions(tee, p, origin, scale=1.0, lift=None, place=None, yaw=0.0):
+def flat_positions(tee, p, origin, scale=1.0, lift=None, place=None, yaw=0.0, mirror=()):
     """Pattern-sheet layout: each piece laid flat from its own 2D cm coordinates, in the vertical plane y=origin[1]
     facing the camera (-Y). Back | front in the middle, sleeves to the sides. Returns a Vector per vertex."""
     me = tee.data; uv = me.uv_layers['UVMap'].data
@@ -165,6 +165,7 @@ def flat_positions(tee, p, origin, scale=1.0, lift=None, place=None, yaw=0.0):
         start, n = tee['lay_' + key]
         for vi in range(start, start + n):
             u, v = vuv[vi]
+            if key in mirror: u = 1.0 - u          # lay the piece face-down, as a cut pattern is
             lx = (ox + (u - 0.5)) * scale
             out[vi] = Vector((origin[0] + lx * cy_, origin[1] + lx * sy_, origin[2] + (oz + v) * scale))
     return out
