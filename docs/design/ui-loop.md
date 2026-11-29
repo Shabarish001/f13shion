@@ -120,3 +120,22 @@ run missed step 14 by a timing race under the software shader at full rate; fixe
   the next design undoable, which changed the edit commands' cache keys: the offline demo then missed step 14.)
 
 **After**: `r4-after-{sketch,pattern,pattern-1280,studio,menu,error,empty-sketch}.jpg`. check:demo offline 19/19.
+
+## Round 5: page dots instead of tabs (Luc via A)
+
+**Changed**: the "01 Sketch · 02 Design & pattern · 03 3D studio" tabs are gone from the top bar (the steps are
+internal). The screens are three page dots in a dark frosted pill at the bottom centre, like the iOS home screen:
+the current dot white and larger, no labels (tooltip and an accessible name per dot), ‹ › arrows at the ends. ← →
+also move between screens (unless the pattern editor used the key to nudge a point, or focus is in a field, a
+drawing or the 3D), and so does a horizontal trackpad or touch swipe outside drawings. While a drawing, redraw or
+factory pack runs the dots pulse in sequence (static with reduced motion). The panels end 62 px above the bottom
+so the pill sits on the shader between nothing: no collision with the docked orb bars; toasts moved above the
+footers. The pill is hidden on the start page. Top bar: logo, design name, Undo, Voice, Factory pack, status, ⋯.
+No language picker remains (UI English; the factory language is chosen on the pack).
+`demo.check.mjs` and `docs/demo-script.md` go to Pattern and Studio with the dots.
+
+**Cache note**: step 14 ("make it maxi length" on the dress) missed offline because the dress now uses the women's
+size chart (f71ecb6): the command's cache key includes the measurements. Re-warmed that one command with live
+Gemini (`cache/edit/route-52d16cc…json`); the other chips on women's-chart garments need a `DEMO_ONLINE=1` warm.
+
+**Before/after**: `r5-before-{sketch,pattern}.jpg`, `r5-after-{sketch,pattern,studio,phone}.jpg`. check:demo 19/19.

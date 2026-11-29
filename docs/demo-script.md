@@ -27,8 +27,8 @@ The same steps run automatically, with the internet off, in `npm run check:demo`
 | 6 | Chip **undo that** (or the **Undo** button) | "Every step can be undone." | The stripes are gone; the bee and colours stay |
 | 7 | Drag the **drawing ↔ photo** slider on the sketch to the photo side | "The drawing lines up with a real photo." | Photo of the same shirt |
 | 8 | **Comment** mode, click the collar, type *Points a little longer*, Enter | "Designers comment; F13 redraws a new version." | V1 and V2 side by side, pin 1 on the collar |
-| 9 | Tab **02 Design & pattern**, size **L**, click a piece | "The exact sewing pattern, in centimetres." | The pattern in size L, the clicked piece selected |
-| 10 | Tab **03 3D studio** | "And it drapes in 3D." | The garment on the body |
+| 9 | Second page dot at the bottom (or →): **Design & pattern**, size **L**, click a piece | "The exact sewing pattern, in centimetres." | The pattern in size L, the clicked piece selected |
+| 10 | Third page dot (or →): **3D studio** | "And it drapes in 3D." | The garment on the body |
 | 11 | Header **Factory pack**, then on the pack page **Factory language: Turkish** | "The factory gets a tech pack in its own language." | New tab: *Üretim dosyası* with sketches, spec, BOM, size chart and sewing order in Turkish |
 | 12 | Start page, **Wrap dress** | "Not only shirts." | Emerald silk wrap dress |
 | 13 | Chip **make it maxi length** | "A design change redraws the whole garment and keeps everything else." | Maxi-length dress, still V-neck and three-quarter sleeves |

@@ -158,7 +158,8 @@ async function comment(part, text) {
   await page.getByRole("button", { name: "Comment", exact: true }).click().catch(() => {});   // leave comment mode
 }
 
-const tab = (label) => page.locator(".gl-tabs a", { hasText: label }).click();
+// The screens are the page dots at the bottom centre (no labels; each dot is named for screen readers).
+const tab = (label) => page.locator(".gl-dots").getByRole("button", { name: label, exact: true }).click();
 
 try {
   // 1. Oxford shirt and the edit chips

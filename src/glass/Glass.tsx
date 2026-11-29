@@ -101,6 +101,71 @@ function useOrbMode(mic: string): OrbMode {
   return "idle";
 }
 
+// ---------- the page dots (bottom centre, like the iOS home screen): the three screens, no labels ----------
+const SCREENS: [Route, string][] = [["sketch", "Sketch"], ["pattern", "Design & pattern"], ["studio", "3D studio"]];
+const usePacking = create<{ on: boolean }>(() => ({ on: false }));
+function step(d: 1 | -1) {
+  const i = SCREENS.findIndex(([r]) => r === useRoute.getState().route);
+  const next = i < 0 ? (d > 0 ? 0 : -1) : i + d;
+  if (next >= 0 && next < SCREENS.length) go(SCREENS[next][0]);
+}
+
+function PageDots() {
+  const route = useRoute((r) => r.route);
+  const drawing = useStore((s) => s.busy.sketch || s.busy.spec);
+  const packing = usePacking((p) => p.on);
+  const busy = drawing || packing;
+  const i = SCREENS.findIndex(([r]) => r === route);
+  return (
+    <nav className={`gl-dots${busy ? " gl-dots--busy" : ""}`} aria-label="Screens" aria-busy={busy}>
+      <button type="button" className="gl-dots-arrow" aria-label="Previous screen" title="Previous screen (←)" disabled={i <= 0} onClick={() => step(-1)}>
+        <svg aria-hidden width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4"><path d="M15 5l-7 7 7 7" /></svg></button>
+      {SCREENS.map(([r, label]) => (
+        <button key={r} type="button" className="gl-dot" aria-label={label} title={label} aria-current={route === r ? "page" : undefined} onClick={() => go(r)}><i /></button>
+      ))}
+      <button type="button" className="gl-dots-arrow" aria-label="Next screen" title="Next screen (→)" disabled={i >= SCREENS.length - 1} onClick={() => step(1)}>
+        <svg aria-hidden width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4"><path d="M9 5l7 7-7 7" /></svg></button>
+    </nav>
+  );
+}
+
+/** ← → and a horizontal swipe (trackpad or touch) move between the screens, unless something else used them. */
+function useScreenGestures() {
+  useEffect(() => {
+    const busyTarget = (t: EventTarget | null) => t instanceof Element && !!t.closest("input, textarea, select, [contenteditable], svg, canvas, .pe, [role=slider], [role=dialog]");
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.key !== "ArrowLeft" && e.key !== "ArrowRight") || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey || busyTarget(e.target)) return;
+      if (useRoute.getState().route === "start") return;
+      // after every other listener: the pattern editor nudges a selected point with the arrows (and says so)
+      setTimeout(() => { if (!e.defaultPrevented) step(e.key === "ArrowRight" ? 1 : -1); }, 0);
+    };
+    let acc = 0, last = 0;
+    const onWheel = (e: WheelEvent) => {
+      if (Math.abs(e.deltaX) < Math.abs(e.deltaY) * 2 || busyTarget(e.target) || useRoute.getState().route === "start") return;
+      const now = Date.now();
+      if (now - last < 900) return;
+      acc += e.deltaX;
+      if (Math.abs(acc) > 160) { step(acc > 0 ? 1 : -1); acc = 0; last = now; }
+    };
+    let x0: number | null = null, y0 = 0;
+    const onTouchStart = (e: TouchEvent) => { x0 = busyTarget(e.target) || e.touches.length !== 1 ? null : e.touches[0].clientX; y0 = e.touches[0].clientY; };
+    const onTouchEnd = (e: TouchEvent) => {
+      if (x0 == null || useRoute.getState().route === "start") return;
+      const dx = e.changedTouches[0].clientX - x0, dy = e.changedTouches[0].clientY - y0;
+      if (Math.abs(dx) > 80 && Math.abs(dx) > Math.abs(dy) * 2) step(dx < 0 ? 1 : -1);
+      x0 = null;
+    };
+    window.addEventListener("keydown", onKey);
+    window.addEventListener("wheel", onWheel, { passive: true });
+    window.addEventListener("touchstart", onTouchStart, { passive: true });
+    window.addEventListener("touchend", onTouchEnd);
+    return () => {
+      window.removeEventListener("keydown", onKey); window.removeEventListener("wheel", onWheel);
+      window.removeEventListener("touchstart", onTouchStart); window.removeEventListener("touchend", onTouchEnd);
+    };
+  }, []);
+}
+
 // ---------- header ----------
 
 const UndoIcon = () => <svg aria-hidden width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M9 14 4 9l5-5" /><path d="M4 9h10a6 6 0 0 1 0 12h-3" /></svg>;
@@ -112,7 +177,8 @@ function Header({ route, onGaps, gapCount }: { route: Route; onGaps(): void; gap
   const size = useStore((s) => s.measurements.size);
   const canUndo = useStore((s) => s.history.length > 0);
   const muted = useSpeaker((s) => s.muted);
-  const [packing, setPacking] = useState(false);
+  const packing = usePacking((p) => p.on);
+  const setPacking = (on: boolean) => usePacking.setState({ on });
   const [menu, setMenu] = useState(false);
   const nv = useVersions((v) => v.versions.length);
   const cur = useVersions((v) => v.current);
@@ -124,7 +190,6 @@ function Header({ route, onGaps, gapCount }: { route: Route; onGaps(): void; gap
     window.addEventListener("pointerdown", close); window.addEventListener("keydown", esc);
     return () => { window.removeEventListener("pointerdown", close); window.removeEventListener("keydown", esc); };
   }, [menu]);
-  const tabs: [Route, string, string][] = [["sketch", "01", "Sketch"], ["pattern", "02", "Design & pattern"], ["studio", "03", "3D studio"]];
   const pack = async () => {
     setPacking(true);
     try { await useStore.getState().factory_pack("en"); }
@@ -137,12 +202,6 @@ function Header({ route, onGaps, gapCount }: { route: Route; onGaps(): void; gap
         <a href="/" className="gl-logo" onClick={(e) => { e.preventDefault(); go("start"); }}>f13shion</a>
         {brief && <span className="gl-design" title={`${brief}\n${describeSpec(spec)}`}>{shortName}{nv > 1 ? ` · V${cur ?? nv}` : ""}{route !== "sketch" ? ` · ${size}` : ""}</span>}
       </div>
-      <nav aria-label="Flow" className="gl-tabs">
-        {tabs.map(([r, n, label]) => (
-          <a key={r} href={PATHS[r]} aria-current={route === r ? "page" : undefined}
-            onClick={(e) => { e.preventDefault(); go(r); }}><span className="gl-mono">{n}</span>{label}</a>
-        ))}
-      </nav>
       <div className="gl-head-r">
         <button type="button" className="gl-hbtn gl-hbtn--icon" disabled={!canUndo} onClick={() => useStore.getState().undo()} aria-label="Undo" title="Undo the last change"><UndoIcon /></button>
         <button type="button" className="gl-hbtn gl-hbtn--icon" aria-pressed={!muted} onClick={() => { unlockAudio(); useSpeaker.getState().setMuted(!muted); }}
@@ -666,6 +725,7 @@ export function GlassApp() {
   const dragging = useImport();
   useEffect(() => installNarrator(), []);
   useEffect(() => installAutosave(), []);
+  useScreenGestures();
   useEffect(() => { setSketchUi({ partClick: "select" }); }, []);   // the design opens with Select: a part lights up everywhere
   useEffect(() => { void liveAvailable(); }, []);
   useEffect(() => {
@@ -693,6 +753,7 @@ export function GlassApp() {
       {route === "studio" && <StudioScreen />}
       {gapsOpen && <GapsPanel route={route} onClose={() => setGapsOpen(false)} />}
       {dragging && <div className="gl-drop">Drop the drawing to start a design</div>}
+      {route !== "start" && <PageDots />}
       <ErrorToast />
     </div>
     </MicCtx.Provider>
