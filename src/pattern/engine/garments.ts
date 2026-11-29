@@ -679,7 +679,9 @@ export function buildGarment(spec: Partial<Spec>, m: M, opts: { darts?: boolean 
     const style: Record<Leg, [number, number]> = { slim: [38, 33], straight: [44, 42], wide: [58, 60], flare: [42, 54] };   // knee, hem (round the leg)
     const [knee, hemRound] = style[o.leg];
     const shortLen: Record<string, number> = { mini: 6, short: 12, knee: 26, midi: 34 };
-    const L = shorts ? R + (shortLen[o.length ?? "short"] ?? 14) * scale : R + b.inseam;
+    // long legs: full inseam, or shortened for a cropped (7/8), calf (midi) or knee length
+    const legLen: Record<string, number> = { cropped: 0.88, midi: 0.7, knee: 0.48 };
+    const L = shorts ? R + (shortLen[o.length ?? "short"] ?? 14) * scale : R + b.inseam * (g === "trousers" ? legLen[o.length ?? ""] ?? 1 : 1);
     const kneeY = shorts ? null : R + b.inseam * 0.45;
     // the back legs take a waist dart each (not a jumpsuit's: its legs hang from the bodice)
     const legDart: Dart | undefined = darts && g !== "jumpsuit" && hipQ - waistQ > 2 ? { w: Math.round(Math.min(2.5, (hipQ - waistQ) * 0.4) * 10) / 10, len: 11 } : undefined;

@@ -7,6 +7,7 @@ import { COMMAND_MODEL, REVISE_MODEL, revise, routeCommand } from "../../server/
 import { TOOL_META, type Call, type CommandState } from "./tools.ts";
 import type { Spec } from "../contract.ts";
 import { applyPatch } from "./surgical";
+import { guardParts } from "./partGuard";
 import { mergeSpec, specFacts } from "./merge.ts";
 import { motifRequest } from "./tools.ts";
 
@@ -269,8 +270,32 @@ function runMotifs() {
   return pass === MOTIFS.length;
 }
 
+// ---- parts the garment doesn't have (pure, no network): an honest answer at once, no F13 call ----
+const GUARD: [string, string, string[], Call[], RegExp | null][] = [
+  ["t-shirt", "red stars print on the cuffs", ["body", "sleeve"], [{ name: "set_print", args: { part: "cuff", type: "motif", motif: "red stars" } } as Call], /^This T-shirt has no cuffs\. Put them on the sleeve hems instead\?$/],
+  ["t-shirt", "red stars print on the cuffs", ["body", "sleeve"], [{ name: "comment", args: { part: "cuff", text: "red stars print" } } as Call], /no cuffs/],
+  ["dress", "make the collar navy", ["bodice", "skirt", "sleeve"], [{ name: "recolor", args: { part: "collar", color: "#1f2a44", colorName: "navy" } } as Call], /^This dress has no collar\./],
+  ["skirt", "make the sleeves red", ["skirt", "waistband"], [], /^This skirt has no sleeves\.$/],
+  ["trousers", "put a star on the hood", ["leg", "waistband"], [{ name: "change_design", args: { change: "a star on the hood" } } as Call], /^These trousers have no hood\.$/],
+  ["t-shirt", "make the sleeves red", ["body", "sleeve"], [{ name: "recolor", args: { part: "sleeve", color: "#c8102e", colorName: "red" } } as Call], null],
+  ["t-shirt", "add cuffs", ["body", "sleeve"], [{ name: "change_design", args: { change: "add cuffs" } } as Call], null],
+  ["shirt", "add a hood", ["body", "collar", "sleeve"], [{ name: "change_design", args: { change: "add a hood" } } as Call], null],
+];
+function runPartGuard() {
+  let pass = 0;
+  for (const [g, text, parts, calls, want] of GUARD) {
+    const out = guardParts(calls, text, { garment: g, parts });
+    const said = out.calls.length === 1 && out.calls[0].name === "say" ? (out.calls[0].args as { message: string }).message : null;
+    const ok = want ? !!said && want.test(said) : out.calls === calls || JSON.stringify(out.calls) === JSON.stringify(calls);
+    if (ok) pass++; else console.log(`   ✗ part guard ${g}: ${JSON.stringify(text)} -> ${JSON.stringify(out.calls)}`);
+  }
+  console.log(`== part guard: ${pass}/${GUARD.length}`);
+  return pass === GUARD.length;
+}
+
 async function main() {
   runMotifs();
+  runPartGuard();
   if (process.env.MOTIFS_ONLY) return;
   if (process.env.DRIFT_ONLY) return runDrifts();
   const models = process.argv.slice(2).length ? process.argv.slice(2) : [COMMAND_MODEL];

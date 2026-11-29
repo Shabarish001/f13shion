@@ -179,7 +179,7 @@ const tab = (label) => page.locator(".gl-dots").getByRole("button", { name: labe
 /** Type a line to the co-pilot (src/agent) and wait for its plan: the card's steps, the screen, the store. */
 const planOf = () => page.evaluate(() => {
   const p = window.__agent?.state().plans.at(-1);
-  return p && { title: p.title, status: p.status, sentence: p.sentence, steps: p.steps.map((x) => ({ label: x.label, status: x.status, note: x.note ?? "" })) };
+  return p && { title: p.title, status: p.status, sentence: p.sentence, answer: typeof p.answer === "string" ? p.answer : JSON.stringify(p.answer ?? ""), steps: p.steps.map((x) => ({ label: x.label, status: x.status, note: x.note ?? "" })) };
 });
 async function copilot(text, check, { popup = false } = {}) {
   const t0 = Date.now();
@@ -410,6 +410,11 @@ try {
   await design(DRESS, "Wrap dress");
   await chip("make it maxi length", (b, a) => a.request !== b.request && /maxi/i.test(a.request));
   await comment("Skirt", "Add a high slit on the left side");
+  // A part the dress doesn't have: an honest answer at once, nothing drawn
+  {
+    const req0 = (await S()).request;
+    await copilot("make the collar navy", ({ plan, s }) => /has no collar/i.test(`${plan.answer} ${plan.sentence} ${plan.steps.map((x) => x.label + x.note).join(" ")}`) && s.request === req0 && !s.spec.colors.collar);
+  }
 
   // 8. The German hoodie
   await design(HOODIE, "Grauer Hoodie");

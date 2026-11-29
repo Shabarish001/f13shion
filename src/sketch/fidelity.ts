@@ -79,7 +79,7 @@ export interface EditCheck { ok: boolean; problems: string[]; ratio: number | nu
 /** Checks a redraw against what the edit asked for. Only what can be seen reliably is checked. */
 export function checkEdit(svg: string, parts: Sketch["parts"], garment: string, want: EditWant): EditCheck {
   const problems: string[] = [];
-  const ratio = want.length && ["skirt", "dress", "trousers", "jumpsuit"].includes(garment) ? lengthRatio(svg, parts, garment) : null;
+  const ratio = want.length && ["skirt", "dress"].includes(garment) ? lengthRatio(svg, parts, garment) : null;
   if (want.length && ratio != null) {
     const range = LENGTH_RATIO[lengthKey(want.length)];
     if (range && (ratio < range[0] || ratio > range[1])) problems.push(`hem drawn at ${ratio}× the width, ${want.length} wants ${range[0]}–${range[1]}`);

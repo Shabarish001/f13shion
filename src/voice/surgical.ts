@@ -230,3 +230,31 @@ export function specDiff(a: Spec, b: Spec): string[] {
   for (const k of new Set([...Object.keys(a.prints), ...Object.keys(b.prints)])) if (JSON.stringify(a.prints[k as PartName]) !== JSON.stringify(b.prints[k as PartName])) out.push(`prints.${k}`);
   return out;
 }
+
+// ---------- keep what the change doesn't name ----------
+/** Words that name each feature or field in a request phrase or a change sentence. */
+const DETAIL_WORDS: Record<string, RegExp> = {
+  slit: /\bslits?\b|\bschlitz|\babertura/i, pocket: /\bpockets?\b|tasche|bolsillo/i, pocket_style: /\bpockets?\b|tasche|bolsillo/i,
+  pleats: /\bpleat/i, collar: /\bcollar|kragen|cuello/i, sleeve: /\bsleeve|ärmel|manga/i, cuff: /\bcuffs?\b|manschette|puño/i,
+  hood: /\bhood|kapuze|capucha/i, belt: /\bbelt|gürtel|cinturón/i, lapel: /\blapel/i, neckline: /\bneck/i, closure: /\bbutton|zip|closure/i,
+};
+
+/** The model must not undo details the change doesn't name: removing a feature the sentence never mentions is
+ *  dropped from the patch, and an edit that would delete or rewrite a phrase about such a detail becomes an addition
+ *  (the old phrase stays). E.g. "change the pleats to box pleats" once replaced "a slit along the left side seam". */
+export function keepUnnamed(change: string, edits: TextEdit[], patch: SpecPatch): { edits: TextEdit[]; patch: SpecPatch; kept: string[] } {
+  const kept: string[] = [];
+  const named = (k: string) => (DETAIL_WORDS[k] ? DETAIL_WORDS[k].test(change) : true);
+  const features = { ...patch.features };
+  for (const [k, v] of Object.entries(features)) if (v === null && !named(k)) { delete features[k]; kept.push(`features.${k}`); }
+  const fields = { ...patch.fields } as Record<string, string>;
+  for (const k of ["pocket", "collar", "sleeve", "cuff"]) if (fields[k] === "none" && !named(k)) { delete fields[k]; kept.push(k); }
+  const out = edits.map((e) => {
+    if (!e.find) return e;
+    const touches = Object.entries(DETAIL_WORDS).filter(([k, re]) => re.test(e.find) && !re.test(e.replace) && !named(k));
+    if (!touches.length) return e;
+    kept.push(`"${e.find}"`);
+    return { find: "", replace: e.replace };
+  });
+  return { edits: out, patch: { ...patch, features, fields: fields as SpecPatch["fields"] }, kept };
+}

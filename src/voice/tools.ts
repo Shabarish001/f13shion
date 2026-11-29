@@ -307,7 +307,7 @@ export function planFixups(text: string, calls0: Call[]): Call[] {
   // so the sketch would never show it. It becomes change_design (sketch, spec and pattern), unless the user speaks
   // of the pattern ("add a pocket piece to the pattern").
   const patternTalk = /\b(pattern|piece|schnitt\w*|teil|patr[oó]n|pieza)\b/i.test(text);
-  const calls = calls0.map((c): Call => (c.name === "add_piece" && (c.args.type === "pocket" || c.args.type === "flap") && !patternTalk
+  const calls = calls0.map((c): Call => (c.name === "add_piece" && (c.args.type === "pocket" || c.args.type === "flap" || (c.args.type === "patch" && /pocket|tasche|bolsillo/i.test(text))) && !patternTalk
     ? { name: "change_design", args: { change: text.trim() } } : c));
   const toStudio = calls.findIndex((c) => c.name === "navigate" && c.args.screen === "studio");
   const wants3d = /\b(3d|3-d|drape|simulat|drei ?d|tres d)/i.test(text);

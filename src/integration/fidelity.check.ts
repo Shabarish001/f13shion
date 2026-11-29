@@ -20,6 +20,7 @@ import { specWithCache } from "../../server/routes/spec.ts";
 import type { PartName, Piece, Spec } from "../contract.ts";
 import { indexParts } from "../sketch/indexParts.ts";
 import { checkEdit } from "../sketch/fidelity.ts";
+import { newDrawing } from "../voice/redraw.ts";
 import { applyPatch, specDiff } from "./../voice/surgical.ts";
 import { specFacts } from "../voice/merge.ts";
 import { generatePattern } from "../pattern/engine/index.ts";
@@ -30,15 +31,30 @@ interface Step { say: string; spec: RegExp; pieces: RegExp | null; draw?: boolea
 interface Case { id: string; brief: string; steps: Step[] }
 
 // spec: the paths that must change (and nothing else). pieces: the pieces that must change (null: none).
+const SKIRT = /^skirt_(front|back)/;
 const CASES: Case[] = [
-  { id: "pleated-skirt", brief: "Navy pleated school skirt", steps: [
-    { say: "make it ankle length", spec: /^features\.length$/, pieces: /^skirt_(front|back)/ },
+  // Luc's school skirt: the same skirt all the way (vector edits keep its pleats), only the asked thing changes
+  { id: "school-skirt", brief: "Grey school skirt", steps: [
+    { say: "make it a mini", spec: /^features\.length$/, pieces: SKIRT },
+    { say: "make it ankle length", spec: /^features\.length$/, pieces: SKIRT },
     { say: "add a slit on the left side", spec: /^features\.slit$/, pieces: /^skirt_(front|back_left)$/ },
-    { say: "make it knee length", spec: /^features\.length$/, pieces: /^skirt_(front|back)/ },
+    { say: "make it knee length", spec: /^features\.length$/, pieces: SKIRT },
+    { say: "change the pleats to box pleats", spec: /^features\.pleats$/, pieces: null },
+    { say: "make it navy tartan", spec: /^(prints\.|colors\.)/, pieces: null, draw: false },
     { say: "add two patch pockets", spec: /^(pocket|features\.pocket_style|colors\.pocket)$/, pieces: /^pocket_(left|right)$/ },
   ] },
-  { id: "school-skirt", brief: "Grey school skirt", steps: [
-    { say: "make it ankle length", spec: /^features\.length$/, pieces: /^skirt_(front|back)/ },
+  { id: "pleated-skirt", brief: "Navy pleated school skirt", steps: [
+    { say: "make it ankle length", spec: /^features\.length$/, pieces: SKIRT },
+    { say: "add a slit on the left side", spec: /^features\.slit$/, pieces: /^skirt_(front|back_left)$/ },
+    { say: "make it knee length", spec: /^features\.length$/, pieces: SKIRT },
+    { say: "add two patch pockets", spec: /^(pocket|features\.pocket_style|colors\.pocket)$/, pieces: /^pocket_(left|right)$/ },
+  ] },
+  { id: "dress", brief: "Emerald silk wrap dress, V-neck, midi length, three-quarter sleeves", steps: [
+    { say: "make it ankle length", spec: /^features\.length$/, pieces: /^skirt_/ },
+    { say: "add a slit on the left side", spec: /^features\.slit$/, pieces: /^skirt_(front_left|front|back_left|back)$/ },
+  ] },
+  { id: "trousers", brief: "Camel wool wide-leg trousers", steps: [
+    { say: "make them cropped", spec: /^features\.length$/, pieces: /^leg_/ },
   ] },
   { id: "oxford", brief: "Light blue oxford shirt, button-down collar, chest pocket", steps: [
     { say: "make the collar black", spec: /^colors\.collar$/, pieces: null, draw: false },
@@ -87,27 +103,33 @@ for (const c of CASES.filter((x) => !only.length || only.some((o) => x.id.includ
   for (const st of c.steps) {
     const state = { screen: "sketch", garment: spec.garment, brief, size: "M", measurements: {}, parts: Object.keys(parts), pieceIds: pieces.map((p) => p.id), spec: { ...specFacts(spec), colors: spec.colors, prints: [] } };
     const route = await routeCached(st.say, state as never);
-    const call = route.calls.find((x) => x.name === "change_design" || x.name === "recolor");
+    const call = route.calls.find((x) => x.name === "change_design") ?? route.calls.find((x) => x.name === "set_print") ?? route.calls.find((x) => x.name === "recolor");
+    let sameProblems: string[] = [];
     let next = spec, retried = false, check = null as ReturnType<typeof checkEdit> | null, named: string[] = [];
     const prevRequest = request;
-    if (call?.name === "recolor") {
-      const a = call.args as { part: PartName | "all"; color: string };
-      next = applyPatch(spec, { fields: {}, features: {}, colors: { [a.part]: a.color } }, brief, Object.keys(parts) as PartName[]);
+    let how = "";
+    if (call?.name === "recolor" || call?.name === "set_print") {
+      const a = call.args as { part: PartName | "all"; color?: string; type?: string };
+      if (call.name === "recolor") next = applyPatch(spec, { fields: {}, features: {}, colors: { [a.part]: a.color! } }, brief, Object.keys(parts) as PartName[]);
+      else next = { ...spec, prints: { ...spec.prints, ...Object.fromEntries((a.part === "all" ? Object.keys(spec.colors) : [a.part]).map((p) => [p, { type: a.type === "check" ? "check" : a.type === "dots" ? "dots" : "stripes", colors: ["#1f2a44", "#2e5d3a", "#8a1c1c"], widthCm: 2 }])) } } as Spec;
+      // a navy tartan names its colour too: route plans with recolor + set_print run both
+      for (const c of route.calls.filter((x) => x !== call && x.name === "recolor")) {
+        const r = c.args as { part: PartName | "all"; color: string };
+        next = applyPatch(next, { fields: {}, features: {}, colors: { [r.part]: r.color } }, brief, Object.keys(parts) as PartName[]);
+      }
+      how = "local";
     } else if (call?.name === "change_design") {
       const change = (call.args as { change: string }).change;
       const rev = await reviseCached({ brief, request, change, garment: spec.garment, spec: specFacts(spec) });
-      let d = await draw(rev.request); let req = rev.request;
-      check = checkEdit(d.svg, d.parts, spec.garment, rev.want);
-      if (!check.ok && rev.retryRequest) {
-        retried = true;
-        const d2 = await draw(rev.retryRequest);
-        const c2 = checkEdit(d2.svg, d2.parts, spec.garment, rev.want);
-        if (c2.ok || c2.problems.length < check.problems.length || (c2.ratio ?? 0) > (check.ratio ?? 0) === /ankle|maxi|midi/.test(rev.want.length ?? "")) { d = d2; check = c2; req = rev.retryRequest; }
-      }
+      const prevSketch = { svg, parts };
+      const d = await newDrawing(prevSketch, spec, rev, async (r) => (await drawFromBody({ request: r })).svg, rev.keepColors);
+      check = d.check; how = d.how + (d.did ? ` (${d.did.join(", ")})` : "");
+      if (d.same.length) sameProblems = d.same;
+      retried = d.how === "f13-retry";
       named = rev.edits.map((e) => e.find);
-      svg = d.svg; parts = d.parts; request = req; brief = rev.brief;
+      svg = d.svg; parts = d.parts; request = d.request; brief = rev.brief;
       next = applyPatch(spec, rev.patch, brief, Object.keys(parts) as PartName[]);
-      log(`   change_design "${change}" -> set ${JSON.stringify(rev.patch)}\n     request: ${request}`);
+      log(`   change_design "${change}" -> set ${JSON.stringify(rev.patch)} · ${how}\n     request: ${request}`);
     } else {
       log(`FAIL "${st.say}": the router answered ${route.calls.map((x) => x.name).join(", ") || route.reply}`); failures++; continue;
     }
@@ -120,10 +142,11 @@ for (const c of CASES.filter((x) => !only.length || only.some((o) => x.id.includ
       ...changedPieces.filter((id) => !st.pieces || !st.pieces.test(id)).map((id) => `piece ${id} changed (not asked)`),
       ...(st.pieces && !changedPieces.some((id) => st.pieces!.test(id)) ? [`pattern: no piece matching ${st.pieces} changed`] : []),
       ...(check && !check.ok ? check.problems.map((p) => `drawing: ${p}`) : []),
+      ...sameProblems.map((p) => `not the same garment: ${p}`),
       ...(call.name === "change_design" ? lostWords(prevRequest, request, named).filter((w) => !/length|maxi|midi|mini|knee|ankle|hem|longer|wider|tall|narrow|its width/i.test(w)).map((w) => `request lost "${w}"`) : []),
     ];
     if (problems.length) failures++;
-    log(`${problems.length ? "FAIL" : "PASS"} "${st.say}" · spec ${diff.join(", ") || "-"} · pieces ${changedPieces.join(", ") || "-"}${check?.ratio != null ? ` · hem ratio ${check.ratio}` : ""}${retried ? " · retried" : ""}${problems.length ? `\n     ${problems.join("\n     ")}` : ""}`);
+    log(`${problems.length ? "FAIL" : "PASS"} "${st.say}" · spec ${diff.join(", ") || "-"} · pieces ${changedPieces.join(", ") || "-"}${check?.ratio != null ? ` · hem ratio ${check.ratio}` : ""}${how ? ` · ${how}` : ""}${retried ? " · retried" : ""}${problems.length ? `\n     ${problems.join("\n     ")}` : ""}`);
     spec = next; pieces = p2;
     if (call.name === "change_design") svgs.push([`V${svgs.length + 1} ${st.say}`, svg]);
   }

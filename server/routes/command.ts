@@ -17,7 +17,8 @@ import { ai, FAST } from "../ai.ts";
 import { CANNOT, claimsAction, fixHomophones, honestSay, planFixups, TOOL_DEFS, validateCalls, type Call, type CommandState } from "../../src/voice/tools.ts";
 import { detectLang } from "../../src/assistant/lang.ts";
 import type { Garment } from "../../src/contract.ts";
-import { applyEdits, lengthWords, setLength, toPatch, type SpecPatch } from "../../src/voice/surgical.ts";
+import { guardParts } from "../../src/voice/partGuard.ts";
+import { applyEdits, keepUnnamed, lengthWords, setLength, toPatch, type SpecPatch } from "../../src/voice/surgical.ts";
 import type { EditWant } from "../../src/sketch/fidelity.ts";
 import { briefToRequest } from "../../src/sketch/request.ts";
 
@@ -188,7 +189,10 @@ export async function routeCached(text: string, state: CommandState | undefined)
   const alias = { v: key.v, model: key.model, text: key.text, garment: key.garment, screen: key.screen };
   const answer = (await cached("route", key, () => routeCommand(text, state), (k, v) => routeNear(key, k, v as RouteOut), alias)) as RouteOut & { cached?: boolean };
   // A cached answer still goes through today's validation and homophone rules.
-  return { ...answer, calls: planFixups(text, honestSay(fixHomophones(text, validateCalls(answer.calls as { name: string; args: unknown }[]).calls), detectLang(text, "en"))), ms: answer.cached ? 0 : answer.ms };
+  const calls = planFixups(text, honestSay(fixHomophones(text, validateCalls(answer.calls as { name: string; args: unknown }[]).calls), detectLang(text, "en")));
+  // A part the garment doesn't have: an honest answer at once, no F13 call (src/voice/partGuard.ts).
+  const guarded = guardParts(calls, text, state);
+  return { ...answer, calls: guarded.calls, ms: answer.cached ? 0 : answer.ms };
 }
 
 router.post("/command", async (req, res) => {
@@ -275,8 +279,12 @@ export async function revise(
   }, { timeout: 20_000, maxRetries: 0 });
   const out = JSON.parse(r.choices[0]?.message?.content ?? "{}");
   if (!Array.isArray(out.edits) || !Array.isArray(out.set)) throw new Error("bad revision");
-  const { patch, dropped } = toPatch(garment, out.set, out.colors ?? []);
+  const { patch: asked, dropped } = toPatch(garment, out.set, out.colors ?? []);
   if (dropped.length) console.warn("[command/revise] dropped spec values", dropped);
+  // never undo a detail the change doesn't name (the slit stays when the pleats change)
+  const { patch, edits: keptEdits, kept } = keepUnnamed(i.change, out.edits, asked);
+  if (kept.length) console.warn("[command/revise] kept, not named by the change:", kept);
+  out.edits = keptEdits;
   const g = patch.fields.garment ?? garment;
   let request = applyEdits(request0, out.edits).text;
   let retryRequest: string | null = null;
@@ -296,7 +304,7 @@ export async function revise(
 }
 
 /** Bump when src/voice/surgical.ts writes requests differently (the cached revision holds the final request). */
-const WORDING_VERSION = "length-in-noun-v1";
+const WORDING_VERSION = "length-in-noun-v1+keep-unnamed";
 
 /** revise(), cached in cache/edit/ by what the drawing depends on: the current request and brief plus the change
  *  (spec facts are hints only). Shared by the route and the fidelity check. */
