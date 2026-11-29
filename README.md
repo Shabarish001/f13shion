@@ -6,13 +6,17 @@
 
 A voice-driven fashion studio, built on F13 Espresso in two days at the Big Berlin Hack.
 
-<a href="https://f13shion.vercel.app"><img alt="Open the app" src="https://img.shields.io/badge/open%20the%20app-f13shion.vercel.app-14141f?style=flat-square"></a>
+<a href="https://f13shion.onrender.com"><img alt="Open the app on Render" src="https://img.shields.io/badge/open%20the%20app-f13shion.onrender.com-14141f?style=flat-square"></a>
+<a href="https://f13shion.vercel.app"><img alt="Mirror on Vercel" src="https://img.shields.io/badge/mirror-f13shion.vercel.app-14141f?style=flat-square"></a>
+<a href="docs/API.md"><img alt="API, frameworks and tools" src="https://img.shields.io/badge/docs-API%20·%20frameworks%20·%20tools-3d5bd9?style=flat-square"></a>
 <a href="docs/f13shion-F13-Espresso-report.pdf"><img alt="Full report for the F13 team" src="https://img.shields.io/badge/report-for%20the%20F13%20team-ffb020?style=flat-square"></a>
 <img alt="Built on F13 Espresso" src="https://img.shields.io/badge/built%20on-F13%20Espresso-3d5bd9?style=flat-square">
 <img alt="Big Berlin Hack, F13 challenge" src="https://img.shields.io/badge/Big%20Berlin%20Hack-F13%20challenge%20·%2028–29%20Nov%202026-5f7fe0?style=flat-square">
 <img alt="TypeScript, React, three.js" src="https://img.shields.io/badge/TypeScript%20·%20React%20·%20three.js-informational?style=flat-square">
 
-[How it works](#from-a-sentence-to-a-factory) · [What we built on F13](#what-a-named-part-makes-possible) · [Numbers](#by-the-numbers) · [Gallery](#drawn-by-f13-espresso) · [Run it](#run-it) · [Full report](docs/f13shion-F13-Espresso-report.pdf)
+**Live:** [f13shion.onrender.com](https://f13shion.onrender.com) · [f13shion.vercel.app](https://f13shion.vercel.app)
+
+[How it works](#from-a-sentence-to-a-factory) · [What we built on F13](#what-a-named-part-makes-possible) · [Numbers](#by-the-numbers) · [Gallery](#drawn-by-f13-espresso) · [Run it](#run-it) · [API and tech stack](docs/API.md) · [Full report](docs/f13shion-F13-Espresso-report.pdf)
 
 <img src="docs/readme/hero.gif" width="880" alt="A typed brief becomes an F13 Espresso sketch, a one-sentence edit makes the collar black, the pattern appears in centimetres and the shirt drapes on a 3D person">
 
@@ -207,6 +211,28 @@ The full story, with the gallery and the method, is in the
 | **Google DeepMind · Gemini** | The conversation: Gemini Live, the command router, brief to spec, edits, image import, pack text, the AI photo | `server/ai.ts`, `server/routes/live.ts`, `server/routes/` |
 | **Gradium** | Voice: speech to text for dictation and spoken commands, and the app's spoken answers (Gemini takes over if Gradium fails) | `server/gradium.ts`, `server/routes/transcribe.ts`, `server/routes/say.ts` |
 | **Tavily** | Live web search in the factory pack: real fabric suppliers with their € per metre, and real garment factories in a country | `server/tavily.ts`, `server/routes/research.ts`, `src/pack/Sourcing.tsx` |
+
+## Try it online
+
+| Address | What it is |
+| --- | --- |
+| **[f13shion.onrender.com](https://f13shion.onrender.com)** | The full app and its API on Render (`render.yaml`). On the free plan the first visit after 15 idle minutes takes about a minute to wake. |
+| [f13shion.vercel.app](https://f13shion.vercel.app) | The same app on Vercel's CDN; `vercel.json` forwards `/api` to the Render server, so both use one backend. |
+| [Phone review page](https://shabarish001.github.io/f13shion/ar/) | The static client review page (`docs/ar/`, GitHub Pages). |
+| [/api/health](https://f13shion.onrender.com/api/health) | Live status: which keys are set and whether F13 and Gemini answer right now. |
+
+## Tech stack
+
+| Layer | Built with |
+| --- | --- |
+| Front end | TypeScript, React 19, Vite 8, three.js (3D and cloth physics), Zustand (store), DOMPurify (SVG sanitising), cdt2d (pattern pieces to cloth meshes) |
+| Server | Node.js 22 with tsx, Express 5, Helmet, Multer, Zod 4, the `openai` SDK as the client for Gemini's OpenAI-compatible endpoint (no OpenAI model is used), its own WebSocket for Gemini Live |
+| AI and data services | F13 Espresso, Google Gemini (text, vision, audio, Live, TTS, image), Gradium (voice), Tavily (web search) |
+| Pattern engine | TypeScript in `src/pattern/engine`; the first generator in Python (`patterns/`) |
+| Checks and tooling | `tsc`, own check scripts (`npm run check:all`), Playwright for browser checks and the demo video, Aikido security scan |
+| Hosting | Render (app and API), Vercel (CDN), GitHub Pages (phone review page) |
+
+Every endpoint of the app's own API (`/api/draw`, `/api/spec`, `/api/command`, `/api/pack/*`, `/api/research`, voice and more), every external API it calls, each library and why it is there, and every environment variable: **[docs/API.md](docs/API.md)**.
 
 ## Run it
 
