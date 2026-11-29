@@ -3,6 +3,7 @@
 //   on its piece (place.ts fit) so the pattern, the 3D and the factory pack follow with real sizes in cm.
 //   runRegion: "put the logo here" / "make this area navy" / "add a pocket here" for a drawn box, run as a co-pilot plan
 //   (one undo step, shown in the chat), with the box kept as a numbered pin.
+import { skinOf, skinRequest } from "../spec/skins";
 import { PATTERN_GARMENTS, type Graphic, type Piece, type Print } from "../contract";
 import { store } from "../store";
 import { editActions } from "../voice/actions";
@@ -281,7 +282,9 @@ export async function putZonedPrint(motif: string, zoneText: string): Promise<{ 
   // drawn on the part's own colour so the band sits in the fabric
   const ground = colorName(s.spec.colors[zones[0].part] ?? s.spec.colors.body ?? s.spec.colors.skirt ?? "#ffffff", "en");
   const many = /s$/.test(m) ? m : /y$/.test(m) ? m.replace(/y$/, "ies") : `${m}s`;
-  const request = ask.border
+  const skin = skinOf(m);
+  const request = skin ? skinRequest(skin).replace("all-over textile pattern", ask.border ? "horizontal border band" : "all-over textile pattern")
+    : ask.border
     ? `a seamless repeating horizontal border band of ${many} side by side, bold and clearly drawn, on a ${ground} background, flat vector`
     : `a seamless repeating pattern tile of ${many}, bold and clearly drawn, evenly spaced, on a ${ground} background, flat vector`;
   store().setBusy("sketch", true);
@@ -297,7 +300,7 @@ export async function putZonedPrint(motif: string, zoneText: string): Promise<{ 
   const { spec, setSpec } = store();
   const prints = { ...spec.prints };
   for (const { part, zone } of zones) {
-    const ground = spec.colors[part] ?? spec.colors.body ?? spec.colors.skirt ?? "#ffffff";
+    const ground = skin?.groundHex ?? spec.colors[part] ?? spec.colors.body ?? spec.colors.skirt ?? "#ffffff";
     prints[part] = { type: "f13", colors: [ground], widthCm: ask.border ? ZONE_TILE_CM * 1.4 : ZONE_TILE_CM, svg, motif: m, zone } as Print;
   }
   setSpec({ ...spec, prints });

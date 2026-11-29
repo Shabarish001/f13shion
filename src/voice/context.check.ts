@@ -8,6 +8,7 @@ import { routeCached } from "../../server/routes/command.ts";
 import { describeCall, motifRequest, type Call, type CommandState } from "./tools.ts";
 import { turnFromCalls, isFollowUp, viewOfAzimuth, type Turn } from "./context.ts";
 import { keepScreen, screenFor } from "../agent/stay.ts";
+import { skinOf, skinRequest } from "../spec/skins.ts";
 import { regionCommand } from "../region/intent.ts";
 
 const HOODIE_PARTS = ["body", "cuff", "hem", "hood", "pocket", "sleeve"];
@@ -164,6 +165,16 @@ for (const [c, from, want] of [
   total++;
   if (keepScreen("show me the sketch", [{ name: "navigate", args: { screen: "sketch" } }] as Call[], "studio").length === 1) pass++; else fail.push("keepScreen dropped an asked-for navigate");
 }
+
+// ---- animal skins: the coat's markings, never the animal (F13 draws the animal whenever the request names it) ----
+for (const [motif, ground] of [["zebra", "off-white"], ["zebra skin", "off-white"], ["zebra pattern", "off-white"], ["leopard print", "warm golden tan"], ["pink zebra", "pink"], ["tiger", "bright orange"]] as const) {
+  total++;
+  const skin = skinOf(motif);
+  const req = skin ? skinRequest(skin) : "";
+  if (skin && !/zebra|leopard|tiger|animal/i.test(req) && skin.ground === ground) pass++;
+  else fail.push(`skin "${motif}" -> ${req || "not a skin"} (ground ${skin?.ground}, want ${ground})`);
+}
+for (const m of ["flower", "skull with flames", "stars"]) { total++; if (!skinOf(m)) pass++; else fail.push(`"${m}" read as an animal skin`); }
 
 // standalone sentences keep their old cache key (the offline demo): never follow-ups
 for (const t of ["make the sleeves red and size L", "make the collar black", "put a bee on the chest", "add stripes in navy", "show me the pattern",

@@ -5,6 +5,10 @@
 import type { PartName, Print } from "../contract";
 import { store } from "../store";
 import { colorName } from "../spec/colors";
+import { skinOf, skinRequest } from "../spec/skins";
+
+/** How often each motif was asked for again in this session (a new variation each time). */
+const asked = new Map<string, number>();
 
 /** Tile width on the fabric, cm: a small all-over repeat, about 1 cm per motif on F13's busy tiles. */
 export const TILE_CM = 10;
@@ -28,8 +32,18 @@ export function fabricParts(): PartName[] {
  *  "all" (one tile, drawn on the garment's ground colour). Throws a readable error. */
 export async function putF13Print(part: PartName | "all", motif: string): Promise<void> {
   const parts = part === "all" ? fabricParts() : [part];
-  const ground = part === "all" ? groundName() : null;
-  const request = ground ? `${tileRequest(motif).replace(/ print, flat vector$/, " print")} on a ${ground} background, flat vector` : tileRequest(motif);
+  // asked again for the print that is already on ("try a different zebra look"): a new drawing, not the cached one
+  const key = motif.trim().toLowerCase();
+  const again = parts.some((p) => store().spec.prints[p]?.type === "f13" && store().spec.prints[p]?.motif?.trim().toLowerCase() === key);
+  const variant = again ? (asked.get(key) ?? 0) + 1 : 0;
+  asked.set(key, variant);
+  // an animal skin brings its own colours and is described by its markings (src/spec/skins.ts): F13 draws the animal
+  // whenever the request names it
+  const skin = skinOf(motif);
+  const ground = part === "all" && !skin ? groundName() : null;
+  const base0 = skin ? skinRequest(skin, variant)
+    : ground ? `${tileRequest(motif).replace(/ print, flat vector$/, " print")} on a ${ground} background, flat vector` : tileRequest(motif);
+  const request = !skin && variant > 0 ? `${base0}, variation ${variant + 1}` : base0;
   store().setBusy("sketch", true);
   try {
     let res: Response;
@@ -43,7 +57,7 @@ export async function putF13Print(part: PartName | "all", motif: string): Promis
     const { spec, setSpec } = store();
     const prints = { ...spec.prints };
     for (const p of parts) {
-      const base = spec.colors[p] ?? spec.colors.body ?? "#ffffff";
+      const base = skin?.groundHex ?? spec.colors[p] ?? spec.colors.body ?? "#ffffff";
       prints[p] = { type: "f13", colors: [base], widthCm: TILE_CM, svg: j.svg, motif: motif.trim() } as Print;
     }
     setSpec({ ...spec, prints });
