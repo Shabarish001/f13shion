@@ -282,18 +282,22 @@ function addCopy(root: THREE.Group, source: THREE.Mesh, g: THREE.BufferGeometry,
   const index = g.index ? g.index.array : Uint32Array.from({ length: position.count }, (_, i) => i);
   const mirrored = source.matrixWorld.determinant() < 0;
   const grouped = materials.length > 1;
+  // colours painted on the corners (the shoes) travel only when a material draws with them
+  const paint = materials.some((m) => m.vertexColors) ? (g.getAttribute("color") as THREE.BufferAttribute | undefined) : undefined;
   let out = geometry(
     new THREE.BufferAttribute(world(position, source.matrixWorld), 3),
     new THREE.BufferAttribute(normals(g.getAttribute("normal") as THREE.BufferAttribute, source.matrixWorld), 3),
     uv ? uv.clone() : null,
     mirrored ? reversed(index) : index,
   );
+  if (paint) out.setAttribute("color", paint.clone());
   if (!g.index && !grouped) {
     // every triangle brought its own corners (the person's creased normals): write each shared corner once
     const shared = mergeVertices(out);
     out.dispose();
     out = geometry(shared.getAttribute("position") as THREE.BufferAttribute, shared.getAttribute("normal") as THREE.BufferAttribute,
       (shared.getAttribute("uv") as THREE.BufferAttribute | undefined) ?? null, shared.index!.array);
+    if (paint) out.setAttribute("color", shared.getAttribute("color"));
   }
   if (grouped) for (const gr of g.groups) out.addGroup(gr.start, gr.count, gr.materialIndex);
   const faces = [out];
@@ -302,8 +306,10 @@ function addCopy(root: THREE.Group, source: THREE.Mesh, g: THREE.BufferGeometry,
     const N = (out.getAttribute("normal") as THREE.BufferAttribute).array as Float32Array;
     const backP = new Float32Array(P.length), backN = new Float32Array(N.length);
     for (let i = 0; i < P.length; i++) { backP[i] = P[i] - N[i] * INSIDE_GAP; backN[i] = -N[i]; }
-    faces.push(geometry(new THREE.BufferAttribute(backP, 3), new THREE.BufferAttribute(backN, 3),
-      (out.getAttribute("uv") as THREE.BufferAttribute | undefined) ?? null, reversed(out.index!.array)));
+    const back = geometry(new THREE.BufferAttribute(backP, 3), new THREE.BufferAttribute(backN, 3),
+      (out.getAttribute("uv") as THREE.BufferAttribute | undefined) ?? null, reversed(out.index!.array));
+    if (paint) back.setAttribute("color", out.getAttribute("color"));
+    faces.push(back);
   }
   for (const face of faces) {
     const mesh = new THREE.Mesh(face, grouped ? materials : materials[0]);
@@ -450,7 +456,7 @@ function plainCopy(source: THREE.Material, textures: TextureCopies): THREE.MeshS
   const map = m.map ? textures.copy(m.map, cutout) : null;
   const base = {
     side: THREE.FrontSide, color: m.color?.clone() ?? new THREE.Color(0xffffff), map, roughness: m.roughness ?? 0.8, metalness: m.metalness ?? 0,
-    transparent: m.transparent, opacity: m.opacity, alphaTest: m.alphaTest,
+    transparent: m.transparent, opacity: m.opacity, alphaTest: m.alphaTest, vertexColors: m.vertexColors,
   };
   if (!m.isMeshPhysicalMaterial) return new THREE.MeshStandardMaterial(base);
   return new THREE.MeshPhysicalMaterial({
