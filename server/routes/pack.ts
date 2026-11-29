@@ -10,7 +10,7 @@ import { createHash } from "node:crypto";
 import { appendFile, mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { Router, type Response } from "express";
-import { draw, F13Error, CACHE_DIR, trySave } from "../f13.ts";
+import { draw, F13Error, CACHE_DIR, trySave, alreadySaved } from "../f13.ts";
 import { ai, geminiFetch } from "../ai.ts";
 import { backRequest } from "./draw.ts";
 
@@ -63,22 +63,20 @@ const aliasTarget = (j: { cacheFile?: string; key?: string }): string => {
 const aliasFile = (alias: unknown) =>
   path.join(AI_CACHE, "alias", `${createHash("sha1").update(JSON.stringify(alias)).digest("hex")}.json`);
 
+/** Points the CACHE_ONLY fallback at an answer made just now, unless the alias already leads to a saved one. */
+async function saveAlias(file: string, answers: string, alias: unknown, key: string) {
+  const old = await readFile(file, "utf8").then((x) => aliasTarget(JSON.parse(x))).catch(() => null);
+  if (old && (await alreadySaved(path.join(answers, `${old}.json`)))) return;
+  await mkdir(path.dirname(file), { recursive: true });
+  await writeFile(file, JSON.stringify({ alias, cacheFile: key }, null, 1));
+}
+
 async function cachedJsonOnce<T>(key: string, input: unknown, run: () => Promise<T>, alias?: unknown): Promise<{ value: T; cached: boolean; ms: number }> {
   const file = path.join(AI_CACHE, `${key}.json`);
   const t0 = Date.now();
-  const remember = async () => {
-    if (alias === undefined) return;
-    await trySave("pack alias", async () => {
-      await mkdir(path.join(AI_CACHE, "alias"), { recursive: true });
-      await writeFile(aliasFile(alias), JSON.stringify({ alias, cacheFile: key }, null, 1));
-    });
-  };
   try {
     const hit = JSON.parse(await readFile(file, "utf8"));
-    if (hit?.value?.complete !== false) {
-      await remember();
-      return { value: hit.value as T, cached: true, ms: Date.now() - t0 };
-    }
+    if (hit?.value?.complete !== false) return { value: hit.value as T, cached: true, ms: Date.now() - t0 };
   } catch { /* miss */ }
   if (process.env.CACHE_ONLY === "1") {
     if (alias !== undefined) {
@@ -100,7 +98,7 @@ async function cachedJsonOnce<T>(key: string, input: unknown, run: () => Promise
       await mkdir(AI_CACHE, { recursive: true });
       await writeFile(file, JSON.stringify({ input, value, ms, savedAt: new Date().toISOString() }, null, 1));
     });
-    await remember();
+    if (alias !== undefined) await trySave("pack alias", () => saveAlias(aliasFile(alias), AI_CACHE, alias, key));
   }
   return { value, cached: false, ms };
 }
@@ -118,7 +116,7 @@ function learn(lang: string, src: string[], out: string[]): Promise<void> {
   const next = (learning.get(lang) ?? Promise.resolve()).then(async () => {
     const d = await readDict(lang);
     let changed = false;
-    src.forEach((s, i) => { if (s && out[i] && d[s] !== out[i]) { d[s] = out[i]; changed = true; } });
+    src.forEach((s, i) => { if (s && out[i] && !(s in d)) { d[s] = out[i]; changed = true; } });
     if (!changed) return;
     await mkdir(path.dirname(dictFile(lang)), { recursive: true });
     const tmp = `${dictFile(lang)}.${process.pid}.tmp`;
@@ -221,12 +219,7 @@ router.post("/pack/chart", async (req, res) => {
   try {
     const r = await draw({ request: request.trim() });
     trace(r.key);
-    if (aliasOk) await trySave("chart alias", async () => {
-      await mkdir(path.join(AI_CACHE, "alias"), { recursive: true });
-      const f = chartAliasFile(alias);
-      const prev = await readFile(f, "utf8").then((x) => aliasTarget(JSON.parse(x))).catch(() => null);
-      if (prev !== r.key) await writeFile(f, JSON.stringify({ alias, cacheFile: r.key }, null, 1));
-    });
+    if (aliasOk && !r.cached) await trySave("chart alias", () => saveAlias(chartAliasFile(alias), CACHE_DIR, alias, r.key));
     res.json({ svg: r.svg, cached: r.cached, ms: r.ms });
   } catch (e) {
     // Demo mode: the live spec worded a step differently, so this exact chart was never drawn. Serve the chart
@@ -321,7 +314,7 @@ router.post("/pack/text", async (req, res) => {
         complete,
       };
     });
-    if (out.value.complete) await learn(lang, [...strings, ...steps], [...out.value.strings, ...out.value.steps]);
+    if (out.value.complete && !out.cached) await learn(lang, [...strings, ...steps], [...out.value.strings, ...out.value.steps]);
     res.json({ ...out.value, model: PACK_TEXT_MODEL, cached: out.cached, ms: out.ms });
   } catch (e) {
     // Demo mode and this exact page was never translated: translate phrase by phrase from earlier packs.

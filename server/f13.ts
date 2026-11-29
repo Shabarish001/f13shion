@@ -73,6 +73,13 @@ export async function trySave(what: string, write: () => Promise<unknown>): Prom
   catch (e) { console.warn(`[cache] could not save ${what}: ${(e as NodeJS.ErrnoException).code ?? (e as Error).message}`); }
 }
 
+/**
+ * The answers saved in cache/ are committed: they are the demo. Using the app never rewrites one, because a changed
+ * tracked file can stop a `git pull`. A file that already holds an answer stays; delete it to save a newer one.
+ */
+export const alreadySaved = (file: string) =>
+  readFile(file, "utf8").then((x) => JSON.parse(x)).then(() => true, () => false);
+
 let tmpSeq = 0;
 async function atomicWriteFile(file: string, data: string) {
   const tmp = `${file}.${process.pid}.${++tmpSeq}.tmp`;
