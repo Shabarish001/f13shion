@@ -70,6 +70,10 @@ export class Cloth {
   private collider: (P: Float32Array, k: number) => boolean;
   /** Skirt panels collide with one envelope round both legs (skirtAvatar), so they fall loose from the hips. */
   private skirtCollider: (P: Float32Array, k: number) => boolean;
+  /** The body of a top (fronts, back, yoke, bodice) hangs inside the arms: it does not meet the forearms or hands
+   *  (with the arms down they would push its sides out into a box); the sleeves and cuffs do. */
+  private bodyCollider: (P: Float32Array, k: number) => boolean;
+  /** Which shapes each particle meets: 0 all, 1 the skirt envelope, 2 all but the forearms and hands. */
   private skirt: Uint8Array;
   /** Mean height of each piece when the body last changed pose (the fall check measures from there). */
   private baseY = new Map<string, number>();
@@ -87,11 +91,15 @@ export class Cloth {
   constructor(private av: Avatar, private objs: PieceObject[], seams: Seam[], attachedObjs: { obj: PieceObject; host: PieceObject; at: [number, number]; bboxMin: [number, number]; lift: number }[], pin: (o: PieceObject) => boolean | ((x: number, y: number) => boolean) = () => false, private phys: FabricPhysics = DEFAULT_PHYSICS) {
     this.collider = makeCollider(av, MARGIN);
     this.skirtCollider = makeCollider(skirtAvatar(av), MARGIN);
+    this.bodyCollider = makeCollider(withoutForearms(av), MARGIN);
     let n = 0;
     for (const o of objs) { this.offsets.set(o.piece.id, n); n += o.rest.length / 3; }
     this.n = n;
     this.skirt = new Uint8Array(n);
-    for (const o of objs) if (/^skirt_/.test(o.piece.pattern)) this.skirt.fill(1, this.offsets.get(o.piece.id)!, this.offsets.get(o.piece.id)! + o.rest.length / 3);
+    for (const o of objs) {
+      const kind = /^skirt_/.test(o.piece.pattern) ? 1 : /^(front|back|yoke|bodice)/.test(o.piece.pattern) ? 2 : 0;
+      if (kind) this.skirt.fill(kind, this.offsets.get(o.piece.id)!, this.offsets.get(o.piece.id)! + o.rest.length / 3);
+    }
     this.pos = new Float32Array(n * 3);
     this.prev = new Float32Array(n * 3);
     for (const o of objs) { const off = this.offsets.get(o.piece.id)! * 3; this.pos.set(o.rest, off); this.prev.set(o.rest, off); }
@@ -472,6 +480,7 @@ export class Cloth {
     }
     this.collider = makeCollider(av, MARGIN);
     this.skirtCollider = makeCollider(skirtAvatar(av), MARGIN);
+    this.bodyCollider = makeCollider(withoutForearms(av), MARGIN);
     this.wake();
   }
 
@@ -546,7 +555,7 @@ export class Cloth {
       const k = 3 * i;
       // the floor: a long hem rests on it
       if (P[k + 1] < FLOOR) { P[k + 1] = FLOOR; Q[k] += (P[k] - Q[k]) * 0.8; Q[k + 2] += (P[k + 2] - Q[k + 2]) * 0.8; Q[k + 1] = P[k + 1]; }
-      if ((S[i] ? this.skirtCollider : this.collider)(P, k)) {
+      if ((S[i] === 1 ? this.skirtCollider : S[i] === 2 ? this.bodyCollider : this.collider)(P, k)) {
         // friction: a particle in contact loses most of its velocity
         Q[k] += (P[k] - Q[k]) * 0.6; Q[k + 1] += (P[k + 1] - Q[k + 1]) * 0.6; Q[k + 2] += (P[k + 2] - Q[k + 2]) * 0.6;
       }
@@ -644,4 +653,9 @@ function baryOf(x: number, y: number, ax: number, ay: number, bx: number, by: nu
   const u = ((by - cy) * (x - cx) + (cx - bx) * (y - cy)) / d;
   const v = ((cy - ay) * (x - cx) + (ax - cx) * (y - cy)) / d;
   return [u, v, 1 - u - v];
+}
+
+/** The shapes without the forearms and hands (what the body of a top meets). */
+function withoutForearms(av: Avatar): Avatar {
+  return { ...av, capsules: av.capsules.filter((c) => !/^(forearm|hand)_/.test(c.name)) };
 }
