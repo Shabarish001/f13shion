@@ -454,7 +454,9 @@ export function buildGarment(spec: Partial<Spec>, m: M, opts: { darts?: boolean 
       let below: number, hem: number;
       const hwGuess = (armholes.back + armholes.front) / 2.2;
       if (o.sleeve === "short") { below = g === "t-shirt" ? 9 : 11; hem = hwGuess * 1.6; }
-      else if (o.sleeve === "three-quarter") { below = full * 0.66; hem = (hwGuess * 1.6 + wristHem) / 2 + 2; }
+      // a three-quarter sleeve ends on the forearm (about 1.5 × the wrist round): its hem is that plus the garment's
+      // ease, so it tapers like a sleeve, not a kimono sleeve (was the bicep-to-wrist average, 37 cm on a dress)
+      else if (o.sleeve === "three-quarter") { below = full * 0.66; hem = b.wrist * 1.5 + (kind === "coat" ? 9 : kind === "jacket" ? 7 : knit ? 3 : 5); }
       else { below = full - cuffH; hem = wristHem; }
       const sp = sleevePiece({ backArm: armholes.back, frontArm: armholes.front, ease: knit ? 0.5 : kind === "woven" ? 2 : 3, capH, below, hem });
       const hw = sp.keys.top[0];

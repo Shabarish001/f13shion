@@ -78,19 +78,22 @@ def draft(m):
     P["Canesú"] = dict(poly=[(0, 2)] + quad((0, 2), (nw*0.7, 2), (nw, 0))[1:] + [(sx, sy), (sx-0.6, yoke_y+1), (0, yoke_y)],
                        grain="v", fold=True, cut="Cortar 2 (exterior + interior) al doblez", notches=[(sx-0.6, yoke_y+1)],
                        keys=dict(cb_neck=(0, 2), hnp=(nw, 0), sp=(sx, sy), arm_low=(sx-0.6, yoke_y+1), cb_low=(0, yoke_y)))
-    # espalda (al doblez, +3 cm de pliegue)
-    back_arm = cubic((sx-0.6, yoke_y+1), (sx-1.0, ad-4), (sx-1.2, ad+2), (q, ad+2))
-    P["Espalda"] = dict(poly=[(-3, yoke_y), (sx-0.6, yoke_y+1)] + back_arm[1:] + [(q, L-7)] + quad((q, L-7), (q*0.6, L+0.5), (0, L+1))[1:] + [(-3, L+1)],
+    # espalda (al doblez, +3 cm de pliegue). El pliegue vive en el canesú: el costado se retira 3 cm, así la espalda
+    # mide q de ancho de la sisa al bajo (cae recta, sin vuelo) y solo arriba sobran los 3 cm que se pliegan.
+    # Cintura: 1 cm menos en cada costado (camisa regular).
+    qb, sup, wy = q - 3, 1.0, L * 0.56
+    back_arm = cubic((sx-0.6, yoke_y+1), (sx-1.0, ad-4), (sx-1.2, ad+2), (qb, ad+2))
+    P["Espalda"] = dict(poly=[(-3, yoke_y), (sx-0.6, yoke_y+1)] + back_arm[1:] + [(qb-sup, wy), (qb, L-7)] + quad((qb, L-7), (qb*0.6, L+0.5), (0, L+1))[1:] + [(-3, L+1)],
                         grain="v", fold=True, cut="Cortar 1 al doblez (pliegue 3 cm)", notches=[back_arm[len(back_arm)//2]],
-                        keys=dict(cb_top=(-3, yoke_y), arm_top=(sx-0.6, yoke_y+1), underarm=(q, ad+2), side_low=(q, L-7), cb_hem=(-3, L+1)))
+                        keys=dict(cb_top=(-3, yoke_y), arm_top=(sx-0.6, yoke_y+1), underarm=(qb, ad+2), waist_side=(qb-sup, wy), side_low=(qb, L-7), cb_hem=(-3, L+1)))
     # delantero (medio) con tapeta 3.5 cm
     fnd = m["neck"] / 6 + 2
     front_arm = cubic((sx, sy+2.5), (sx-1.5, ad-8), (sx-3.0, ad+2), (q, ad+2))
     P["Delantero"] = dict(poly=[(0, fnd+2)] + quad((0, fnd+2), (nw*0.9, fnd+1.5), (nw, 2.5))[1:] + [(sx, sy+2.5)] + front_arm[1:]
-                               + [(q, L-7)] + quad((q, L-7), (q*0.55, L-1.5), (0, L-1))[1:] + [(-3.5, L-1), (-3.5, fnd+2)],
+                               + [(q-sup, wy), (q, L-7)] + quad((q, L-7), (q*0.55, L-1.5), (0, L-1))[1:] + [(-3.5, L-1), (-3.5, fnd+2)],
                           grain="v", cut="Cortar 2 (izq. y der.)", notches=[front_arm[len(front_arm)//2]],
                           marks=[("rect", (q*0.35, ad-7, 12, 14), "bolsillo")] + [("dot", (-1.75, fnd+3.5+i*9.5), None) for i in range(7)],
-                          keys=dict(placket_neck=(-3.5, fnd+2), hnp=(nw, 2.5), sp=(sx, sy+2.5), underarm=(q, ad+2), side_low=(q, L-7),
+                          keys=dict(placket_neck=(-3.5, fnd+2), hnp=(nw, 2.5), sp=(sx, sy+2.5), underarm=(q, ad+2), waist_side=(q-sup, wy), side_low=(q, L-7),
                                     placket_hem=(-3.5, L-1), pocket=(q*0.35, ad-7)))
     # manga: copa plana de camisa
     # Copa: cada mitad se resuelve contra la longitud real de su curva (no la recta), para 1 cm de embebido en total:

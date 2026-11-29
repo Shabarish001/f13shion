@@ -126,25 +126,29 @@ export function draft(m: Omit<Measurements, "size">, o: DraftOptions): Draft {
     keys: { cb_neck: [0, by], hnp: [nw, 0], sp: [sx, sy], arm_low: [sx - 0.6, yokeY + 1], cb_low: [0, yokeY] },
   };
 
-  // Back: half, on the fold, with 3 cm extra at centre back for the box pleat.
-  const backArm = cubic([sx - 0.6, yokeY + 1], [sx - 1.0, ad - 4], [sx - 1.2, ad + 2], [q, ad + 2]);
+  // Back: half, on the fold, with 3 cm extra at centre back for the box pleat. The pleat lives in the yoke seam: the
+  // side seam is taken in by the same 3 cm, so the back is q wide from the armhole to the hem and hangs straight
+  // (no flare); only its top edge carries the 3 cm that are pleated into the yoke.
+  // Waist: a gentle suppression on every side seam (slim 2 cm, regular 1 cm, oversized none), as a real shirt has.
+  const qb = q - 3, sup = o.fit === "slim" ? 2 : o.fit === "oversized" ? 0 : 1, wy = L * 0.56;
+  const backArm = cubic([sx - 0.6, yokeY + 1], [sx - 1.0, ad - 4], [sx - 1.2, ad + 2], [qb, ad + 2]);
   P.back = {
-    poly: [[-3, yokeY], [sx - 0.6, yokeY + 1], ...backArm.slice(1), [q, L - 7],
-      ...quad([q, L - 7], [q * 0.6, L + 0.5], [0, L + 1]).slice(1), [-3, L + 1]],
+    poly: [[-3, yokeY], [sx - 0.6, yokeY + 1], ...backArm.slice(1), [qb - sup, wy], [qb, L - 7],
+      ...quad([qb, L - 7], [qb * 0.6, L + 0.5], [0, L + 1]).slice(1), [-3, L + 1]],
     grain: "v", fold: true, notches: [backArm[Math.floor(backArm.length / 2)]],
-    keys: { cb_top: [-3, yokeY], arm_top: [sx - 0.6, yokeY + 1], underarm: [q, ad + 2], side_low: [q, L - 7], cb_hem: [-3, L + 1] },
+    keys: { cb_top: [-3, yokeY], arm_top: [sx - 0.6, yokeY + 1], underarm: [qb, ad + 2], waist_side: [qb - sup, wy], side_low: [qb, L - 7], cb_hem: [-3, L + 1] },
   };
 
   // Front: half, with a 3.5 cm placket. A pullover has no placket: half a front, cut on the centre-front fold.
   const frontArm = cubic([sx, sy + 2.5], [sx - 1.5, ad - 8], [sx - 3.0, ad + 2], [q, ad + 2]);
   const pullover = o.closure === "pullover";
   const frontBody: Pt[] = [[0, fy], ...quad([0, fy], fc, [nw, 2.5]).slice(1), [sx, sy + 2.5], ...frontArm.slice(1),
-    [q, L - 7], ...quad([q, L - 7], [q * 0.55, L - 1.5], [0, L - 1]).slice(1)];
+    [q - sup, wy], [q, L - 7], ...quad([q, L - 7], [q * 0.55, L - 1.5], [0, L - 1]).slice(1)];
   P.front = {
     poly: pullover ? frontBody : [...frontBody, [-3.5, L - 1], [-3.5, fy]],
     grain: "v", fold: pullover || undefined, notches: [frontArm[Math.floor(frontArm.length / 2)]],
     keys: { ...(pullover ? { cf_neck: [0, fy] as Pt, cf_hem: [0, L - 1] as Pt } : { placket_neck: [-3.5, fy] as Pt, placket_hem: [-3.5, L - 1] as Pt }),
-      hnp: [nw, 2.5], sp: [sx, sy + 2.5], underarm: [q, ad + 2], side_low: [q, L - 7], pocket: [q * 0.35, ad - 7] },
+      hnp: [nw, 2.5], sp: [sx, sy + 2.5], underarm: [q, ad + 2], waist_side: [q - sup, wy], side_low: [q, L - 7], pocket: [q * 0.35, ad - 7] },
   };
   if (!pullover) delete P.front.fold;
   if (o.closure === "zip") P.front.keys.zip_top = [0, fy];   // marks a zipped front for build (no buttons)

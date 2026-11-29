@@ -202,6 +202,25 @@ for (const [garment, opts] of GARMENTS)
 for (const w of tooWide) console.log(`  note: wider than 150 cm fabric: ${w}`);
 console.log(`garments: ${gn} patterns checked (${GARMENTS.map(([g]) => g).join(", ")})`);
 
+// Hang: a shirt flares only when its fit asks for it. Round the body (fronts + back, the centre fronts overlapping),
+// the hem may not be wider than the chest, and the waist is a little narrower (slim, regular).
+{
+  const widthAt = (o: [number, number][], y: number) => {
+    const xs: number[] = [];
+    for (let i = 0; i < o.length; i++) { const [ax, ay] = o[i], [bx, by] = o[(i + 1) % o.length]; if ((ay - y) * (by - y) <= 0 && ay !== by) xs.push(ax + ((y - ay) / (by - ay)) * (bx - ax)); }
+    return xs.length ? Math.max(...xs) - Math.min(...xs) : 0;
+  };
+  for (const fit of ["slim", "regular", "oversized"] as const) for (const size of Object.keys(grading)) {
+    const m = grading[size];
+    const p = generatePattern({ ...spec, fit }, m);
+    const round = (y: number) => p.pieces.filter((x) => /^(front|back)/.test(x.id)).reduce((t, x) => t + widthAt(x.outline, y), 0) - 7;   // two 3.5 cm plackets
+    const chest = round(m.chest / 4 + 3), waist = round(m.backLength * 0.56), hem = round(m.backLength - 8);
+    if (hem > chest + 0.5) fail(`shirt ${fit} ${size}: flares, hem ${hem.toFixed(1)} > chest ${chest.toFixed(1)} cm round`);
+    if (fit !== "oversized" && !(waist < chest - 1)) fail(`shirt ${fit} ${size}: no waist shaping (${waist.toFixed(1)} vs ${chest.toFixed(1)})`);
+  }
+  console.log("hang: shirts hang straight from the chest at every fit and size");
+}
+
 const t0 = performance.now();
 for (let i = 0; i < 200; i++) generatePattern(spec, grading.M);
 console.log(`speed: ${((performance.now() - t0) / 200).toFixed(2)} ms per pattern`);
