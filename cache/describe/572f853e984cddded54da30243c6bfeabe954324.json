@@ -1,0 +1,9 @@
+{
+ "input": "gemini-3.1-flash-lite\nv6-concrete\nCamel wool wide-leg trousers",
+ "value": {
+  "garment": "trousers",
+  "description": "a pair of camel wool wide-leg trousers with long trouser legs reaching the ankles",
+  "model": "gemini-3.1-flash-lite"
+ },
+ "savedAt": "2026-11-29T04:10:33.683Z"
+}

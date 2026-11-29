@@ -1,0 +1,34 @@
+{
+ "kind": "revise",
+ "key": {
+  "v": "eef1cf011970c8e7b927f8f1c40a4b7f9a69ed3a",
+  "model": "gemini-3.8-flash",
+  "garment": "skirt",
+  "brief": "Grey school skirt",
+  "request": "a grey school skirt, front view, laid flat",
+  "change": "mini skirt"
+ },
+ "value": {
+  "brief": "Grey school mini skirt",
+  "request": "a grey school short mini skirt, the hem at mid-thigh, front view, laid flat",
+  "retryRequest": "a grey school very short mini skirt, short and wide, the hem at mid-thigh, front view, laid flat",
+  "patch": {
+   "fields": {},
+   "features": {
+    "length": "mini"
+   },
+   "colors": {}
+  },
+  "changed": [
+   "length"
+  ],
+  "keepColors": true,
+  "want": {
+   "length": "mini"
+  },
+  "edits": [],
+  "model": "gemini-3.8-flash",
+  "ms": 8179
+ },
+ "savedAt": "2026-11-29T04:09:14.627Z"
+}

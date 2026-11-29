@@ -1,0 +1,37 @@
+{
+ "kind": "revise",
+ "key": {
+  "v": "f86e8d8aea083e2587e55772299272a8ba9eccc6",
+  "model": "gemini-3.8-flash",
+  "garment": "shirt",
+  "brief": "Light blue oxford shirt, button-down collar, chest pocket",
+  "request": "a light blue oxford shirt with a button-down collar and a patch pocket stitched onto the left side of the chest, front view, laid flat",
+  "change": "short sleeves"
+ },
+ "value": {
+  "brief": "Short-sleeve light blue oxford shirt, button-down collar, chest pocket",
+  "request": "a short-sleeved light blue oxford shirt with a button-down collar and a patch pocket stitched onto the left side of the chest, front view, laid flat",
+  "retryRequest": null,
+  "patch": {
+   "fields": {
+    "sleeve": "short"
+   },
+   "features": {},
+   "colors": {}
+  },
+  "changed": [
+   "sleeve"
+  ],
+  "keepColors": true,
+  "want": {},
+  "edits": [
+   {
+    "find": "a light blue oxford shirt with a button-down collar",
+    "replace": "a short-sleeved light blue oxford shirt with a button-down collar"
+   }
+  ],
+  "model": "gemini-3.8-flash",
+  "ms": 4506
+ },
+ "savedAt": "2026-11-29T04:14:26.046Z"
+}

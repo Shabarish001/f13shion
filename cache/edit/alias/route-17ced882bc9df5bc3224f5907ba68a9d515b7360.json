@@ -1,0 +1,24 @@
+{
+ "kind": "route",
+ "key": {
+  "v": "e965c1917471b96e7a31f776a1cccd8bba623d17",
+  "model": "gemini-3.5-flash-lite@low",
+  "text": "put a star on the hood",
+  "garment": "trousers",
+  "screen": "sketch"
+ },
+ "value": {
+  "calls": [
+   {
+    "name": "say",
+    "args": {
+     "message": "Trousers don't have a hood."
+    }
+   }
+  ],
+  "dropped": [],
+  "model": "gemini-3.5-flash-lite@low",
+  "ms": 1065
+ },
+ "savedAt": "2026-11-29T04:07:38.094Z"
+}

@@ -1,0 +1,39 @@
+{
+ "kind": "revise",
+ "key": {
+  "v": "eef1cf011970c8e7b927f8f1c40a4b7f9a69ed3a",
+  "model": "gemini-3.8-flash",
+  "garment": "dress",
+  "brief": "Emerald silk wrap dress, V-neck, ankle length, three-quarter sleeves",
+  "request": "an emerald silk wrap ankle-length maxi dress with a V-neckline, tall and narrow, its length twice its width, the hem at the ankles, three-quarter length sleeves, front view, laid flat",
+  "change": "slit on the left side"
+ },
+ "value": {
+  "brief": "Emerald silk wrap dress, V-neck, ankle length, left side slit three-quarter sleeves",
+  "request": "an emerald silk wrap ankle-length maxi dress with a V-neckline, tall and narrow, its length twice its width, the hem at the ankles, a slit along the left side seam three-quarter length sleeves, front view, laid flat",
+  "retryRequest": null,
+  "patch": {
+   "fields": {},
+   "features": {
+    "slit": "left"
+   },
+   "colors": {}
+  },
+  "changed": [
+   "slit"
+  ],
+  "keepColors": true,
+  "want": {
+   "slit": "left"
+  },
+  "edits": [
+   {
+    "find": "the hem at the ankles,",
+    "replace": "the hem at the ankles, a slit along the left side seam,"
+   }
+  ],
+  "model": "gemini-3.8-flash",
+  "ms": 4082
+ },
+ "savedAt": "2026-11-29T04:10:32.516Z"
+}

@@ -1,0 +1,25 @@
+{
+ "kind": "route",
+ "key": {
+  "v": "e965c1917471b96e7a31f776a1cccd8bba623d17",
+  "model": "gemini-3.5-flash-lite@low",
+  "text": "red stars print on the cuffs",
+  "garment": "t-shirt",
+  "screen": "sketch"
+ },
+ "value": {
+  "calls": [
+   {
+    "name": "comment",
+    "args": {
+     "part": "cuff",
+     "text": "red stars print"
+    }
+   }
+  ],
+  "dropped": [],
+  "model": "gemini-3.5-flash-lite@low",
+  "ms": 2792
+ },
+ "savedAt": "2026-11-29T04:07:34.988Z"
+}

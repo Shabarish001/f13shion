@@ -1,0 +1,42 @@
+{
+ "kind": "revise",
+ "key": {
+  "v": "f86e8d8aea083e2587e55772299272a8ba9eccc6",
+  "model": "gemini-3.8-flash",
+  "garment": "skirt",
+  "brief": "Navy pleated knee-length school skirt with a left side slit",
+  "request": "a navy pleated knee-length skirt, the hem just below the knee, with a slit running up the left side seam, front view, laid flat",
+  "change": "add two patch pockets"
+ },
+ "value": {
+  "brief": "Navy pleated knee-length school skirt with a left side slit and two patch pockets",
+  "request": "a navy pleated knee-length skirt, the hem just below the knee, with a slit running up the left side seam and two patch pockets stitched onto the front, front view, laid flat",
+  "retryRequest": null,
+  "patch": {
+   "fields": {
+    "pocket": "two-flap"
+   },
+   "features": {
+    "pocket_style": "patch"
+   },
+   "colors": {}
+  },
+  "changed": [
+   "pocket",
+   "pocket_style"
+  ],
+  "keepColors": true,
+  "want": {
+   "pockets": true
+  },
+  "edits": [
+   {
+    "find": "with a slit running up the left side seam,",
+    "replace": "with a slit running up the left side seam and two patch pockets stitched onto the front,"
+   }
+  ],
+  "model": "gemini-3.8-flash",
+  "ms": 2374
+ },
+ "savedAt": "2026-11-29T04:13:57.252Z"
+}

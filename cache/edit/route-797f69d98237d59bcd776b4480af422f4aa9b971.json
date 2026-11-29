@@ -1,0 +1,47 @@
+{
+ "kind": "route",
+ "key": {
+  "v": "e965c1917471b96e7a31f776a1cccd8bba623d17",
+  "model": "gemini-3.5-flash-lite@low",
+  "text": "make it ankle length",
+  "garment": "dress",
+  "parts": [
+   "belt",
+   "bodice",
+   "collar",
+   "skirt",
+   "sleeve",
+   "waistband"
+  ],
+  "pieceIds": [
+   "bodice_back",
+   "bodice_front_left",
+   "bodice_front_right",
+   "neck_binding",
+   "skirt_back",
+   "skirt_front_left",
+   "skirt_front_right",
+   "sleeve_left",
+   "sleeve_right",
+   "tie_long",
+   "tie_short"
+  ],
+  "size": "M",
+  "measurements": {},
+  "screen": "sketch"
+ },
+ "value": {
+  "calls": [
+   {
+    "name": "change_design",
+    "args": {
+     "change": "ankle length"
+    }
+   }
+  ],
+  "dropped": [],
+  "model": "gemini-3.5-flash-lite@low",
+  "ms": 762
+ },
+ "savedAt": "2026-11-29T04:10:25.527Z"
+}

@@ -1,0 +1,32 @@
+{
+ "kind": "route",
+ "key": {
+  "v": "e965c1917471b96e7a31f776a1cccd8bba623d17",
+  "model": "gemini-3.5-flash-lite@low",
+  "text": "make the collar navy",
+  "garment": "dress",
+  "parts": [
+   "bodice",
+   "skirt",
+   "sleeve"
+  ],
+  "pieceIds": [],
+  "screen": "sketch"
+ },
+ "value": {
+  "calls": [
+   {
+    "name": "recolor",
+    "args": {
+     "part": "collar",
+     "color": "#1f2a44",
+     "colorName": "navy"
+    }
+   }
+  ],
+  "dropped": [],
+  "model": "gemini-3.5-flash-lite@low",
+  "ms": 896
+ },
+ "savedAt": "2026-11-29T04:07:35.898Z"
+}

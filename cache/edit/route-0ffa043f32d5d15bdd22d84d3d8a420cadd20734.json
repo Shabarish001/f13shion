@@ -1,0 +1,29 @@
+{
+ "kind": "route",
+ "key": {
+  "v": "e965c1917471b96e7a31f776a1cccd8bba623d17",
+  "model": "gemini-3.5-flash-lite@low",
+  "text": "make it ankle length",
+  "garment": "skirt",
+  "parts": [
+   "skirt",
+   "waistband"
+  ],
+  "pieceIds": [],
+  "screen": "sketch"
+ },
+ "value": {
+  "calls": [
+   {
+    "name": "change_design",
+    "args": {
+     "change": "ankle length"
+    }
+   }
+  ],
+  "dropped": [],
+  "model": "gemini-3.5-flash-lite@low",
+  "ms": 933
+ },
+ "savedAt": "2026-11-29T04:07:57.213Z"
+}

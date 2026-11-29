@@ -1,0 +1,39 @@
+{
+ "kind": "revise",
+ "key": {
+  "v": "eef1cf011970c8e7b927f8f1c40a4b7f9a69ed3a",
+  "model": "gemini-3.8-flash",
+  "garment": "trousers",
+  "brief": "Camel wool wide-leg trousers",
+  "request": "a pair of camel wool wide-leg trousers with long trouser legs reaching the ankles, front view, laid flat",
+  "change": "cropped"
+ },
+ "value": {
+  "brief": "Camel wool cropped wide-leg trousers",
+  "request": "a pair of camel wool wide-leg cropped trousers, ankle-length cropped legs, front view, laid flat",
+  "retryRequest": "a pair of camel wool wide-leg cropped trousers, legs ending just above the ankle, front view, laid flat",
+  "patch": {
+   "fields": {},
+   "features": {
+    "length": "cropped"
+   },
+   "colors": {}
+  },
+  "changed": [
+   "length"
+  ],
+  "keepColors": true,
+  "want": {
+   "length": "cropped"
+  },
+  "edits": [
+   {
+    "find": "with long trouser legs reaching the ankles",
+    "replace": ""
+   }
+  ],
+  "model": "gemini-3.8-flash",
+  "ms": 2704
+ },
+ "savedAt": "2026-11-29T04:11:24.709Z"
+}

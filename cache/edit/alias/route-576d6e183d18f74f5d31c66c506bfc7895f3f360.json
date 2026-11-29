@@ -1,0 +1,33 @@
+{
+ "kind": "route",
+ "key": {
+  "v": "e965c1917471b96e7a31f776a1cccd8bba623d17",
+  "model": "gemini-3.5-flash-lite@low",
+  "text": "make it navy tartan",
+  "garment": "skirt",
+  "screen": "sketch"
+ },
+ "value": {
+  "calls": [
+   {
+    "name": "recolor",
+    "args": {
+     "part": "all",
+     "color": "#1f2a44",
+     "colorName": "navy"
+    }
+   },
+   {
+    "name": "set_print",
+    "args": {
+     "part": "all",
+     "type": "check"
+    }
+   }
+  ],
+  "dropped": [],
+  "model": "gemini-3.5-flash-lite@low",
+  "ms": 1303
+ },
+ "savedAt": "2026-11-29T04:10:16.413Z"
+}

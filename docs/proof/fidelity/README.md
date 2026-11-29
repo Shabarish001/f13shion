@@ -49,7 +49,39 @@ Luc's bug: "make it ankle length" on a school skirt came out short, and asking a
 | oxford → collar black (recolour) | colors.collar | none | |
 | oxford → short sleeves | sleeve, cuff | sleeves, cuffs, sleeve plackets | |
 
-Still weak: F13 redraws the whole garment, so other details can still drift in the drawing even with an unchanged
-request. On the pleated skirt, the slit and knee redraws lost the knife pleats (A-line, then panel pleats). The spec
-and pattern don't follow that drift. "Only this part" in Versions (a comment) puts just the commented part into
-the previous drawing. Midi and knee can't be told apart in an F13 skirt drawing (both about 0.8).
+## Round 2: the same garment all the way (identity)
+
+Luc: every redraw changed the whole skirt (the pleats went). F13 takes no usable reference (`f13-reference.md`).
+So edits that can be drawn are now made on the current drawing itself (`src/sketch/vectorEdit.ts`, chosen in
+`src/voice/redraw.ts`):
+- length: stretch or shorten the skirt or legs below the waistband;
+- slit: an opening up from the hem on the asked side;
+- patch pockets: overlaid on the front.
+
+F13 redraws only what can't be done locally (box pleats, short sleeves…). Each redraw is gated (same structural
+parts and main colour, or one retry), then reconciled (the slit, pockets and length the design has are put back).
+
+Also: the revise step may not undo a detail the change doesn't name (`keepUnnamed`: "box pleats" once removed the
+slit). Trouser legs are drafted shorter for cropped, midi and knee. An edit aimed at a part the garment doesn't have
+gets an immediate honest answer, with no F13 call (`src/voice/partGuard.ts`): "This T-shirt has no cuffs. Put them
+on the sleeve hems instead?".
+
+Scorecard (`npm run check:fidelity`, 16 edits: school skirt, pleated skirt, dress, trousers, oxford shirt). Each
+edit must change exactly the asked spec paths and pattern pieces, the drawing must show the ask, and the request
+must keep its other phrases.
+
+| round | result | note |
+|---|---|---|
+| 1 | 15/16 | box pleats removed the slit → keepUnnamed + reconcile |
+| 2 | 16/16 | |
+| 3 (model asked afresh) | 15/16 | "patch pockets" routed to add_piece{patch} → planFixups |
+| 4, 5 | 16/16, 16/16 | |
+| 6 (model asked afresh) | 16/16 | |
+
+The trouser "cropped" edit drew longer legs at first (a fixed proportion on legs F13 drew short). It was found on the
+sheet and fixed: legs scale from their current length. `school-skirt-loop.png`: v1–v5 and v7 are the same skirt.
+v6 (box pleats) is the one F13 redraw, with the slit put back on it.
+
+Still weak: a change that needs F13 (box pleats, a new collar) still gets a new drawing. It is the same garment by
+the gate, but not the same lines. The back view is still drawn by F13 from the request. Midi and knee can't be told
+apart in an F13 skirt drawing; the local stretch gives them distinct proportions.
