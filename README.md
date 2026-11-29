@@ -387,8 +387,8 @@ We scanned the repository with **Aikido** during the hack and fixed what it foun
 
 <table>
 <tr>
-<td width="50%"><img src="docs/proof/aikido/before.jpg" alt="Aikido before the fixes: 105 issues, including a critical eval and missing Express security headers"></td>
-<td width="50%"><img src="docs/proof/aikido/after.jpg" alt="Aikido after the fixes: 14 issues, 113 issues solved"></td>
+<td width="50%"><img src="Aikido/BEFORE-f13shion-Aikido.jpg" alt="Aikido before the fixes: 105 issues, including a critical eval and missing Express security headers"></td>
+<td width="50%"><img src="Aikido/AFTER-f13shion-Aikido.jpg" alt="Aikido after the fixes: 14 issues, 113 issues solved"></td>
 </tr>
 <tr>
 <td align="center"><sub>Before: 105 issues</sub></td>
