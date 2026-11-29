@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 430" width="1200" height="430" role="img" aria-label="From voice to factory: voice brief, F13 Espresso sketch, exact pattern, 3D on a person, factory pack. F13 Espresso acts at the sketch, the prints on the pattern and the factory pack.">
+<defs>
+<linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#eef1fb"/><stop offset="1" stop-color="#5f7fe0"/></linearGradient>
+<style>
+.t{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;} .m{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.12em;}
+.node{animation:glow 10s infinite;}
+@keyframes glow{0%,100%{stroke:#14141f;stroke-width:1.5} 8%,18%{stroke:#ffb020;stroke-width:4} 26%{stroke:#14141f;stroke-width:1.5}}
+.flow{stroke-dasharray:6 8;animation:dash 1.2s linear infinite;}
+@keyframes dash{to{stroke-dashoffset:-28}}
+.badge{animation:pulse 2.4s ease-in-out infinite;transform-box:fill-box;transform-origin:center;}
+@keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.08)}}
+.loop{stroke-dasharray:5 7;animation:dash 1.2s linear infinite reverse;}
+</style></defs>
+<rect width="1200" height="430" rx="18" fill="url(#bg)"/>
+<text x="600.0" y="52" text-anchor="middle" class="m" font-size="13" fill="#14141f">ONE F13 ESPRESSO DRAWING DRIVES THE WHOLE CHAIN</text>
+<text x="600.0" y="82" text-anchor="middle" class="t" font-size="22" font-weight="600" fill="#14141f">Voice → F13 sketch → pattern → 3D → factory</text>
+<rect class="node" style="animation-delay:0.00s" x="20.0" y="120" width="196" height="150" rx="10" fill="#fbf8f3" stroke="#14141f" stroke-width="1.5"/>
+<text x="36.0" y="150" class="m" font-size="11" fill="#3d5bd9">01</text>
+<text x="36.0" y="178" class="t" font-size="16" font-weight="700" fill="#14141f">VOICE BRIEF</text>
+<text x="36.0" y="204" class="t" font-size="14" fill="#14141f" opacity=".85">“Light blue oxford shirt,</text>
+<text x="36.0" y="224" class="t" font-size="14" fill="#14141f" opacity=".85">button-down collar”</text>
+<text x="36.0" y="256" class="m" font-size="10" fill="#14141f" opacity=".7">GEMINI · ANY LANGUAGE</text>
+<line class="flow" x1="220.0" y1="195.0" x2="255.0" y2="195.0" stroke="#14141f" stroke-width="2.5"/>
+<path d="M253.0,189.0 L261.0,195.0 L253.0,201.0 Z" fill="#14141f"/>
+<rect class="node" style="animation-delay:2.00s" x="261.0" y="120" width="196" height="150" rx="10" fill="#14141f" stroke="#14141f" stroke-width="1.5"/>
+<text x="277.0" y="150" class="m" font-size="11" fill="#ffb020">02</text>
+<text x="277.0" y="178" class="t" font-size="16" font-weight="700" fill="#fbf8f3">F13 SKETCH</text>
+<text x="277.0" y="204" class="t" font-size="14" fill="#fbf8f3" opacity=".85">Editable vector,</text>
+<text x="277.0" y="224" class="t" font-size="14" fill="#fbf8f3" opacity=".85">every part named</text>
+<text x="277.0" y="256" class="m" font-size="10" fill="#fbf8f3" opacity=".7">F13 ESPRESSO</text>
+<g class="badge"><circle cx="427.0" cy="118" r="22" fill="#ffb020" stroke="#14141f" stroke-width="1.5"/><text x="427.0" y="123" text-anchor="middle" class="t" font-size="13" font-weight="800" fill="#14141f">F13</text></g>
+<line class="flow" x1="461.0" y1="195.0" x2="496.0" y2="195.0" stroke="#14141f" stroke-width="2.5"/>
+<path d="M494.0,189.0 L502.0,195.0 L494.0,201.0 Z" fill="#14141f"/>
+<rect class="node" style="animation-delay:4.00s" x="502.0" y="120" width="196" height="150" rx="10" fill="#14141f" stroke="#14141f" stroke-width="1.5"/>
+<text x="518.0" y="150" class="m" font-size="11" fill="#ffb020">03</text>
+<text x="518.0" y="178" class="t" font-size="16" font-weight="700" fill="#fbf8f3">EXACT PATTERN</text>
+<text x="518.0" y="204" class="t" font-size="14" fill="#fbf8f3" opacity=".85">Pieces in cm,</text>
+<text x="518.0" y="224" class="t" font-size="14" fill="#fbf8f3" opacity=".85">sizes XS–XL</text>
+<text x="518.0" y="256" class="m" font-size="10" fill="#fbf8f3" opacity=".7">OUR ENGINE + F13 PRINTS</text>
+<g class="badge"><circle cx="668.0" cy="118" r="22" fill="#ffb020" stroke="#14141f" stroke-width="1.5"/><text x="668.0" y="123" text-anchor="middle" class="t" font-size="13" font-weight="800" fill="#14141f">F13</text></g>
+<line class="flow" x1="702.0" y1="195.0" x2="737.0" y2="195.0" stroke="#14141f" stroke-width="2.5"/>
+<path d="M735.0,189.0 L743.0,195.0 L735.0,201.0 Z" fill="#14141f"/>
+<rect class="node" style="animation-delay:6.00s" x="743.0" y="120" width="196" height="150" rx="10" fill="#fbf8f3" stroke="#14141f" stroke-width="1.5"/>
+<text x="759.0" y="150" class="m" font-size="11" fill="#3d5bd9">04</text>
+<text x="759.0" y="178" class="t" font-size="16" font-weight="700" fill="#14141f">3D ON A PERSON</text>
+<text x="759.0" y="204" class="t" font-size="14" fill="#14141f" opacity=".85">Each piece linked</text>
+<text x="759.0" y="224" class="t" font-size="14" fill="#14141f" opacity=".85">to its named part</text>
+<text x="759.0" y="256" class="m" font-size="10" fill="#14141f" opacity=".7">THREE.JS CLOTH PHYSICS</text>
+<line class="flow" x1="943.0" y1="195.0" x2="978.0" y2="195.0" stroke="#14141f" stroke-width="2.5"/>
+<path d="M976.0,189.0 L984.0,195.0 L976.0,201.0 Z" fill="#14141f"/>
+<rect class="node" style="animation-delay:8.00s" x="984.0" y="120" width="196" height="150" rx="10" fill="#14141f" stroke="#14141f" stroke-width="1.5"/>
+<text x="1000.0" y="150" class="m" font-size="11" fill="#ffb020">05</text>
+<text x="1000.0" y="178" class="t" font-size="16" font-weight="700" fill="#fbf8f3">FACTORY PACK</text>
+<text x="1000.0" y="204" class="t" font-size="14" fill="#fbf8f3" opacity=".85">Charts and labels</text>
+<text x="1000.0" y="224" class="t" font-size="14" fill="#fbf8f3" opacity=".85">in the factory's language</text>
+<text x="1000.0" y="256" class="m" font-size="10" fill="#fbf8f3" opacity=".7">F13 ESPRESSO</text>
+<g class="badge"><circle cx="1150.0" cy="118" r="22" fill="#ffb020" stroke="#14141f" stroke-width="1.5"/><text x="1150.0" y="123" text-anchor="middle" class="t" font-size="13" font-weight="800" fill="#14141f">F13</text></g>
+<path class="loop" d="M841.0,286 C841.0,348 359.0,348 359.0,292" fill="none" stroke="#14141f" stroke-width="2"/>
+<path d="M353.0,298 L359.0,286 L365.0,298 Z" fill="#14141f"/>
+<text x="600.0" y="360" text-anchor="middle" class="t" font-size="14" fill="#14141f">edit by voice, by comment or by marking the 3D: F13 redraws only that part, and the pattern and 3D follow</text>
+<circle r="6" fill="#ffb020" stroke="#14141f" stroke-width="1.5"><animateMotion dur="10s" repeatCount="indefinite" path="M30.0,195.0 L1170.0,195.0"/></circle>
+<g transform="translate(950,400)"><circle cx="0" cy="-4" r="9" fill="#ffb020" stroke="#14141f"/><text x="16" y="1" class="t" font-size="13" font-weight="600" fill="#14141f">= F13 Espresso draws here</text></g>
+</svg>
