@@ -213,8 +213,10 @@ export function runFrames(view: ShirtView, n: number) {
   if (c.status === "settled") usePhysics.setState({ status: "settled", info: c.capped ? `time-capped at ${c.t.toFixed(1)} s of cloth time, still moving (max ${c.maxV.toFixed(0)} cm/s)` : `settled (${c.t.toFixed(1)} s of cloth time)`, eased: c.eased.length });
 }
 
-/** Pieces that keep their shape and ride on a host (interfaced collar on its stand, a hood down on the back). */
-const RIGID = new Map<string, string[]>([["collar", ["collar_stand", "neckband", "back", "bodice_back"]], ["hood", ["back", "bodice_back"]]]);
+/** Pieces that keep their shape and ride on a host (interfaced collar on its stand). A hood is up, over the head
+ *  (wrap.ts): it keeps its place round the head and rides on nothing (the back settling lower would pull it into
+ *  the hair). */
+const RIGID = new Map<string, string[]>([["collar", ["collar_stand", "neckband", "back", "bodice_back"]], ["hood", []]]);
 
 /** Each rigid piece moves with the mean displacement of its host. */
 function followHosts(view: ShirtView) {

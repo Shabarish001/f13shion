@@ -34,7 +34,7 @@ export const WRAP_TABLE: Record<string, Entry | null> = {
   collar_stand: { kind: "stand", snapR: 30 },
   neckband: { kind: "stand", snapR: 30 },
   collar: { kind: "collar", snapR: 14 },
-  hood: { kind: "hood" },                            // a hood down, lying on the upper back
+  hood: { kind: "hood", maxGap: 60 },                // a hood up, over the head (the body shapes have no head: no pull back in)
   skirt_front: { kind: "skirt", snapR: 80, maxGap: 60 },   // a full skirt stands well off the legs
   skirt_back: { kind: "skirt", snapR: 80, maxGap: 60 },
   waistband: { kind: "waistband" },
@@ -409,17 +409,37 @@ function neckRing(av: Avatar, piece: Piece, kind: "stand" | "collar", standHeigh
 
 // ---------- skirts, waistbands and trouser legs (approximate patterns, task 9) ----------
 
-/** A hood, down: from the back of the neck it lies over the upper back and opens over the shoulders. */
+/**
+ * A hood up, over the head (Boris). Each half runs from its face edge (x = 0) round to the centre back seam (|x| = D)
+ * and from the crown (top, y = bbox top) down to the neck. Its upper 60 % lies round an ellipsoid on the head and its
+ * hair (av.head), 1.2 cm off it and tilted 20 degrees forward so the top edge frames the forehead; the face stays
+ * open (the face edge is 54 degrees round from the front). The lower part narrows from below the ears down to the
+ * neckline. Rigid: it keeps this shape (physics.ts), so it never falls through the head.
+ */
 function hoodMap(av: Avatar, p: Piece): Mapper {
-  const [x0, y0, x1] = p.bbox;
-  const half = (x1 - x0) / 2, cx = (x0 + x1) / 2;
+  const [x0, y0, x1, y1] = p.bbox;
+  const D = Math.max(Math.abs(x0), Math.abs(x1)) || 1, H = y1 - y0 || 1;
+  const s = p.side === "right" ? -1 : 1;
   const [nx, ny, nz] = av.neckCenter;
-  const R = av.neckRadius + SKIN_GAP + 0.6;
+  const head = av.head ?? { c: [nx, ny + 21, nz - 0.5] as [number, number, number], r: [9, 11, 10.5] as [number, number, number] };
+  const R = head.r.map((r) => r + 1.2);
+  const tilt = 0.35, ct = Math.cos(tilt), st = Math.sin(tilt);
+  const FACE = 0.95, V = 0.6, PSI = 1.85;
+  const nr = av.neckRadius + SKIN_GAP + 2.4;
+  const onHead = (psi: number, th: number) => {
+    const dx = s * Math.sin(psi) * Math.sin(th), dy = Math.cos(psi), dz = Math.sin(psi) * Math.cos(th);
+    return new THREE.Vector3(head.c[0] + dx * R[0], head.c[1] + (dy * ct - dz * st) * R[1], head.c[2] + (dy * st + dz * ct) * R[2]);
+  };
   return (x, y) => {
-    const e = y - y0;
-    const a = Math.PI - ((x - cx) / half) * (Math.PI * 0.6);   // the back of the neck, out to the sides
-    const r = R + 1.5 + e * 0.55;
-    return new THREE.Vector3(nx + Math.sin(a) * r, ny + 1 - e * 0.8, nz - Math.cos(a) * r);
+    const u = Math.min(1, Math.abs(x) / D), v = Math.max(0, Math.min(1, (y - y0) / H));
+    const t = v <= V ? 0 : (v - V) / (1 - V), e = t * t * (3 - 2 * t);
+    // below the ears the face edges come together, to meet at the centre front of the neckline
+    const face = FACE + (0.12 - FACE) * e, th = face + u * (Math.PI - face);
+    if (v <= V) return onHead((v / V) * PSI, th);
+    // (the back neckline sits lower and wider than the front: the hood's neck edge follows it)
+    const rr = nr + 2 * u;
+    const ring = new THREE.Vector3(nx + s * Math.sin(th) * rr, ny - 0.5 - 3 * u, nz + Math.cos(th) * rr);
+    return onHead(PSI, th).lerp(ring, e);
   };
 }
 
@@ -715,12 +735,7 @@ export function placePieces(pieceList: Piece[], seams: Seam[], av: Avatar, opts:
       case "skirt": base = skirtMap(av, p, pieceList.filter((q) => q.pattern === p.pattern), partnerY(p, seams, maps, pieces) ?? av.waistY); break;
       case "waistband": base = waistbandMap(av, p); break;
       case "leg": base = legMap(av, p); break;
-      case "hood": {
-        // a hood, down: it lies over the upper back like a second, narrower back piece
-        const back = torsoMap(fr, "yoke", p, 1.6);
-        base = (x, y) => back(x * 0.8, (y - p.bbox[1]) * 0.85 + 1.5);
-        break;
-      }
+      case "hood": base = hoodMap(av, p); break;   // up, over the head (Boris)
       case "collar": base = neckRing(av, p, "collar", standH, seams, pieces); break;
     }
     const hasDart = seams.some((s) => isDart(s) && isSide(s.a) && s.a.piece === p.id);

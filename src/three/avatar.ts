@@ -29,6 +29,8 @@ export interface Avatar {
   waistY: number;
   hipY: number;
   crotchY: number;
+  /** On a body fitted to a person: the head with its hair as an ellipsoid (centre, radii in cm), for a hood up. */
+  head?: { c: V3; r: V3 };
 }
 
 const M_CHEST = 104;

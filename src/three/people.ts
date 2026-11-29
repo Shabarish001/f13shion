@@ -360,6 +360,15 @@ export function personGroup(gltf: GLTF, av: Avatar, pose: Pose = {}, opts: Outfi
     joints[side] = { shoulder: J(`upperarm${sn}`), elbow: J(`lowerarm${sn}`), wrist: J(`hand${sn}`), hip: J(`thigh${sn}`), knee: J(`calf${sn}`), ankle: J(`foot${sn}`) };
   }
   out.userData.fitted = fitAvatarToPerson(av, cloud, joints);
+  // the head with its hair, as an ellipsoid round every mesh above the jaw (a hood goes up over it)
+  if (bones.get("head")) {
+    const jawY = W("head").y * k, xs: number[] = [], ys: number[] = [], zs: number[] = [];
+    for (const { pos } of baked) for (let i = 0; i < pos.length; i += 3) if (pos[i + 1] > jawY - 3) { xs.push(pos[i]); ys.push(pos[i + 1]); zs.push(pos[i + 2]); }
+    if (xs.length > 50) {
+      const mid = (v: number[]) => (pct(v, 0.005) + pct(v, 0.995)) / 2, half = (v: number[]) => (pct(v, 0.995) - pct(v, 0.005)) / 2;
+      out.userData.fitted = { ...out.userData.fitted, head: { c: [mid(xs), mid(ys), mid(zs)], r: [half(xs), half(ys), half(zs)] } };
+    }
+  }
   // the whole height (head and hair-free crown included) and the head from crown to the jaw (the head joint)
   let top = -Infinity, bottom = Infinity;
   for (const { src, pos } of baked) if (isBody(src)) for (let i = 1; i < pos.length; i += 3) { top = Math.max(top, pos[i]); bottom = Math.min(bottom, pos[i]); }
@@ -409,6 +418,7 @@ export function reshapeAvatar(av: Avatar, f: (y: number) => number): Avatar {
     capsules: av.capsules.map((c) => ({ ...c, a: v(c.a), b: v(c.b) })),
     arms: av.arms.map((a) => ({ ...a, joint: v(a.joint) })),
     legs, neckPointY: f(av.neckPointY), neckCenter: v(av.neckCenter), waistY: f(av.waistY), hipY: f(av.hipY), crotchY: f(av.crotchY),
+    ...(av.head ? { head: { c: v(av.head.c), r: av.head.r } } : {}),
   };
 }
 
