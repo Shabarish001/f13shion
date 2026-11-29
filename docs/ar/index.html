@@ -5,58 +5,84 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>f13shion · turn it in 3D</title>
   <meta name="description" content="Garments designed by talking. Turn them in 3D, worn by a person, and suggest a change.">
-  <meta name="theme-color" content="#f6f6f4">
+  <meta name="theme-color" content="#d3d4d6">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2317161a'/%3E%3Ctext x='16' y='23' font-family='Georgia,serif' font-size='21' fill='%23f6f6f4' text-anchor='middle'%3Ef%3C/text%3E%3C/svg%3E">
+  <!-- the app's logo letters (Michroma, SIL Open Font License: fonts/michroma-LICENSE.txt), served from here -->
+  <link rel="preload" href="fonts/michroma.woff2" as="font" type="font/woff2" crossorigin>
   <!-- Google's <model-viewer>, pinned, from its official CDN; the integrity hash refuses any other file -->
   <script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/4.4.0/model-viewer.min.js"
           integrity="sha384-wjsPzEO+lXOf7d9csIDfAQpPt2OKuUU3m0K9qsdKIuzX4N8czSF6hdh23eAbZa3p" crossorigin="anonymous"></script>
+  <script>document.documentElement.className = "js";</script>
   <style>
-    /* four type sizes: 13 notes, 17 text and controls, 22 headings, 28 brand */
+    @font-face { font-family: Michroma; src: url(fonts/michroma.woff2) format("woff2"); font-weight: 400; font-display: swap; }
+    /* four type sizes: 13 notes, 17 text and controls, 22 headings; the logo is the app's, 14 px capitals */
     :root { --paper: #f6f6f4; --card: #fff; --ink: #17161a; --soft: #5b5a61; --line: #e2e1de; --live: #c81e13;
-            --serif: Georgia, "Times New Roman", serif; --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+            --serif: Georgia, "Times New Roman", serif; --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+            --top: calc(52px + env(safe-area-inset-top)); --bottom: calc(160px + env(safe-area-inset-bottom)); }
     * { box-sizing: border-box; }
-    html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; }
+    html { -webkit-text-size-adjust: 100%; }
     body { margin: 0; background: var(--paper); color: var(--ink); font: 17px/1.5 var(--sans); }
     [hidden] { display: none !important; }
     :focus-visible { outline: 3px solid #3a56d4; outline-offset: 2px; }
+    button { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
     .page { max-width: 560px; margin: 0 auto; padding-bottom: max(24px, env(safe-area-inset-bottom)); }
 
-    .top { display: flex; align-items: center; justify-content: space-between; gap: 12px; height: 52px; margin-top: env(safe-area-inset-top); padding: 0 16px; }
-    .brand { font: 600 28px/1 var(--serif); letter-spacing: -0.01em; }
+    /* the first screen is the person alone, on a light studio sweep. A vertical drag scrolls the page (pan-y);
+       a horizontal drag, a pinch and a double tap are ours */
+    .stage { position: relative; height: 100vh; height: 100svh; min-height: 520px; overflow: hidden; touch-action: pan-y; cursor: grab;
+             user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+             background: radial-gradient(120% 60% at 50% 40%, #fbfbfa 0%, rgba(251, 251, 250, 0) 72%), linear-gradient(180deg, #d3d4d6 0%, #e6e6e6 55%, #efefed 80%, var(--paper) 100%); }
+    .stage:active { cursor: grabbing; }
+    /* two viewers on top of each other: the next garment loads behind and fades in. They sit between the logo and the
+       buttons, so that nothing covers the person */
+    .stage model-viewer { position: absolute; top: var(--top); left: 0; width: 100%; height: calc(100% - var(--top) - var(--bottom)); background: transparent; opacity: 0; pointer-events: none; transition: opacity .5s ease;
+             --poster-color: transparent; --progress-bar-color: rgba(23, 22, 26, .4); --progress-bar-height: 2px;
+             /* soft edges, so that a close-up does not end in a hard line */
+             -webkit-mask-image: linear-gradient(transparent, #000 18px, #000 calc(100% - 18px), transparent);
+             mask-image: linear-gradient(transparent, #000 18px, #000 calc(100% - 18px), transparent); }
+    .stage model-viewer.on { opacity: 1; }
+    .top { position: absolute; left: 0; right: 0; top: env(safe-area-inset-top); display: flex; align-items: center; justify-content: space-between; gap: 12px; height: 52px; padding: 0 18px; pointer-events: none; }
+    .brand { font-family: Michroma, var(--sans); font-size: 14px; line-height: 1; letter-spacing: -.02em; text-transform: uppercase; }
     .badge { display: inline-flex; align-items: center; gap: 7px; min-height: 30px; padding: 0 12px; border-radius: 999px; background: var(--live); color: #fff; font-size: 13px; font-weight: 700; letter-spacing: .08em; }
     .badge i, .piece .dot { width: 9px; height: 9px; border-radius: 50%; background: #fff; animation: beat 1.6s ease-in-out infinite; }
     @keyframes beat { 50% { opacity: .35; } }
+    .waiting { position: absolute; left: 0; right: 0; top: 42%; margin: 0; text-align: center; font-size: 13px; color: var(--soft); pointer-events: none; }
+    .callvote { position: absolute; top: var(--top); right: 12px; min-height: 44px; padding: 0 18px; border: 0; border-radius: 999px; background: var(--live); color: #fff; font: 600 17px/1 var(--sans); box-shadow: 0 6px 18px rgba(23, 22, 26, .25); cursor: pointer; }
+    .stage .problem { position: absolute; left: 0; right: 0; top: var(--top); }
 
-    /* the stage: a light studio sweep, darker above and bright at the floor; the person from head to shoes */
-    .stage { position: relative; height: calc(100vh - 262px); height: calc(100svh - 262px); min-height: 420px; max-height: 820px; overflow: hidden;
-             background: radial-gradient(120% 70% at 50% 38%, #fbfbfa 0%, rgba(251, 251, 250, 0) 70%), linear-gradient(180deg, #d3d4d6 0%, #e6e6e6 55%, #efefed 80%, var(--paper) 100%); }
-    /* two viewers on top of each other: the next garment loads behind and fades in. The strip under them is the hint's,
-       so that nothing ever covers the shoes */
-    .stage model-viewer { position: absolute; top: 0; left: 0; width: 100%; height: calc(100% - 30px); background: transparent; opacity: 0; pointer-events: none; transition: opacity .5s ease;
-             --poster-color: transparent; --progress-bar-color: var(--ink); }
-    .stage model-viewer.on { opacity: 1; pointer-events: auto; }
-    .overlay { position: absolute; display: inline-flex; align-items: center; margin: 0; white-space: nowrap; border-radius: 999px; font-size: 13px; }
-    .hint { left: 50%; transform: translateX(-50%); bottom: 4px; color: var(--soft); pointer-events: none; transition: opacity .4s ease; }
-    .hint.gone { opacity: 0; }
-    .waiting { left: 50%; transform: translateX(-50%); top: 45%; color: var(--soft); }
-    .callvote { top: 10px; right: 12px; min-height: 44px; padding: 0 18px; border: 0; background: var(--ink); color: #fff; font: 600 17px/1 var(--sans); box-shadow: 0 6px 18px rgba(23, 22, 26, .25); cursor: pointer; }
+    .controls { position: absolute; left: 0; right: 0; bottom: calc(46px + env(safe-area-inset-bottom)); display: grid; gap: 8px; justify-content: center; padding: 0 12px; }
+    .controls > div { display: grid; gap: 8px; width: min(336px, calc(100vw - 24px)); cursor: default; }
+    .views { grid-template-columns: repeat(4, 1fr); }
+    .zoom { grid-template-columns: 64px 1fr 64px; }
+    .controls button { min-height: 48px; padding: 0 4px; border: 1px solid #c9c7c2; border-radius: 999px; background: rgba(255, 255, 255, .92); color: var(--ink); font: 600 17px/1 var(--sans); box-shadow: 0 2px 8px rgba(23, 22, 26, .08); cursor: pointer; transition: transform .12s ease-out, background-color .2s ease, color .2s ease; }
+    .controls button:active { transform: scale(.95); }
+    .controls button[aria-pressed="true"] { border-color: var(--ink); background: var(--ink); color: #fff; }
+    .controls button:disabled { color: #a3a1a7; cursor: default; box-shadow: none; }
+    .controls .sign { font-size: 26px; font-weight: 400; }
+    .swipe { position: absolute; left: 50%; transform: translateX(-50%); bottom: env(safe-area-inset-bottom); display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 120px; height: 44px; padding: 0 16px; border: 0; background: none; color: var(--soft); font: 13px/1.2 var(--sans); cursor: pointer; }
+    .swipe svg { width: 20px; height: 12px; margin-top: 2px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; animation: nudge 1.8s ease-in-out infinite; }
+    @keyframes nudge { 0%, 100% { transform: translateY(-2px); opacity: .55; } 50% { transform: translateY(3px); opacity: 1; } }
 
-    .caption { min-height: 56px; padding: 6px 16px 0; text-align: center; }
+    /* everything below the first screen comes in as it is scrolled to */
+    .js .reveal { opacity: 0; transform: translateY(28px); transition: opacity .6s cubic-bezier(.2, .7, .2, 1), transform .6s cubic-bezier(.2, .7, .2, 1); transition-delay: var(--delay, 0ms); }
+    .js .reveal.in { opacity: 1; transform: none; }
+
+    .caption { padding: 28px 16px 0; text-align: center; }
     h1 { margin: 0; font: 600 22px/1.25 var(--serif); }
-    .detail { margin: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 13px; color: var(--soft); }
+    .detail { margin: 4px 0 0; font-size: 13px; color: var(--soft); }
 
-    .pieces { display: flex; gap: 8px; margin: 0; padding: 8px 16px 10px; overflow-x: auto; list-style: none; scrollbar-width: none; scroll-padding: 16px; }
+    .pieces { display: flex; gap: 8px; margin: 0; padding: 14px 16px 10px; overflow-x: auto; list-style: none; scrollbar-width: none; scroll-padding: 16px; }
     .pieces::-webkit-scrollbar { display: none; }
     .pieces li { flex: 0 0 auto; }
-    .piece { display: flex; flex-direction: column; align-items: center; gap: 2px; width: 76px; padding: 0 0 2px; border: 0; background: none; color: var(--soft); font: 13px/1.25 var(--sans); cursor: pointer; }
-    .piece img, .piece .face { display: flex; align-items: center; justify-content: center; width: 72px; height: 72px; border: 2px solid transparent; border-radius: 14px; background: #e9e9e8; object-fit: cover; }
+    .piece { display: flex; flex-direction: column; align-items: center; gap: 4px; width: 104px; padding: 0 0 2px; border: 0; background: none; color: var(--soft); font: 13px/1.25 var(--sans); cursor: pointer; }
+    .piece img, .piece .face { display: flex; align-items: center; justify-content: center; width: 100px; height: 100px; border: 2px solid transparent; border-radius: 16px; background: #e9e9e8; object-fit: cover; }
     .piece .face { background: var(--live); }
-    .piece .dot { width: 16px; height: 16px; }
+    .piece .dot { width: 18px; height: 18px; }
     .piece span.name { max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
     .piece[aria-pressed="true"] { color: var(--ink); font-weight: 600; }
     .piece[aria-pressed="true"] img, .piece[aria-pressed="true"] .face { border-color: var(--ink); }
 
-    .panel { margin: 12px 16px 0; padding: 16px; border: 1px solid var(--line); border-radius: 18px; background: var(--card); }
+    .panel { margin: 16px 16px 0; padding: 16px; border: 1px solid var(--line); border-radius: 18px; background: var(--card); }
     h2 { margin: 0; font: 600 22px/1.25 var(--serif); }
     .how { margin: 4px 0 12px; font-size: 13px; color: var(--soft); }
     textarea { display: block; width: 100%; min-height: 80px; padding: 12px 14px; border: 1px solid #b9b7b2; border-radius: 12px; background: var(--card); color: var(--ink); font: inherit; resize: none; }
@@ -91,67 +117,81 @@
     .foot a { display: inline-block; padding: 8px 0; color: inherit; }
     noscript p { margin: 16px; }
 
-    @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } .stage model-viewer, .options i, .hint { transition: none; } .badge i, .piece .dot { animation: none; } }
+    @media (prefers-reduced-motion: reduce) {
+      .js .reveal { opacity: 1; transform: none; transition: none; }
+      .stage model-viewer, .options i, .controls button { transition: none; }
+      .badge i, .piece .dot, .swipe svg { animation: none; }
+    }
   </style>
 </head>
 <body>
   <main class="page">
-    <header class="top">
-      <span class="brand">f13shion</span>
-      <span class="badge" id="badge" hidden>LIVE<i aria-hidden="true"></i></span>
-    </header>
-
-    <div class="stage" id="stage">
-      <model-viewer loading="eager" camera-controls auto-rotate auto-rotate-delay="900" rotation-per-second="20deg"
-        camera-orbit="0deg 86deg auto" min-camera-orbit="auto 60deg auto" max-camera-orbit="auto 96deg auto" min-field-of-view="9deg"
-        touch-action="pan-y" interaction-prompt="none"
+    <section class="stage" id="stage" aria-label="The garment in 3D">
+      <model-viewer loading="eager" interaction-prompt="none" camera-orbit="0deg 86deg 100%" field-of-view="30deg" min-field-of-view="2deg" max-field-of-view="60deg"
         environment-image="studio.hdr" tone-mapping="neutral" exposure="1" shadow-intensity="1" shadow-softness="0.9"></model-viewer>
-      <model-viewer loading="eager" camera-controls auto-rotate auto-rotate-delay="900" rotation-per-second="20deg"
-        camera-orbit="0deg 86deg auto" min-camera-orbit="auto 60deg auto" max-camera-orbit="auto 96deg auto" min-field-of-view="9deg"
-        touch-action="pan-y" interaction-prompt="none"
+      <model-viewer loading="eager" interaction-prompt="none" camera-orbit="0deg 86deg 100%" field-of-view="30deg" min-field-of-view="2deg" max-field-of-view="60deg"
         environment-image="studio.hdr" tone-mapping="neutral" exposure="1" shadow-intensity="1" shadow-softness="0.9"></model-viewer>
-      <p class="overlay waiting" id="waiting">Opening…</p>
-      <button type="button" class="overlay callvote" id="callvote" hidden>Vote now &darr;</button>
-      <p class="overlay hint" id="hint">Drag to turn &middot; pinch to zoom</p>
-    </div>
-
-    <div class="caption">
-      <h1 id="name"></h1>
-      <p class="detail" id="detail"></p>
-    </div>
-
-    <ul class="pieces" id="pieces" aria-label="Choose what to see"></ul>
-    <p class="problem" id="problem" role="alert" hidden></p>
-
-    <section class="panel" id="vote" hidden aria-labelledby="voteTitle">
-      <h2 id="voteTitle">Vote</h2>
-      <ul class="options" id="options"></ul>
-      <p class="said" id="voteSaid" role="status"></p>
-    </section>
-
-    <section class="panel" aria-labelledby="suggestTitle">
-      <h2 id="suggestTitle"><label for="idea">Suggest a change</label></h2>
-      <p class="how">Shorter sleeves, a red collar, &ldquo;add a dragon on the back&rdquo;&hellip; The designer approves every change.</p>
-      <p class="closed" id="closed">Suggestions open during the live show.</p>
-      <form id="suggest">
-        <textarea id="idea" name="idea" rows="2" maxlength="60" autocomplete="off" enterkeyhint="send" placeholder="Your idea" disabled></textarea>
-        <div class="row">
-          <span class="left" id="left">0 / 60</span>
-          <button type="submit" class="send" id="send" disabled>Send</button>
+      <header class="top">
+        <span class="brand">f13shion</span>
+        <span class="badge" id="badge" hidden>LIVE<i aria-hidden="true"></i></span>
+      </header>
+      <p class="waiting" id="waiting">Opening…</p>
+      <p class="problem" id="problem" role="alert" hidden></p>
+      <button type="button" class="callvote" id="callvote" hidden>Vote now &darr;</button>
+      <div class="controls">
+        <div class="views" role="group" aria-label="View">
+          <button type="button" data-view="0" aria-pressed="false">Front</button>
+          <button type="button" data-view="180" aria-pressed="false">Back</button>
+          <button type="button" data-view="90" aria-pressed="false">Side</button>
+          <button type="button" id="spin" aria-pressed="false" aria-label="Turn all the way round, 360 degrees">360&deg;</button>
         </div>
-        <p class="said" id="sent" role="status"></p>
-      </form>
-      <div id="history" hidden>
-        <h3>Suggested so far</h3>
-        <ul class="ideas" id="ideas"></ul>
+        <div class="zoom" role="group" aria-label="Zoom">
+          <button type="button" class="sign" id="out" aria-label="Zoom out">&minus;</button>
+          <button type="button" id="reset">Reset view</button>
+          <button type="button" class="sign" id="in" aria-label="Zoom in">+</button>
+        </div>
       </div>
-      <p class="count" id="count" hidden></p>
+      <button type="button" class="swipe" id="swipe">Swipe up<svg viewBox="0 0 20 12" aria-hidden="true"><path d="M2 2l8 8 8-8"/></svg></button>
     </section>
 
-    <footer class="foot">
-      Made for the F13 challenge at Big Berlin Hack. The 3D is a preview of each design, not a fitting.
-      <br><a id="file" download hidden>Download this 3D file (.glb)</a>
-    </footer>
+    <div id="more">
+      <div class="caption reveal">
+        <h1 id="name"></h1>
+        <p class="detail" id="detail"></p>
+      </div>
+
+      <ul class="pieces" id="pieces" aria-label="Choose what to see"></ul>
+
+      <section class="panel reveal" id="vote" hidden aria-labelledby="voteTitle">
+        <h2 id="voteTitle">Vote</h2>
+        <ul class="options" id="options"></ul>
+        <p class="said" id="voteSaid" role="status"></p>
+      </section>
+
+      <section class="panel reveal" aria-labelledby="suggestTitle">
+        <h2 id="suggestTitle"><label for="idea">Suggest a change</label></h2>
+        <p class="how">Shorter sleeves, a red collar, &ldquo;add a dragon on the back&rdquo;&hellip; The designer approves every change.</p>
+        <p class="closed" id="closed">Suggestions open during the live show.</p>
+        <form id="suggest">
+          <textarea id="idea" name="idea" rows="2" maxlength="60" autocomplete="off" enterkeyhint="send" placeholder="Your idea" disabled></textarea>
+          <div class="row">
+            <span class="left" id="left">0 / 60</span>
+            <button type="submit" class="send" id="send" disabled>Send</button>
+          </div>
+          <p class="said" id="sent" role="status"></p>
+        </form>
+        <div id="history" hidden>
+          <h3>Suggested so far</h3>
+          <ul class="ideas" id="ideas"></ul>
+        </div>
+        <p class="count" id="count" hidden></p>
+      </section>
+
+      <footer class="foot reveal">
+        Made for the F13 challenge at Big Berlin Hack. The 3D is a preview of each design, not a fitting.
+        <br><a id="file" download hidden>Download this 3D file (.glb)</a>
+      </footer>
+    </div>
     <noscript><p>This page needs JavaScript to show the garments in 3D.</p></noscript>
   </main>
 
@@ -163,9 +203,11 @@
     //  - Collection: the list is models.json, each piece is models/<id>.glb with thumbs/<id>.jpg. ?m=<id> opens one.
     (function () {
       var $ = function (id) { return document.getElementById(id); };
+      var stage = $("stage");
       var slots = Array.prototype.slice.call(document.querySelectorAll(".stage model-viewer"));
       var models = [];
       var picked = new URLSearchParams(location.search).get("m");   // a piece someone chose; null: follow the stage
+      var still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
       var live = {
         booting: true,     // the first look for the relay has not finished
@@ -176,11 +218,217 @@
         room: null         // the relay's review room: requests, the vote, the approved changes
       };
       var view = { front: 0, shown: null, loading: null, since: 0 };   // what the stage shows and what is on its way
-      var touched = false;                                             // the visitor has moved the camera themselves
 
       function el(tag, props) { return Object.assign(document.createElement(tag), props); }
       function text(node, words) { if (node.textContent !== words) node.textContent = words; }
       function problem(words) { $("problem").textContent = words || ""; $("problem").hidden = !words; }
+      function scrollToY(y) { window.scrollTo({ top: y, behavior: still ? "auto" : "smooth" }); }
+
+      // ---------- the camera: one state, applied to both viewers ----------
+
+      var FOV = 30;            // degrees, up and down, with the whole body in view
+      var CLOSEST = 0.24;      // the smallest share of that height we zoom to: head and shoulders
+      var STEP = 1.45;         // one press of + or -
+      var cam = { theta: 0, zoom: 1, y: null };     // turn in degrees, share of the height in view, height looked at (m)
+      var spinning = false, glide = null, frame = 0, last = 0, onScreen = true;
+      var handled = false;                          // the visitor has moved the person: no turn starts by itself
+
+      var clamp = function (v, lo, hi) { return Math.min(hi, Math.max(lo, v)); };
+      var wrap = function (a) { return ((a % 360) + 540) % 360 - 180; };
+      var rad = Math.PI / 180;
+
+      /** The person on stage in metres, or null while nothing is loaded: they stand on the floor. */
+      function body() {
+        var v = slots[view.front];
+        if (!view.shown || !v.loaded) return null;
+        var height = v.getDimensions().y;
+        return { height: height, centre: height / 2, full: 2 * v.getCameraOrbit().radius * Math.tan(FOV * rad / 2) };
+      }
+      /** The height looked at, kept so that the view never leaves the person. */
+      function within(y, zoom, b) {
+        var room = Math.max(0, b.full * (1 - zoom) / 2);
+        return clamp(y, b.centre - room, b.centre + room);
+      }
+      /** Where + and - look by default: from the middle of the body towards the head as it gets closer. */
+      function path(zoom, b) {
+        var t = (1 - zoom) / (1 - CLOSEST);
+        return within(b.centre + (b.height - 0.2 - b.centre) * t, zoom, b);
+      }
+
+      function apply() {
+        var fov = 2 * Math.atan(Math.tan(FOV * rad / 2) * cam.zoom) / rad;
+        slots.forEach(function (v) {
+          v.cameraOrbit = cam.theta.toFixed(2) + "deg 86deg 100%";
+          v.fieldOfView = fov.toFixed(3) + "deg";
+          v.cameraTarget = cam.y === null || cam.zoom >= 0.999 ? "auto auto auto" : "auto " + cam.y.toFixed(3) + "m auto";
+          if (v.jumpCameraToGoal) v.jumpCameraToGoal();
+        });
+        buttons();
+      }
+      function buttons() {
+        document.querySelectorAll("[data-view]").forEach(function (b) {
+          b.setAttribute("aria-pressed", String(!spinning && !glide && Math.abs(wrap(cam.theta - Number(b.dataset.view))) < 2));
+        });
+        $("spin").setAttribute("aria-pressed", String(spinning));
+        $("in").disabled = cam.zoom <= CLOSEST + 0.001;
+        $("out").disabled = cam.zoom >= 0.999;
+      }
+      function loop(now) {
+        frame = 0;
+        var dt = last ? Math.min(0.05, (now - last) / 1000) : 0;
+        last = now;
+        if (glide) {
+          if (!glide.start) glide.start = now;
+          var k = clamp((now - glide.start) / 450, 0, 1), e = k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
+          cam.theta = wrap(glide.from.theta + glide.turn * e);
+          cam.zoom = glide.from.zoom + (glide.to.zoom - glide.from.zoom) * e;
+          cam.y = glide.from.y + (glide.to.y - glide.from.y) * e;
+          if (k >= 1) glide = null;
+        } else if (spinning && onScreen) cam.theta = wrap(cam.theta + 30 * dt);
+        apply();
+        if (glide || (spinning && onScreen)) run(); else last = 0;
+      }
+      function run() { if (!frame) frame = requestAnimationFrame(loop); }
+      function stop() { spinning = false; glide = null; handled = true; }
+
+      /** Moves the camera smoothly to a view; what is not named stays. */
+      function go(to) {
+        var b = body();
+        if (!b) return;
+        spinning = false;
+        handled = true;
+        var y = cam.y === null ? b.centre : cam.y;
+        var target = { theta: to.theta === undefined ? cam.theta : to.theta, zoom: to.zoom === undefined ? cam.zoom : to.zoom };
+        target.y = within(to.y === undefined ? y : to.y, target.zoom, b);
+        if (still) { cam.theta = target.theta; cam.zoom = target.zoom; cam.y = target.y; glide = null; apply(); return; }
+        glide = { from: { theta: cam.theta, zoom: cam.zoom, y: y }, to: target, turn: wrap(target.theta - cam.theta) };
+        run();
+      }
+      function reset() { var b = body(); if (b) go({ theta: 0, zoom: 1, y: b.centre }); }
+      function step(factor) {
+        var b = body();
+        if (!b) return;
+        // a second press during a glide counts from where the first one is heading
+        var from = glide ? glide.to : { zoom: cam.zoom, y: cam.y === null ? b.centre : cam.y };
+        var zoom = clamp(from.zoom * factor, CLOSEST, 1);
+        var onPath = Math.abs(from.y - path(from.zoom, b)) < 0.08;
+        go({ theta: glide ? glide.to.theta : cam.theta, zoom: zoom, y: onPath ? path(zoom, b) : from.y });
+      }
+
+      document.querySelectorAll("[data-view]").forEach(function (b) {
+        b.addEventListener("click", function () { go({ theta: Number(b.dataset.view), zoom: glide ? glide.to.zoom : cam.zoom }); });
+      });
+      $("spin").addEventListener("click", function () {
+        var on = !spinning;
+        stop();
+        spinning = on;
+        buttons();
+        if (on) run();
+      });
+      $("in").addEventListener("click", function () { step(1 / STEP); });
+      $("out").addEventListener("click", function () { step(STEP); });
+      $("reset").addEventListener("click", reset);
+
+      // ---------- gestures: one finger across turns, two fingers zoom, two taps go back; up and down scrolls ----------
+
+      var gesture = null, tapped = null;
+      var onButton = function (e) { return !!(e.target.closest && e.target.closest("button")); };
+      function pair(touches) {
+        var a = touches[0], c = touches[1], box = slots[view.front].getBoundingClientRect();
+        return { apart: Math.max(10, Math.hypot(a.clientX - c.clientX, a.clientY - c.clientY)),
+                 // how far above the middle of the picture the fingers are, as a share of its height
+                 above: (box.top + box.height / 2 - (a.clientY + c.clientY) / 2) / box.height };
+      }
+      function turnTo(theta) { cam.theta = wrap(theta); apply(); }
+
+      stage.addEventListener("touchstart", function (e) {
+        if (onButton(e)) return;
+        stop();
+        buttons();
+        if (e.touches.length === 2) {
+          e.preventDefault();
+          var b = body(), p = pair(e.touches), y = b && cam.y !== null ? cam.y : b ? b.centre : 0;
+          // the point of the person between the fingers stays between the fingers
+          gesture = b ? { kind: "pinch", apart: p.apart, zoom: cam.zoom, point: y + p.above * b.full * cam.zoom } : null;
+        } else if (e.touches.length === 1) {
+          var t = e.touches[0];
+          gesture = { kind: "?", x: t.clientX, y: t.clientY, theta: cam.theta, at: Date.now() };
+        } else gesture = null;
+      }, { passive: false });
+
+      stage.addEventListener("touchmove", function (e) {
+        if (!gesture) return;
+        if (gesture.kind === "pinch") {
+          if (e.touches.length < 2) return;
+          if (e.cancelable) e.preventDefault();
+          var b = body(), p = pair(e.touches);
+          if (!b) return;
+          cam.zoom = clamp(gesture.zoom * gesture.apart / p.apart, CLOSEST, 1);
+          cam.y = within(gesture.point - p.above * b.full * cam.zoom, cam.zoom, b);
+          apply();
+          return;
+        }
+        var t = e.touches[0], dx = t.clientX - gesture.x, dy = t.clientY - gesture.y;
+        if (gesture.kind === "?" && Math.hypot(dx, dy) > 6) gesture.kind = Math.abs(dx) >= Math.abs(dy) ? "turn" : "scroll";
+        if (gesture.kind !== "turn") return;
+        if (e.cancelable) e.preventDefault();
+        turnTo(gesture.theta - dx * 0.7);
+      }, { passive: false });
+
+      stage.addEventListener("touchend", function (e) {
+        var g = gesture;
+        if (e.touches.length) { gesture = null; return; }    // one finger left of a pinch: wait for a new touch
+        gesture = null;
+        if (!g || g.kind !== "?" || Date.now() - g.at > 300) { tapped = null; return; }
+        var now = Date.now();
+        if (tapped && now - tapped.at < 350 && Math.hypot(g.x - tapped.x, g.y - tapped.y) < 48) { tapped = null; reset(); }
+        else tapped = { at: now, x: g.x, y: g.y };
+      });
+      stage.addEventListener("touchcancel", function () { gesture = null; tapped = null; });
+
+      // a mouse, on a computer
+      var drag = null;
+      stage.addEventListener("pointerdown", function (e) {
+        if (e.pointerType !== "mouse" || e.button !== 0 || onButton(e)) return;
+        stop();
+        buttons();
+        drag = { x: e.clientX, theta: cam.theta };
+        stage.setPointerCapture(e.pointerId);
+      });
+      stage.addEventListener("pointermove", function (e) { if (drag && e.pointerType === "mouse") turnTo(drag.theta - (e.clientX - drag.x) * 0.5); });
+      ["pointerup", "pointercancel"].forEach(function (kind) { stage.addEventListener(kind, function () { drag = null; }); });
+      stage.addEventListener("dblclick", function (e) { if (!onButton(e)) reset(); });
+      stage.addEventListener("wheel", function (e) {      // a trackpad pinch arrives as ctrl + wheel
+        if (!e.ctrlKey) return;
+        e.preventDefault();
+        var b = body();
+        if (!b) return;
+        stop();
+        var zoom = clamp(cam.zoom * Math.exp(e.deltaY * 0.01), CLOSEST, 1);
+        cam.y = path(zoom, b);
+        cam.zoom = zoom;
+        apply();
+      }, { passive: false });
+
+      // the turn rests while the person is scrolled away
+      if (window.IntersectionObserver) new IntersectionObserver(function (seen) {
+        onScreen = seen[seen.length - 1].isIntersecting;
+        if (onScreen && spinning) run();
+      }).observe(stage);
+
+      // ---------- below the first screen: each part comes in as it is reached ----------
+
+      var seer = window.IntersectionObserver && new IntersectionObserver(function (entries) {
+        entries.filter(function (e) { return e.isIntersecting; }).forEach(function (e, i) {
+          e.target.style.setProperty("--delay", (i * 70) + "ms");
+          e.target.classList.add("in");
+          seer.unobserve(e.target);
+          e.target.addEventListener("transitionend", function () { e.target.style.removeProperty("--delay"); }, { once: true });
+        });
+      }, { threshold: 0.15 });
+      function reveal(node) { if (seer) seer.observe(node); else node.classList.add("in"); }
+      document.querySelectorAll(".reveal").forEach(reveal);
+      $("swipe").addEventListener("click", function () { scrollToY($("more").getBoundingClientRect().top + window.scrollY); });
 
       // ---------- the stage ----------
 
@@ -195,7 +443,7 @@
         }
         if (!m && live.booting) return null;
         m = m || models[0];
-        return m ? { live: false, id: m.id, src: "models/" + m.id + ".glb", poster: "thumbs/" + m.id + ".jpg", name: m.name, detail: m.detail,
+        return m ? { live: false, id: m.id, src: "models/" + m.id + ".glb", name: m.name, detail: m.detail,
                      alt: m.name + ", " + m.detail + ", worn by a person. 3D model." } : null;
       }
 
@@ -212,11 +460,10 @@
         view.loading.index = index;
         view.since = Date.now();
         next.alt = want.alt;
-        if (!view.shown) {                                    // the first one shows its picture and progress bar
+        if (!view.shown) {                                    // the first one shows its progress bar
           next.classList.add("on");
-          if (want.poster) next.setAttribute("poster", want.poster); else next.removeAttribute("poster");
           caption(want);
-        } else next.removeAttribute("poster");
+        }
         if (next.getAttribute("src") === want.src) { if (next.loaded) swap(); }            // still there from before
         else next.setAttribute("src", want.src);
       }
@@ -229,42 +476,27 @@
         document.title = (info.live ? "Live" : info.name) + " · f13shion";
       }
 
-      // the new garment fades in, keeping the turn, angle and zoom the visitor chose
+      // the new garment fades in, seen from where the visitor is looking
+      var opened = false;
       function swap() {
-        var index = view.loading.index, old = slots[view.front], next = slots[index];
-        if (view.shown && next !== old) {
-          if (touched) {
-            var o = old.getCameraOrbit(), t = old.getCameraTarget();
-            next.cameraOrbit = o.theta + "rad " + o.phi + "rad " + o.radius + "m";
-            next.cameraTarget = t.x + "m " + t.y + "m " + t.z + "m";
-            next.fieldOfView = old.getFieldOfView() + "deg";
-          }
-          next.resetTurntableRotation(old.turntableRotation);
-          next.jumpCameraToGoal();
-        }
+        var first = !opened;
+        opened = true;
+        var index = view.loading.index;
         view.front = index;
-        slots.forEach(function (v, i) { v.classList.toggle("on", i === index); v.inert = i !== index; });
+        slots.forEach(function (v, i) { v.classList.toggle("on", i === index); });
         view.shown = view.loading;
         view.loading = null;
         live.badFiles = 0;
+        apply();
         caption(view.shown);
         problem("");
         render();
+        if (first && !still) setTimeout(function () {    // a slow turn to begin with; any touch or button stops it
+          if (!handled) { spinning = true; run(); }
+        }, 900);
       }
-
-      function stopTurning() {
-        slots.forEach(function (v) { v.removeAttribute("auto-rotate"); });
-        $("hint").classList.add("gone");
-      }
-      $("stage").addEventListener("pointerdown", function (e) { if (e.target.tagName === "MODEL-VIEWER") stopTurning(); });
-      if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) slots.forEach(function (v) { v.removeAttribute("auto-rotate"); });
 
       slots.forEach(function (v, i) {
-        v.addEventListener("camera-change", function (e) {
-          if (e.detail.source !== "user-interaction") return;
-          touched = true;
-          stopTurning();
-        });
         v.addEventListener("load", function () {
           if (view.loading && view.loading.index === i && v.getAttribute("src") === view.loading.src) swap();
         });
@@ -282,7 +514,7 @@
 
       function tile(id, label, picture) {
         var button = el("button", { type: "button", className: "piece" });
-        var face = picture ? el("img", { src: picture, alt: "", width: 72, height: 72 }) : el("span", { className: "face" });
+        var face = picture ? el("img", { src: picture, alt: "", width: 100, height: 100 }) : el("span", { className: "face" });
         if (!picture) face.append(el("i", { className: "dot", ariaHidden: "true" }));
         button.append(face, el("span", { className: "name", textContent: label }));
         button.title = label;
@@ -292,10 +524,10 @@
           history.replaceState({}, "", id ? "?m=" + encodeURIComponent(id) : location.pathname);
           problem("");
           render();
-          if (id) return;
-          tick();
+          scrollToY(0);                                     // up to the person, to see it worn
+          if (!id) tick();
         });
-        var li = el("li", {});
+        var li = el("li", { className: "reveal" });
         li.append(button);
         return li;
       }
@@ -311,7 +543,7 @@
       function render() {
         follow();
         showChoice();
-        $("waiting").hidden = !!(view.shown || view.loading);
+        $("waiting").hidden = !!view.shown;
         $("badge").hidden = !live.room;
         review();
       }
@@ -490,7 +722,10 @@
           .finally(function () { voting = false; review(); tick(); });
       }
 
-      $("callvote").addEventListener("click", function () { $("vote").scrollIntoView({ block: "center" }); });
+      $("callvote").addEventListener("click", function () {
+        $("vote").classList.add("in");
+        $("vote").scrollIntoView({ block: "center", behavior: still ? "auto" : "smooth" });
+      });
 
       var next = Number(kept("f13shion-next")) || 0, countdown = 0, sending = false;
       function say(words) { $("sent").textContent = words; }
@@ -556,6 +791,7 @@
           models = list;
           var tiles = list.map(function (m) { return tile(m.id, m.name, "thumbs/" + m.id + ".jpg"); });
           $("pieces").replaceChildren.apply($("pieces"), [tile("", "Live", null)].concat(tiles));
+          Array.prototype.forEach.call($("pieces").children, reveal);
           render();
           var chosen = $("pieces").querySelector('[aria-pressed="true"]');
           if (chosen && picked) $("pieces").scrollLeft = chosen.parentNode.offsetLeft - 16 - $("pieces").offsetLeft;
@@ -563,8 +799,8 @@
         .catch(function () { problem("The collection did not load. Check the connection and reload the page."); });
 
       setTimeout(function () { live.booting = false; render(); }, 4000);   // never keep anyone waiting for the relay
-      render();
-      customElements.whenDefined("model-viewer").then(tick);
+      buttons();
+      customElements.whenDefined("model-viewer").then(function () { render(); tick(); });
     })();
   </script>
 </body>
