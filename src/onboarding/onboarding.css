@@ -1,0 +1,150 @@
+/* The onboarding (Onboarding.tsx): one Glass card over the start page. Tokens from src/glass/glass.css (--mo-*, --pn,
+   --ln, --sh, --mono); motion follows docs/design/motion.md: the slide comes from the side you went to (18 px, 320 ms
+   soft), a drawing draws itself part by part, a recoloured label settles. Reduced motion: things only fade. */
+/* mounted on <body> (above the floating chat), so it carries the Glass tokens it reads */
+.ob { --fg: #0b0c0e; --ln: rgba(11, 12, 14, .30); --pn: rgba(255, 255, 255, .82); --inv: #0b0c0e; --invfg: #fff; --mu: #3b414c;
+  --line: rgba(11, 12, 14, .16); --mono: "JetBrains Mono", ui-monospace, monospace; --blur: blur(22px) saturate(170%);
+  --sh: inset 0 1px 0 rgba(255,255,255,.95), inset 0 -1px 0 rgba(11,12,14,.04), 0 14px 34px rgba(18,22,30,.08);
+  font-family: "Instrument Sans", "Instrument Sans Variable", system-ui, sans-serif; color-scheme: light; }
+.ob * { box-sizing: border-box; }
+.ob :where(button) { font: inherit; }
+.ob { position: fixed; inset: 0; z-index: 199; display: grid; place-items: center; padding: 20px;
+  background: rgba(233, 236, 240, .55); -webkit-backdrop-filter: blur(10px) saturate(140%); backdrop-filter: blur(10px) saturate(140%);
+  animation: ob-fade var(--mo-d3) var(--mo-ease) both; }
+@keyframes ob-fade { from { opacity: 0; } }
+
+.ob-card { position: relative; width: min(880px, 100%); max-height: calc(100dvh - 40px); display: flex; flex-direction: column;
+  background: rgba(250, 250, 252, .96);
+  border: 1px solid var(--ln, rgba(11,12,14,.3)); box-shadow: var(--sh), 0 30px 80px rgba(18, 22, 30, .14);
+  color: var(--fg, #0b0c0e); touch-action: pan-y; user-select: none;
+  animation: ob-rise var(--mo-d4) var(--mo-ease-panel) both; }
+@keyframes ob-rise { from { opacity: 0; transform: translateY(var(--mo-dist)) scale(.985); } }
+
+.ob-top { display: flex; align-items: center; justify-content: space-between; padding: 14px 18px 0; }
+.ob-kicker, .ob-eyebrow, .ob-chip, .ob-langs, .ob-stats { font-family: var(--mono, "JetBrains Mono", monospace); }
+.ob-kicker { font-size: 11px; letter-spacing: .22em; text-transform: uppercase; color: var(--mu, #3b414c); }
+.ob-skip { background: none; border: 0; padding: 6px 2px; font-size: 13px; color: var(--mu, #3b414c); cursor: pointer;
+  text-decoration: underline; text-underline-offset: 3px; text-decoration-color: transparent; transition: color var(--mo-d1) var(--mo-ease), text-decoration-color var(--mo-d1) var(--mo-ease); }
+.ob-skip:hover { color: var(--fg); text-decoration-color: currentColor; }
+
+/* the slide: the stage (the picture) and the words under it */
+.ob-slide { display: flex; flex-direction: column; min-height: 0; padding: 12px 18px 0; }
+.ob-slide[data-dir="fwd"] { animation: ob-from-r var(--mo-d3) var(--mo-ease-panel) both; }
+.ob-slide[data-dir="back"] { animation: ob-from-l var(--mo-d3) var(--mo-ease-panel) both; }
+@keyframes ob-from-r { from { opacity: 0; transform: translateX(var(--mo-dist)); } }
+@keyframes ob-from-l { from { opacity: 0; transform: translateX(calc(-1 * var(--mo-dist))); } }
+
+.ob-stage { position: relative; aspect-ratio: 16 / 9; max-height: 56dvh; overflow: hidden;
+  background: linear-gradient(180deg, #fbfbfd 0%, #eef0f4 100%); border: 1px solid var(--line, rgba(11,12,14,.16)); }
+.ob-v { position: absolute; inset: 0; display: grid; place-items: center; }
+.ob-chip { position: absolute; left: 12px; bottom: 12px; padding: 4px 8px; font-size: 10.5px; letter-spacing: .14em; text-transform: uppercase;
+  background: rgba(255,255,255,.9); border: 1px solid var(--line, rgba(11,12,14,.16)); color: var(--fg); }
+.ob-chip--late { animation: ob-chip-in var(--mo-d2) var(--mo-ease) 900ms both; }
+@keyframes ob-chip-in { from { opacity: 0; transform: translateY(var(--mo-rise)); } }
+
+.ob-copy { padding: 16px 2px 4px; display: grid; gap: 6px; }
+.ob-eyebrow { font-size: 11px; letter-spacing: .18em; text-transform: uppercase; color: var(--mu, #3b414c); }
+.ob-title { margin: 0; font-size: clamp(22px, 3.2vw, 30px); line-height: 1.12; font-weight: 600; letter-spacing: -.012em; }
+.ob-line { margin: 0; font-size: 15px; line-height: 1.45; color: var(--mu, #3b414c); max-width: 60ch; }
+.ob-stats { margin: 6px 0 0; font-size: 11.5px; line-height: 1.6; color: var(--mu, #3b414c); }
+.ob-stats b { color: var(--fg); font-weight: 600; }
+.ob-copy > * { animation: ob-chip-in var(--mo-d3) var(--mo-ease-panel) both; }
+.ob-copy > :nth-child(2) { animation-delay: var(--mo-stagger); }
+.ob-copy > :nth-child(3) { animation-delay: calc(2 * var(--mo-stagger)); }
+.ob-copy > :nth-child(4) { animation-delay: 600ms; }
+
+/* the footer: dots and the buttons */
+.ob-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 18px 18px; }
+.ob-dots { display: flex; gap: 2px; }
+.ob-dots button { width: 22px; height: 22px; padding: 0; border: 0; background: none; cursor: pointer; position: relative; }
+.ob-dots button::after { content: ""; position: absolute; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px 0 0 -3px;
+  background: var(--ln, rgba(11,12,14,.3)); transition: transform var(--mo-d3) var(--mo-ease-panel), background var(--mo-d1) var(--mo-ease); }
+.ob-dots button:hover::after { background: var(--mu); }
+.ob-dots button[data-on]::after { background: var(--fg); transform: scaleX(2.4); }
+.ob-nav { display: flex; gap: 8px; }
+.ob-btn { white-space: nowrap; display: inline-flex; align-items: center; gap: 8px; height: 38px; padding: 0 14px; font-size: 14px; font-weight: 500; cursor: pointer;
+  background: rgba(255,255,255,.9); color: var(--fg); border: 1px solid var(--ln, rgba(11,12,14,.3));
+  transition: background var(--mo-d1) var(--mo-ease), transform var(--mo-d0) var(--mo-ease); }
+.ob-btn:hover { background: #fff; }
+.ob-btn:active { transform: scale(.97); }
+.ob-btn--inv { background: var(--inv, #0b0c0e); color: var(--invfg, #fff); border-color: var(--inv, #0b0c0e); }
+.ob-btn--inv:hover { background: #2b2f36; }
+.ob-btn--inv span { transition: transform var(--mo-d1) var(--mo-ease); }
+.ob-btn--inv:hover span { transform: translateX(3px); }
+.ob :focus-visible { outline: 2px solid var(--fg, #0b0c0e); outline-offset: 2px; }
+
+/* ---------- the pictures ---------- */
+.ob-art { position: absolute; inset: 6% 5%; }
+.ob-art svg { display: block; width: 100%; height: 100%; overflow: visible; }
+
+/* 1 · the brief is typed, then F13 Espresso draws the shirt part by part (ink line, then the fill), like the sketch screen */
+.ob-v--draw { align-items: start; padding-top: 16px; }
+.ob-brief { justify-self: center; display: flex; align-items: center; gap: 10px; max-width: 92%; padding: 9px 14px; font-size: 14px;
+  background: #fff; border: 1px solid var(--ln, rgba(11,12,14,.3)); box-shadow: var(--sh); white-space: nowrap; overflow: hidden; }
+.ob-brief-dot { flex: none; width: 10px; height: 10px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #fff, #b75d69 55%, #2f5fd0); }
+.ob-typed { overflow: hidden; text-overflow: ellipsis; }
+.ob-caret { display: inline-block; width: 1.5px; height: 1.05em; margin-left: 1px; vertical-align: -.15em; background: var(--fg); animation: ob-blink 1s steps(1) infinite; }
+.ob-caret[data-done] { animation: ob-blink 1s steps(1) 2, ob-gone 1ms 2s forwards; }
+@keyframes ob-blink { 50% { opacity: 0; } }
+@keyframes ob-gone { to { opacity: 0; } }
+.ob-v--draw .ob-art { inset: 70px 6% 6%; }
+.ob-art--draw path { stroke: var(--mo-ink, #1a1423); stroke-width: 1.4; vector-effect: non-scaling-stroke; stroke-dasharray: 1 1; stroke-dashoffset: 1;
+  fill-opacity: 0; stroke-linejoin: round;
+  animation: ob-stroke 700ms var(--mo-ease) calc(1700ms + var(--i) * 45ms) forwards, ob-fill 420ms var(--mo-ease) calc(2150ms + var(--i) * 45ms) forwards; }
+@keyframes ob-stroke { to { stroke-dashoffset: 0; } }
+@keyframes ob-fill { to { fill-opacity: 1; stroke-width: .6; } }
+
+/* 2 · the parts come apart a little, and their names appear */
+.ob-art--parts { inset: 11% 14%; }
+.ob-part { transition: transform 900ms var(--mo-ease-panel) calc(250ms + var(--i) * 12ms); }
+.is-apart .ob-part { transform: translate(var(--dx), var(--dy)); }
+.ob-part path { stroke: rgba(26, 20, 35, .55); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.ob-tag { opacity: 0; transition: opacity var(--mo-d2) var(--mo-ease) calc(1000ms + var(--i) * 110ms); }
+.is-apart .ob-tag { opacity: 1; }
+.ob-tag circle { fill: var(--mo-ink, #1a1423); stroke: #fff; stroke-width: 2; }
+.ob-tag text { font: 500 22px "JetBrains Mono", monospace; fill: var(--mo-ink, #1a1423); paint-order: stroke; stroke: rgba(255,255,255,.95); stroke-width: 6px; stroke-linejoin: round; }
+
+/* 3–5 · captures of the app */
+.ob-v--shot { padding: 14px; }
+.ob-shot { margin: 0; width: 100%; height: 100%; display: grid; place-items: center; animation: ob-shot-in var(--mo-d4) var(--mo-ease-panel) 80ms both; }
+.ob-shot img { display: block; max-width: 100%; max-height: 100%; object-fit: contain; border: 1px solid var(--line, rgba(11,12,14,.16));
+  box-shadow: 0 12px 30px rgba(18, 22, 30, .12); background: #fff; }
+@keyframes ob-shot-in { from { opacity: 0; transform: translateY(10px) scale(.985); } }
+
+/* 6 · the labels change language, the drawing stays */
+.ob-art--langs { inset: 9% 6% 5%; }
+.ob-art--langs text { transition: none; }
+.ob-art--langs .is-swap text, .ob-art--langs svg.is-swap text { animation: ob-relabel var(--mo-d3) var(--mo-ease) both; }
+@keyframes ob-relabel { from { opacity: 0; } }
+.ob-langs { position: absolute; right: 12px; top: 12px; display: flex; border: 1px solid var(--line, rgba(11,12,14,.16)); background: rgba(255,255,255,.9); }
+.ob-langs span { padding: 4px 7px; font-size: 10.5px; letter-spacing: .12em; color: var(--mu, #3b414c); transition: background var(--mo-d2) var(--mo-ease), color var(--mo-d2) var(--mo-ease); }
+.ob-langs span[data-on] { background: var(--inv, #0b0c0e); color: var(--invfg, #fff); }
+
+/* phones: the card fills the screen, the picture keeps its place */
+@media (max-width: 560px) {
+  .ob { padding: 10px; }
+  .ob-card { max-height: calc(100dvh - 20px); }
+  .ob-top { padding: 10px 14px 0; }
+  .ob-slide { padding: 10px 14px 0; }
+  .ob-stage { aspect-ratio: 4 / 3.4; }
+  .ob-copy { padding-top: 12px; }
+  .ob-line { font-size: 14px; }
+  .ob-foot { padding: 12px 14px 14px; }
+  .ob-dots button { width: 18px; }
+  .ob-brief { font-size: 12.5px; }
+  .ob-art--parts { inset: 14% 8%; }
+  .ob-v--draw .ob-art { inset: 62px 4% 5%; }
+  .ob-tag text { font-size: 30px; stroke-width: 8px; }
+  .ob-art--langs { inset: 16% 2% 4%; }
+}
+
+/* reduced motion: nothing travels or is traced; the finished pictures fade in */
+@media (prefers-reduced-motion: reduce) {
+  .ob, .ob-card, .ob-slide, .ob-copy > *, .ob-chip--late, .ob-shot { animation: ob-fade 160ms var(--mo-ease) both !important; }
+  .ob-art--draw path { animation: none; stroke-dasharray: none; stroke-dashoffset: 0; fill-opacity: 1; stroke-width: .6; }
+  .ob-part { transition: none; transform: translate(var(--dx), var(--dy)); }
+  .ob-tag { transition: opacity 160ms var(--mo-ease); }
+  .ob-art--langs svg.is-swap text { animation: ob-fade 160ms var(--mo-ease) both; }
+  .ob-caret { display: none; }
+  .ob-btn--inv:hover span { transform: none; }
+}

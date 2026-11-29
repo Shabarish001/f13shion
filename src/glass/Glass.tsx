@@ -72,6 +72,7 @@ import { AvatarCard, PhotoButtons } from "./StudioStage";
 import { RealLayer, StudioDock } from "./StudioDock";
 import "./glass.css";
 import { Intro, shouldShowIntro } from "./motion/Intro";
+import { Onboarding, onboardingAllowed, openOnboarding } from "../onboarding/Onboarding";
 import { DotThumb, MicWave, PatternSkeleton, SimProgress, SketchMotion, Ticker, useExitGhosts, useOrbRate, usePatternMorph, useRouteDir } from "./motion/motion";
 
 // ---------- routing (pushState, so the design in memory survives moving between screens) ----------
@@ -236,6 +237,7 @@ function Header({ route, onGaps, gapCount }: { route: Route; onGaps(): void; gap
           <div className="gl-menu-list" role="menu">
             {DEV && <button type="button" role="menuitem" onClick={() => { setMenu(false); onGaps(); }}>Not built yet <span className="gl-mono">{gapCount}</span></button>}
             {DEV && <button type="button" role="menuitem" disabled title={gap("projects")?.note}>Projects <span className="gl-mono">SOON</span></button>}
+            {onboardingAllowed() && <button type="button" role="menuitem" onClick={() => { setMenu(false); openOnboarding(); }}>How it works</button>}
             <a role="menuitem" href="/classic">Classic layout</a>
           </div>
         )}
@@ -907,6 +909,7 @@ export function GlassApp() {
       <FloatingChat mic={{ mic, press, release }} screen={route} />
       <Spotlight />
       {intro && <Intro onDone={() => setIntro(false)} />}
+      <Onboarding ready={!intro} />
     </div>
     </MicCtx.Provider>
   );
