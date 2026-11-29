@@ -483,13 +483,19 @@ export function fitAvatarToPerson(av: Avatar, cloud: { x: number; y: number; z: 
       && Math.abs(p.y - s.y) < (k === 0 ? 1.5 : 3.5));   // overlapping bands: the girth between sections is covered too
     if (near.length < 12) return s;
     // the front and back extremes (a chest, the shoulder blades, the seat) all inside: they are what pokes through
-    const zs = near.map((p) => p.z), z0 = pct(zs, 0.005), z1 = pct(zs, 0.995), zc = (z0 + z1) / 2;
+    // in the bust band the front of the slice is the breastbone, not the bust: the bust has its own shapes (below), and
+    // with its depth in the ellipse the slices under it stood ~3 cm off the body (a "third bust" under the real one)
+    const bustBand = s.y > shoulderY - 26 && s.y < shoulderY - 4;
+    const keel = bustBand ? near.filter((p) => Math.abs(p.x) < 2.5 && p.z > 0).map((p) => p.z) : [];
+    const zAll = near.map((p) => p.z), z0 = pct(zAll, 0.005);
+    const z1 = keel.length >= 6 ? Math.min(pct(zAll, 0.995), pct(keel, 0.6) + 1.5) : pct(zAll, 0.995), zc = (z0 + z1) / 2;
+    const inBust = (p: { x: number; z: number }) => bustBand && p.z > z1 + 0.3;
     const low = s.y < av.waistY + 4;
     const room = low ? ROOM + 0.6 : ROOM;
     const a = pct(near.map((p) => Math.abs(p.x)), low ? 0.998 : 0.97) + room;
     // the ellipse must hold the chest's full depth away from the middle too (the pecs, the shoulder blades): the depth
     // each point needs at its own width, over the front and back (|x| < 0.7 a; a few points of the bust apex may stay out, the fabric spans them)
-    const need = near.filter((p) => Math.abs(p.x) < (low ? 0.96 : 0.7) * a).map((p) => Math.abs(p.z - zc) / Math.sqrt(1 - (p.x / a) ** 2));
+    const need = near.filter((p) => Math.abs(p.x) < (low ? 0.96 : 0.7) * a && !inBust(p)).map((p) => Math.abs(p.z - zc) / Math.sqrt(1 - (p.x / a) ** 2));
     // (never much deeper than the body itself: a squarer slice than an ellipse would otherwise blow the shape up into
     // a balloon below the chest; the bust and shoulder blades have their own shapes)
     const capped = s.y >= av.waistY - 2 && s.y < shoulderY - 10;   // between the waist and the chest; the hips keep it all

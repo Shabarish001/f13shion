@@ -172,6 +172,11 @@ const PRESETS: Record<string, Partial<Spec>> = {
   // a spaghetti-strap crêpe dress (the straps are cut with the bodice, sewn on the shoulder line)
   "dress-straps": { garment: "dress", sleeve: "none", collar: "none", cuff: "none", pocket: "none", fabric: "crepe", prints: {},
     features: { straps: "spaghetti", neckline: "sweetheart", length: "midi" }, colors: { bodice: "#b3261e", skirt: "#b3261e" } },
+  // long crêpe dresses to the feet: a straight and a pencil skirt (Boris: any hoop or step down the legs)
+  "dress-maxi": { garment: "dress", sleeve: "three-quarter", collar: "none", cuff: "none", pocket: "none", fabric: "crepe", prints: {}, fit: "slim",
+    features: { neckline: "v-neck", length: "maxi", silhouette: "straight", fit: "slim" }, colors: { bodice: "#b3261e", skirt: "#b3261e", sleeve: "#b3261e" } },
+  "dress-maxi-pencil": { garment: "dress", sleeve: "three-quarter", collar: "none", cuff: "none", pocket: "none", fabric: "silk", prints: {}, fit: "slim",
+    features: { neckline: "v-neck", length: "maxi", silhouette: "pencil" }, colors: { bodice: "#1f3a5f", skirt: "#1f3a5f", sleeve: "#1f3a5f" } },
   // a crêpe pencil dress (its skirt narrows to the knee: the chat 6 pencil skirt)
   "dress-pencil": { garment: "dress", sleeve: "three-quarter", collar: "none", cuff: "none", pocket: "none", fabric: "crepe", prints: {}, fit: "slim",
     features: { neckline: "v-neck", length: "knee", silhouette: "pencil" }, colors: { bodice: "#b3261e", skirt: "#b3261e", sleeve: "#b3261e" } },
