@@ -3,11 +3,12 @@
 //   shows and runs it) or answered; "new-design" = it reads as a brand-new garment, so the bar calls runDesign(text).
 //   It resolves once the plan's foreground steps are done; long jobs (render, factory pack) go on in the background.
 //   dispatch(call): runs one edit command on the store. The runner, /dev/edit's buttons and runCalls end up here.
-import type { Commands, PartName, Size } from "../contract";
+import type { Commands, CoreMeasurement, PartName, Size } from "../contract";
 import { isStub, store, useStore as useStoreRef } from "../store";
 import { setPartPrint } from "../sketch/actions";
 import { putF13Print } from "../pattern/printTile";
-import { describeCall, type Call, type CommandState, type Screen } from "./tools";
+import { bodyOf } from "../pattern/engine";
+import { describeCall, fabricOnlyPlan, motifPrintPlan, type Call, type CommandState, type Screen } from "./tools";
 import { planning, runPlan } from "../agent/runner";
 import { agent } from "../agent/state";
 import { usePhysics } from "../three/physics";
@@ -45,7 +46,13 @@ const currentScreen = (): Screen => (typeof location === "undefined" ? "sketch" 
 
 export function summarize(): CommandState {
   const s = store();
-  const { size, ...measurements } = s.measurements;
+  const { size, ...raw } = s.measurements;
+  const derived = raw.waist == null || raw.hip == null ? bodyOf(raw) : null;
+  const measurements = {
+    ...raw,
+    ...(raw.waist == null && derived ? { waist: Math.round(derived.waist * 10) / 10 } : {}),
+    ...(raw.hip == null && derived ? { hip: Math.round(derived.hip * 10) / 10 } : {}),
+  };
   return {
     screen: currentScreen(),
     selection: { part: s.selectedPart ?? null, piece: s.selectedPieceId },
@@ -84,24 +91,14 @@ const NAV_TAIL = /^\s*(the|a|das|die|den|dem|der|el|la|los|las)?\s*(\S+(\s+\S+)?
 const SIMULATE = /^\s*(please\s+)?(simulate( it)?|run the (simulation|sim)|drape it|let it (fall|drape)|simulier(e|en)?( es)?|starte die simulation|simula(r|lo)?|ejecuta la simulaci[oó]n)\s*[.!]*\s*$/i;
 export const STOP_PLAN = /^\s*(stop|cancel|halt|abort|never mind|nevermind|stopp|abbrechen|halt stopp|para|cancela(r)?|det[eé]n(te)?)\s*[.!]*\s*$/i;
 
-/** A whole sentence that is only "show me X" or "simulate": the plan without asking the model. */
-// "navy floral print on the collar": F13 draws the print as a repeat tile, on that part only (B, F13 print on one
-// piece). Stripes, check and dots stay with the router (drawn in code).
-const MOTIF_PRINT = /^(?:please\s+)?(?:(?:put|add|give(?:\s+it)?|use|make)\s+)?(?:an?\s+)?(.{2,40}?)\s+print\s+(?:on|to|for)\s+(?:the\s+|its\s+)?(collar|sleeves?|cuffs?|pockets?|body|yoke|hood|skirt|waistband|placket|bodice|lapels?)(?:\s+please)?\s*[.!]?$/i;
-const SIMPLE_PRINT = /^(striped?|stripes|pinstripe|check(ed)?|plaid|gingham|tartan|dots?|dotted|polka(\s+dots?)?)$/i;
-
-function motifPrintPlan(t: string): Call[] | null {
-  const m = MOTIF_PRINT.exec(t);
-  if (!m || SIMPLE_PRINT.test(m[1].trim())) return null;
-  const part = m[2].toLowerCase().replace(/s$/, "") as PartName;
-  return [{ name: "set_print", args: { part, type: "motif", motif: m[1].trim() } }];
-}
-
+/** A whole sentence that is only "show me X", "simulate", a motif print on a part, or a standalone fabric swap. */
 export function localPlan(text: string): Call[] | null {
   const t = text.trim();
   if (SIMULATE.test(t)) return [{ name: "simulate", args: { on: true } }];
-  const printPlan = motifPrintPlan(t);
+  const printPlan = motifPrintPlan(t, { parts: Object.keys(store().sketch?.parts ?? {}) as PartName[] });
   if (printPlan) return printPlan;
+  const fabricPlan = fabricOnlyPlan(t);
+  if (fabricPlan) return fabricPlan;
   const m = SHOW.exec(t);
   if (!m) return null;
   const rest = t.slice(m[0].length);
@@ -136,7 +133,10 @@ export async function dispatch(c: Call): Promise<string | null> {
       return null;
     case "set_print":
       if (c.args.type === "motif") {
-        for (const p of c.args.part === "all" ? ["body" as PartName] : [c.args.part]) await putF13Print(p, c.args.motif ?? "floral");
+        for (const p of c.args.part === "all" ? ["body" as PartName] : [c.args.part]) {
+          try { await putF13Print(p, c.args.motif ?? "floral"); }
+          catch (e) { store().setError(e instanceof Error ? e.message : String(e)); return null; }
+        }
         return null;
       }
       for (const p of c.args.part === "all" ? allParts() : [c.args.part]) {
@@ -150,7 +150,7 @@ export async function dispatch(c: Call): Promise<string | null> {
     case "place_graphic": await s.place_graphic(c.args.prompt, c.args.pieceId); return null;
     case "factory_pack": if (stubbed("factory_pack")) return "Factory pack"; await s.factory_pack(c.args.language); return null;
     case "set_size": if (stubbed("set_size")) return "B"; s.set_size(c.args.size as Size); return null;
-    case "set_measurement": if (stubbed("set_measurement")) return "B"; s.set_measurement(c.args.name, c.args.cm); return null;
+    case "set_measurement": if (stubbed("set_measurement")) return "B"; s.set_measurement(c.args.name as CoreMeasurement, c.args.cm); return null;
     case "add_piece": if (stubbed("add_piece")) return "B"; s.add_piece(c.args.type); return null;
     case "remove_piece": if (stubbed("remove_piece")) return "B"; s.remove_piece(c.args.id); return null;
     case "render": if (stubbed("render")) return "C"; await s.render(); return null;
@@ -222,9 +222,9 @@ export async function routeText(text: string, opts: { source?: "text" | "voice" 
   }
 
   // The plan card shows "Planning" at once; a toast only for failures.
-  const unplan = planning(title);
+  const plan = planning(title);
   const fail = (error: string) => {
-    unplan();
+    plan.done();
     toast.show({ title, detail: error, state: "error" });
     log({ text: title, calls: [], error, notWired: [] });
     return "handled" as const;
@@ -236,13 +236,15 @@ export async function routeText(text: string, opts: { source?: "text" | "voice" 
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ text: t, state: summarize() }),
+      signal: plan.signal,
     });
     body = await res.json().catch(() => ({}));
     if (!res.ok) return fail(body.error ?? `The command router failed (${res.status}).`);
   } catch {
+    if (plan.signal.aborted) { plan.done(); return "handled"; }
     return fail("Can't reach the server. Is `npm run dev` running?");
   }
-  unplan();
+  plan.done();
 
   const calls = body.calls ?? [];
   if (calls.length === 1 && calls[0].name === "new_design") {

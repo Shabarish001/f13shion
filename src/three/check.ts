@@ -158,6 +158,21 @@ for (const g of GARMENTS) for (const size of QUICK ? (["M"] as Size[]) : (["S", 
 }
 console.log(`  ${runs - i0} drapes, ${failures - n0} failures`);
 
+console.log("darted garments (darts: true), with and without physics:");
+n0 = failures; i0 = runs;
+for (const g of GARMENTS) {
+  if (!["blouse", "dress", "skirt", "trousers", "shorts"].includes(g.garment)) continue;
+  for (const size of QUICK ? (["M"] as Size[]) : (["S", "M", "XL"] as Size[])) {
+    const spec = { ...baseSpec, collar: "none", cuff: "none", pocket: "none", ...g, features: { ...g.features } } as Spec;
+    let pat;
+    try { pat = generatePattern(spec, grading[size], { loop: false, patch: false, darts: true }); }
+    catch (e) { fail(`${g.garment} darts`, `B's engine threw ${(e as Error).message}`); continue; }
+    const body: Body = ["blouse", "dress", "skirt"].includes(g.garment) ? "woman" : "man";
+    for (const physics of [false, true]) check(`darts ${g.garment}/${g.sleeve}/${JSON.stringify(g.features)}/${size}/${physics ? "physics" : "static"}`, spec, pat.pieces, pat.seams, body, physics);
+  }
+}
+console.log(`  ${runs - i0} drapes, ${failures - n0} failures`);
+
 console.log("approximate garments in every fabric, size XL, with physics:");
 n0 = failures; i0 = runs;
 for (const fabric of ["cotton poplin", "linen", "silk", "denim", "cotton jersey knit", "wool flannel"]) for (const gi of QUICK ? [4] : [4, 6, 7, 9, 11, 13]) {

@@ -70,84 +70,96 @@ export function applyScene(view: ShirtView, name: ScenePreset) {
   const pmrem = new THREE.PMREMGenerator(view.renderer);
   const envFrom = (sc: THREE.Scene, blur = 0.04) => { const t = pmrem.fromScene(sc, blur).texture; st!.dispose.push(() => t.dispose()); return t; };
 
-  if (name === "cyclorama" || name === "blue") {
-    const blue = name === "blue";
-    hide("floor");
-    const wall = blue ? 0x6f9bd0 : 0xf7f7f5, floorCol = blue ? 0x9ab8dc : 0xf2f2f0;
-    g.add(cyclorama(wall, floorCol));
-    view.scene.background = blue ? gradientTexture(["#7fa6d6", "#b9d0ea", "#dfe9f5"]) : new THREE.Color(0xf7f7f5);
-    if (view.scene.background instanceof THREE.Texture) st.dispose.push(() => (view.scene.background as THREE.Texture).dispose());
-    view.scene.fog = new THREE.Fog(blue ? 0x86a9d6 : 0xf7f7f5, 900, 1900);
-    if (key) { key.intensity = blue ? 2.4 : 2.6; key.color.set(blue ? 0xfff6ec : 0xffffff); }
-    if (fill) { fill.intensity = blue ? 0.9 : 0.8; fill.color.set(blue ? 0xcfe0ff : 0xffffff); }
-    if (rim) { rim.intensity = blue ? 2.2 : 1.2; rim.color.set(blue ? 0xe4efff : 0xffffff); }
-    if (hemi) { hemi.intensity = 0.5; (hemi as unknown as THREE.HemisphereLight).color.set(0xffffff); (hemi as unknown as THREE.HemisphereLight).groundColor.set(blue ? 0x9fb7d4 : 0xe8e8e6); }
-    view.scene.environmentIntensity = 0.55;
-    view.renderer.toneMappingExposure = blue ? 0.95 : 1.0;
-  }
+  try {
+    if (name === "cyclorama" || name === "blue") {
+      const blue = name === "blue";
+      hide("floor");
+      const wall = blue ? 0x6f9bd0 : 0xf7f7f5, floorCol = blue ? 0x9ab8dc : 0xf2f2f0;
+      g.add(cyclorama(wall, floorCol));
+      if (blue) {
+        const bg = gradientTexture(["#7fa6d6", "#b9d0ea", "#dfe9f5"]);
+        view.scene.background = bg;
+        st.dispose.push(() => bg.dispose());
+      } else {
+        view.scene.background = new THREE.Color(0xf7f7f5);
+      }
+      view.scene.fog = new THREE.Fog(blue ? 0x86a9d6 : 0xf7f7f5, 900, 1900);
+      if (key) { key.intensity = blue ? 2.4 : 2.6; key.color.set(blue ? 0xfff6ec : 0xffffff); }
+      if (fill) { fill.intensity = blue ? 0.9 : 0.8; fill.color.set(blue ? 0xcfe0ff : 0xffffff); }
+      if (rim) { rim.intensity = blue ? 2.2 : 1.2; rim.color.set(blue ? 0xe4efff : 0xffffff); }
+      if (hemi) { hemi.intensity = 0.5; (hemi as unknown as THREE.HemisphereLight).color.set(0xffffff); (hemi as unknown as THREE.HemisphereLight).groundColor.set(blue ? 0x9fb7d4 : 0xe8e8e6); }
+      view.scene.environmentIntensity = 0.55;
+      view.renderer.toneMappingExposure = blue ? 0.95 : 1.0;
+    }
 
-  if (name === "runway") {
-    hide("floor", "fill", "hemi");
-    view.scene.background = new THREE.Color(0x09090c);
-    view.scene.fog = new THREE.Fog(0x09090c, 600, 1500);
-    // a long gloss-black catwalk on a black floor, a row of small lights along each edge
-    const floor = new THREE.Mesh(new THREE.PlaneGeometry(3000, 3000), new THREE.MeshStandardMaterial({ color: 0x050507, roughness: 0.95 }));
-    floor.rotation.x = -Math.PI / 2; floor.position.y = -0.4; floor.receiveShadow = true;
-    g.add(floor);
-    const walk = new THREE.Mesh(new THREE.BoxGeometry(150, 4, 1300), new THREE.MeshPhysicalMaterial({ color: 0x141418, roughness: 0.22, clearcoat: 0.8, clearcoatRoughness: 0.18 }));
-    walk.position.set(0, -2, -350); walk.receiveShadow = true;
-    g.add(walk);
-    const dots = new THREE.InstancedMesh(new THREE.SphereGeometry(0.9, 8, 6), new THREE.MeshBasicMaterial({ color: 0xfff1d6 }), 2 * 40);
-    const m4 = new THREE.Matrix4();
-    for (let i = 0; i < 40; i++) for (const s of [-1, 1]) dots.setMatrixAt(i * 2 + (s > 0 ? 1 : 0), m4.makeTranslation(s * 77, 0.5, 290 - i * 32));
-    g.add(dots);
-    // the spotlight from the front, high up, follows the model; the key becomes a cool back light
-    const spot = new THREE.SpotLight(0xfff3e2, 9, 0, THREE.MathUtils.degToRad(15), 0.55, 0);
-    spot.position.set(0, 520, 420);
-    spot.castShadow = true; spot.shadow.mapSize.set(1024, 1024); spot.shadow.bias = -0.0004; spot.shadow.normalBias = 0.4;
-    spot.shadow.camera.near = 200; spot.shadow.camera.far = 1400;
-    g.add(spot, spot.target);
-    if (key) { key.intensity = 0.9; key.color.set(0xbfd4ff); key.position.set(-60, 300, -320); }
-    if (rim) { rim.intensity = 2.4; rim.color.set(0xd7e4ff); rim.position.set(120, 220, -300); }
-    const front = new THREE.DirectionalLight(0xffffff, 0.35);
-    front.position.set(0, 150, 400);
-    g.add(front);
-    view.scene.environment = envFrom(new RoomEnvironment());
-    view.scene.environmentIntensity = 0.12;
-    view.renderer.toneMappingExposure = 1.05;
-    const at = new THREE.Vector3();
-    st.tick = () => { view.stage.getWorldPosition(at); spot.target.position.set(at.x, 95, at.z); spot.position.set(at.x * 0.3, 520, at.z + 420); };
-    view.tickers.add(st.tick);
-  }
+    if (name === "runway") {
+      hide("floor", "fill", "hemi");
+      view.scene.background = new THREE.Color(0x09090c);
+      view.scene.fog = new THREE.Fog(0x09090c, 600, 1500);
+      // a long gloss-black catwalk on a black floor, a row of small lights along each edge
+      const floor = new THREE.Mesh(new THREE.PlaneGeometry(3000, 3000), new THREE.MeshStandardMaterial({ color: 0x050507, roughness: 0.95 }));
+      floor.rotation.x = -Math.PI / 2; floor.position.y = -0.4; floor.receiveShadow = true;
+      g.add(floor);
+      const walk = new THREE.Mesh(new THREE.BoxGeometry(150, 4, 1300), new THREE.MeshPhysicalMaterial({ color: 0x141418, roughness: 0.22, clearcoat: 0.8, clearcoatRoughness: 0.18 }));
+      walk.position.set(0, -2, -350); walk.receiveShadow = true;
+      g.add(walk);
+      const dots = new THREE.InstancedMesh(new THREE.SphereGeometry(0.9, 8, 6), new THREE.MeshBasicMaterial({ color: 0xfff1d6 }), 2 * 40);
+      const m4 = new THREE.Matrix4();
+      for (let i = 0; i < 40; i++) for (const s of [-1, 1]) dots.setMatrixAt(i * 2 + (s > 0 ? 1 : 0), m4.makeTranslation(s * 77, 0.5, 290 - i * 32));
+      g.add(dots);
+      // the spotlight from the front, high up, follows the model; the key becomes a cool back light
+      const spot = new THREE.SpotLight(0xfff3e2, 9, 0, THREE.MathUtils.degToRad(15), 0.55, 0);
+      spot.position.set(0, 520, 420);
+      spot.castShadow = true; spot.shadow.mapSize.set(1024, 1024); spot.shadow.bias = -0.0004; spot.shadow.normalBias = 0.4;
+      spot.shadow.camera.near = 200; spot.shadow.camera.far = 1400;
+      g.add(spot, spot.target);
+      if (key) { key.intensity = 0.9; key.color.set(0xbfd4ff); key.position.set(-60, 300, -320); }
+      if (rim) { rim.intensity = 2.4; rim.color.set(0xd7e4ff); rim.position.set(120, 220, -300); }
+      const front = new THREE.DirectionalLight(0xffffff, 0.35);
+      front.position.set(0, 150, 400);
+      g.add(front);
+      const room = new RoomEnvironment();
+      view.scene.environment = envFrom(room);
+      room.dispose();
+      view.scene.environmentIntensity = 0.12;
+      view.renderer.toneMappingExposure = 1.05;
+      const at = new THREE.Vector3();
+      st.tick = () => { view.stage.getWorldPosition(at); spot.target.position.set(at.x, 95, at.z); spot.position.set(at.x * 0.3, 520, at.z + 420); };
+      view.tickers.add(st.tick);
+    }
 
-  if (name === "outdoor") {
-    hide("floor", "fill");
-    const sky = new Sky();
-    sky.scale.setScalar(4000);
-    const u = sky.material.uniforms;
-    u.turbidity.value = 6; u.rayleigh.value = 2.2; u.mieCoefficient.value = 0.005; u.mieDirectionalG.value = 0.8;
-    const sun = new THREE.Vector3().setFromSphericalCoords(1, THREE.MathUtils.degToRad(58), THREE.MathUtils.degToRad(35));
-    u.sunPosition.value.copy(sun);
-    g.add(sky);
-    // the sky lights the cloth too (image-based light from the same sky)
-    const envScene = new THREE.Scene();
-    const sky2 = new Sky(); sky2.scale.setScalar(4000);
-    for (const k of Object.keys(u)) (sky2.material.uniforms[k].value as unknown) = (u[k].value as { clone?: () => unknown }).clone?.() ?? u[k].value;
-    envScene.add(sky2);
-    view.scene.environment = envFrom(envScene, 0.02);
-    view.scene.environmentIntensity = 0.35;
-    view.scene.background = null;
-    view.scene.fog = new THREE.Fog(0xc4d2de, 1100, 1980);
-    const paving = new THREE.Mesh(new THREE.CircleGeometry(1900, 96), new THREE.MeshStandardMaterial({ map: pavingTexture(), roughness: 0.92 }));
-    (paving.material.map as THREE.Texture).repeat.set(48, 48);
-    paving.rotation.x = -Math.PI / 2; paving.receiveShadow = true;
-    g.add(paving);
-    if (key) { key.intensity = 4.2; key.color.set(0xffeed2); key.position.copy(sun).multiplyScalar(420); }
-    if (rim) { rim.intensity = 0.6; }
-    if (hemi) { hemi.intensity = 0.55; (hemi as unknown as THREE.HemisphereLight).color.set(0xd6e6ff); (hemi as unknown as THREE.HemisphereLight).groundColor.set(0x9a9284); }
-    view.renderer.toneMappingExposure = 0.62;
+    if (name === "outdoor") {
+      hide("floor", "fill");
+      const sky = new Sky();
+      sky.scale.setScalar(4000);
+      const u = sky.material.uniforms;
+      u.turbidity.value = 6; u.rayleigh.value = 2.2; u.mieCoefficient.value = 0.005; u.mieDirectionalG.value = 0.8;
+      const sun = new THREE.Vector3().setFromSphericalCoords(1, THREE.MathUtils.degToRad(58), THREE.MathUtils.degToRad(35));
+      u.sunPosition.value.copy(sun);
+      g.add(sky);
+      // the sky lights the cloth too (image-based light from the same sky)
+      const envScene = new THREE.Scene();
+      const sky2 = new Sky(); sky2.scale.setScalar(4000);
+      for (const k of Object.keys(u)) (sky2.material.uniforms[k].value as unknown) = (u[k].value as { clone?: () => unknown }).clone?.() ?? u[k].value;
+      envScene.add(sky2);
+      view.scene.environment = envFrom(envScene, 0.02);
+      sky2.geometry.dispose();
+      sky2.material.dispose();
+      view.scene.environmentIntensity = 0.35;
+      view.scene.background = null;
+      view.scene.fog = new THREE.Fog(0xc4d2de, 1100, 1980);
+      const paving = new THREE.Mesh(new THREE.CircleGeometry(1900, 96), new THREE.MeshStandardMaterial({ map: pavingTexture(), roughness: 0.92 }));
+      (paving.material.map as THREE.Texture).repeat.set(48, 48);
+      paving.rotation.x = -Math.PI / 2; paving.receiveShadow = true;
+      g.add(paving);
+      if (key) { key.intensity = 4.2; key.color.set(0xffeed2); key.position.copy(sun).multiplyScalar(420); }
+      if (rim) { rim.intensity = 0.6; }
+      if (hemi) { hemi.intensity = 0.55; (hemi as unknown as THREE.HemisphereLight).color.set(0xd6e6ff); (hemi as unknown as THREE.HemisphereLight).groundColor.set(0x9a9284); }
+      view.renderer.toneMappingExposure = 0.62;
+    }
+  } finally {
+    pmrem.dispose();
   }
-  pmrem.dispose();
 }
 
 /** A seamless backdrop: a floor that curves up into a back wall (the photographer's cyclorama). */

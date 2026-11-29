@@ -38,7 +38,7 @@ let statusCache: { at: number; live: boolean; error?: string } | null = null;
 export async function liveAvailable(): Promise<boolean> {
   if (statusCache && Date.now() - statusCache.at < 60_000) return statusCache.live;
   try {
-    const r = await fetch("/api/live/status", { signal: AbortSignal.timeout(3500) });
+    const r = await fetch("/api/live/status", { signal: AbortSignal.timeout(7000) });
     const j = (await r.json()) as { live?: boolean; error?: string };
     statusCache = { at: Date.now(), live: r.ok && !!j.live, error: j.error };
   } catch {
@@ -59,7 +59,7 @@ export function openLive(h: LiveHandlers): Promise<LiveSession> {
     let heard = "", said = "";
     let lastHeardAt = 0, firstAudioAt = 0, toolMs: number | undefined;
     const send = (o: unknown) => { if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(o)); };
-    const timer = setTimeout(() => { if (!ready) { closedByUs = true; ws.close(); reject(new Error("Live didn't get ready within 3 s")); } }, 3000);
+    const timer = setTimeout(() => { if (!ready) { closedByUs = true; ws.close(); reject(new Error("Live didn't get ready within 7 s")); } }, 7000);
 
     // Mic: 16 kHz s16le, sent in ~100 ms blocks.
     let block = new Int16Array(new ArrayBuffer(3200)), fill = 0;

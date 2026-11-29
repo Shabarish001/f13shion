@@ -13,7 +13,11 @@ import { createRequire } from "node:module";
 // Playwright is preinstalled globally (not a project dependency), so load it by its global path.
 type Page = any; // eslint-disable-line @typescript-eslint/no-explicit-any
 const require = createRequire(import.meta.url);
-const { chromium } = require(process.env.PLAYWRIGHT_PATH ?? "/opt/node-tools/node_modules/playwright");
+const loadPlaywright = () => {
+  if (process.env.PLAYWRIGHT_PATH) return require(process.env.PLAYWRIGHT_PATH);
+  try { return require("playwright"); } catch { return require("/opt/node-tools/node_modules/playwright"); }
+};
+const { chromium } = loadPlaywright();
 
 const BASE = process.env.PACK_URL ?? "http://localhost:5173";
 const OUT = process.env.PACK_OUT ?? "/tmp/pack-check";

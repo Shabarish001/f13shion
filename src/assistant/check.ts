@@ -43,7 +43,7 @@ eq("lang: German hoodie stays German", detectLang("Grauer Hoodie mit Kängurutas
 eq("lang: Spanish skirt", detectLang("Falda plisada azul marino hasta la rodilla", "en"), "es");
 eq("lang: summer wedding", detectLang("somethin for a summer weding, flowy, pastel pink, no sleeves", "de"), "en");
 eq("en bee", confirmation({ acts: [{ name: "place_graphic", args: { prompt: "a small embroidered bee", pieceId: "front_left" } }] }, "en"), "Bee on the chest: sketch, pattern and 3D.");
-eq("en comment redraw, lowercased mid-sentence", confirmation({ acts: [{ name: "change_design", args: { change: "On the collar: points a little longer." } }] }, "en"), "Redrawn with on the collar: points a little longer.");
+eq("en comment redraw", confirmation({ acts: [{ name: "change_design", args: { change: "On the collar: points a little longer." } }] }, "en"), "Collar redrawn: points a little longer.");
 eq("en change keeps V-neck", confirmation({ acts: [{ name: "change_design", args: { change: "V-neck" } }] }, "en"), "Redrawn with V-neck.");
 eq("en change", confirmation({ acts: [{ name: "change_design", args: { change: "mandarin collar" } }] }, "en"), "Redrawn with mandarin collar.");
 eq("de undo", confirmation({ acts: [{ name: "undo", args: { steps: 1 } }] }, "de"), "Rückgängig gemacht.");

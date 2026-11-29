@@ -16,10 +16,15 @@ export function Sewing2D({ seams, byId, offset, shape }: {
   shape: (p: Piece) => Pt[];
 }) {
   const show = useSewing((s) => s.show);
-  if (!show) return null;
+  const selectedId = useSewing((s) => s.selectedId);
+  const hoveredId = useSewing((s) => s.hoveredId);
+  const activeId = hoveredId ?? selectedId;
+  if (!show && !activeId) return null;
   return (
     <g className="pe-sewing" style={{ pointerEvents: "none" }}>
       {sewnSeams(seams).map((s, i) => {
+        const active = s.id === activeId || s.id === selectedId;
+        if (!show && !active) return null;
         const color = seamCss(i);
         const sides = [s.a as SeamSide, s.b!].map((side) => {
           const p = byId.get(side.piece), o = offset.get(side.piece);
@@ -35,12 +40,16 @@ export function Sewing2D({ seams, byId, offset, shape }: {
         if (!A || !B) return null;
         const self = s.a.piece === s.b!.piece;   // an underarm: one piece sewn to itself
         return (
-          <g key={s.id} stroke={color} fill="none">
-            {[A, B].map((x, k) => <polyline key={k} points={x.pts.map((q) => q.join(",")).join(" ")} strokeWidth={0.55} strokeLinecap="round" />)}
-            {!self && <line x1={A.mid[0]} y1={A.mid[1]} x2={B.mid[0]} y2={B.mid[1]} strokeWidth={0.22} strokeDasharray="1.2 0.8" opacity={0.85} />}
+          <g key={s.id} stroke={color} fill="none" style={{ pointerEvents: "auto", cursor: "pointer" }}
+            onPointerEnter={() => useSewing.setState({ hoveredId: s.id })}
+            onPointerLeave={() => useSewing.setState((st) => (st.hoveredId === s.id ? { hoveredId: null } : st))}
+            onPointerDown={(e) => e.stopPropagation()}
+            onClick={(e) => { e.stopPropagation(); useSewing.setState((st) => ({ selectedId: st.selectedId === s.id ? null : s.id })); }}>
+            {[A, B].map((x, k) => <polyline key={k} points={x.pts.map((q) => q.join(",")).join(" ")} strokeWidth={active ? 1.05 : 0.55} strokeLinecap="round" />)}
+            {!self && <line x1={A.mid[0]} y1={A.mid[1]} x2={B.mid[0]} y2={B.mid[1]} strokeWidth={active ? 0.45 : 0.22} strokeDasharray="1.2 0.8" opacity={active ? 1 : 0.85} />}
             {[A, B].map((x, k) => (
               <g key={`n${k}`} transform={`translate(${x.mid[0]} ${x.mid[1]})`}>
-                <circle r={1.5} fill={color} stroke="white" strokeWidth={0.2} />
+                <circle r={active ? 1.85 : 1.5} fill={color} stroke="white" strokeWidth={active ? 0.35 : 0.2} />
                 <text dy={0.5} fontSize={1.5} textAnchor="middle" fill="white" stroke="none" fontWeight={700}>{i + 1}</text>
               </g>
             ))}

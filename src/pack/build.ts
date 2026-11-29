@@ -7,6 +7,7 @@ import { briefToRequest } from "../sketch/generate";
 import { closureOf } from "../pattern/engine/draft";
 import { bodyOf } from "../pattern/engine/garments";
 import { computeLayout, copiesOf } from "../pattern/engine/layout";
+import { buttonCount as marksButtonCount, pieceMarks } from "../pattern/marks";
 import { printedParts } from "../pattern/look";
 import { SIZES, type PackInput } from "./snapshot";
 
@@ -202,10 +203,10 @@ export const isKnit = (input: PackInput) =>
 /** Pieces backed with fusible interfacing: collars, stands and woven cuffs, and what B's seam notes say to interface. */
 export function interfacedIds(input: PackInput): Set<string> {
   const noted = notedTrims(input.seams);
-  // a tailored jacket or coat fuses its fronts and facings too
+  // a tailored jacket or coat fuses its fronts and facings too (never lining pieces)
   const tailored = tailoredOf(input);
   return new Set(input.pieces.filter((p) => (/collar|stand|cuff/.test(p.id) && !isRib(input, p)) || noted.interfaced.has(p.id) ||
-    (tailored && /front|facing/.test(p.id) && !/pocket/.test(p.id))).map((p) => p.id));
+    (tailored && /front|facing/.test(p.id) && !/pocket/.test(p.id) && !isLining(p))).map((p) => p.id));
 }
 
 const tailoredOf = (input: PackInput) => ["jacket", "coat"].includes(input.spec.garment) && !isKnit(input);
@@ -213,35 +214,48 @@ const tailoredOf = (input: PackInput) => ["jacket", "coat"].includes(input.spec.
 /** A knit's cuffs and bands: cut from rib knit, not from the main fabric. */
 export const isRib = (input: PackInput, p: Piece) => isKnit(input) && /cuff|band|rib/.test(p.id);
 
-/** The main-fabric marker: B's layout, or (when rib pieces must come out of it) B's computeLayout without them. */
+/** Lining and pocketing pieces: cut from lining/pocketing fabric, not from the main fabric. */
+export const isLining = (p: Piece) => /^pocket_bag|^lining/.test(p.id);
+
+/** The main-fabric marker: B's layout, or (when rib or lining pieces must come out of it) B's computeLayout without them. */
 export function mainLayout(input: PackInput): Layout | null {
-  const rib = input.pieces.some((p) => isRib(input, p));
-  if (!rib) return input.layout;
+  const excluded = input.pieces.some((p) => isRib(input, p) || isLining(p));
+  if (!excluded) return input.layout;
   const width = input.layout?.fabricWidthCm ?? 150;
-  const mk = computeLayout(input.pieces.filter((p) => !isRib(input, p)), width, input.moves ?? {});
+  const mk = computeLayout(
+    input.pieces.filter((p) => !isRib(input, p) && !isLining(p)),
+    width,
+    input.moves ?? {},
+  );
   return { fabricWidthCm: width, lengthCm: mk.lengthCm, usage: mk.usage };
 }
 
-/** The pattern's front closure (B's engine decides it from spec.features.closure): buttons, zip or pullover. */
-export const closureOfInput = (input: PackInput) => closureOf(input.spec.features?.closure);
+/** The pattern's front closure: closure seam note first, else spec.features.closure. */
+export const closureOfInput = (input: PackInput) => {
+  const cl = input.seams.find((s) => s.type === "closure");
+  if (cl?.note) {
+    if (/^Zipped|^Zip:/i.test(cl.note)) return "zip" as const;
+    if (/^Buttoned/i.test(cl.note)) return "buttons" as const;
+  }
+  return closureOf(input.spec.features?.closure);
+};
 const closureSeam = (input: PackInput) => input.seams.find((s) => s.type === "closure");
 
-/** Buttons follow the pattern: front buttons (about one every 9 cm below the collar stand) only when the pattern
- *  has a closure seam and the closure is buttons. A zip or a pullover has none on the front. */
+/** Buttons follow the pattern's actual button marks (from pieceMarks), falling back to seam notes when 0 marks exist. */
 export function buttonCount(input: PackInput) {
-  const { spec, pieces } = input;
-  const buttoned = closureOfInput(input) === "buttons" && Boolean(closureSeam(input));
-  const front = pieces.find((p) => p.pattern === "front" || p.id.startsWith("front"));
-  const frontH = front ? front.bbox[3] - front.bbox[1] : input.measurements.backLength;
-  const frontButtons = buttoned ? Math.max(5, Math.round((frontH - 16) / 9)) : 0;
-  const stand = buttoned && pieces.some((p) => p.id.includes("stand")) ? 1 : 0;
-  const points = spec.collar === "button-down" ? 2 : 0;
-  const cuffPieces = pieces.filter((p) => p.id.startsWith("cuff")).length;
-  const perCuff = spec.cuff === "barrel-2" ? 2 : spec.cuff === "barrel-1" ? 1 : 0;
-  const cuffs = cuffPieces * perCuff;
-  const plackets = pieces.filter((p) => p.id.includes("placket")).length;
-  const used = frontButtons + stand + points + cuffs + plackets;
-  const spare = used ? 2 : 0;
+  const { spec, pieces, seams } = input;
+  const marks = pieceMarks(pieces, seams, spec.collar, closureOfInput(input), spec.cuff);
+  const count = (idRe: RegExp) =>
+    [...marks.entries()].reduce((n, [id, list]) => (idRe.test(id) ? n + list.filter((m) => m.kind === "button").length : n), 0);
+  const markTotal = marksButtonCount(marks);
+  const stand = count(/collar_stand/);
+  const cuffs = count(/^cuff/);
+  const plackets = count(/sleeve_placket/);
+  const points = spec.collar === "button-down" ? Math.min(2, count(/^(front|bodice_front)/)) : 0;
+  const frontButtons = Math.max(0, count(/^(front|bodice_front)/) - points);
+  const noted = notedTrims(seams);
+  const used = markTotal > 0 ? markTotal : noted.buttons;
+  const spare = used >= 5 ? 2 : used >= 1 ? 1 : 0;
   return { frontButtons, stand, points, cuffs, plackets, spare, total: used + spare };
 }
 
@@ -296,15 +310,23 @@ function patternBom(input: PackInput, w: Words, size: Size): PackModel["bom"] {
   if (zip !== null) rows.push({ itemKey: "zip", quantity: `1 × ${zip} cm`, noteKeys: ["zipNote"] });
   else if (noted.zipCm) rows.push({ itemKey: "zip", quantity: `1 × ${noted.zipCm} cm`, noteKeys: [noted.invisible ? "pw:invisibleZipNote" : "pw:flyZipNote"] });
   if (b.total) {
+    const detailed = b.frontButtons + b.stand + b.points + b.cuffs + b.plackets === b.total - b.spare && b.spare === 2;
     rows.push({
       itemKey: "buttons", quantity: `${b.total}`,
-      noteKeys: ["buttonsNote", ...(spec.cuff === "french" ? ["cufflinks"] : [])],
-      noteRaw: `${b.frontButtons} + ${b.stand} + ${b.points} + ${b.cuffs} + ${b.plackets} + ${b.spare}`,
+      noteKeys: detailed ? ["buttonsNote", ...(spec.cuff === "french" ? ["cufflinks"] : [])] : ["pw:notedButtonsNote"],
+      ...(detailed ? { noteRaw: `${b.frontButtons} + ${b.stand} + ${b.points} + ${b.cuffs} + ${b.plackets} + ${b.spare}` } : {}),
     });
-  } else if (noted.buttons) {
-    rows.push({ itemKey: "buttons", quantity: `${noted.buttons + 1}`, noteKeys: ["pw:notedButtonsNote"] });
   } else if (spec.cuff === "french") {
     rows.push({ itemKey: "buttons", quantity: "0", noteKeys: ["cufflinks"] });
+  }
+  const liningPieces = pieces.filter(isLining);
+  if (liningPieces.length) {
+    const area = liningPieces.reduce((a, p) => a + (p.areaCm2 + perimeter(p.outline) * p.seamAllowanceCm) * copiesOf(p, pieces), 0);
+    rows.push({
+      itemKey: w.add("v:lining", "Lining / pocketing"),
+      quantity: `${round((area * 1.15) / 140 / 100)} m × 140 cm`,
+      noteKeys: liningPieces.map((p) => w.add(`piece:${p.id}`, p.name)),
+    });
   }
   const ribbed = knit ? pieces.filter((p) => /cuff|band|rib/.test(p.id)) : [];
   if (ribbed.length) {
@@ -338,7 +360,7 @@ function patternBom(input: PackInput, w: Words, size: Size): PackModel["bom"] {
       if (p) topCm += perimeter(p.outline, true);
     }
   }
-  const holes = b.total - b.spare + noted.buttons;
+  const holes = b.total - b.spare;
   const threadM = ((seamCm * 8 + topCm * 2.5) / 100 + holes * 0.9) * 1.15;
   rows.push({ itemKey: "thread", quantity: `≈ ${Math.ceil(threadM / 10) * 10} m`, noteKeys: ["threadNote"], estimate: true });
   for (const k of ["mainLabel", "sizeLabel", "careLabel"]) rows.push({ itemKey: k, quantity: "1", noteKeys: [] });
@@ -403,14 +425,16 @@ export function sewingSteps(seams: Seam[], pieces: Piece[], closure: string = "b
     const parts = new Set<string>();
     for (const s of group) {
       const a = name(s.a.piece);
-      if (s.type === "topstitch") parts.add(`Topstitch ${a} onto ${"placeOn" in s.a ? name(s.a.placeOn) : "body"}`);
-      else if (s.type === "closure" && closure === "zip") parts.add(`Set the front zip between ${a} and ${s.b ? name(s.b.piece) : ""}`.trim());
+      if (s.type === "topstitch") parts.add("placeOn" in s.a ? `Topstitch ${a} onto ${name(s.a.placeOn)}` : `Topstitch ${a}`);
+      else if (s.type === "closure" && (/^Zip/i.test(s.note ?? "") || closure === "zip")) parts.add(`Set the zip between ${a} and ${s.b ? name(s.b.piece) : ""}`.trim());
       else if (s.type === "closure") parts.add(`Buttonholes and buttons: ${a} over ${s.b ? name(s.b.piece) : ""}`.trim());
-      else if (s.b && s.b.piece === s.a.piece) parts.add(`Close ${a} (underarm)`);
-      else parts.add(`Sew ${a} to ${s.b ? name(s.b.piece) : "?"}`);
+      else if (!s.b) parts.add(`Prepare and attach ${a}`);
+      else if (s.b.piece === s.a.piece) parts.add(/dart/.test(s.id) ? `Sew dart on ${a}` : /underarm/.test(s.id) ? `Close ${a} (underarm)` : `Join ${a} ends`);
+      else parts.add(`Sew ${a} to ${name(s.b.piece)}`);
     }
     const sides = group.some((s) => /left/.test(s.id)) && group.some((s) => /right/.test(s.id));
-    const note = group.find((s) => s.note)?.note;
+    const notes = [...new Set(group.map((s) => s.note).filter((n): n is string => Boolean(n)))];
+    const note = notes.join(" ");
     return `${[...parts].join("; ")}${sides ? " (both sides)" : ""}${note ? `. Note: ${note}` : ""}`;
   });
 }

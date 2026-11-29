@@ -46,8 +46,14 @@ export function registerGarmentExport(fn: GarmentExport): () => void {
  * The 3D view offers itself when it mounts. A view that has already closed is ignored: this module loads on
  * demand, and in dev React mounts the view twice, so the closed one must never replace the open one.
  */
-export function registerView(view: ShirtView) {
-  if (view.renderer.domElement.isConnected) registerGarmentExport((opts) => exportView(view, opts));
+export function registerView(view: ShirtView): () => void {
+  if (!view.renderer.domElement.isConnected) return () => {};
+  return registerGarmentExport((opts) => exportView(view, opts));
+}
+
+/** True when a live 3D view is registered for GLB export. */
+export function hasGarmentView(): boolean {
+  return current !== null;
 }
 
 /** The current garment as a .glb. Throws when no 3D view is open or it shows no garment. */

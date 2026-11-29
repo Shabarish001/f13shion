@@ -24,7 +24,9 @@ const SOURCE_LABEL: Record<RenderSource, string> = {
   mock: "Placeholder photo: no image service answered",
 };
 
-export function ThreeDPanel({ onView, fill }: { onView?: (v: ShirtView | null) => void; fill?: boolean } = {}) {
+export function ThreeDPanel({ onView, fill, chrome = "full" }: { onView?: (v: ShirtView | null) => void; fill?: boolean; chrome?: "full" | "glass" | "glass-more" } = {}) {
+  const glass = chrome !== "full";
+  const showMore = chrome === "full" || chrome === "glass-more";
   const renderImage = useStore((s) => s.renderImage);
   const garment = useStore((s) => s.spec.garment ?? "shirt");
   const brief = useStore((s) => s.spec.brief ?? s.brief);
@@ -68,24 +70,28 @@ export function ThreeDPanel({ onView, fill }: { onView?: (v: ShirtView | null) =
           <span>The sketch, spec and factory pack already work for it.</span>
         </div>
       )}
-      <button onClick={() => void useStore.getState().render()} disabled={busy || !drapes} style={makeReal}>Make it real</button>
-      <ArButton />
-      <ViewControls />
+      {!glass && <button onClick={() => void useStore.getState().render()} disabled={busy || !drapes} style={makeReal}>Make it real</button>}
+      {showMore && <ArButton />}
+      {!glass && <ViewControls />}
       {drape === "approximate" && <span style={approx}>Approximate 3D preview · exact pattern coming soon</span>}
-      <select
-        aria-label="Body shown in 3D"
-        value={choice}
-        onChange={(e) => useBody.setState({ choice: e.target.value as BodyChoice })}
-        style={bodySelect}
-      >
-        <option value="auto">Auto ({bodyFor("auto", garment, brief)})</option>
-        <option value="woman">Woman</option>
-        <option value="man">Man</option>
-      </select>
-      {drapes && (
-        <div style={tools}>
-          <button aria-pressed={opts.fitMap} onClick={() => useView3D.setState({ fitMap: !opts.fitMap })}
-            style={{ ...toolBtn, ...(opts.fitMap ? toolOn : {}) }} title="Colour the cloth by how tight or loose it sits">Fit map</button>
+      {!glass && (
+        <select
+          aria-label="Body shown in 3D"
+          value={choice}
+          onChange={(e) => useBody.setState({ choice: e.target.value as BodyChoice })}
+          style={bodySelect}
+        >
+          <option value="auto">Auto ({bodyFor("auto", garment, brief)})</option>
+          <option value="woman">Woman</option>
+          <option value="man">Man</option>
+        </select>
+      )}
+      {drapes && showMore && (
+        <div style={glass ? glassTools : tools}>
+          {!glass && (
+            <button aria-pressed={opts.fitMap} onClick={() => useView3D.setState({ fitMap: !opts.fitMap })}
+              style={{ ...toolBtn, ...(opts.fitMap ? toolOn : {}) }} title="Colour the cloth by how tight or loose it sits">Fit map</button>
+          )}
           <SewingToggle style={toolBtn} on={toolOn} />
           <select aria-label="Compare with another size" value={opts.compare ?? ""} style={toolBtn}
             onChange={(e) => useView3D.setState({ compare: (e.target.value || null) as Size | null })}>
@@ -96,8 +102,10 @@ export function ThreeDPanel({ onView, fill }: { onView?: (v: ShirtView | null) =
             onChange={(e) => useView3D.setState({ pose: e.target.value as PoseName, runway: false })}>
             {(Object.keys(POSES) as PoseName[]).map((p) => <option key={p} value={p}>Pose: {POSES[p].label}</option>)}
           </select>
-          <button aria-pressed={opts.runway} onClick={() => useView3D.setState({ runway: !opts.runway })}
-            style={{ ...toolBtn, ...(opts.runway ? toolOn : {}) }} title="Change pose every few seconds while the view turns">Runway</button>
+          {!glass && (
+            <button aria-pressed={opts.runway} onClick={() => useView3D.setState({ runway: !opts.runway })}
+              style={{ ...toolBtn, ...(opts.runway ? toolOn : {}) }} title="Change pose every few seconds while the view turns">Runway</button>
+          )}
           <select aria-label="How graphics are applied" value={opts.graphics} style={toolBtn}
             onChange={(e) => useView3D.setState({ graphics: e.target.value as "print" | "embroidery" })}>
             <option value="print">Graphics: print</option>
@@ -117,7 +125,7 @@ export function ThreeDPanel({ onView, fill }: { onView?: (v: ShirtView | null) =
       {drapes && opts.compare && opts.compare !== size && (
         <span style={ghostNote}><span style={{ display: "inline-block", width: 10, height: 10, background: "#ff6a1a", opacity: 0.6, marginRight: 6, borderRadius: 2 }} />{opts.compare} over {size}</span>
       )}
-      {drapes && <label style={physicsBox} title={physics.info}>
+      {drapes && !glass && <label style={physicsBox} title={physics.info}>
         <input type="checkbox" checked={physics.on} onChange={(e) => setPhysics(e.target.checked)} /> Physics {physics.on ? (physics.status === "running" ? (physics.info.startsWith("arranging") ? "· arranging and sewing…" : "· settling…") : physics.status === "failed" ? `· failed, showing the ${garment} without physics` : physics.status === "settled" && physics.info.startsWith("time-capped") ? "· time-capped (still moving a little)" : physics.status === "settled" && physics.eased ? `· ${physics.eased} seam${physics.eased > 1 ? "s" : ""} eased (lengths differ)` : "") : "off"}
       </label>}
       {failed && !busy && !renderImage && drapes && (
@@ -153,6 +161,7 @@ export function ThreeDPanel({ onView, fill }: { onView?: (v: ShirtView | null) =
 // Styles follow the app tokens in src/app/app.css (quiet chrome, mat-green accent, 8 px controls, the dashed
 // sewing line under a pressed control).
 const tools: React.CSSProperties = { position: "absolute", left: 12, top: 52, display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 8, zIndex: 1 };
+const glassTools: React.CSSProperties = { position: "absolute", left: 10, top: 10, right: 200, display: "flex", flexDirection: "row", flexWrap: "wrap", alignItems: "flex-start", gap: 0, zIndex: 1 };
 const toolBtn: React.CSSProperties = { height: 28, padding: "0 8px", fontSize: 12, borderRadius: 8, border: "1px solid var(--line-strong)", background: "rgba(255,255,255,0.9)", color: "var(--ink)", cursor: "pointer" };
 const toolOn: React.CSSProperties = { background: "var(--raised) var(--stitch)", color: "var(--ink)" };
 const legend: React.CSSProperties = { position: "absolute", left: "50%", transform: "translateX(-50%)", bottom: 76, display: "flex", gap: 8, alignItems: "center", fontSize: 12, color: "var(--ink)", background: "rgba(255,255,255,0.85)", padding: "4px 12px", borderRadius: 8 };

@@ -15,21 +15,30 @@ export function FitLegend({ view, style, btn, on }: { view: ShirtView | null; st
   // paint now: the cloth has just settled, or the mode changed
   useEffect(() => {
     if (!view) return;
-    for (const o of view.objects.values()) if (o.mesh.visible && o.mesh.material !== o.material) paintFit(o.mesh.geometry, o.flat, view.avatar);
+    for (const o of view.objects.values()) if (o.mesh.visible && o.mesh.material !== o.material) paintFit(o.mesh.geometry, o.flat, view.avatar, o.piece.pattern);
   }, [view, mode, status]);
 
   // hover readout
   useEffect(() => {
     if (!view) return;
     const el = view.renderer.domElement;
+    let raf = 0, pending: [number, number] | null = null;
     const move = (e: PointerEvent) => {
-      const r = fitReadout(view, e.clientX, e.clientY);
-      setRead(r ? `${r.piece}: stretch ${(Math.max(0, r.strain) * 100).toFixed(1)} % · ${r.gap <= 0.6 ? "pressed on the body" : `${r.gap.toFixed(1)} cm off the body`}` : "");
+      pending = [e.clientX, e.clientY];
+      if (raf) return;
+      raf = requestAnimationFrame(() => {
+        raf = 0;
+        if (!pending) return;
+        const [x, y] = pending;
+        pending = null;
+        const r = fitReadout(view, x, y);
+        setRead(r ? `${r.piece}: stretch ${(Math.max(0, r.strain) * 100).toFixed(1)} % · ${r.gap <= 0.6 ? "pressed on the body" : `${r.gap.toFixed(1)} cm off the body`}` : "");
+      });
     };
-    const leave = () => setRead("");
+    const leave = () => { pending = null; cancelAnimationFrame(raf); raf = 0; setRead(""); };
     el.addEventListener("pointermove", move);
     el.addEventListener("pointerleave", leave);
-    return () => { el.removeEventListener("pointermove", move); el.removeEventListener("pointerleave", leave); };
+    return () => { cancelAnimationFrame(raf); el.removeEventListener("pointermove", move); el.removeEventListener("pointerleave", leave); };
   }, [view]);
 
   const stops = mode === "strain" ? STRAIN_STOPS : FIT_STOPS;

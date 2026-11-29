@@ -204,7 +204,7 @@ async function act(c: Call, step: Step, plan: Plan, signal: AbortSignal, opts: R
       return e ? err(name, e) : { name, ok: true, note: `pin on the ${c.args.part}, new version drawn` };
     }
     case "open_pack": case "factory_pack": case "render":
-      return background(c, step, plan, opts);
+      return background(c, step, plan, opts, signal);
     default: {
       // the edit tools: the store, as before (router.dispatch)
       const before = { size: s.measurements.size, m: s.measurements, pieces: s.pieces.length, history: s.history.length };
@@ -226,7 +226,7 @@ async function act(c: Call, step: Step, plan: Plan, signal: AbortSignal, opts: R
 }
 
 /** Render and the factory pack: start, show a timer, let the plan and new commands go on. */
-function background(c: Call, step: Step, plan: Plan, opts: RunOpts): StepResult {
+function background(c: Call, step: Step, plan: Plan, opts: RunOpts, signal: AbortSignal): StepResult {
   const t0 = performance.now();
   patchPlan(plan.id, (p) => ({ background: p.background + 1 }));
   const tick = setInterval(() => patchStep(plan.id, step.i, { elapsed: Math.round((performance.now() - t0) / 1000) }), 500);
@@ -237,7 +237,7 @@ function background(c: Call, step: Step, plan: Plan, opts: RunOpts): StepResult 
       return { name: "render", ok: true, note: `ready in ${Math.round((performance.now() - t0) / 1000)} s` };
     }
     const lang = String((c.args as { language: string }).language);
-    const r = await ui.openPackAndWait(lang, (sec) => patchStep(plan.id, step.i, { elapsed: sec, note: `making the ${lang} pack… ${sec} s` }));
+    const r = await ui.openPackAndWait(lang, (sec) => patchStep(plan.id, step.i, { elapsed: sec, note: `making the ${lang} pack… ${sec} s` }), signal);
     return r.ok ? { name: c.name, ok: true, note: `ready in ${Math.round(r.ms / 1000)} s (new tab)`, tab: r.tab } : err(c.name, r.error ?? "The pack failed.");
   })();
   void job.then((r) => {
@@ -267,16 +267,32 @@ function background(c: Call, step: Step, plan: Plan, opts: RunOpts): StepResult 
 }
 
 // ---------- the plan ----------
-/** Show the card at once while the plan is being worked out (the router answers in ~0.7 s). */
-export function planning(title: string): () => void {
+let queueTail: Promise<unknown> = Promise.resolve();
+
+/** Show the card at once while the plan is being worked out (the router answers in ~0.7 s). Abortable with Esc / ✕. */
+export function planning(title: string): { signal: AbortSignal; done: () => void } {
   const id = ++seq;
+  const ac = new AbortController();
+  ctrl = ac;
   const plan: Plan = { id, title, steps: [], status: "running", sentence: "", background: 0, startedAt: performance.now(), source: "text" };
-  useAgent.setState((s) => ({ plans: [...s.plans.filter((p) => p.background > 0), plan].slice(-4) }));
-  return () => useAgent.setState((s) => ({ plans: s.plans.filter((p) => p.id !== id) }));
+  useAgent.setState((s) => ({ plans: [...s.plans.filter((p) => p.background > 0), plan].slice(-4), busy: true }));
+  const done = () => {
+    ac.signal.removeEventListener("abort", done);
+    if (ctrl === ac) ctrl = null;
+    useAgent.setState((s) => ({ plans: s.plans.filter((p) => p.id !== id), ...(ctrl ? {} : { busy: false }) }));
+  };
+  ac.signal.addEventListener("abort", done, { once: true });
+  return { signal: ac.signal, done };
 }
 
-/** Run a plan. Resolves when its foreground steps are done (background jobs report through the card and speech). */
-export async function runPlan(title: string, calls: Call[], opts: RunOpts = {}): Promise<StepResult[]> {
+/** Run a plan (serialized so concurrent calls never race on ctrl/undoMark). Resolves when its foreground steps are done. */
+export function runPlan(title: string, calls: Call[], opts: RunOpts = {}): Promise<StepResult[]> {
+  const run = queueTail.then(() => executePlan(title, calls, opts));
+  queueTail = run.catch(() => {});
+  return run;
+}
+
+async function executePlan(title: string, calls: Call[], opts: RunOpts = {}): Promise<StepResult[]> {
   const t0 = opts.t0 ?? performance.now();
   const lang = currentLang();
   const steps: Step[] = calls.map((call, i) => ({ i, call, label: stepLabel(call), status: "pending" }));
@@ -318,6 +334,7 @@ export async function runPlan(title: string, calls: Call[], opts: RunOpts = {}):
           await showScreen(meta.shows[0], signal);
         }
         if (c.name !== "navigate") await point(controlFor(c), step.label, signal);
+        if (signal.aborted) break;
         if (c.name === "undo" && grouped) { store().endStep(); grouped = false; }
         if (c.name !== "undo" && !grouped) { store().beginStep(true); grouped = true; }
         const r = await act(c, step, plan, signal, opts);
@@ -402,7 +419,7 @@ export function installAgent() {
   window.addEventListener("pointerdown", (e) => {
     if (!e.isTrusted || !agent().busy) return;
     const t = e.target as Element | null;
-    if (t?.closest(".ag-card, .gl-orbbar, .gl-reply, .gl-chat-try, .fc, .c3-pop, [data-agent-keep]")) return;   // the card itself, the orb, typing the next command
+    if (t?.closest(".ag-card, .gl-head, .gl-orbbar, .gl-reply, .gl-chat-try, .fc, .c3-pop, [data-agent-keep]")) return;   // the card itself, the header, the orb, typing the next command
     cancel("click");
   }, true);
   // test hook (Playwright reads it)

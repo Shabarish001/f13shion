@@ -22,7 +22,7 @@ export class Buttons {
   constructor(objs: Map<string, PieceObject>, pieces: Piece[], seams: Seam[], spec: Spec) {
     const shown = new Map([...objs].filter(([, o]) => o.mesh.visible));
     let marks: ReturnType<typeof pieceMarks>;
-    try { marks = pieceMarks(pieces, seams, spec.collar, spec.features?.closure); }
+    try { marks = pieceMarks(pieces, seams, spec.collar, spec.features?.closure, spec.cuff); }
     catch (e) { console.warn("[3d] pieceMarks failed: no buttons", e); marks = new Map(); }
     for (const [id, list] of marks) {
       const o = shown.get(id);

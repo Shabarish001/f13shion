@@ -59,7 +59,7 @@
 .pack .cover-facts dt { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
 .pack .cover-facts dd { margin: 0; font-weight: 600; }
 .pack .units { margin: 0; font-size: 12px; color: var(--muted); }
-.pack .notice { margin: 12px 0 0; padding: 8px 10px; border-left: 4px solid var(--warn); background: #fff7e6; font-size: 13px; }
+.pack .notice { margin: 12px 0 0; padding: 8px 10px; border: 1px solid var(--warn); background: #fff7e6; font-size: 13px; }
 
 .pack .sketches { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .pack .svg-box { margin: 0; }
@@ -154,7 +154,6 @@
   .pack .pack-doc { padding: 0; }
   .pack .sheet { width: auto; max-width: none; min-height: 0; margin: 0; padding: 0; box-shadow: none; break-after: page; }
   .pack .sheet:last-of-type { break-after: auto; }
-  .pack .cover { height: 262mm; }
   .pack .grid tr, .pack .svg-box, .pack .care-quality > div, .pack .notes li { break-inside: avoid; }
   .pack .svg-frame { border-color: #bbb; }
   .pack * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }

@@ -21,7 +21,7 @@ const only = args.includes("--only") ? Number(args[args.indexOf("--only") + 1]) 
 const langs = args.filter((a, i) => !a.startsWith("--") && args[i - 1] !== "--only");
 
 async function design(page: Page, chip: string) {
-  await page.goto(BASE);
+  await page.goto(`${BASE}/classic`);
   const t0 = Date.now();
   const spec = page.waitForResponse((r: any) => r.url().includes("/api/spec"), { timeout: 180_000 });
   await page.getByRole("group", { name: "Examples" }).getByRole("button", { name: chip, exact: true }).click();

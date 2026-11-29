@@ -53,8 +53,9 @@ function start(): () => void {
     try {
       try { await relayVersion(); } catch { relayUp = false; status("no-relay"); dirty = true; return; }
       last = Date.now();
+      const { exportCurrentGarment, hasGarmentView } = await import("./exportGlb");
+      if (!hasGarmentView()) { dirty = true; return; }
       if (!sent) status("sending");
-      const { exportCurrentGarment } = await import("./exportGlb");
       const glb = await exportCurrentGarment({ includeBody: true, compact: true });
       const digest = await crypto.subtle.digest("SHA-1", glb);
       const version = Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("").slice(0, 16);

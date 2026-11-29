@@ -21,7 +21,7 @@ export function App() {
   const brief = useStore((s) => s.brief);
   const spec = useStore((s) => s.spec);
   const canUndo = useStore((s) => ((s as unknown as { history?: unknown[] }).history?.length ?? 0) > 0);
-  const [lang, setLang] = useState("pt");
+  const [lang, setLang] = useState("en");
   const [packing, setPacking] = useState(false);
 
   const openPack = async () => {
@@ -65,7 +65,12 @@ export function App() {
           <section className="panel"><h2>3D</h2><ThreeDPanel /></section>
         </div>
       </main>
-      {error && <div className="error-banner" role="alert">{error}</div>}
+      {error && (
+        <div className="error-banner" role="alert">
+          <span>{error}</span>
+          <button type="button" className="error-banner-x" onClick={() => useStore.getState().setError(null)} aria-label="Dismiss">×</button>
+        </div>
+      )}
       <CommandBar />
     </div>
   );

@@ -302,7 +302,7 @@ export function personGroup(gltf: GLTF, av: Avatar, pose: Pose = {}, opts: Outfi
         m.name = "base_trousers"; m.castShadow = true; m.receiveShadow = true;
         out.add(m);
         const P = trousers.getAttribute("position");
-        for (let i = 0; i < P.count; i += 2) shellCloud.push({ x: P.getX(i), y: P.getY(i), z: P.getZ(i), zone: P.getY(i) > hipY + 2 ? TORSO : P.getX(i) > 0 ? LEG_L : LEG_R, shell: true });
+        for (let i = 0; i < P.count; i++) shellCloud.push({ x: P.getX(i), y: P.getY(i), z: P.getZ(i), zone: P.getY(i) > hipY + 2 ? TORSO : P.getX(i) > 0 ? LEG_L : LEG_R, shell: true });
       }
       // shoes: a real shoe built round each foot (a last: rounded toe, heel, flat sole, instep), not the foot's skin
       const feet: V3[][] = [[], []];
@@ -469,14 +469,16 @@ export function fitAvatarToPerson(av: Avatar, cloud: { x: number; y: number; z: 
     if (near.length < 12) return s;
     // the front and back extremes (a chest, the shoulder blades, the seat) all inside: they are what pokes through
     const zs = near.map((p) => p.z), z0 = pct(zs, 0.005), z1 = pct(zs, 0.995), zc = (z0 + z1) / 2;
-    const a = pct(near.map((p) => Math.abs(p.x)), 0.97) + ROOM;
+    const low = s.y < av.waistY + 4;
+    const room = low ? ROOM + 0.6 : ROOM;
+    const a = pct(near.map((p) => Math.abs(p.x)), low ? 0.998 : 0.97) + room;
     // the ellipse must hold the chest's full depth away from the middle too (the pecs, the shoulder blades): the depth
     // each point needs at its own width, over the front and back (|x| < 0.7 a; a few points of the bust apex may stay out, the fabric spans them)
-    const need = near.filter((p) => Math.abs(p.x) < 0.7 * a).map((p) => Math.abs(p.z - zc) / Math.sqrt(1 - (p.x / a) ** 2));
+    const need = near.filter((p) => Math.abs(p.x) < (low ? 0.96 : 0.7) * a).map((p) => Math.abs(p.z - zc) / Math.sqrt(1 - (p.x / a) ** 2));
     // (never much deeper than the body itself: a squarer slice than an ellipse would otherwise blow the shape up into
     // a balloon below the chest; the bust and shoulder blades have their own shapes)
     const capped = s.y >= av.waistY - 2 && s.y < shoulderY - 10;   // between the waist and the chest; the hips keep it all
-    const b = Math.max((z1 - z0) / 2, capped ? Math.min(pct(need, 0.96), ((z1 - z0) / 2) * 1.08) : pct(need, 0.96)) + ROOM;
+    const b = Math.max((z1 - z0) / 2, capped ? Math.min(pct(need, low ? 0.995 : 0.96), ((z1 - z0) / 2) * 1.08) : pct(need, low ? 0.995 : 0.96)) + room;
     // over the shoulders the yoke and the collar stand are drafted to the dress form's slope: there the section keeps
     // the form's girth, only grown where the person is bigger, and never by more than 1.5 cm
     if (s.y > shoulderY + 1) return { y: s.y, a: Math.max(a + 0.6, s.a), b: Math.max(b + 0.8, s.b), zc };   // (a little more room on the trapezius)

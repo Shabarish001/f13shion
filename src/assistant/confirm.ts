@@ -42,7 +42,10 @@ const PARTS: Record<string, { w: Tri; g: Gender; pl?: boolean; deG?: Gender; deP
   lining: { w: ["lining", "Futter", "forro", "forro"], g: "m", deG: "n", ptG: "m" },
 };
 const MEASURE: Record<string, Tri> = {
-  chest: ["Chest", "Brustumfang", "Pecho", "Peito"], neck: ["Neck", "Halsweite", "Cuello", "Pescoço"],
+  chest: ["Chest", "Brustumfang", "Pecho", "Peito"],
+  waist: ["Waist", "Taillenumfang", "Cintura", "Cintura"],
+  hip: ["Hip", "Hüftumfang", "Cadera", "Quadril"],
+  neck: ["Neck", "Halsweite", "Cuello", "Pescoço"],
   backLength: ["Back length", "Rückenlänge", "Largo de espalda", "Comprimento das costas"], shoulder: ["Shoulder", "Schulter", "Hombro", "Ombro"],
   sleeve: ["Sleeve length", "Ärmellänge", "Largo de manga", "Comprimento da manga"], wrist: ["Wrist", "Handgelenk", "Muñeca", "Pulso"],
 };
@@ -157,6 +160,10 @@ export function phrase(a: Act, lang: Lang): string {
     }
     case "change_design": {
       const change = typeof args.change === "string" ? args.change.trim().replace(/[.!]+$/, "") : "";
+      const onPart = /^on the ([^:]+):\s*(.+)$/i.exec(change);
+      if (onPart) {
+        return L(lang, [`${cap(onPart[1].trim())} redrawn: ${midSentence(onPart[2].trim())}.`, "Neu gezeichnet.", "Redibujado.", "Redesenhado."]);
+      }
       return L(lang, [change ? `Redrawn with ${midSentence(change)}.` : "Redrawn.", "Neu gezeichnet.", "Redibujado.", "Redesenhado."]);
     }
     case "place_graphic": {

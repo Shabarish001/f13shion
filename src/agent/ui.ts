@@ -31,8 +31,10 @@ export function navigate(s: Screen) {
 // ---- small waits ----
 const frame = () => new Promise<void>((r) => requestAnimationFrame(() => r()));
 export const sleep = (ms: number, signal?: AbortSignal) => new Promise<void>((r) => {
-  const t = setTimeout(r, ms);
-  signal?.addEventListener("abort", () => { clearTimeout(t); r(); }, { once: true });
+  if (signal?.aborted) { r(); return; }
+  const onAbort = () => { clearTimeout(t); r(); };
+  const t = setTimeout(() => { signal?.removeEventListener("abort", onAbort); r(); }, ms);
+  signal?.addEventListener("abort", onAbort, { once: true });
 });
 export async function settleFrames(n = 2) { for (let i = 0; i < n; i++) await frame(); }
 
@@ -42,7 +44,7 @@ export async function until(ok: () => boolean, ms: number, signal?: AbortSignal)
   while (performance.now() - t0 < ms) {
     if (ok()) return true;
     if (signal?.aborted) return false;
-    await sleep(100);
+    await sleep(100, signal);
   }
   return ok();
 }

@@ -89,8 +89,11 @@ export function attachPhysics(view: ShirtView): () => void {
 
   view.onRebuilt = (changed) => start(changed);
   // scripted demos and checks: play the arrange-then-sew intro again on the garment shown
-  (window as unknown as { __arrange?: () => void }).__arrange = () => { introKey = ""; view.showRest(); start(); };
-  skipIntro = () => { if (intro) { const was = intro.showWas; intro = null; useSewing.setState({ show: was }); start(); } };
+  const w = window as unknown as { __cloth?: Cloth; __arrange?: () => void };
+  const arrange = () => { introKey = ""; view.showRest(); start(); };
+  w.__arrange = arrange;
+  const mySkipIntro = () => { if (intro) { const was = intro.showWas; intro = null; useSewing.setState({ show: was }); start(); } };
+  skipIntro = mySkipIntro;
   // the pieces are about to change (and blend to their new shape): the old cloth stops now
   // (integration fix: say so, so the panel shows "settling…" and checks don't read the old drape's "settled")
   view.onRebuildStart = () => {
@@ -157,10 +160,13 @@ export function attachPhysics(view: ShirtView): () => void {
   return () => {
     off();
     view.onRebuilt = null; view.onFrame = null; view.onRebuildStart = null; view.onAvatar = null;
+    if (intro) { useSewing.setState({ show: intro.showWas }); intro = null; }
+    before = null;
     // the view is gone: its cloth must not stay reachable (pointer handlers, demos, window.__cloth)
-    const w = window as unknown as { __cloth?: Cloth };
     if (current && current === cloth) current = null;
     if (w.__cloth === cloth) delete w.__cloth;
+    if (w.__arrange === arrange) delete w.__arrange;
+    if (skipIntro === mySkipIntro) skipIntro = null;
     cloth = null;
   };
 }
@@ -208,14 +214,14 @@ export function runFrames(view: ShirtView, n: number) {
 }
 
 /** Pieces that keep their shape and ride on a host (interfaced collar on its stand, a hood down on the back). */
-const RIGID = new Map<string, string[]>([["collar", ["collar_stand", "neckband"]], ["hood", ["back", "bodice_back"]]]);
+const RIGID = new Map<string, string[]>([["collar", ["collar_stand", "neckband", "back", "bodice_back"]], ["hood", ["back", "bodice_back"]]]);
 
 /** Each rigid piece moves with the mean displacement of its host. */
 function followHosts(view: ShirtView) {
   const objs = [...view.objects.values()].filter((o) => o.mesh.visible);
   for (const o of objs) {
     const hosts = RIGID.get(o.piece.pattern);
-    const host = hosts && objs.find((h) => hosts.includes(h.piece.pattern));
+    const host = hosts?.map((pat) => objs.find((h) => h.piece.pattern === pat)).find(Boolean);
     if (!host) continue;
     const P = (host.mesh.geometry.getAttribute("position") as { array: Float32Array }).array, R = host.rest;
     let dx = 0, dy = 0, dz = 0;

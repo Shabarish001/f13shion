@@ -63,7 +63,7 @@ if (!process.env.DEMO_URL) {
   start(process.execPath, ["--import", "tsx", "--env-file-if-exists=.env", "server/index.ts"], {
     PORT: API_PORT, CACHE_ONLY: ONLINE ? "0" : "1", NODE_USE_ENV_PROXY: "1", NODE_NO_WARNINGS: "1", ...net,
   });
-  start(process.execPath, ["node_modules/vite/bin/vite.js", "--port", APP_PORT, "--strictPort"], { PORT: API_PORT, APP_PORT });
+  start(process.execPath, ["node_modules/vite/bin/vite.js", "--port", APP_PORT, "--strictPort", "--bypass-lock"], { PORT: API_PORT, APP_PORT });
   await waitFor(`http://localhost:${API_PORT}/api/health`);
   await waitFor(URL);
 }

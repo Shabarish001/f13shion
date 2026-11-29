@@ -14,9 +14,11 @@ export interface ThreadStyle {
   double: boolean;
 }
 
-export const useSewing = create<{ show: boolean; thread: ThreadStyle }>(() => ({
+export const useSewing = create<{ show: boolean; thread: ThreadStyle; selectedId: string | null; hoveredId: string | null }>(() => ({
   show: false,
   thread: { color: "auto", widthMm: 0.9, stitchMm: 3, double: false },
+  selectedId: null,
+  hoveredId: null,
 }));
 
 /** The seams drawn as sewing lines, in order: their index gives the colour and the number. */

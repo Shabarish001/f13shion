@@ -80,4 +80,25 @@ export function pieceMap(pieces: Piece[]): Map<string, Piece> {
   return new Map(pieces.map((p) => [p.id, p]));
 }
 
+/** Closest sewn seam to flat point `(fx, fy)` on `piece` within `maxCm`, or null. */
+export function pickSeamAt(piece: Piece, seams: Seam[], fx: number, fy: number, maxCm = 1.8): Seam | null {
+  let bestD2 = maxCm * maxCm;
+  let best: Seam | null = null;
+  for (const s of seams) {
+    if (s.type !== "seam" || !s.b || !isSide(s.a)) continue;
+    for (const side of [s.a, s.b]) {
+      if (side.piece !== piece.id) continue;
+      const w = walkSide(piece.outline, side);
+      for (let j = 0; j + 1 < w.idx.length; j++) {
+        const a = piece.outline[w.idx[j]], b = piece.outline[w.idx[j + 1]];
+        const dx = b[0] - a[0], dy = b[1] - a[1], L2 = dx * dx + dy * dy;
+        const t = L2 > 0 ? Math.max(0, Math.min(1, ((fx - a[0]) * dx + (fy - a[1]) * dy) / L2)) : 0;
+        const d2 = (a[0] + dx * t - fx) ** 2 + (a[1] + dy * t - fy) ** 2;
+        if (d2 < bestD2) { bestD2 = d2; best = s; }
+      }
+    }
+  }
+  return best;
+}
+
 export { outlineAt };

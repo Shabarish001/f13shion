@@ -81,9 +81,10 @@ export function makeAvatar(m: Omit<Measurements, "size">, body: Body = "man", ar
   // Arms in an A pose, 45° out from the body (lower for the runway poses, encargo 10).
   const ang = (armDeg * Math.PI) / 180;
   const upperLen = 31, foreLen = 31;
+  const clear = Math.max(0, (35 - armDeg) / 15) * 2.2 * k;
   const arms: Avatar["arms"] = [];
   for (const side of [1, -1] as const) {
-    const joint: V3 = [side * (body === "woman" ? 16.4 : 18.2) * k, body === "woman" ? 140.4 : 141.0, 0];
+    const joint: V3 = [side * ((body === "woman" ? 16.4 : 18.2) * k + clear), body === "woman" ? 140.4 : 141.0, 0];
     const dir: V3 = [side * Math.sin(ang), -Math.cos(ang), 0];
     const up: V3 = [side * Math.cos(ang), Math.sin(ang), 0];      // away from the body, perpendicular to dir
     const fwd: V3 = [0, 0, 1];
@@ -263,9 +264,6 @@ export function avatarMesh(av: Avatar): THREE.Group {
 
   // Base under the feet (the legs stand on it).
   const metal = new THREE.MeshStandardMaterial({ color: 0x8a8a8a, roughness: 0.4, metalness: 0.6 });
-  const pole = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.2, 0.01, 8), metal);
-  pole.position.set(0, sb.y / 2, 0);
-  void pole;
   const base = new THREE.Mesh(new THREE.CylinderGeometry(26, 28, 1.2, 64), metal);
   base.position.set(0, 0.6, 0);
   g.add(base);

@@ -16,6 +16,7 @@ export const useStudio = create<{
 }>(() => ({ scene: "studio", framing: "auto", turntable: false, recording: false, recordError: "" }));
 
 let active: { view: ShirtView } | null = null;
+let activeRec: { stop: () => void } | null = null;
 /** The studio's 3D view (the swatch tray and sliders act on it). */
 export const activeView = () => active?.view ?? null;
 
@@ -30,14 +31,17 @@ export async function recordClip(seconds = 8): Promise<Blob | null> {
   if (!canRecord(canvas)) { useStudio.setState({ recordError: "This browser cannot record the canvas" }); return null; }
   const still = !useStudio.getState().turntable;     // a model standing still says little: turn it for the clip
   useStudio.setState({ recording: true, recordError: "", turntable: true });
+  const rec = recordCanvas(canvas, seconds);
+  activeRec = rec;
   try {
-    const blob = await recordCanvas(canvas, seconds).done;
+    const blob = await rec.done;
     downloadBlob(blob, `f13shion-studio-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-")}.webm`);
     return blob;
   } catch (e) {
     useStudio.setState({ recordError: String(e) });
     return null;
   } finally {
+    if (activeRec === rec) activeRec = null;
     useStudio.setState({ recording: false, ...(still && !useView3D.getState().runway ? { turntable: false } : {}) });
   }
 }
@@ -96,6 +100,8 @@ export function attachStudio(view: ShirtView): () => void {
   return () => {
     off(); offDrop(); offRunway();
     clearInterval(runwayTimer);
+    activeRec?.stop();
+    applyScene(view, "studio");
     useStudio.setState({ recording: false });
     if (active?.view === view) active = null;
     if ((w.__studio as { view?: ShirtView } | undefined)?.view === view) delete w.__studio;

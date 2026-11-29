@@ -8,6 +8,8 @@ import { useView3D } from "./viewOptions";
 import { attachPhysics, currentCloth, usePhysics } from "./physics";
 import { bodyFor, useBody } from "./body";
 import { drapeReport } from "./report";
+import { pickSeamAt } from "./seams";
+import { useSewing } from "./sewingView";
 import { registerCapture } from "../render/renderNow";
 import { attachStudio } from "./scenes/studio";
 
@@ -25,8 +27,9 @@ export function Shirt3D({ onView }: { onView?: (v: ShirtView | null) => void }) 
     live = view;
     const detach = attachSync(view);
     const unregister = registerCapture(() => view.captureProduct());
-    void import("../ar/exportGlb").then((ar) => ar.registerView(view)); // QR / AR (src/ar)
-    void import("../ar/viewActions").then((ar) => ar.registerCamera(view)); // view buttons (src/ar)
+    let cancelled = false, unregAr: (() => void) | null = null, unregCam: (() => void) | null = null;
+    void import("../ar/exportGlb").then((ar) => { if (!cancelled) unregAr = ar.registerView(view); }); // QR / AR (src/ar)
+    void import("../ar/viewActions").then((ar) => { if (!cancelled) unregCam = ar.registerCamera(view); }); // view buttons (src/ar)
     const detachPhysics = attachPhysics(view);
     const detachStudio = attachStudio(view);   // scene presets, framing, turntable, runway, clip (scenes/studio.ts)
     const detachInteraction = attachInteraction(view, el);
@@ -40,11 +43,12 @@ export function Shirt3D({ onView }: { onView?: (v: ShirtView | null) => void }) 
     applyBody();
     const offBody = useBody.subscribe(applyBody);
     const offGarment = useStore.subscribe((s, p) => { if (s.spec.garment !== p.spec.garment || s.brief !== p.brief || s.spec.brief !== p.spec.brief) applyBody(); });
-    // fit map, compare sizes, printed or embroidered graphics
+    // fit map, compare sizes, printed or embroidered graphics, wireframe
     const applyOptions = () => {
       const o = useView3D.getState(), grading = useStore.getState().grading;
       view.setGraphicMode(o.graphics);
       view.setFitMap(o.fitMap);
+      view.setWireframe(o.wireframe);
       view.setCompare(o.compare ? grading[o.compare] ?? null : null);
       if (o.pose !== view.poseName) view.setPose(o.pose);
     };
@@ -57,7 +61,18 @@ export function Shirt3D({ onView }: { onView?: (v: ShirtView | null) => void }) 
       if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 4) return;
       down = null;
       if (onPick.fn?.(view, e.clientX, e.clientY)) return;
-      useStore.getState().selectPiece(view.pick(e.clientX, e.clientY));      // that piece alone
+      const hit = view.pickHit(e.clientX, e.clientY);
+      const pieceId = (hit?.object.userData.pieceId as string | undefined) ?? null;
+      let seamId: string | null = null;
+      if (hit?.uv && pieceId) {
+        const o = view.objects.get(pieceId);
+        if (o) {
+          const [x0, y0, x1, y1] = o.piece.bbox;
+          seamId = pickSeamAt(o.piece, view.seams, x0 + hit.uv.x * (x1 - x0), y0 + (1 - hit.uv.y) * (y1 - y0))?.id ?? null;
+        }
+      }
+      useSewing.setState((st) => ({ selectedId: seamId ? (st.selectedId === seamId ? null : seamId) : null }));
+      useStore.getState().selectPiece(pieceId);      // that piece alone
     };
     const canvas = view.renderer.domElement;
     canvas.addEventListener("pointerdown", onDown);
@@ -66,12 +81,16 @@ export function Shirt3D({ onView }: { onView?: (v: ShirtView | null) => void }) 
     const w = window as unknown as { __shirt3d?: ShirtView; __drapeReport?: () => ReturnType<typeof drapeReport> };
     w.__shirt3d = view;
     // for the headless 3D check and the chain check (src/integration/)
-    w.__drapeReport = () => {
+    const report = () => {
       const { status, info } = usePhysics.getState();
       const s = useStore.getState();
       return drapeReport(view, currentCloth(), status, info, s.pieces, view.seams);
     };
+    w.__drapeReport = report;
     return () => {
+      cancelled = true;
+      unregAr?.();
+      unregCam?.();
       canvas.removeEventListener("pointerdown", onDown);
       canvas.removeEventListener("pointerup", onUp);
       offBody(); offGarment(); offOptions();
@@ -82,6 +101,8 @@ export function Shirt3D({ onView }: { onView?: (v: ShirtView | null) => void }) 
       unregister();
       onView?.(null);
       if (live === view) live = null;
+      if (w.__shirt3d === view) delete w.__shirt3d;
+      if (w.__drapeReport === report) delete w.__drapeReport;
       view.dispose();
     };
   }, [onView]);

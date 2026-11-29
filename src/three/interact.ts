@@ -8,6 +8,8 @@ import * as THREE from "three";
 import type { Cloth } from "./cloth";
 import { currentCloth } from "./physics";
 import type { ShirtView } from "./scene";
+import { pickSeamAt } from "./seams";
+import { useSewing } from "./sewingView";
 
 const MAX_PULL = 25;   // cm
 
@@ -88,12 +90,19 @@ export function attachInteraction(view: ShirtView, host: HTMLElement): () => voi
   const onUp = (e: PointerEvent) => { if (drag && e.pointerId === drag.pointer) endDrag(); };
 
   // ---- hover ----
-  let hovered: string | null = null, pending: [number, number] | null = null, raf = 0;
-  const hover = (id: string | null, x = 0, y = 0) => {
+  let hovered: string | null = null, hoveredSeam: string | null = null, pending: [number, number] | null = null, raf = 0;
+  const setSeamHover = (id: string | null) => {
+    if (id === hoveredSeam) return;
+    hoveredSeam = id;
+    if (useSewing.getState().hoveredId !== id) useSewing.setState({ hoveredId: id });
+  };
+  const hover = (id: string | null, x = 0, y = 0, seamId: string | null = null) => {
     if (id !== hovered) { hovered = id; view.setHovered(id); }
+    setSeamHover(seamId);
     if (!id) { label.style.display = "none"; return; }
     const o = view.objects.get(id);
-    label.textContent = o ? pieceLabel(o.piece.name, o.piece.id) : id;
+    const base = o ? pieceLabel(o.piece.name, o.piece.id) : id;
+    label.textContent = seamId ? `${base} · ${seamId.replace(/_/g, " ")}` : base;
     const r = host.getBoundingClientRect();
     label.style.left = `${x - r.left}px`; label.style.top = `${y - r.top}px`;
     label.style.display = "block";
@@ -106,7 +115,17 @@ export function attachInteraction(view: ShirtView, host: HTMLElement): () => voi
       if (!pending || drag) return;
       const [px, py] = pending;
       const hit = hitAt(px, py);
-      hover((hit?.object.userData.pieceId as string | undefined) ?? null, px, py);
+      const pieceId = (hit?.object.userData.pieceId as string | undefined) ?? null;
+      let seamId: string | null = null;
+      if (hit?.uv && pieceId) {
+        const o = view.objects.get(pieceId);
+        if (o) {
+          const [x0, y0, x1, y1] = o.piece.bbox;
+          const seam = pickSeamAt(o.piece, view.seams, x0 + hit.uv.x * (x1 - x0), y0 + (1 - hit.uv.y) * (y1 - y0));
+          seamId = seam?.id ?? null;
+        }
+      }
+      hover(pieceId, px, py, seamId);
     });
   };
   const onLeave = () => { pending = null; hover(null); };
@@ -119,6 +138,7 @@ export function attachInteraction(view: ShirtView, host: HTMLElement): () => voi
   return () => {
     endDrag();
     cancelAnimationFrame(raf);
+    setSeamHover(null);
     canvas.removeEventListener("pointerdown", onDown, { capture: true });
     canvas.removeEventListener("pointermove", onMove);
     canvas.removeEventListener("pointerup", onUp);

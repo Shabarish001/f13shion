@@ -6,17 +6,14 @@ export type Screen = "start" | "sketch" | "pattern" | "studio" | "all";
 export interface Gap { id: string; screen: Screen; what: string; owner: string; note: string }
 
 export const GAPS: Gap[] = [
-  { id: "projects", screen: "all", what: "Projects: save, name and reopen designs", owner: "A", note: "Everything lives in memory; a reload starts over. Needs a small save/load (local file or browser storage first)." },
+  { id: "projects", screen: "all", what: "Projects: save, name and reopen designs", owner: "A", note: "The current design autosaves in this browser, but there is no multi-project library to name, list, or switch between designs yet." },
   { id: "account", screen: "all", what: "Account avatar / sign-in", owner: "A", note: "No users yet; the demo is single-user." },
   { id: "brief-lang", screen: "start", what: "Language picker on the brief", owner: "Brief", note: "Language is detected automatically from what you type or say; there is no manual picker." },
   { id: "front-back", screen: "start", what: "Draw front + back in one go", owner: "Sketch", note: "The back view is drawn only when you open it (Back button on the sketch)." },
-  { id: "reply-chips", screen: "sketch", what: "Answer buttons under the assistant's questions", owner: "Voice assistant", note: "The assistant can ask (\"Should the back get a box pleat?\") but its answers are plain text, not buttons." },
   { id: "piece-dims", screen: "pattern", what: "Per-piece dimensions (sleeve length, cap height, cuff width)", owner: "B", note: "The inspector edits body measurements (chest, sleeve, …), not the selected piece's own dimensions." },
   { id: "photoreal-auto", screen: "pattern", what: "Photoreal look updates on every change", owner: "C", note: "The photoreal image is made only when you press Render." },
   { id: "wire", screen: "studio", what: "Wireframe shading", owner: "C", note: "Fabric and strain (fit map) exist; wireframe view does not." },
-  { id: "sim-readout", screen: "studio", what: "Simulation readout (frame 86/120, particle size, FPS)", owner: "C", note: "Physics shows running/settled only." },
   { id: "trims-stitch", screen: "studio", what: "Trims and Stitch tabs", owner: "C + B", note: "Only fabric properties exist; buttons, zips and stitch types are not editable." },
-  { id: "segment", screen: "studio", what: "Linked 2D↔3D segment readout (cap 28.9 ↔ armhole 26.2)", owner: "B + C", note: "Selecting a piece is shared, but there is no seam-length comparison shown." },
   { id: "gizmo", screen: "studio", what: "Axis gizmo", owner: "C", note: "Drag to turn; no axis widget." },
 ];
 

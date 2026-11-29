@@ -69,6 +69,7 @@ export function PlanCard({ onAnswer }: { onAnswer(text: string): void }) {
   const plans = useAgent((s) => s.plans);
   const [pos, setPos] = useState<{ left: number; bottom?: number; top?: number; width: number } | null>(null);
   const latest = plans.at(-1);
+  const floating = useFloat((s) => isOpenOn(s, screen()));
   // Fade a finished card after a while, unless it failed or has something to answer.
   useEffect(() => {
     if (!latest || latest.status === "running" || latest.status === "failed" || latest.answer?.options?.length) return;
@@ -77,21 +78,31 @@ export function PlanCard({ onAnswer }: { onAnswer(text: string): void }) {
   }, [latest?.id, latest?.status]);
   // Sit next to the orb bar that is on screen.
   useLayoutEffect(() => {
+    if (!latest || floating) return;
     const place = () => {
       const orb = [...document.querySelectorAll(".gl-orbbar")].find((e) => e.getBoundingClientRect().width > 0);
-      if (!orb) { setPos({ left: 16, bottom: 16, width: 360 }); return; }
-      const r = orb.getBoundingClientRect();
-      const width = Math.max(300, Math.min(420, r.width));
-      const left = Math.min(Math.max(8, r.left), innerWidth - width - 8);
-      if (r.top > innerHeight / 2) setPos({ left, bottom: innerHeight - r.top + 8, width });
-      else setPos({ left, top: r.bottom + 8, width });
+      const next = (() => {
+        if (!orb) return { left: 16, bottom: 16, width: 360 };
+        const r = orb.getBoundingClientRect();
+        const width = Math.max(300, Math.min(420, r.width));
+        const left = Math.min(Math.max(8, r.left), innerWidth - width - 8);
+        return r.top > innerHeight / 2
+          ? { left, bottom: innerHeight - r.top + 8, width }
+          : { left, top: r.bottom + 8, width };
+      })();
+      setPos((prev) =>
+        prev && prev.left === next.left && prev.width === next.width && prev.top === next.top && prev.bottom === next.bottom
+          ? prev
+          : next,
+      );
     };
     place();
+    const ro = new ResizeObserver(place);
+    for (const el of document.querySelectorAll(".gl-orbbar")) ro.observe(el);
+    ro.observe(document.body);
     addEventListener("resize", place);
-    const t = setInterval(place, 500);
-    return () => { removeEventListener("resize", place); clearInterval(t); };
-  }, [plans.length]);
-  const floating = useFloat((s) => isOpenOn(s, screen()));
+    return () => { ro.disconnect(); removeEventListener("resize", place); };
+  }, [latest?.id, floating, plans.length]);
   if (!latest || !pos || floating) return null;   // the floating chat shows the plan
   const older = plans.slice(0, -1).filter((p) => p.background > 0);
   return createPortal(

@@ -67,7 +67,7 @@ export async function renderNow(): Promise<string | null> {
   const dev = typeof location !== "undefined" && location.pathname.startsWith("/dev");
   try {
     let image = "";
-    try { image = capture?.() ?? ""; } catch (e) { console.warn("[render] capture failed", e); }
+    try { image = capture ? capture() : await offscreenCapture(); } catch (e) { console.warn("[render] capture failed", e); }
     const prompt = renderPrompt(store().spec);
     const design = (st: ReturnType<typeof store>) => [st.spec, st.pieces, st.version];
     const before = design(store());
@@ -113,4 +113,34 @@ async function toDataUrl(url: string): Promise<string> {
       fr.readAsDataURL(blob);
     });
   } catch { return url; }
+}
+
+/** Spins up a headless 768×1024 ShirtView when no 3D panel is mounted, settles physics, and captures the product shot. */
+async function offscreenCapture(): Promise<string> {
+  if (typeof document === "undefined") return "";
+  const [{ ShirtView }, { draped }, { attachPhysics, runFrames }, { bodyFor, useBody }] = await Promise.all([
+    import("../three/scene"),
+    import("../three/sync"),
+    import("../three/physics"),
+    import("../three/body"),
+  ]);
+  const host = document.createElement("div");
+  host.style.cssText = "position:fixed;left:-9999px;top:0;width:768px;height:1024px;pointer-events:none;opacity:0";
+  document.body.appendChild(host);
+  const s = store(), b = useBody.getState();
+  const view = new ShirtView(host, s.grading.M);
+  const detachPhysics = attachPhysics(view);
+  try {
+    view.autoTurn = false;
+    view.setBody(bodyFor(b.choice, s.spec.garment, s.spec.brief ?? s.brief));
+    view.setProportions(b.height, b.inseam);
+    view.update({ ...draped(s), spec: s.spec, changed: [], measurements: s.measurements });
+    view.finishMorph();
+    runFrames(view, 180);
+    return view.captureProduct();
+  } finally {
+    detachPhysics();
+    view.dispose();
+    host.remove();
+  }
 }

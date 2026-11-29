@@ -6,6 +6,7 @@ import { mergeSpec, specFacts } from "./merge";
 import { store } from "../store";
 import { recolorPart } from "../sketch/actions";
 import { briefToRequest } from "../sketch/generate";
+import { setSketchUi } from "../sketch/state";
 import { indexParts } from "../sketch/indexParts";
 import { cropToContent } from "../sketch/graphics";
 import { requestSpec } from "../spec/generate";
@@ -48,7 +49,7 @@ async function change_design(change: string): Promise<void> {
     return;
   }
   s.setError(null);
-  s.beginStep();
+  s.beginStep(true);
   const prevSpec = s.spec;
   try {
     s.setBusy("sketch", true);
@@ -62,6 +63,7 @@ async function change_design(change: string): Promise<void> {
     const drawn = await newDrawing(prevSketch, prevSpec, rev, async (request) => (await post<{ svg: string }>("/api/draw", { request }, "drawing")).svg, rev.keepColors);
     const { svg, parts, request } = drawn;
     console.info(`[change_design] ${drawn.how}${drawn.did ? ` (${drawn.did.join(", ")})` : ""}${drawn.check && !drawn.check.ok ? ` · ${drawn.check.problems.join("; ")}` : ""}${drawn.same.length ? ` · ${drawn.same.join("; ")}` : ""}`);
+    setSketchUi({ view: "front", back: null, backError: null, garment });
     store().setBrief(rev.brief);
     store().setSketch({ svg, parts, source: prevSketch.source === "import" && drawn.how === "vector" ? "import" : "f13", request });
     store().setBusy("sketch", false);

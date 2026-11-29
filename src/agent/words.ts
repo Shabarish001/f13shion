@@ -10,8 +10,8 @@ import { confirmation, phrase, type Act } from "../assistant/confirm";
 import type { Lang } from "../assistant/lang";
 import { canonicalMotif } from "../voice/tools";
 
-// [en, de, es, pt?]: Portuguese where written, else English (the assistant speaks pt since 3caa9bb).
-type Tri = [string, string, string, string?];
+// [en, de, es, pt?]
+type Tri = readonly [string, string, string, string?];
 const IDX: Record<string, number> = { en: 0, de: 1, es: 2, pt: 3 };
 const L = (lang: Lang, t: Tri): string => t[IDX[lang] ?? 0] ?? t[0];
 /** Pick a line by language (exported for the runner). */
@@ -19,57 +19,96 @@ export const pickLine = L;
 const cap = (s: string) => (s ? s[0].toUpperCase() + s.slice(1) : s);
 
 const SCREEN: Record<string, Tri> = {
-  start: ["the start page", "die Startseite", "la página de inicio"],
-  sketch: ["the sketch", "die Skizze", "el boceto"],
-  pattern: ["the pattern", "das Schnittmuster", "el patrón"],
-  studio: ["the 3D studio", "das 3D-Studio", "el estudio 3D"],
+  start: ["the start page", "die Startseite", "la página de inicio", "a página inicial"],
+  sketch: ["the sketch", "die Skizze", "el boceto", "o esboço"],
+  pattern: ["the pattern", "das Schnittmuster", "el patrón", "o molde"],
+  studio: ["the 3D studio", "das 3D-Studio", "el estudio 3D", "o estúdio 3D"],
 };
 const SCREEN_LABEL: Record<string, string> = { start: "Start", sketch: "Sketch", pattern: "Pattern", studio: "3D studio" };
 const LANG_NAME: Record<string, Tri> = {
-  tr: ["Turkish", "Türkisch", "turco"], pt: ["Portuguese", "Portugiesisch", "portugués"], zh: ["Chinese", "Chinesisch", "chino"],
-  es: ["Spanish", "Spanisch", "español"], it: ["Italian", "Italienisch", "italiano"], vi: ["Vietnamese", "Vietnamesisch", "vietnamita"],
-  bn: ["Bengali", "Bengalisch", "bengalí"], hi: ["Hindi", "Hindi", "hindi"], en: ["English", "Englisch", "inglés"],
-  de: ["German", "Deutsch", "alemán"], fr: ["French", "Französisch", "francés"], pl: ["Polish", "Polnisch", "polaco"],
+  tr: ["Turkish", "Türkisch", "turco", "turco"], pt: ["Portuguese", "Portugiesisch", "portugués", "português"], zh: ["Chinese", "Chinesisch", "chino", "chinês"],
+  es: ["Spanish", "Spanisch", "español", "espanhol"], it: ["Italian", "Italienisch", "italiano", "italiano"], vi: ["Vietnamese", "Vietnamesisch", "vietnamita", "vietnamita"],
+  bn: ["Bengali", "Bengalisch", "bengalí", "bengali"], hi: ["Hindi", "Hindi", "hindi", "hindi"], en: ["English", "Englisch", "inglés", "inglês"],
+  de: ["German", "Deutsch", "alemán", "alemão"], fr: ["French", "Französisch", "francés", "francês"], pl: ["Polish", "Polnisch", "polaco", "polonês"],
 };
 const PART: Record<string, Tri> = {
-  sleeve: ["sleeves", "Ärmel", "mangas"], collar: ["collar", "Kragen", "cuello"], cuff: ["cuffs", "Manschetten", "puños"],
-  pocket: ["pocket", "Tasche", "bolsillo"], body: ["body", "Körper", "cuerpo"], skirt: ["skirt", "Rock", "falda"],
-  bodice: ["bodice", "Oberteil", "cuerpo"], leg: ["legs", "Beine", "perneras"], hood: ["hood", "Kapuze", "capucha"],
-  waistband: ["waistband", "Bund", "cinturilla"], placket: ["placket", "Knopfleiste", "tapeta"], lapel: ["lapels", "Revers", "solapas"],
+  sleeve: ["sleeves", "Ärmel", "mangas", "mangas"], collar: ["collar", "Kragen", "cuello", "gola"], cuff: ["cuffs", "Manschetten", "puños", "punhos"],
+  pocket: ["pocket", "Tasche", "bolsillo", "bolso"], body: ["body", "Körper", "cuerpo", "corpo"], skirt: ["skirt", "Rock", "falda", "saia"],
+  bodice: ["bodice", "Oberteil", "cuerpo", "corpete"], leg: ["legs", "Beine", "perneras", "pernas"], hood: ["hood", "Kapuze", "capucha", "capuz"],
+  waistband: ["waistband", "Bund", "cinturilla", "cós"], placket: ["placket", "Knopfleiste", "tapeta", "carcela"], lapel: ["lapels", "Revers", "solapas", "lapelas"],
+  strap: ["straps", "Träger", "tirantes", "alças"], belt: ["belt", "Gürtel", "cinturón", "cinto"], yoke: ["yoke", "Passe", "canesú", "pala"],
+  hem: ["hem", "Saum", "bajo", "barra"], lining: ["lining", "Futter", "forro", "forro"],
 };
-const part = (p: unknown, lang: Lang) => L(lang, PART[String(p)] ?? [String(p), String(p), String(p)]);
-const langName = (code: unknown, lang: Lang) => L(lang, LANG_NAME[String(code)] ?? [String(code), String(code), String(code)]);
+const part = (p: unknown, lang: Lang) => { const s = String(p); return L(lang, PART[s] ?? [s, s, s, s]); };
+const langName = (code: unknown, lang: Lang) => { const s = String(code); return L(lang, LANG_NAME[s] ?? [s, s, s, s]); };
+
+function humanPiece(id: string): string {
+  if (/^(bodice_)?front_left$/.test(id)) return "left chest";
+  if (/^(bodice_)?front_right$/.test(id)) return "right chest";
+  if (/^(bodice_)?front$/.test(id)) return "chest";
+  if (/^(bodice_)?back$/.test(id)) return "back";
+  if (id === "sleeve_left") return "left sleeve";
+  if (id === "sleeve_right") return "right sleeve";
+  if (id === "pocket_left") return "left pocket";
+  if (id === "pocket_right") return "right pocket";
+  return id.replace(/_/g, " ");
+}
 
 /** A noun-ish phrase for one step, to join into the plan sentence. */
 function segment(a: Act, lang: Lang): string {
   const g = a.args ?? {};
   switch (a.name) {
-    case "navigate": return L(lang, SCREEN[String(g.screen)] ?? ["that screen", "diesen Bildschirm", "esa pantalla"]);
+    case "navigate": return L(lang, SCREEN[String(g.screen)] ?? ["that screen", "diesen Bildschirm", "esa pantalla", "essa tela"]);
     case "simulate": return g.on === false
-      ? L(lang, ["simulation off", "Simulation aus", "simulación apagada"])
-      : L(lang, ["the simulation", "die Simulation", "la simulación"]);
+      ? L(lang, ["simulation off", "Simulation aus", "simulación apagada", "simulação desligada"])
+      : L(lang, ["the simulation", "die Simulation", "la simulación", "a simulação"]);
     case "open_pack": case "factory_pack":
-      return L(lang, [`the factory pack in ${langName(g.language, "en")}`, `das Fabrikpaket auf ${langName(g.language, "de")}`, `el paquete de fábrica en ${langName(g.language, "es")}`]);
-    case "render": return L(lang, ["a photoreal render", "ein Foto-Rendering", "un render fotorrealista"]);
-    case "select_part": return L(lang, [`the ${part(g.part, "en")} selected`, `${part(g.part, "de")} ausgewählt`, `${part(g.part, "es")} seleccionado`]);
-    case "select_piece": return L(lang, [`the ${String(g.id).replace(/_/g, " ")} selected`, `${String(g.id).replace(/_/g, " ")} ausgewählt`, `${String(g.id).replace(/_/g, " ")} seleccionado`]);
-    case "sketch_view": return g.view === "back" ? L(lang, ["the back", "die Rückseite", "la espalda"]) : L(lang, ["the front", "die Vorderseite", "el delantero"]);
-    case "shading": return g.mode === "strain" ? L(lang, ["the strain map", "die Spannungskarte", "el mapa de tensión"]) : L(lang, ["the fabric look", "die Stoffansicht", "la vista de tela"]);
-    case "compare_size": return g.size === "none" ? L(lang, ["no size overlay", "kein Größenvergleich", "sin comparar tallas"]) : L(lang, [`size ${g.size} on top`, `Größe ${g.size} darüber`, `la talla ${g.size} encima`]);
-    case "avatar": return g.body === "woman" ? L(lang, ["the woman's form", "die Frauenfigur", "el maniquí de mujer"]) : g.body === "man" ? L(lang, ["the man's form", "die Männerfigur", "el maniquí de hombre"]) : L(lang, ["the automatic form", "die automatische Figur", "el maniquí automático"]);
-    case "pose": return L(lang, ["a new pose", "eine neue Pose", "una pose nueva"]);
-    case "comment": return L(lang, [`your comment on the ${part(g.part, "en")}`, `dein Kommentar zum ${part(g.part, "de")}`, `tu comentario en ${part(g.part, "es")}`]);
-    case "compare_versions": return L(lang, [`version ${g.a} next to version ${g.b}`, `Version ${g.a} neben Version ${g.b}`, `la versión ${g.a} junto a la ${g.b}`]);
-    case "use_version": return L(lang, [`version ${g.n}`, `Version ${g.n}`, `la versión ${g.n}`]);
+      return L(lang, [
+        `the factory pack in ${langName(g.language, "en")}`, `das Fabrikpaket auf ${langName(g.language, "de")}`,
+        `el paquete de fábrica en ${langName(g.language, "es")}`, `o pacote de fábrica em ${langName(g.language, "pt")}`,
+      ]);
+    case "render": return L(lang, ["a photoreal render", "ein Foto-Rendering", "un render fotorrealista", "uma renderização fotorrealista"]);
+    case "select_part": return L(lang, [
+      `the ${part(g.part, "en")} selected`, `${part(g.part, "de")} ausgewählt`,
+      `${part(g.part, "es")} seleccionado`, `${part(g.part, "pt")} selecionado`,
+    ]);
+    case "select_piece": {
+      const p = String(g.id).replace(/_/g, " ");
+      return L(lang, [`the ${p} selected`, `${p} ausgewählt`, `${p} seleccionado`, `${p} selecionado`]);
+    }
+    case "sketch_view": return g.view === "back"
+      ? L(lang, ["the back", "die Rückseite", "la espalda", "as costas"])
+      : L(lang, ["the front", "die Vorderseite", "el delantero", "a frente"]);
+    case "shading": return g.mode === "strain"
+      ? L(lang, ["the strain map", "die Spannungskarte", "el mapa de tensión", "o mapa de tensão"])
+      : L(lang, ["the fabric look", "die Stoffansicht", "la vista de tela", "a vista do tecido"]);
+    case "compare_size": return g.size === "none"
+      ? L(lang, ["no size overlay", "kein Größenvergleich", "sin comparar tallas", "sem comparação de tamanho"])
+      : L(lang, [`size ${g.size} on top`, `Größe ${g.size} darüber`, `la talla ${g.size} encima`, `o tamanho ${g.size} por cima`]);
+    case "avatar": return g.body === "woman"
+      ? L(lang, ["the woman's form", "die Frauenfigur", "el maniquí de mujer", "o manequim feminino"])
+      : g.body === "man"
+      ? L(lang, ["the man's form", "die Männerfigur", "el maniquí de hombre", "o manequim masculino"])
+      : L(lang, ["the automatic form", "die automatische Figur", "el maniquí automático", "o manequim automático"]);
+    case "pose": return L(lang, ["a new pose", "eine neue Pose", "una pose nueva", "uma nova pose"]);
+    case "comment": return L(lang, [
+      `your comment on the ${part(g.part, "en")}`, `dein Kommentar zum ${part(g.part, "de")}`,
+      `tu comentario en ${part(g.part, "es")}`, `seu comentário em ${part(g.part, "pt")}`,
+    ]);
+    case "compare_versions": return L(lang, [
+      `version ${g.a} next to version ${g.b}`, `Version ${g.a} neben Version ${g.b}`,
+      `la versión ${g.a} junto a la ${g.b}`, `a versão ${g.a} ao lado da ${g.b}`,
+    ]);
+    case "use_version": return L(lang, [`version ${g.n}`, `Version ${g.n}`, `la versión ${g.n}`, `a versão ${g.n}`]);
     case "describe_screen": return "";
     case "change_design": {
       const c = typeof g.change === "string" ? g.change.trim().replace(/[.!]+$/, "") : "";
-      return L(lang, [c ? `a redraw with ${c}` : "a redraw", "eine neue Zeichnung", "un nuevo dibujo"]);
+      return L(lang, [c ? `a redraw with ${c}` : "a redraw", "eine neue Zeichnung", "un nuevo dibujo", "um novo desenho"]);
     }
-    case "place_graphic": return L(lang, [`a ${canonicalMotif(String(g.prompt ?? ""))}`, "ein Motiv", "un motivo"]);
+    case "place_graphic": return L(lang, [`a ${canonicalMotif(String(g.prompt ?? ""))}`, "ein Motiv", "un motivo", "um motivo"]);
     case "resize_graphic": case "move_graphic": case "rotate_graphic": case "remove_graphic": {
-      const t = String(g.target ?? "") || L(lang, ["graphic", "Motiv", "motivo"]);
-      return L(lang, [`the ${t}`, `das ${t}`, `el ${t}`]);
+      const t = String(g.target ?? "") || L(lang, ["graphic", "Motiv", "motivo", "motivo"]);
+      return L(lang, [`the ${t}`, `das ${t}`, `el ${t}`, `o ${t}`]);
     }
     default: return phrase(a, lang).replace(/[.!]+$/, "");
   }
@@ -82,21 +121,28 @@ function single(a: Act, lang: Lang): string {
   const g = a.args ?? {};
   const seg = segment(a, lang);
   switch (a.name) {
-    case "navigate": case "open_pack": case "factory_pack": return L(lang, [`Opening ${seg}.`, `Ich öffne ${seg}.`, `Abro ${seg}.`]);
-    case "select_part": return L(lang, [`Selecting the ${part(g.part, "en")}.`, `Ich wähle ${part(g.part, "de")} aus.`, `Selecciono ${part(g.part, "es")}.`]);
-    case "select_piece": { const p = String(g.id).replace(/_/g, " "); return L(lang, [`Selecting the ${p}.`, `Ich wähle ${p} aus.`, `Selecciono ${p}.`]); }
-    case "simulate": return g.on === false ? L(lang, ["Stopping the simulation.", "Ich stoppe die Simulation.", "Paro la simulación."]) : L(lang, ["Running the simulation.", "Ich starte die Simulation.", "Inicio la simulación."]);
-    case "render": return L(lang, ["Making a photoreal render.", "Ich mache ein Foto-Rendering.", "Hago un render fotorrealista."]);
-    case "comment": return L(lang, [`Adding ${seg}.`, `Ich setze ${seg}.`, `Añado ${seg}.`]);
-    case "change_design": return L(lang, [`Starting ${seg}.`, `Ich starte ${seg}.`, `Empiezo ${seg}.`]);
-    case "place_graphic": return L(lang, [`Adding ${seg}.`, `Ich füge ${seg} hinzu.`, `Añado ${seg}.`]);
-    case "resize_graphic": return L(lang, [`Resizing ${seg}.`, `Ich ändere die Größe: ${seg}.`, `Cambio el tamaño: ${seg}.`]);
-    case "move_graphic": return L(lang, [`Moving ${seg}.`, `Ich verschiebe ${seg}.`, `Muevo ${seg}.`]);
-    case "rotate_graphic": return L(lang, [`Turning ${seg}.`, `Ich drehe ${seg}.`, `Giro ${seg}.`]);
-    case "remove_graphic": return L(lang, [`Removing ${seg}.`, `Ich entferne ${seg}.`, `Quito ${seg}.`]);
-    case "use_version": return L(lang, [`Going back to ${seg}.`, `Zurück zu ${seg}.`, `Vuelvo a ${seg}.`]);
+    case "navigate": case "open_pack": case "factory_pack":
+      return L(lang, [`Opening ${seg}.`, `Ich öffne ${seg}.`, `Abro ${seg}.`, `Abrindo ${seg}.`]);
+    case "select_part":
+      return L(lang, [`Selecting the ${part(g.part, "en")}.`, `Ich wähle ${part(g.part, "de")} aus.`, `Selecciono ${part(g.part, "es")}.`, `Selecionando ${part(g.part, "pt")}.`]);
+    case "select_piece": {
+      const p = String(g.id).replace(/_/g, " ");
+      return L(lang, [`Selecting the ${p}.`, `Ich wähle ${p} aus.`, `Selecciono ${p}.`, `Selecionando ${p}.`]);
+    }
+    case "simulate": return g.on === false
+      ? L(lang, ["Stopping the simulation.", "Ich stoppe die Simulation.", "Paro la simulación.", "Parando a simulação."])
+      : L(lang, ["Running the simulation.", "Ich starte die Simulation.", "Inicio la simulación.", "Iniciando a simulação."]);
+    case "render": return L(lang, ["Making a photoreal render.", "Ich mache ein Foto-Rendering.", "Hago un render fotorrealista.", "Fazendo uma renderização fotorrealista."]);
+    case "comment": return L(lang, [`Adding ${seg}.`, `Ich setze ${seg}.`, `Añado ${seg}.`, `Adicionando ${seg}.`]);
+    case "change_design": return L(lang, [`Starting ${seg}.`, `Ich starte ${seg}.`, `Empiezo ${seg}.`, `Iniciando ${seg}.`]);
+    case "place_graphic": return L(lang, [`Adding ${seg}.`, `Ich füge ${seg} hinzu.`, `Añado ${seg}.`, `Adicionando ${seg}.`]);
+    case "resize_graphic": return L(lang, [`Resizing ${seg}.`, `Ich ändere die Größe: ${seg}.`, `Cambio el tamaño: ${seg}.`, `Redimensionando ${seg}.`]);
+    case "move_graphic": return L(lang, [`Moving ${seg}.`, `Ich verschiebe ${seg}.`, `Muevo ${seg}.`, `Movendo ${seg}.`]);
+    case "rotate_graphic": return L(lang, [`Turning ${seg}.`, `Ich drehe ${seg}.`, `Giro ${seg}.`, `Girando ${seg}.`]);
+    case "remove_graphic": return L(lang, [`Removing ${seg}.`, `Ich entferne ${seg}.`, `Quito ${seg}.`, `Removendo ${seg}.`]);
+    case "use_version": return L(lang, [`Going back to ${seg}.`, `Zurück zu ${seg}.`, `Vuelvo a ${seg}.`, `Voltando para ${seg}.`]);
     case "compare_versions": case "sketch_view": case "shading": case "compare_size": case "avatar": case "pose":
-      return L(lang, [`Showing ${seg}.`, `Ich zeige ${seg}.`, `Muestro ${seg}.`]);
+      return L(lang, [`Showing ${seg}.`, `Ich zeige ${seg}.`, `Muestro ${seg}.`, `Mostrando ${seg}.`]);
     default: return "";
   }
 }
@@ -113,8 +159,8 @@ export function planSentence(calls: Act[], lang: Lang): string {
   if (acts.length === 1) return single(acts[0], lang) || `${cap(parts[0])}.`;
   const [first, ...rest] = parts;
   const last = rest.pop();
-  const and = L(lang, ["and", "und", "y"]);
-  const then = L(lang, ["then", "dann", "luego"]);
+  const and = L(lang, ["and", "und", "y", "e"]);
+  const then = L(lang, ["then", "dann", "luego", "depois"]);
   const tail = rest.length ? `${rest.join(", ")} ${and} ${last}` : last;
   return `${cap(first)}, ${then} ${tail}.`;
 }
@@ -140,17 +186,21 @@ export function stepLabel(a: Act): string {
     case "describe_screen": return "Look at the screen";
     case "say": case "reply": return String(g.message ?? "");
     case "change_design": return `Redraw · ${String(g.change ?? "")}`;
-    case "place_graphic": return `Add ${canonicalMotif(String(g.prompt ?? ""))} → ${String(g.pieceId ?? "").replace(/_/g, " ")}`;
+    case "place_graphic": return `Add ${canonicalMotif(String(g.prompt ?? ""))} → ${humanPiece(String(g.pieceId ?? ""))}`;
     case "set_size": return `Size ${g.size}`;
     case "set_measurement": return `${String(g.name)} ${g.cm} cm`;
     case "recolor": return `${g.part === "all" ? "All" : cap(part(g.part, "en"))} ${String(g.colorName || g.color)}`;
-    case "set_print": return `${String(g.type)} on ${g.part === "all" ? "all" : part(g.part, "en")}`;
+    case "set_print": {
+      const m = String(g.motif || "motif").trim();
+      const what = g.type === "motif" ? (/\bprint$/i.test(m) ? m : `${m} print`) : String(g.type);
+      return `${what} on ${g.part === "all" ? "all" : part(g.part, "en")}`;
+    }
     case "undo": return Number(g.steps ?? 1) > 1 ? `Undo ${g.steps} steps` : "Undo";
     case "add_piece": return `Add ${String(g.type)}`;
     case "resize_graphic": return `Resize ${String(g.target || "graphic")} → ${g.widthCm ? `${g.widthCm} cm wide` : `×${Number(g.factor ?? 1.25).toFixed(2).replace(/0$/, "")}`}`;
     case "move_graphic": {
       const r = g.region as { pieceId?: string } | undefined;
-      const how = r ? `to the box (${String(r.pieceId).replace(/_/g, " ")})` : g.to ? `to the ${g.to}` : [g.centre && "centre", g.dy && `${Number(g.dy) < 0 ? "up" : "down"} ${Math.abs(Number(g.dy))} cm`, g.dx && `${Number(g.dx) < 0 ? "left" : "right"} ${Math.abs(Number(g.dx))} cm`].filter(Boolean).join(", ");
+      const how = r ? `to the box (${humanPiece(String(r.pieceId))})` : g.to ? `to the ${g.to}` : [g.centre && "centre", g.dy && `${Number(g.dy) < 0 ? "up" : "down"} ${Math.abs(Number(g.dy))} cm`, g.dx && `${Number(g.dx) < 0 ? "left" : "right"} ${Math.abs(Number(g.dx))} cm`].filter(Boolean).join(", ");
       return `Move ${String(g.target || "graphic")} ${how}`;
     }
     case "rotate_graphic": return `Turn ${String(g.target || "graphic")} ${g.absolute ? "to " : ""}${g.deg}°`;
@@ -162,7 +212,7 @@ export function stepLabel(a: Act): string {
 }
 
 /** "Stopped after step 2." / "Step 3 failed: …" */
-export const STOPPED: Tri = ["Stopped.", "Angehalten.", "Detenido."];
-export const NOTHING_TO_UNDO: Tri = ["Nothing of that plan to undo.", "Von diesem Plan gibt es nichts rückgängig zu machen.", "No hay nada de ese plan que deshacer."];
-export const UNDONE_ALL: Tri = ["Undid the whole plan.", "Den ganzen Plan rückgängig gemacht.", "Deshice todo el plan."];
-export const QUEUED: Tri = ["Next, after this.", "Danach als Nächstes.", "Después de esto."];
+export const STOPPED: Tri = ["Stopped.", "Angehalten.", "Detenido.", "Parado."];
+export const NOTHING_TO_UNDO: Tri = ["Nothing of that plan to undo.", "Von diesem Plan gibt es nichts rückgängig zu machen.", "No hay nada de ese plan que deshacer.", "Não há nada desse plano para desfazer."];
+export const UNDONE_ALL: Tri = ["Undid the whole plan.", "Den ganzen Plan rückgängig gemacht.", "Deshice todo el plan.", "Desfiz o plano todo."];
+export const QUEUED: Tri = ["Next, after this.", "Danach als Nächstes.", "Después de esto.", "Em seguida, depois disto."];

@@ -29,7 +29,7 @@ const TOPSTITCH_SEAMS = /^(yoke|cuff|collar_stand|neckband|waistband)$/;
 /** Points fixed in the flat mesh of one piece: triangle vertices and barycentric weights. */
 interface Anchors { obj: PieceObject; tri: Int32Array; bary: Float32Array; n: number }
 
-interface SewTrack { anchors: Anchors; start: number; count: number; color: THREE.Color }
+interface SewTrack { seamId: string; anchors: Anchors; start: number; count: number; color: THREE.Color }
 
 export class Stitches {
   /** Everything this layer draws (the scene adds and removes it as one). */
@@ -40,7 +40,7 @@ export class Stitches {
   private dashes = 0;
   private sewTracks: SewTrack[] = [];
   private sewAnchors: Anchors[] = [];
-  private connectors: [number, number][] = [];
+  private connectors: { a: number; b: number; seamId: string; color: THREE.Color }[] = [];
   private ribbon: THREE.Mesh | null = null;
   private connect: THREE.LineSegments | null = null;
   private sewPos = new Float32Array(0);
@@ -64,9 +64,41 @@ export class Stitches {
   }
 
   private applyVisibility() {
-    const show = useSewing.getState().show;
-    if (this.ribbon) this.ribbon.visible = show;
-    if (this.connect) this.connect.visible = show;
+    const { show, hoveredId, selectedId } = useSewing.getState();
+    const activeId = hoveredId ?? selectedId;
+    const vis = show || !!activeId;
+    if (this.ribbon) this.ribbon.visible = vis;
+    if (this.connect) this.connect.visible = vis;
+    if (vis) this.applyHighlightColors(show, activeId);
+  }
+
+  private applyHighlightColors(show: boolean, activeId: string | null) {
+    const white = new THREE.Color(0xffffff), col = new THREE.Color();
+    if (this.ribbon) {
+      const attr = this.ribbon.geometry.getAttribute("color") as THREE.BufferAttribute;
+      const rc = attr.array as Float32Array;
+      for (const t of this.sewTracks) {
+        col.copy(t.color);
+        if (t.seamId === activeId) col.lerp(white, 0.45);
+        else if (activeId && show) col.multiplyScalar(0.55);
+        for (let i = 0; i < t.count; i++) {
+          const v = t.start + i;
+          for (const k of [2 * v, 2 * v + 1]) { rc[3 * k] = col.r; rc[3 * k + 1] = col.g; rc[3 * k + 2] = col.b; }
+        }
+      }
+      attr.needsUpdate = true;
+    }
+    if (this.connect) {
+      const attr = this.connect.geometry.getAttribute("color") as THREE.BufferAttribute;
+      const cc = attr.array as Float32Array;
+      this.connectors.forEach((c, i) => {
+        col.copy(c.color);
+        if (c.seamId === activeId) col.lerp(white, 0.45);
+        else if (activeId && show) col.multiplyScalar(0.55);
+        for (const k of [2 * i, 2 * i + 1]) { cc[3 * k] = col.r; cc[3 * k + 1] = col.g; cc[3 * k + 2] = col.b; }
+      });
+      attr.needsUpdate = true;
+    }
   }
 
   // ---------- topstitch thread ----------
@@ -141,13 +173,13 @@ export class Stitches {
         const a = anchor(o, pts, false);
         starts.push(total);
         this.sewAnchors.push(a);
-        this.sewTracks.push({ anchors: a, start: total, count: a.n, color: color.clone() });
+        this.sewTracks.push({ seamId: s.id, anchors: a, start: total, count: a.n, color: color.clone() });
         total += a.n;
         void side;
       }
       // connectors between matched points (both tracks have m + 1 points unless a point fell outside its piece)
       const [ta, tb] = this.sewTracks.slice(-2);
-      if (ta.count === m + 1 && tb.count === m + 1) for (let i = 0; i <= m; i += CONNECT_EVERY) this.connectors.push([starts[0] + i, starts[1] + i]);
+      if (ta.count === m + 1 && tb.count === m + 1) for (let i = 0; i <= m; i += CONNECT_EVERY) this.connectors.push({ a: starts[0] + i, b: starts[1] + i, seamId: s.id, color: ta.color });
       n++;
     });
     if (!total) return;
@@ -173,9 +205,8 @@ export class Stitches {
     this.lines.add(this.ribbon);
     // connectors
     const cp = new Float32Array(this.connectors.length * 6), cc = new Float32Array(this.connectors.length * 6);
-    this.connectors.forEach(([a], i) => {
-      const t = this.sewTracks.find((x) => a >= x.start && a < x.start + x.count)!;
-      for (const k of [2 * i, 2 * i + 1]) { cc[3 * k] = t.color.r; cc[3 * k + 1] = t.color.g; cc[3 * k + 2] = t.color.b; }
+    this.connectors.forEach((c, i) => {
+      for (const k of [2 * i, 2 * i + 1]) { cc[3 * k] = c.color.r; cc[3 * k + 1] = c.color.g; cc[3 * k + 2] = c.color.b; }
     });
     const cg = new THREE.BufferGeometry();
     cg.setAttribute("position", new THREE.BufferAttribute(cp, 3).setUsage(THREE.DynamicDrawUsage));
@@ -191,7 +222,8 @@ export class Stitches {
   /** Re-evaluates every stitch and sewing line on the current cloth (after positions and normals are final). */
   update() {
     this.updateThread();
-    if (useSewing.getState().show) this.updateSewing();
+    const { show, hoveredId, selectedId } = useSewing.getState();
+    if (show || hoveredId || selectedId) this.updateSewing();
   }
 
   private updateThread() {
@@ -229,11 +261,15 @@ export class Stitches {
 
   private updateSewing() {
     if (!this.ribbon) return;
+    const { show, hoveredId, selectedId } = useSewing.getState();
+    const activeId = hoveredId ?? selectedId;
+    if (!show && !activeId) return;
     const S = this.sewPos, SN = this.sewNrm;
+    const tmp = new Float32Array(6);
     for (const t of this.sewTracks) {
+      if (!show && t.seamId !== activeId) continue;
       const a = t.anchors, P = posOf(a.obj), N = nrmOf(a.obj);
       for (let i = 0; i < a.n; i++) {
-        const tmp = new Float32Array(6);
         evalAt(a, i, P, N, tmp, SEW_LIFT);
         S.set(tmp.subarray(0, 3), 3 * (t.start + i));
         SN.set(tmp.subarray(3, 6), 3 * (t.start + i));
@@ -241,13 +277,18 @@ export class Stitches {
     }
     const R = (this.ribbon.geometry.getAttribute("position") as THREE.BufferAttribute).array as Float32Array;
     for (const t of this.sewTracks) {
+      if (!show && t.seamId !== activeId) {
+        R.fill(0, 6 * t.start, 6 * (t.start + t.count));
+        continue;
+      }
+      const w = t.seamId === activeId ? SEW_WIDTH * 1.8 : SEW_WIDTH;
       for (let i = 0; i < t.count; i++) {
         const v = t.start + i, a = Math.max(t.start, v - 1), b = Math.min(t.start + t.count - 1, v + 1);
         const tx = S[3 * b] - S[3 * a], ty = S[3 * b + 1] - S[3 * a + 1], tz = S[3 * b + 2] - S[3 * a + 2];
         const nx = SN[3 * v], ny = SN[3 * v + 1], nz = SN[3 * v + 2];
         let sx = ny * tz - nz * ty, sy = nz * tx - nx * tz, sz = nx * ty - ny * tx;
         const l = Math.hypot(sx, sy, sz) || 1;
-        sx *= SEW_WIDTH / 2 / l; sy *= SEW_WIDTH / 2 / l; sz *= SEW_WIDTH / 2 / l;
+        sx *= w / 2 / l; sy *= w / 2 / l; sz *= w / 2 / l;
         R[6 * v] = S[3 * v] - sx; R[6 * v + 1] = S[3 * v + 1] - sy; R[6 * v + 2] = S[3 * v + 2] - sz;
         R[6 * v + 3] = S[3 * v] + sx; R[6 * v + 4] = S[3 * v + 1] + sy; R[6 * v + 5] = S[3 * v + 2] + sz;
       }
@@ -256,7 +297,11 @@ export class Stitches {
     this.ribbon.geometry.computeBoundingSphere();
     if (this.connect) {
       const C = (this.connect.geometry.getAttribute("position") as THREE.BufferAttribute).array as Float32Array;
-      this.connectors.forEach(([a, b], i) => { C.set(S.subarray(3 * a, 3 * a + 3), 6 * i); C.set(S.subarray(3 * b, 3 * b + 3), 6 * i + 3); });
+      this.connectors.forEach((c, i) => {
+        if (!show && c.seamId !== activeId) { C.fill(0, 6 * i, 6 * i + 6); return; }
+        C.set(S.subarray(3 * c.a, 3 * c.a + 3), 6 * i);
+        C.set(S.subarray(3 * c.b, 3 * c.b + 3), 6 * i + 3);
+      });
       this.connect.geometry.getAttribute("position").needsUpdate = true;
       this.connect.geometry.computeBoundingSphere();
     }

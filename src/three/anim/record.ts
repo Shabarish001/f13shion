@@ -16,13 +16,14 @@ export function recordCanvas(canvas: HTMLCanvasElement, seconds: number, fps = 3
   const rec = new MediaRecorder(stream, { ...(type ? { mimeType: type } : {}), videoBitsPerSecond: 8_000_000 });
   const chunks: Blob[] = [];
   rec.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
+  const stopTracks = () => stream.getTracks().forEach((t) => t.stop());
+  const timer = window.setTimeout(() => rec.state !== "inactive" && rec.stop(), seconds * 1000);
   const done = new Promise<Blob>((resolve, reject) => {
-    rec.onstop = () => { stream.getTracks().forEach((t) => t.stop()); resolve(new Blob(chunks, { type: type || "video/webm" })); };
-    rec.onerror = (e) => reject(e);
+    rec.onstop = () => { clearTimeout(timer); stopTracks(); resolve(new Blob(chunks, { type: type || "video/webm" })); };
+    rec.onerror = (e) => { clearTimeout(timer); stopTracks(); reject(e); };
   });
   rec.start(250);
-  const timer = window.setTimeout(() => rec.state !== "inactive" && rec.stop(), seconds * 1000);
-  return { done, stop: () => { clearTimeout(timer); if (rec.state !== "inactive") rec.stop(); } };
+  return { done, stop: () => { clearTimeout(timer); if (rec.state !== "inactive") rec.stop(); else stopTracks(); } };
 }
 
 export function downloadBlob(blob: Blob, name: string) {

@@ -45,6 +45,18 @@ function sideY(p: Piece, seams: Seam[], end: "top" | "bottom"): number | null {
   return null;
 }
 
+/** The y where a lower piece's side waist sits (top of outseam / skirt side seam). */
+function waistSideY(p: Piece, seams: Seam[]): number | null {
+  for (const s of seams) {
+    if (!/^(outseam|skirt_side)_/.test(s.id)) continue;
+    for (const side of [s.a, s.b]) {
+      if (!side || !("start" in side) || side.piece !== p.id) continue;
+      return Math.min(p.outline[side.start][1], p.outline[side.end][1]);
+    }
+  }
+  return null;
+}
+
 const by = (pieces: Piece[], re: RegExp) => pieces.filter((p) => re.test(p.pattern));
 
 /** The garment's points of measure at one size. */
@@ -71,13 +83,15 @@ export function measure(pieces: Piece[], seams: Seam[]): Record<string, number> 
       out.hem = (fb + backs.reduce((a, p) => a + bottom(p), 0)) / 2;
     }
     const below = by(pieces, /^(skirt_front|leg_front)$/);
-    out.length = Math.max(...fronts.map(h)) + (below.length ? Math.max(...below.map(h)) : 0);
+    const yoke = by(pieces, /^yoke$/).length ? 2.5 : 0;
+    out.length = Math.max(...fronts.map(h)) + yoke + (below.length ? Math.max(...below.map(h)) : 0);
   }
   const sleeve = by(pieces, /^sleeve$/)[0];
   if (sleeve) {
     const cuff = by(pieces, /^cuff$/)[0];
     const rib = cuff && /rib/i.test(seams.find((s) => /^cuff_/.test(s.id))?.note ?? "");
-    out.sleeve = h(sleeve) + (cuff ? (rib ? h(cuff) / 2 : h(cuff)) : 0);
+    const folded = cuff && (h(cuff) >= 12 || rib);
+    out.sleeve = h(sleeve) + (cuff ? (folded ? h(cuff) / 2 : h(cuff)) : 0);
     out.bicep = maxWidth(sleeve) / 2;
     out.sleeveOpening = cuff ? (rib ? cuff.bbox[2] - cuff.bbox[0] : cuff.bbox[2] - cuff.bbox[0] - 2) / 2 : widthAt(sleeve, sleeve.bbox[3] - 0.3) / 2;
   }
@@ -95,7 +109,8 @@ export function measure(pieces: Piece[], seams: Seam[]): Record<string, number> 
     // per lower piece, one leg or skirt half counts once: legs come left and right, so all of them make the girth
     const tops = lower.reduce((a, p) => a + widthAt(p, p.bbox[1] + 0.3), 0);
     out.waist = (band ? band.bbox[2] - band.bbox[0] - 3 : waistSeams || tops) / 2;
-    out.hip = lower.reduce((a, p) => a + widthAt(p, p.bbox[1] + 20), 0) / 2;
+    const hipY = (p: Piece) => (waistSideY(p, seams) ?? (p.pattern === "leg_back" ? p.bbox[1] + 2.5 : p.bbox[1])) + 20;
+    out.hip = lower.reduce((a, p) => a + widthAt(p, hipY(p)), 0) / 2;
     if (legs.length) {
       const left = legs.filter((p) => p.side !== "right");
       out.thigh = left.reduce((a, p) => a + maxWidth(p), 0) / 2;

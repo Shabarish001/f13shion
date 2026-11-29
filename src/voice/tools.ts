@@ -7,6 +7,7 @@
 // Legacy names still accepted (old cache entries): reply -> say, factory_pack -> open_pack.
 import { z } from "zod";
 import type { Commands, PartName, Size, StoreState } from "../contract";
+import { colorsNamedIn } from "../spec/colors";
 
 export const PARTS = [
   "body", "collar", "sleeve", "cuff", "pocket", "placket",
@@ -40,7 +41,7 @@ export const ArgSchemas = {
   rotate_graphic: z.object({ target: z.string().optional(), deg: z.number().min(-360).max(360), absolute: z.boolean().optional() }),
   remove_graphic: z.object({ target: z.string().optional() }),
   set_size: z.object({ size: z.enum(SIZES) }),
-  set_measurement: z.object({ name: z.enum(MEASUREMENTS), cm: z.number().positive().max(250) }),
+  set_measurement: z.object({ name: z.enum([...MEASUREMENTS, "waist", "hip"]), cm: z.number().positive().max(250) }),
   add_piece: z.object({ type: z.enum(ADDABLE) }),
   remove_piece: z.object({ id: z.string().min(1) }),
   factory_pack: z.object({ language: z.string().min(2).max(10) }),
@@ -271,16 +272,21 @@ export interface CommandState {
 const RENAMED: Record<string, string> = { reply: "say", factory_pack: "open_pack" };
 
 // say may not claim an action happened (the reviewer's "Here is the pattern view" while the screen stayed put).
+const CLAIM_VERBS = "(opened|selected|added|changed|made|switched|set|turned|started|moved|applied|ran|run|created|put|shown|done|removed|updated|redrawn|placed|resized|rotated|simulated|undone)";
 const CLAIM = new RegExp([
-  String.raw`\b(here (is|are|it is|you go)|i('ve| have)? (opened|selected|added|changed|made|switched|set|turned|started|moved|applied|ran|run|created|put|shown|done)|done\b|all set|switched (to|on|off)|comment added|now (showing|open)|showing (you|the)|is now|are now)`,
-  String.raw`\b(hier ist|hier sind|ich habe|erledigt|ist jetzt|sind jetzt)`,
-  String.raw`(aquí (está|tienes)|\bhe (abierto|seleccionado|añadido|cambiado|puesto|hecho)|\blisto\b|ya está)`,
+  String.raw`\b(here (is|are|it is|you go)|i('ve| have)? ${CLAIM_VERBS}|i('m| am) (opening|selecting|adding|changing|switching|setting|turning|starting|moving|applying|showing|creating|putting|removing|updating|redrawing|placing|resizing|rotating|simulating)|(has|have|was|were) been ${CLAIM_VERBS}|(is|are) (opened|selected|added|changed|switched|turned|started|moved|applied|created|removed|updated|redrawn|placed|simulated|undone)|it('s| is) (done|open|showing|updated|changed|selected|added|applied|switched)|done\b|all set|switched (to|on|off)|comment added|now (showing|open)|showing (you|the)|is now|are now)`,
+  String.raw`^\s*(opening|selecting|adding|changing|switching|turning|starting|moving|applying|showing|creating|removing|updating|redrawing|placing|simulating|opened|selected|added|changed|switched|turned|started|moved|applied|created|removed|updated|redrawn|placed|undone)\b`,
+  String.raw`\b(hier ist|hier sind|ich habe|ich (öffne|wähle|füge|ändere|wechsle|setze|starte|verschiebe|entferne|zeige)|wurde[n]? (geöffnet|ausgewählt|hinzugefügt|geändert|gewechselt|gesetzt|gestartet|verschoben|angewendet|entfernt|aktualisiert|neu gezeichnet)|erledigt|ist jetzt|sind jetzt)`,
+  String.raw`(aquí (está|tienes)|\bhe (abierto|seleccionado|añadido|agregado|cambiado|puesto|hecho|movido|aplicado|eliminado|quitado|actualizado)|\bse (ha[n]? )?(abierto|seleccionado|añadido|agregado|cambiado|puesto|hecho|activado|desactivado|iniciado|movido|aplicado|eliminado|quitado|actualizado)|\b(estoy|está[n]?) (abriendo|seleccionando|añadiendo|cambiando|mostrando)|\blisto\b|ya está)`,
+  String.raw`(aqui (está|estão)|\b(eu )?(abri|selecionei|adicionei|mudei|alterei|coloquei|fiz|troquei|ativei|desativei|iniciei|movi|apliquei|removi|mostrei)|\bfoi (aberto|selecionado|adicionado|mudado|alterado|colocado|feito|trocado|ativado|desativado|iniciado|movido|aplicado|removido|atualizado)|(está|estão) (aberto|pronto|mostrando)|\bpronto\b|tudo certo)`,
 ].join("|"), "i");
+const QUESTION = /\?|^(what|which|who|where|when|why|how|would|could|should|do|does|did|is|are|can|will|shall|may|was|were|have|has|had|wie|was|wo|wer|wann|warum|welche[rsm]?|möchtest?|soll|kann|darf|qué|cuál|quién|dónde|cuándo|por qué|cómo|quieres|puedo|debo|qual|quem|onde|quando|por que|como|quer|posso|devo)\b/i;
 export const claimsAction = (message: string) => CLAIM.test(message);
-export const CANNOT: Record<"en" | "de" | "es", string> = {
+export const CANNOT: Record<"en" | "de" | "es" | "pt", string> = {
   en: "I can't do that from here yet.",
   de: "Das kann ich von hier aus noch nicht.",
   es: "Eso todavía no lo puedo hacer desde aquí.",
+  pt: "Ainda não consigo fazer isso daqui.",
 };
 
 /** Validate raw tool calls from the model. Unknown tools and bad args are dropped (and reported). */
@@ -317,10 +323,15 @@ export function planFixups(text: string, calls0: Call[]): Call[] {
   return calls;
 }
 
-/** A say that claims an action becomes an honest "can't". */
+/** A say that claims an action becomes an honest "can't" (questions are left alone). */
 export function honestSay(calls: Call[], lang: string = "en"): Call[] {
   const cannot = CANNOT[lang as keyof typeof CANNOT] ?? CANNOT.en;
-  return calls.map((c) => (c.name === "say" && claimsAction(c.args.message) ? { ...c, args: { ...c.args, message: cannot } } : c));
+  return calls.map((c) => {
+    if (c.name !== "say") return c;
+    const msg = c.args.message.trim();
+    if (QUESTION.test(msg) || !claimsAction(msg)) return c;
+    return { ...c, args: { ...c.args, message: cannot } };
+  });
 }
 
 /** Where each tool's result is visible (Boris: stay put when the change shows where you are; a print, colour, graphic
@@ -463,4 +474,60 @@ export function motifRequest(prompt: string): string {
   // "the logo" with no brand named: the app's own simple round logo, so the demo always gets the same clean badge.
   if (canonicalMotif(prompt) === "logo") return `a simple round logo badge with the letters "F13" in the middle, flat vector, centred, plain background`;
   return `a small embroidered ${canonicalMotif(prompt)}, flat vector, centred, plain background`;
+}
+
+// ---- local plans shared by browser router and checks ----
+const MOTIF_PRINT = /^(?:please\s+)?(?:(?:put|add|give(?:\s+it)?|use|make)\s+)?(?:an?\s+)?(.{2,40}?)\s+print\s+(?:on|to|for)\s+(?:the\s+|its\s+)?(collar|sleeves?|cuffs?|pockets?|body|yoke|hood|skirt|waistband|placket|bodice|lapels?|legs?|straps?|belt|hem|lining)(?:\s+please)?\s*[.!]?$/i;
+const SIMPLE_PRINT = /^(striped?|stripes|pinstripe|check(ed)?|plaid|gingham|tartan|dots?|dotted|polka(\s+dots?)?)$/i;
+
+/** "<motif> print on the <part>" -> F13 repeat tile on that part, without a router round-trip. */
+export function motifPrintPlan(text: string, state?: Pick<CommandState, "parts">): Call[] | null {
+  const m = MOTIF_PRINT.exec(text.trim());
+  if (!m || SIMPLE_PRINT.test(m[1].trim())) return null;
+  let part = m[2].toLowerCase().replace(/s$/, "") as PartName;
+  if (state?.parts?.length && !state.parts.includes(part)) {
+    if (part === "body" && state.parts.includes("bodice")) part = "bodice";
+    else return null;
+  }
+  return [{ name: "set_print", args: { part, type: "motif", motif: m[1].trim() } }];
+}
+
+const FABRIC_ALIAS: Record<string, string> = {
+  oxford: "oxford", poplin: "poplin", popeline: "poplin", popelina: "poplin",
+  linen: "linen", leinen: "linen", lino: "linen", linho: "linen",
+  silk: "silk", seide: "silk", seda: "silk", satin: "satin", "satén": "satin", cetim: "satin",
+  denim: "denim", chambray: "chambray",
+  cotton: "cotton", baumwolle: "cotton", "algodón": "cotton", algodao: "cotton", "algodão": "cotton",
+  "cotton jersey": "cotton jersey", baumwolljersey: "cotton jersey", "punto de algodón": "cotton jersey",
+  jersey: "jersey", "cotton fleece": "cotton fleece", baumwollfleece: "cotton fleece", "felpa de algodón": "cotton fleece",
+  fleece: "fleece", wool: "wool", wolle: "wool", lana: "wool", "lã": "wool",
+  tweed: "tweed", flannel: "flannel", flanell: "flannel", franela: "flannel",
+  cashmere: "cashmere", kaschmir: "cashmere", cachemir: "cashmere",
+  corduroy: "corduroy", cord: "corduroy", pana: "corduroy",
+  velvet: "velvet", samt: "velvet", terciopelo: "velvet",
+  suede: "suede", wildleder: "suede", ante: "suede",
+  leather: "leather", leder: "leather", cuero: "leather",
+  chiffon: "chiffon", gasa: "chiffon", crepe: "crepe", "crêpe": "crepe", "crepé": "crepe",
+  twill: "twill", sarga: "twill", "cotton twill": "cotton twill", baumwolltwill: "cotton twill",
+  chino: "chino", knit: "knit", strick: "knit", punto: "knit",
+  canvas: "canvas", lona: "canvas", "cotton canvas": "cotton canvas",
+  nylon: "nylon", nailon: "nylon", gabardine: "gabardine", gabardina: "gabardine", "cotton gabardine": "cotton gabardine",
+  organza: "organza", seersucker: "seersucker", sirsaca: "seersucker",
+  viscose: "viscose", viskose: "viscose", viscosa: "viscose",
+};
+const FABRIC_WORDS = Object.keys(FABRIC_ALIAS).sort((a, b) => b.length - a.length).map((k) => k.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|");
+const FABRIC_ONLY = new RegExp(
+  `^(?:please\\s+)?(?:(?:make|do|have|switch|change|turn|use|try|mach\\w*|wähle|nimm|haz|cambia|usa|troca|muda)\\s+(?:it\\s+|es\\s+|lo\\s+|isso\\s+|the\\s+(?:fabric|material|cloth|garment|shirt|blouse|dress|skirt|coat|jacket|trousers|pants|hoodie|jumpsuit)\\s+)?(?:to|in|into|of|for|from|with|auf|aus|zu|in|en|a|de|para|em)?\\s*|(?:in|to|aus|en|em)\\s+)?(?:a\\s+|an\\s+|the\\s+)?(${FABRIC_WORDS})(?:\\s+(?:fabric|material|stoff|tela|tecido))?(?:\\s+(?:instead|please|bitte|por favor))?\\s*[.!]?$`,
+  "i",
+);
+
+/** Explicit standalone fabric swap ("make it in denim", "switch to linen") without colours, prints or other edits. */
+export function fabricOnlyPlan(text: string): Call[] | null {
+  const t = text.trim();
+  if (!t || /\?|,/.test(t) || colorsNamedIn(t).length > 0 || /#[0-9a-f]{6}\b/i.test(t)) return null;
+  if (/\b(and|und|y|e|print|stripe[sd]?|check|dots?|polka|plaid|floral|collar|sleeves?|cuffs?|pockets?|size|fit|length|hem|hood|lapel|zip|button|pleat|slit)\b/i.test(t)) return null;
+  const m = FABRIC_ONLY.exec(t);
+  if (!m) return null;
+  const fabric = FABRIC_ALIAS[m[1].toLowerCase()];
+  return fabric ? [{ name: "change_design", args: { change: `${fabric} fabric` } }] : null;
 }

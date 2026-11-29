@@ -83,12 +83,15 @@ function smooth(flat: FlatMesh, v: Float32Array, passes: number): Float32Array {
   return v;
 }
 
+const BODY_PIECE = /^(front|back|yoke|bodice|skirt_|leg_|waistband)/;
+
 /** Distance from p to the body's surface (cm; negative inside): the torso section or the nearest limb. */
-export function bodyGap(av: Avatar, x: number, y: number, z: number): number {
+export function bodyGap(av: Avatar, x: number, y: number, z: number, skipArms = false): number {
   let best = Infinity;
   const s = sectionAt(av.torso, y);
   if (s) best = (Math.sqrt((x / s.a) ** 2 + ((z - s.zc) / s.b) ** 2) - 1) * Math.sqrt(s.a * s.b);
   for (const c of av.capsules) {
+    if (skipArms && /^(forearm|hand)_/.test(c.name)) continue;
     const bx = c.b[0] - c.a[0], by = c.b[1] - c.a[1], bz = c.b[2] - c.a[2];
     const t = Math.max(0, Math.min(1, ((x - c.a[0]) * bx + (y - c.a[1]) * by + (z - c.a[2]) * bz) / (bx * bx + by * by + bz * bz)));
     const d = Math.hypot(x - c.a[0] - bx * t, y - c.a[1] - by * t, z - c.a[2] - bz * t) - (c.ra + (c.rb - c.ra) * t);
@@ -101,7 +104,7 @@ export function bodyGap(av: Avatar, x: number, y: number, z: number): number {
 export interface FitValues { strain: Float32Array; gap: Float32Array }
 
 /** Writes the fit or strain colours of a piece into its geometry's colour attribute (grey while settling). */
-export function paintFit(geo: THREE.BufferGeometry, flat: FlatMesh, av: Avatar) {
+export function paintFit(geo: THREE.BufferGeometry, flat: FlatMesh, av: Avatar, pattern?: string) {
   const pos = geo.getAttribute("position").array as Float32Array;
   const nv = pos.length / 3;
   let col = geo.getAttribute("color") as THREE.BufferAttribute | undefined;
@@ -115,8 +118,9 @@ export function paintFit(geo: THREE.BufferGeometry, flat: FlatMesh, av: Avatar) 
     return;
   }
   const strain = smooth(flat, vertexStrain(flat, pos), 1);
+  const skipArms = !!pattern && BODY_PIECE.test(pattern);
   let gap: Float32Array = new Float32Array(nv);
-  for (let i = 0; i < nv; i++) gap[i] = bodyGap(av, pos[3 * i], pos[3 * i + 1], pos[3 * i + 2]);
+  for (let i = 0; i < nv; i++) gap[i] = bodyGap(av, pos[3 * i], pos[3 * i + 1], pos[3 * i + 2], skipArms);
   gap = smooth(flat, gap, 2);   // contact flickers from one vertex to the next
   geo.userData.fit = { strain, gap } satisfies FitValues;
   const strainMode = useFitMode.getState().mode === "strain";

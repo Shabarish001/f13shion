@@ -12,15 +12,17 @@ import { bodyFor, useBody, type BodyChoice } from "../three/body";
 import { usePhysics } from "../three/physics";
 import { weaveOf } from "../three/fabric";
 import { useView3D } from "../three/viewOptions";
+import { useViewState, type ViewName } from "../ar/viewState";
 import "./studioStage.css";
 
-const VIEWS: [string, string][] = [["front", "Front"], ["back", "Back"], ["side", "Side"], ["three-quarter", "3/4"]];
+const VIEWS: [ViewName, string][] = [["front", "Front"], ["back", "Back"], ["side", "Side"], ["three-quarter", "3/4"]];
 
 /** Toolbar row over the 3D window. */
 export function StageBar() {
   const st = useStudio();
   const runway = useView3D((v) => v.runway);
-  const view = (id: string) => void import("../ar/viewActions").then((m) => m.showView(id as "front")).catch(() => {});
+  const active = useViewState((s) => s.active);
+  const view = (id: ViewName) => void import("../ar/viewActions").then((m) => m.showView(id)).catch(() => {});
   return (
     <div className="gl-stage" role="toolbar" aria-label="Scene, camera and runway">
       <label className="gl-label" htmlFor="gl-scene">Scene</label>
@@ -31,7 +33,7 @@ export function StageBar() {
       <div className="gl-seg" role="group" aria-label="Camera">
         <button type="button" className="gl-btn gl-btn--sm" aria-pressed={st.framing === "full"} title="Frame the whole body, head to shoes"
           onClick={() => { useStudio.setState({ framing: st.framing === "full" ? "auto" : "full" }); }}>FULL</button>
-        {VIEWS.map(([id, l]) => <button key={id} type="button" className="gl-btn gl-btn--sm" onClick={() => view(id)}>{l.toUpperCase()}</button>)}
+        {VIEWS.map(([id, l]) => <button key={id} type="button" className="gl-btn gl-btn--sm" aria-pressed={active === id} onClick={() => view(id)}>{l.toUpperCase()}</button>)}
         <button type="button" className="gl-btn gl-btn--sm" aria-pressed={st.turntable} title="Turn the camera round the model"
           onClick={() => useStudio.setState({ turntable: !st.turntable })}>⟳ TURNTABLE</button>
       </div>
@@ -102,7 +104,7 @@ export function AvatarCard() {
   return (
     <div className="gl-avatar">
       <label className="gl-label" htmlFor="gl-body">AVATAR</label>
-      <select id="gl-body" className="gl-hsel" value={b.choice} onChange={(e) => useBody.setState({ choice: e.target.value as BodyChoice })}>
+      <select id="gl-body" data-agent="avatar" className="gl-hsel" value={b.choice} onChange={(e) => useBody.setState({ choice: e.target.value as BodyChoice })}>
         <option value="auto">Auto ({auto}{brief && /wom|men|ladies|female|male/i.test(brief) ? ", from the brief" : ""})</option><option value="man">Man</option><option value="woman">Woman</option>
       </select>
       <div className="gl-sliders">

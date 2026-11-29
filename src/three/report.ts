@@ -42,6 +42,29 @@ export function boundaryPoint(o: PieceObject, pos: Float32Array, x: number, y: n
   return [0, 1, 2].map((k) => pos[3 * p + k] + (pos[3 * q + k] - pos[3 * p + k]) * t) as [number, number, number];
 }
 
+/** 3D gap (cm) across one seam, measured before the seam weld. */
+export function measureSeamGap(view: ShirtView, cloth: Cloth | null, seam: Seam): SeamGap | null {
+  if (seam.type !== "seam" || !seam.b || !isSide(seam.a)) return null;
+  const A = view.objects.get(seam.a.piece), B = view.objects.get(seam.b.piece);
+  if (!A || !B) return null;
+  const useCloth = !!cloth && cloth.status !== "failed";
+  // simulated pieces: the cloth's own positions; pieces that only follow (the rigid collar): as displayed
+  const shownPos = (o: PieceObject) => (o.mesh.geometry.getAttribute("position") as unknown as { array: Float32Array }).array;
+  const posOf = (o: PieceObject) => (useCloth ? cloth!.positionsOf(o.piece.id) ?? shownPos(o) : o.rest);
+  const wa = walkSide(A.piece.outline, seam.a), wb = walkSide(B.piece.outline, seam.b);
+  const PA = posOf(A), PB = posOf(B);
+  let max = 0, sum = 0, n = 0;
+  for (let i = 0; i <= 10; i++) {
+    const f = i / 10;
+    const [xa, ya] = sidePoint(A.piece.outline, wa, f), [xb, yb] = sidePoint(B.piece.outline, wb, f);
+    const pa = boundaryPoint(A, PA, xa, ya), pb = boundaryPoint(B, PB, xb, yb);
+    if (!pa || !pb) continue;
+    const d = Math.hypot(pa[0] - pb[0], pa[1] - pb[1], pa[2] - pb[2]);
+    max = Math.max(max, d); sum += d; n++;
+  }
+  return { id: seam.id, pieces: [seam.a.piece, seam.b.piece], maxCm: round(max), meanCm: round(n ? sum / n : 0), lengthDiffCm: round(wa.total - wb.total) };
+}
+
 export function drapeReport(view: ShirtView, cloth: Cloth | null, status: string, info: string, pieces: { id: string; drape: boolean }[], seams: Seam[]): DrapeReport {
   const useCloth = !!cloth && cloth.status !== "failed";
   // simulated pieces: the cloth's own positions; pieces that only follow (the rigid collar): as displayed
@@ -54,21 +77,8 @@ export function drapeReport(view: ShirtView, cloth: Cloth | null, status: string
   for (const o of view.objects.values()) if (posOf(o).some((v) => !Number.isFinite(v))) nan = true;
   const out: SeamGap[] = [];
   for (const s of seams) {
-    if (s.type !== "seam" || !s.b || !isSide(s.a)) continue;
-    const A = view.objects.get(s.a.piece), B = view.objects.get(s.b.piece);
-    if (!A || !B) continue;
-    const wa = walkSide(A.piece.outline, s.a), wb = walkSide(B.piece.outline, s.b);
-    const PA = posOf(A), PB = posOf(B);
-    let max = 0, sum = 0, n = 0;
-    for (let i = 0; i <= 10; i++) {
-      const f = i / 10;
-      const [xa, ya] = sidePoint(A.piece.outline, wa, f), [xb, yb] = sidePoint(B.piece.outline, wb, f);
-      const pa = boundaryPoint(A, PA, xa, ya), pb = boundaryPoint(B, PB, xb, yb);
-      if (!pa || !pb) continue;
-      const d = Math.hypot(pa[0] - pb[0], pa[1] - pb[1], pa[2] - pb[2]);
-      max = Math.max(max, d); sum += d; n++;
-    }
-    out.push({ id: s.id, pieces: [s.a.piece, s.b.piece], maxCm: round(max), meanCm: round(n ? sum / n : 0), lengthDiffCm: round(wa.total - wb.total) });
+    const g = measureSeamGap(view, cloth, s);
+    if (g) out.push(g);
   }
   return {
     status, info, missing, shown, seams: out,

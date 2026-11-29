@@ -9,6 +9,7 @@ import { SketchPanel, PART_LABEL } from "../sketch/SketchPanel";
 import { CommandBar } from "../app/CommandBar";
 import { ThreeDPanel } from "../app/ThreeDPanel";
 import { describeSpecParts } from "../spec/describe";
+import { pieceLook } from "../pattern/look";
 import { colorName } from "../spec/colors";
 import { newDesign, submitText, isBusy } from "../brief/submit";
 import { DESIGNS, EDITS, Conflicts } from "../app/DesignPanel";
@@ -58,17 +59,11 @@ function Step({ n, title, who, explain, badge, children }: {
   );
 }
 
-// Pattern pieces -> recipe part, for colouring B's pieces with the recipe's colours.
-const PART_OF: Record<string, PartName> = {
-  front: "body", back: "body", yoke: "body", sleeve: "sleeve", cuff: "cuff",
-  collar: "collar", collar_stand: "collar", pocket: "pocket", sleeve_placket: "placket",
-};
-
 function PieceSvg({ piece, spec }: { piece: Piece; spec: Spec }) {
   const [x0, y0, x1, y1] = piece.bbox;
   const pad = 2;
   const w = x1 - x0 + pad * 2, h = y1 - y0 + pad * 2;
-  const fill = spec.colors[PART_OF[piece.pattern] ?? "body"] ?? "#dddddd";
+  const fill = pieceLook(piece, spec).color;
   const d = piece.outline.map(([x, y], i) => `${i ? "L" : "M"}${x} ${y}`).join(" ") + " Z";
   return (
     <figure className="fl-piece" style={{ width: `${Math.max(w * 2.2, 48)}px` }}>
@@ -181,7 +176,12 @@ export function FlowPage() {
         </Step>
       </main>
 
-      {s.error && <div className="error-banner" role="alert">{s.error}</div>}
+      {s.error && (
+        <div className="error-banner" role="alert">
+          <span>{s.error}</span>
+          <button type="button" className="error-banner-x" onClick={() => useStore.getState().setError(null)} aria-label="Dismiss">×</button>
+        </div>
+      )}
       <div className="fl-bar"><CommandBar /></div>
     </div>
   );

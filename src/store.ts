@@ -136,7 +136,7 @@ useStore.subscribe((s, prev) => {
     if (hist.hold > 0) return;
     hist.busyStep = true;
     hist.hold++;
-    pushSnapshot({ ...prev, brief: hist.stableBrief }, false);
+    pushSnapshot({ ...prev, brief: hist.stableBrief }, true);
     return;
   }
   if (!busy && wasBusy && hist.busyStep) {
@@ -151,9 +151,33 @@ useStore.subscribe((s, prev) => {
   }
   if (hist.hold > 0 || (s.sketch === prev.sketch && s.spec === prev.spec && s.measurements === prev.measurements)) return;
   const now = Date.now();
-  if (now - hist.lastAuto > COALESCE_MS) pushSnapshot(prev, false);
+  if (now - hist.lastAuto > COALESCE_MS) pushSnapshot(prev, true);
   hist.lastAuto = now;
 });
+
+/** Restore a saved design (brief, sketch, spec, measurements, placed graphics) without recording an undo step. */
+export function hydrateSaved(d: {
+  brief: string;
+  sketch: Sketch;
+  spec: Spec;
+  measurements?: Measurements;
+  graphics?: Record<string, Graphic[]>;
+}) {
+  hist.restoring = true;
+  try {
+    useStore.setState({ brief: d.brief, sketch: d.sketch, spec: d.spec });
+    if (d.measurements) useStore.setState({ measurements: d.measurements });
+    if (d.graphics && Object.keys(d.graphics).length) {
+      useStore.setState((s) => ({
+        pieces: s.pieces.map((p) => (d.graphics![p.id] ? { ...p, graphics: d.graphics![p.id] } : p)),
+        version: s.version + 1,
+      }));
+    }
+    hist.stableBrief = d.brief;
+  } finally {
+    hist.restoring = false;
+  }
+}
 
 // B: swap the mock pieces for the pattern engine's, and rebuild them whenever spec or measurements change.
 installPatternSync(useStore);

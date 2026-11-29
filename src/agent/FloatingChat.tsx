@@ -142,8 +142,14 @@ export function FloatingChat({ mic, screen }: { mic: FloatingMic; screen: string
       {plan && <div className="fc-plan ag-card--inline"><PlanView p={plan} latest onAnswer={(t) => void submitText(t)} /></div>}
       <div className="fc-log"><ChatLog max={40} /></div>
       <form className="fc-in" onSubmit={(e) => { e.preventDefault(); send(); }}>
-        <button type="button" className={`fc-mic${talking ? " is-on" : ""}`} aria-label="Hold to talk" title="Hold to talk (or hold SPACE)"
-          onPointerDown={(e) => { e.preventDefault(); unlockAudio(); mic.press(); }} onPointerUp={mic.release} onPointerLeave={() => talking && mic.release()}>
+        <button type="button" className={`fc-mic${talking ? " is-on" : ""}`} data-ptt="" aria-label="Hold to talk" aria-pressed={talking} title="Hold to talk (or hold SPACE)"
+          onPointerDown={(e) => { e.preventDefault(); e.currentTarget.setPointerCapture?.(e.pointerId); unlockAudio(); mic.press(); }}
+          onPointerUp={(e) => { if (e.currentTarget.hasPointerCapture?.(e.pointerId)) e.currentTarget.releasePointerCapture?.(e.pointerId); mic.release(); }}
+          onPointerCancel={() => mic.release()}
+          onLostPointerCapture={() => { if (talking) mic.release(); }}
+          onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); if (!e.repeat) { unlockAudio(); mic.press(); } } }}
+          onKeyUp={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); mic.release(); } }}
+          onBlur={() => { if (talking) mic.release(); }}>
           <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden>
             <rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5 11a7 7 0 0 0 14 0M12 18v3" />
           </svg>

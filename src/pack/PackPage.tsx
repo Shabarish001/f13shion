@@ -19,7 +19,7 @@ import { postJson, SvgBox, useTask, type SvgOut, type Task, type TextOut } from 
 import "./pack.css";
 
 // Languages offered in the picker (F13 labels drawings in 55; any code can be typed in the URL: ?lang=xx).
-const LANGS = ["pt", "tr", "zh", "es", "en", "de", "fr", "it", "pl", "ro", "bg", "hu", "cs", "nl", "el", "ru",
+const LANGS = ["en", "pt", "tr", "zh", "es", "de", "fr", "it", "pl", "ro", "bg", "hu", "cs", "nl", "el", "ru",
   "uk", "ar", "fa", "hi", "bn", "ur", "ta", "si", "ne", "vi", "th", "km", "my", "id", "ms", "ja", "ko", "sw", "am"];
 
 const langName = (code: string, inLang = code) => {
@@ -32,7 +32,8 @@ interface NotesOut { construction: string[]; care: string[]; quality: string[]; 
 
 export function PackPage() {
   const params = new URLSearchParams(window.location.search);
-  const lang = params.get("lang") || "pt";
+  const lang = params.get("lang") || "en";
+  const dev = params.has("dev");
   const [{ input, fromApp }] = useState(() => {
     const snap = loadSnapshot();
     return { input: snap ?? snapshotOf(useStore.getState()), fromApp: Boolean(snap) };
@@ -89,31 +90,36 @@ export function PackPage() {
   const production = useProduction(input, lang, en);
   const fit = useFit(input, lang, en);        // the 3D studio's fit report for this design, if there is one
 
+  const tag = (who: string) => (dev ? ` (${who})` : "");
   const tasks: [string, Task<unknown> | null, () => void][] = [
-    [en ? "Sewing steps (Gemini)" : `Translation to ${langName(lang, "en")} (Gemini)`, text, retryText],
-    ...(en || !model.hasPattern ? [] : [["Pattern pages' words (Gemini)", patternWords.task, patternWords.retry]] as [string, Task<unknown> | null, () => void][]),
-    ["Labelled front sketch (F13)", front, retryFront],
-    ["Labelled back sketch (F13)", back, retryBack],
-    ["Construction and care notes (Gemini)", notes, retryNotes],
-    ...(input.renderImage ? [] : [["Cover image (Gemini)", cover, retryCover]] as [string, Task<unknown> | null, () => void][]),
-    ...(model.hasPattern ? [["Size chart (F13)", chart ?? waiting(text), retryChart], ["Sewing-order flowchart (F13)", flow ?? waiting(text), retryFlow]] as [string, Task<unknown> | null, () => void][] : []),
+    [en ? `Sewing steps${tag("Gemini")}` : `Translation to ${langName(lang, "en")}${tag("Gemini")}`, text, retryText],
+    ...(en || !model.hasPattern ? [] : [[`Pattern pages' words${tag("Gemini")}`, patternWords.task, patternWords.retry]] as [string, Task<unknown> | null, () => void][]),
+    [`Labelled front sketch${tag("F13")}`, front, retryFront],
+    [`Labelled back sketch${tag("F13")}`, back, retryBack],
+    [`Construction and care notes${tag("Gemini")}`, notes, retryNotes],
+    ...(input.renderImage ? [] : [[`Cover image${tag("Gemini")}`, cover, retryCover]] as [string, Task<unknown> | null, () => void][]),
+    ...(model.hasPattern ? [[`Size chart${tag("F13")}`, chart ?? waiting(text), retryChart], [`Sewing-order flowchart${tag("F13")}`, flow ?? waiting(text), retryFlow]] as [string, Task<unknown> | null, () => void][] : []),
     ...production.tasks,
     ...fit.tasks,
   ];
 
   const allDone = tasks.every(([, k]) => k?.state === "done");
+  const settled = tasks.every(([, k]) => k?.state === "done" || k?.state === "error");
   const t0 = useRef(performance.now());
   const [total, setTotal] = useState<number | null>(null);
   useEffect(() => {
-    if (allDone && total === null) {
+    if (settled && total === null) {
       const ms = Math.round(performance.now() - t0.current);
       setTotal(ms);
-      document.documentElement.dataset.packReady = String(ms);   // read by src/pack/check.ts
       announceReady({ lang, ms, savedAt: input.savedAt });
     }
-  }, [allDone, total]);
+    if (allDone && !document.documentElement.dataset.packReady) {
+      const ms = Math.round(performance.now() - t0.current);
+      document.documentElement.dataset.packReady = String(ms);   // read by src/pack/check.ts
+    }
+  }, [settled, allDone, total, lang, input.savedAt]);
   useEffect(() => { document.title = `${t("packTitle")} · ${input.spec.brief || model.garment} · ${lang}`; }, [t, input, model, lang]);
-  useTicker(!allDone);
+  useTicker(!settled);
 
   const date = new Date(input.savedAt).toLocaleDateString(lang);
   const style = t("v:style");
@@ -135,17 +141,20 @@ export function PackPage() {
           Print / save PDF
         </button>
         <ol className="pack-tasks" aria-live="polite">
-          {tasks.map(([label, k, retry]) => (
-            <li key={label} className={`task task-${k?.state ?? "waiting"}`}>
-              <span className="task-dot" aria-hidden />
-              <span className="task-label">{label}</span>
-              <span className="task-time">{taskTime(k)}</span>
-              {k?.state === "error" && <>
-                <span className="task-error" role="alert">{k.error}</span>
-                <button type="button" onClick={retry}>Retry</button>
-              </>}
-            </li>
-          ))}
+          {tasks.map(([label, k, retry]) => {
+            const shownLabel = dev ? label : label.replace(/\s*\((?:Gemini|F13)\)/g, "");
+            return (
+              <li key={label} className={`task task-${k?.state ?? "waiting"}`}>
+                <span className="task-dot" aria-hidden />
+                <span className="task-label">{shownLabel}</span>
+                <span className="task-time">{taskTime(k, dev)}</span>
+                {k?.state === "error" && <>
+                  <span className="task-error" role="alert">{k.error}</span>
+                  <button type="button" onClick={retry}>Retry</button>
+                </>}
+              </li>
+            );
+          })}
           {total !== null && <li className="task task-total">Ready in {(total / 1000).toFixed(2)} s</li>}
         </ol>
         {!fromApp && <p className="pack-mock">No design was sent from the app, so this pack shows the starting (mock) shirt. Use “Factory pack” in the app to make one for your design.</p>}
@@ -200,7 +209,13 @@ export function PackPage() {
                     <p className="sketch-fallback">{t("pw:sketchFallback")} <button type="button" className="no-print" onClick={retryFront}>Retry</button></p>
                   </figure>
                 : <SvgBox title={t("front")} task={front} retry={retryFront} wait="F13 is drawing the labelled front (10–30 s)…" />}
-              <SvgBox title={t("back")} task={back} retry={retryBack} wait="F13 is drawing the labelled back (10–30 s)…" />
+              {back?.state === "error" && input.backSketchSvg
+                ? <figure className="svg-box">
+                    <figcaption>{t("back")}</figcaption>
+                    <div className="svg-frame"><img src={svgUrl(input.backSketchSvg)} alt={t("back")} /></div>
+                    <p className="sketch-fallback">{t("pw:sketchFallback")} <button type="button" className="no-print" onClick={retryBack}>Retry</button></p>
+                  </figure>
+                : <SvgBox title={t("back")} task={back} retry={retryBack} wait="F13 is drawing the labelled back (10–30 s)…" />}
             </div>
           </section>
 
@@ -327,10 +342,10 @@ function waiting(text: Task<unknown> | null): Task<unknown> | null {
   return text ? { state: "loading", t0: text.t0 } : null;
 }
 
-function taskTime(k: Task<unknown> | null) {
+function taskTime(k: Task<unknown> | null, dev: boolean) {
   if (!k) return "";
   if (k.state === "loading") return `${((Date.now() - k.t0) / 1000).toFixed(0)} s`;
-  if (k.state === "done") return k.cached ? "cache" : k.ms != null ? `${(k.ms / 1000).toFixed(1)} s` : "done";
+  if (k.state === "done") return dev ? (k.cached ? "cache" : k.ms != null ? `${(k.ms / 1000).toFixed(1)} s` : "done") : "done";
   return "";
 }
 

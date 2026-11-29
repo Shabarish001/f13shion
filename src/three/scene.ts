@@ -95,6 +95,7 @@ export class ShirtView {
   /** Fit map on: the cloth shows its strain (fitmap.ts) instead of its fabric. */
   private fitMat: THREE.MeshStandardMaterial | null = null;
   private fitTick = 0;
+  private wireframe = false;
   /** Compare sizes: the other size's measurements and its ghost (compare.ts). */
   private compareM: Omit<Measurements, "size"> | null = null;
   private ghost: THREE.Group | null = null;
@@ -143,7 +144,10 @@ export class ShirtView {
     this.scene.background = studioBackdrop();
     this.scene.fog = new THREE.Fog(0xdcdcdc, 450, 1000);
     const pmrem = new THREE.PMREMGenerator(this.renderer);
-    this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    const roomEnv = new RoomEnvironment();
+    this.scene.environment = pmrem.fromScene(roomEnv, 0.04).texture;
+    roomEnv.dispose();
+    pmrem.dispose();
     this.scene.environmentIntensity = 0.4;
 
     this.camera = new THREE.PerspectiveCamera(32, 1, 5, 2000);
@@ -278,10 +282,11 @@ export class ShirtView {
     const size = new THREE.Vector2();
     this.renderer.getSize(size);
     const pos = this.camera.position.clone(), target = this.controls.target.clone(), aspect = this.camera.aspect;
-    const sel = this.selectedIds, hov = this.hoveredId, fit = !!this.fitMat;
+    const sel = this.selectedIds, hov = this.hoveredId, fit = !!this.fitMat, wire = this.wireframe;
     try {
       this.selectedIds = []; this.hoveredId = null; this.applySelection();
       this.setFitMap(false);   // the photo shows the fabric, not the fit map
+      this.setWireframe(false);
       this.renderer.setSize(768, 1024, false);
       this.camera.aspect = 768 / 1024;
       this.camera.position.set(55, 140, 235);
@@ -299,6 +304,7 @@ export class ShirtView {
       this.controls.update();
       this.selectedIds = sel; this.hoveredId = hov; this.applySelection();
       this.setFitMap(fit);
+      this.setWireframe(wire);
     }
   }
 
@@ -489,6 +495,7 @@ export class ShirtView {
         geo.setIndex(new THREE.BufferAttribute(flat.tris.slice(), 1));
         // folded pieces (collar, stand, cuffs) show both faces from outside: no darker inside on them
         const material = o?.material ?? makeFabricMaterial(!/^(collar|collar_stand|cuff|neckband|lapel)/.test(p.pattern));
+        material.wireframe = this.wireframe;
         const mesh = new THREE.Mesh(geo, material);
         mesh.castShadow = true; mesh.receiveShadow = true;
         mesh.name = p.id;
@@ -514,7 +521,7 @@ export class ShirtView {
     this.garment.add(this.stitches.lines);
     this.hems?.dispose();
     this.hems = new Hems(this.objects.values(), seams);
-    this.hems.setVisible(!this.fitMat);
+    this.hems.setVisible(!this.fitMat && !this.wireframe);
     this.garment.add(this.hems.group);
     this.buttons?.dispose();
     this.buttons = new Buttons(this.objects, pieces, seams, spec);
@@ -636,7 +643,7 @@ export class ShirtView {
     this.decals = [];
     for (const o of this.objects.values()) {
       if (!o.mesh.visible || !o.piece.graphics.length) continue;
-      for (const m of graphicMeshes(o, this.graphicMode, () => {})) { m.visible = !this.fitMat; this.garment.add(m); this.decals.push(m); }
+      for (const m of graphicMeshes(o, this.graphicMode, () => {})) { m.visible = !this.fitMat && !this.wireframe; this.garment.add(m); this.decals.push(m); }
     }
   }
 
@@ -658,18 +665,28 @@ export class ShirtView {
   /** Fit map on or off (the legend lives in the panel). */
   setFitMap(on: boolean) {
     if (on === !!this.fitMat) return;
-    for (const m of this.decals) m.visible = !on;
-    this.hems?.setVisible(!on);
-    if (on) { this.fitMat = fitMaterial(); this.paintFitMap(); return; }
+    for (const m of this.decals) m.visible = !on && !this.wireframe;
+    this.hems?.setVisible(!on && !this.wireframe);
+    if (on) { this.fitMat = fitMaterial(); this.fitMat.wireframe = this.wireframe; this.paintFitMap(); return; }
     for (const o of this.objects.values()) o.mesh.material = o.material;
     this.fitMat?.dispose();
     this.fitMat = null;
   }
 
+  /** Wireframe display on or off. */
+  setWireframe(on: boolean) {
+    if (on === this.wireframe) return;
+    this.wireframe = on;
+    for (const o of this.objects.values()) o.material.wireframe = on;
+    if (this.fitMat) this.fitMat.wireframe = on;
+    for (const m of this.decals) m.visible = !on && !this.fitMat;
+    this.hems?.setVisible(!on && !this.fitMat);
+  }
+
   private paintFitMap() {
     for (const o of this.objects.values()) {
       if (!o.mesh.visible) continue;
-      paintFit(o.mesh.geometry, o.flat, this.avatar);
+      paintFit(o.mesh.geometry, o.flat, this.avatar, o.piece.pattern);
       o.mesh.material = this.fitMat!;
     }
   }
@@ -776,25 +793,41 @@ export class ShirtView {
     this.idleTimer = window.setTimeout(() => { this.controls.autoRotate = this.autoTurn; }, 12000);
   }
 
-  /** Piece id under a client point, or null. */
-  pick(clientX: number, clientY: number): string | null {
+  /** Closest raycast hit on the visible garment meshes, or null. */
+  pickHit(clientX: number, clientY: number): THREE.Intersection | null {
     const r = this.renderer.domElement.getBoundingClientRect();
     const ndc = new THREE.Vector2(((clientX - r.left) / r.width) * 2 - 1, -((clientY - r.top) / r.height) * 2 + 1);
     const ray = new THREE.Raycaster();
     ray.setFromCamera(ndc, this.camera);
-    const hit = ray.intersectObjects(this.garment.children.filter((c) => (c as THREE.Mesh).isMesh && c.visible), false)[0];
-    return (hit?.object.userData.pieceId as string | undefined) ?? null;
+    return ray.intersectObjects(this.garment.children.filter((c) => (c as THREE.Mesh).isMesh && c.visible), false)[0] ?? null;
+  }
+
+  /** Piece id under a client point, or null. */
+  pick(clientX: number, clientY: number): string | null {
+    return (this.pickHit(clientX, clientY)?.object.userData.pieceId as string | undefined) ?? null;
   }
 
   dispose() {
     this.dropPerson();
     this.disposed = true;
+    clearTimeout(this.idleTimer);
+    this.onRebuildStart = null; this.onRebuilt = null; this.onFrame = null; this.onAvatar = null;
     this.buttons?.dispose();
     this.stitches?.dispose();
     this.hems?.dispose();
+    this.weld = null;
+    for (const m of this.decals) disposeGraphicMesh(m);
+    this.decals = [];
+    if (this.ghost) { disposeGhost(this.ghost); this.ghost = null; }
+    for (const line of this.outlines) { line.removeFromParent(); line.geometry.dispose(); (line.material as THREE.Material).dispose(); }
+    this.outlines = [];
     cancelAnimationFrame(this.raf);
     this.ro.disconnect();
     this.controls.dispose();
+    for (const o of this.objects.values()) {
+      o.material.map?.dispose(); o.material.normalMap?.dispose(); o.material.dispose();
+    }
+    this.fitMat?.dispose(); this.fitMat = null;
     this.scene.traverse((obj) => {
       const m = obj as THREE.Mesh;
       if (!m.geometry) return;
@@ -804,6 +837,8 @@ export class ShirtView {
         mm.map?.dispose(); mm.normalMap?.dispose(); mm.dispose();
       }
     });
+    if (this.scene.background instanceof THREE.Texture) this.scene.background.dispose();
+    this.scene.background = null;
     this.scene.environment?.dispose();
     this.renderer.dispose();
     this.renderer.domElement.remove();

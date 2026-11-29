@@ -2,7 +2,7 @@
 // on a map. Every number comes from the pattern (fabric metres, buttons) or from what the user types; the starting
 // values are shown as "example" until the user changes them, and a part with no data is left out.
 import { pieceMarks } from "../pattern/marks";
-import { closureOfInput } from "./build";
+import { closureOfInput, mainLayout } from "./build";
 import type { PackInput } from "./snapshot";
 
 // ---------- the words (English source; translated by /api/pack/text, apart from the rest of the pack) ----------
@@ -78,7 +78,7 @@ export interface CostPart {
 
 /** Buttons the pattern itself marks (src/pattern/marks.ts). */
 export function markedButtons(input: PackInput): number {
-  const marks = pieceMarks(input.pieces, input.seams, input.spec.collar, closureOfInput(input));
+  const marks = pieceMarks(input.pieces, input.seams, input.spec.collar, closureOfInput(input), input.spec.cuff);
   return [...marks.values()].flat().filter((m) => m.kind === "button").length;
 }
 
@@ -89,7 +89,8 @@ export function costParts(input: PackInput, typed: Typed): CostPart[] {
     const cents = euros === null ? 0 : Math.round(euros * 100) / 100;
     if (cents > 0) out.push({ key, euros: cents, amount, example: isExample(typed, f) });
   };
-  const metres = input.layout ? Math.round(input.layout.lengthCm) / 100 : 0;
+  const layout = mainLayout(input);
+  const metres = layout ? Math.round(layout.lengthCm) / 100 : 0;
   const perMetre = price("perMetre"), perButton = price("perButton");
   if (metres && perMetre !== null) add("fabric", metres * perMetre, "perMetre", { value: metres, unit: "m", price: perMetre });
   const buttons = input.pieces.length ? markedButtons(input) : 0;

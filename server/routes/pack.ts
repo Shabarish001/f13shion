@@ -65,25 +65,31 @@ async function cachedJsonOnce<T>(key: string, input: unknown, run: () => Promise
   };
   try {
     const hit = JSON.parse(await readFile(file, "utf8"));
-    await remember();
-    return { value: hit.value as T, cached: true, ms: Date.now() - t0 };
+    if (hit?.value?.complete !== false) {
+      await remember();
+      return { value: hit.value as T, cached: true, ms: Date.now() - t0 };
+    }
   } catch { /* miss */ }
   if (process.env.CACHE_ONLY === "1") {
     if (alias !== undefined) {
       try {
         const { key: near } = JSON.parse(await readFile(aliasFile(alias), "utf8"));
         const hit = JSON.parse(await readFile(path.join(AI_CACHE, `${near}.json`), "utf8"));
-        console.warn(`[pack] CACHE_ONLY: exact miss, serving the cached answer for the same ${JSON.stringify(alias).slice(0, 80)}`);
-        return { value: hit.value as T, cached: true, ms: Date.now() - t0 };
+        if (hit?.value?.complete !== false) {
+          console.warn(`[pack] CACHE_ONLY: exact miss, serving the cached answer for the same ${JSON.stringify(alias).slice(0, 80)}`);
+          return { value: hit.value as T, cached: true, ms: Date.now() - t0 };
+        }
       } catch { /* no alias either */ }
     }
     throw new HttpError(503, "CACHE_ONLY=1 and this pack text is not in cache/pack/.");
   }
   const value = await run();
   const ms = Date.now() - t0;
-  await mkdir(AI_CACHE, { recursive: true });
-  await writeFile(file, JSON.stringify({ input, value, ms, savedAt: new Date().toISOString() }, null, 1));
-  await remember();
+  if ((value as { complete?: boolean } | null)?.complete !== false) {
+    await mkdir(AI_CACHE, { recursive: true });
+    await writeFile(file, JSON.stringify({ input, value, ms, savedAt: new Date().toISOString() }, null, 1));
+    await remember();
+  }
   return { value, cached: false, ms };
 }
 
@@ -271,11 +277,36 @@ router.post("/pack/text", async (req, res) => {
           `${user}\n\nReturn exactly ${strings.length} strings and ${steps.length} steps.`, schema, "pack_text");
         if (fits(again) || !fits(j)) j = again;
       }
+      let complete = fits(j);
+      if (!complete) {
+        const chunkList = async (items: string[], kind: "strings" | "steps"): Promise<{ out: string[]; ok: boolean }> => {
+          if (!items.length) return { out: [], ok: true };
+          const out: string[] = [];
+          let ok = true;
+          for (let i = 0; i < items.length; i += 15) {
+            const slice = items.slice(i, i + 15);
+            const payload = kind === "strings" ? { strings: slice, steps: [] } : { strings: [], steps: slice };
+            const q =
+              `Target language: ${lang}.\n` +
+              `Translate every item of "${kind}" into the target language, same order, same count (${slice.length}). ` +
+              `Never add, drop or change operations, parts, trims, stitches or measurements.\n\n` +
+              JSON.stringify(payload);
+            const r = await askJson<{ strings: string[]; steps: string[] }>(PACK_TEXT_MODEL, system, q, schema, "pack_text").catch(() => null);
+            if (r && r[kind]?.length === slice.length) out.push(...r[kind]);
+            else { out.push(...slice); ok = false; }
+          }
+          return { out, ok };
+        };
+        const sRes = j.strings?.length === strings.length ? { out: j.strings, ok: true } : await chunkList(strings, "strings");
+        const stRes = j.steps?.length === steps.length ? { out: j.steps, ok: true } : await chunkList(steps, "steps");
+        j = { strings: sRes.out, steps: stRes.out };
+        complete = sRes.ok && stRes.ok;
+      }
       // Same count or the English source: a shifted translation would put labels on the wrong values.
       return {
         strings: j.strings?.length === strings.length ? j.strings : strings,
         steps: j.steps?.length === steps.length ? j.steps : steps,
-        complete: j.strings?.length === strings.length && j.steps?.length === steps.length,
+        complete,
       };
     });
     if (out.value.complete) await learn(lang, [...strings, ...steps], [...out.value.strings, ...out.value.steps]);

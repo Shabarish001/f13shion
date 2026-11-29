@@ -17,23 +17,30 @@ let release: (() => void) | null = null;
 const turnBefore = new WeakMap<ShirtView, boolean>();
 
 /** The 3D view offers itself when it mounts. A view that has already closed is ignored. */
-export function registerCamera(view: ShirtView) {
-  if (!view.renderer.domElement.isConnected) return;
+export function registerCamera(view: ShirtView): () => void {
+  if (!view.renderer.domElement.isConnected) return () => {};
   current = view;
   useViewState.setState({ active: null });
   // a hand on the 3D wins: the move stops, and the idle turn may come back later as usual
-  view.controls.addEventListener("start", () => {
+  const onStart = () => {
     stopMove();
     const turn = turnBefore.get(view);
     if (turn !== undefined) { view.autoTurn = turn; turnBefore.delete(view); }
     useViewState.setState({ active: null });
-  });
+  };
   // pressing on the garment pulls the cloth and the controls stay silent (three/interact.ts): a move stops too
-  view.renderer.domElement.addEventListener("pointerdown", () => {
+  const onDown = () => {
     if (!release) return;
     stopMove();
     useViewState.setState({ active: null });
-  }, { capture: true });
+  };
+  view.controls.addEventListener("start", onStart);
+  view.renderer.domElement.addEventListener("pointerdown", onDown, { capture: true });
+  return () => {
+    view.controls.removeEventListener("start", onStart);
+    view.renderer.domElement.removeEventListener("pointerdown", onDown, { capture: true });
+    if (current === view) { stopMove(); current = null; }
+  };
 }
 
 function openView(): ShirtView {

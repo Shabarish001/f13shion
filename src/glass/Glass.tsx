@@ -2,6 +2,7 @@
 // flow tabs, and the floating orb bar. Every control is wired to the real app (store, Sketch, B's pattern
 // editor, C's 3D, the voice assistant, the factory pack). What the design shows but the app cannot do yet is
 // drawn as a dashed "not built" control and listed under "Missing" (gaps.ts). Owned by A (orchestrator).
+import DOMPurify from "dompurify";
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { create } from "zustand";
 import { useStore } from "../store";
@@ -44,6 +45,7 @@ import { KeysPill } from "./KeysPill";
 import { useLastFail } from "../pipeline";
 import { PlanCard } from "../agent/PlanCard";
 import { FloatingChat } from "../agent/FloatingChat";
+import { useAgent } from "../agent/state";
 import { CommentToggle, Comments3D } from "../agent/Comments3D";
 import { useC3 } from "../agent/comments3dState";
 import { Spotlight } from "../agent/Spotlight";
@@ -75,7 +77,6 @@ registerGo(go);   // the co-pilot (src/agent) switches screens through the same 
 export const GLASS_PATHS = Object.values(PATHS);
 /** ?dev shows the debug text (tool calls, timings) that a designer never needs. */
 const DEV = new URLSearchParams(location.search).has("dev");
-if (DEV) document.body.classList.add("gl-dev");
 
 // ---------- small parts ----------
 const Arrow = () => <svg aria-hidden width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M4 12h16M14 6l6 6-6 6" /></svg>;
@@ -124,11 +125,15 @@ const usePacking = create<{ on: boolean }>(() => ({ on: false }));
 function step(d: 1 | -1) {
   const i = SCREENS.findIndex(([r]) => r === useRoute.getState().route);
   const next = i < 0 ? (d > 0 ? 0 : -1) : i + d;
-  if (next >= 0 && next < SCREENS.length) go(SCREENS[next][0]);
+  if (next < 0 || next >= SCREENS.length) return;
+  const target = SCREENS[next][0];
+  if (target !== "sketch" && !useStore.getState().sketch) return;
+  go(target);
 }
 
 function PageDots() {
   const route = useRoute((r) => r.route);
+  const hasSketch = useStore((s) => !!s.sketch);
   const drawing = useStore((s) => s.busy.sketch || s.busy.spec);
   const packing = usePacking((p) => p.on);
   const busy = drawing || packing;
@@ -137,10 +142,15 @@ function PageDots() {
     <nav className={`gl-dots${busy ? " gl-dots--busy" : ""}`} aria-label="Screens" aria-busy={busy}>
       <button type="button" className="gl-dots-arrow" aria-label="Previous screen" title="Previous screen (←)" disabled={i <= 0} onClick={() => step(-1)}>
         <svg aria-hidden width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4"><path d="M15 5l-7 7 7 7" /></svg></button>
-      {SCREENS.map(([r, label]) => (
-        <button key={r} type="button" className="gl-dot" data-agent={`tab-${r}`} aria-label={label} title={label} aria-current={route === r ? "page" : undefined} onClick={() => go(r)}><i /></button>
-      ))}
-      <button type="button" className="gl-dots-arrow" aria-label="Next screen" title="Next screen (→)" disabled={i >= SCREENS.length - 1} onClick={() => step(1)}>
+      {SCREENS.map(([r, label]) => {
+        const disabled = r !== "sketch" && !hasSketch;
+        return (
+          <button key={r} type="button" className="gl-dot" data-agent={`tab-${r}`} aria-label={label}
+            title={disabled ? `${label} (draw a sketch first)` : label}
+            aria-current={route === r ? "page" : undefined} disabled={disabled} onClick={() => go(r)}><i /></button>
+        );
+      })}
+      <button type="button" className="gl-dots-arrow" aria-label="Next screen" title="Next screen (→)" disabled={i >= SCREENS.length - 1 || (i >= 0 && !hasSketch)} onClick={() => step(1)}>
         <svg aria-hidden width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4"><path d="M9 5l7 7-7 7" /></svg></button>
     </nav>
   );
@@ -149,7 +159,7 @@ function PageDots() {
 /** ← → and a horizontal swipe (trackpad or touch) move between the screens, unless something else used them. */
 function useScreenGestures() {
   useEffect(() => {
-    const busyTarget = (t: EventTarget | null) => t instanceof Element && !!t.closest("input, textarea, select, [contenteditable], svg, canvas, .pe, [role=slider], [role=dialog]");
+    const busyTarget = (t: EventTarget | null) => t instanceof Element && !!t.closest("input, textarea, select, [contenteditable], svg, canvas, .pe, .gl-head, [role=slider], [role=dialog]");
     const onKey = (e: KeyboardEvent) => {
       if ((e.key !== "ArrowLeft" && e.key !== "ArrowRight") || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey || busyTarget(e.target)) return;
       if (useRoute.getState().route === "start") return;
@@ -199,7 +209,9 @@ function Header({ route, onGaps, gapCount }: { route: Route; onGaps(): void; gap
   const [menu, setMenu] = useState(false);
   const nv = useVersions((v) => v.versions.length);
   const cur = useVersions((v) => v.current);
-  const shortName = describeSpecParts(spec).slice(0, 2).map((p, i) => (i ? p.sep : "") + p.text).join("");
+  const specParts = describeSpecParts(spec);
+  const dotIdx = specParts.findIndex((p, i) => i > 0 && p.sep.includes("·"));
+  const shortName = (dotIdx > 0 ? specParts.slice(0, dotIdx) : specParts).map((p, i) => (i ? p.sep : "") + p.text).join("");
   useEffect(() => {
     if (!menu) return;
     const close = (e: Event) => { if (!(e.target as Element).closest?.(".gl-menu")) setMenu(false); };
@@ -226,18 +238,18 @@ function Header({ route, onGaps, gapCount }: { route: Route; onGaps(): void; gap
         <button type="button" className="gl-hbtn gl-hbtn--inv" data-agent="pack" disabled={!brief || packing} onClick={pack}
           title={brief ? "Open the tech pack for the factory in a new tab (choose the factory's language there)" : "Start a design first"}>{packing ? "Opening…" : "Factory pack"}</button>
         <KeysPill />
-        <div className="gl-menu">
-          <button type="button" className="gl-hbtn gl-hbtn--icon" aria-haspopup="menu" aria-expanded={menu} aria-label="More" title="More" onClick={() => setMenu((m) => !m)}>
-            <svg aria-hidden width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.8" /><circle cx="12" cy="12" r="1.8" /><circle cx="19" cy="12" r="1.8" /></svg>
-          </button>
-          {menu && (
-            <div className="gl-menu-list" role="menu">
-              <button type="button" role="menuitem" onClick={() => { setMenu(false); onGaps(); }}>Not built yet <span className="gl-mono">{gapCount}</span></button>
-              <button type="button" role="menuitem" disabled title={gap("projects")?.note}>Projects <span className="gl-mono">SOON</span></button>
-              <a role="menuitem" href="/classic">Classic layout</a>
-            </div>
-          )}
-        </div>
+      </div>
+      <div className="gl-menu">
+        <button type="button" className="gl-hbtn gl-hbtn--icon" aria-haspopup="menu" aria-expanded={menu} aria-label="More" title="More" onClick={() => setMenu((m) => !m)}>
+          <svg aria-hidden width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.8" /><circle cx="12" cy="12" r="1.8" /><circle cx="19" cy="12" r="1.8" /></svg>
+        </button>
+        {menu && (
+          <div className="gl-menu-list" role="menu">
+            {DEV && <button type="button" role="menuitem" onClick={() => { setMenu(false); onGaps(); }}>Not built yet <span className="gl-mono">{gapCount}</span></button>}
+            {DEV && <button type="button" role="menuitem" disabled title={gap("projects")?.note}>Projects <span className="gl-mono">SOON</span></button>}
+            <a role="menuitem" href="/classic">Classic layout</a>
+          </div>
+        )}
       </div>
     </header>
   );
@@ -247,6 +259,35 @@ function Header({ route, onGaps, gapCount }: { route: Route; onGaps(): void; gap
 // Floating on the start page; docked into the footer of the main panel on the other screens, so it never covers work.
 interface Mic { mic: string; press(): void; release(): void; meter: React.RefObject<HTMLButtonElement | null> }
 const MicCtx = createContext<Mic | null>(null);
+
+function pttProps(mic: string, press: () => void, release: () => void) {
+  return {
+    "data-ptt": "",
+    onPointerDown: (e: React.PointerEvent<HTMLButtonElement>) => {
+      e.preventDefault();
+      e.currentTarget.setPointerCapture?.(e.pointerId);
+      unlockAudio();
+      press();
+    },
+    onPointerUp: (e: React.PointerEvent<HTMLButtonElement>) => {
+      if (e.currentTarget.hasPointerCapture?.(e.pointerId)) e.currentTarget.releasePointerCapture?.(e.pointerId);
+      release();
+    },
+    onPointerCancel: () => release(),
+    onLostPointerCapture: () => { if (mic !== "idle") release(); },
+    onKeyDown: (e: React.KeyboardEvent<HTMLButtonElement>) => {
+      if (e.key !== "Enter" && e.key !== " ") return;
+      e.preventDefault();
+      if (!e.repeat) { unlockAudio(); press(); }
+    },
+    onKeyUp: (e: React.KeyboardEvent<HTMLButtonElement>) => {
+      if (e.key !== "Enter" && e.key !== " ") return;
+      e.preventDefault();
+      release();
+    },
+    onBlur: () => { if (mic !== "idle") release(); },
+  };
+}
 
 function OrbBar({ docked = false, hint }: { docked?: boolean; hint?: string }) {
   const { mic, press, release, meter } = useContext(MicCtx)!;
@@ -261,7 +302,7 @@ function OrbBar({ docked = false, hint }: { docked?: boolean; hint?: string }) {
   return (
     <div className={`gl-orbbar${docked ? " gl-orbbar--dock" : ""}`}>
       <button type="button" ref={meter} className="gl-orbbar-orb" data-agent="orb" aria-label="Hold to talk" title="Hold to talk (or hold SPACE)"
-        onPointerDown={(e) => { e.preventDefault(); unlockAudio(); press(); }} onPointerUp={release} onPointerLeave={() => mic !== "idle" && release()}>
+        aria-pressed={mic === "recording"} {...pttProps(mic, press, release)}>
         <Orb mode={mode} size={docked ? 30 : 40} />
       </button>
       <span className="gl-orbbar-text" role="status" aria-live="polite" title={text}>
@@ -307,14 +348,14 @@ function Start({ mic, press, release }: { mic: string; press(): void; release():
         <h1>What are we making today?</h1>
         <p>Describe it, say it, or drop a sketch. F13 draws it in clean vectors, and you shape it by talking.</p>
       </div>
-      <form className="gl-start-form" onSubmit={(e) => { e.preventDefault(); start(text); }}>
+      <form className="gl-start-form" data-busy={busy || undefined} onSubmit={(e) => { e.preventDefault(); start(text); }}>
         <div className="gl-sweepbox">
           <div className="gl-sweep" aria-hidden />
           <div className="gl-sweep-in">
             <label htmlFor="gl-brief" className="sr-only">Describe a garment</label>
             <input id="gl-brief" value={text} onChange={(e) => setText(e.target.value)} placeholder="A boxy linen overshirt, camp collar, two flap pockets…" />
             <button type="button" className="gl-mic" aria-label="Hold to talk" aria-pressed={mic === "recording"}
-              onPointerDown={(e) => { e.preventDefault(); unlockAudio(); press(); }} onPointerUp={release}><Mic /></button>
+              {...pttProps(mic, press, release)}><Mic /></button>
             <button type="submit" className="gl-go" disabled={busy || !text.trim()}>DRAW IT <Arrow /></button>
           </div>
         </div>
@@ -391,27 +432,32 @@ const COLLAR_BLACK = "make the collar black";
 const TRY_ORDER: Record<string, string[]> = {
   shirt: [EDITS[0], COLLAR_BLACK, EDITS[2], EDITS[4], EDITS[5]],
   dress: [EDITS[3], EDITS[2], EDITS[4], EDITS[0], EDITS[5]],
-  trousers: [EDITS[4], EDITS[2], EDITS[5]],
+  skirt: [EDITS[3], EDITS[4], EDITS[5]],
+  trousers: [EDITS[4], EDITS[5]],
   other: [EDITS[0], EDITS[2], EDITS[4], EDITS[5]],
 };
-const TRY_KIND: Record<string, string> = { shirt: "shirt", blouse: "shirt", dress: "dress", skirt: "dress", jumpsuit: "dress", trousers: "trousers", shorts: "trousers" };
+const TRY_KIND: Record<string, string> = { shirt: "shirt", blouse: "shirt", dress: "dress", skirt: "skirt", jumpsuit: "dress", trousers: "trousers", shorts: "trousers" };
 const useTried = create<{ brief: string; used: string[] }>(() => ({ brief: "", used: [] }));
 
 function TryChips() {
   const brief = useStore((s) => s.brief);
   const garment = useStore((s) => s.spec.garment);
+  const sleeve = useStore((s) => s.spec.sleeve);
   const busy = useStore((s) => s.busy.sketch || s.busy.spec);
+  const agentBusy = useAgent((s) => s.busy);
   const canUndo = useStore((s) => s.history.length > 0);
   const tried = useTried();
   const used = tried.brief === brief ? tried.used : [];
   if (!brief) return null;
-  const list = (TRY_ORDER[TRY_KIND[garment] ?? "other"]).filter((c) => !used.includes(c) && (c !== "undo that" || canUndo)).slice(0, 3);
+  const list = (TRY_ORDER[TRY_KIND[garment] ?? "other"])
+    .filter((c) => !used.includes(c) && (c !== "undo that" || canUndo) && (sleeve !== "none" || !/\bsleeves?\b/i.test(c)))
+    .slice(0, 3);
   if (!list.length) return null;
   return (
     <div className="gl-chat-try">
       <span className="gl-label">TRY</span>
-      {list.map((d) => <button key={d} type="button" className="gl-chip" disabled={busy}
-        onClick={() => { if (isBusy()) return; useTried.setState({ brief, used: [...used, d] }); void submitText(d); }}>{d}</button>)}
+      {list.map((d) => <button key={d} type="button" className="gl-chip" disabled={busy || agentBusy}
+        onClick={() => { if (isBusy() || agentBusy) return; useTried.setState({ brief, used: [...used, d] }); void submitText(d); }}>{d}</button>)}
     </div>
   );
 }
@@ -487,7 +533,8 @@ function FabricPick({ list, label = "Fabric" }: { list: string[]; label?: string
 
 function SketchThumb({ svg, label }: { svg?: string; label: string }) {
   if (!svg) return <div className="gl-thumb gl-thumb--empty">{label}: open the back view on the sketch to draw it</div>;
-  return <div className="gl-thumb" role="img" aria-label={label} dangerouslySetInnerHTML={{ __html: svg }} />;
+  const clean = DOMPurify.sanitize(svg, { USE_PROFILES: { svg: true, svgFilters: true } });
+  return <div className="gl-thumb" role="img" aria-label={label} dangerouslySetInnerHTML={{ __html: clean }} />;
 }
 
 /** Parts that share a colour on one row: "BODY, COLLAR, CUFF · light blue", not seven identical rows. */
@@ -600,7 +647,7 @@ function SizeBar() {
 
 function PatternStats() {
   const pieces = useStore((s) => s.pieces.length);
-  const seams = useStore((s) => s.seams.length);
+  const seams = useStore((s) => s.seams.filter((x) => x.type !== "topstitch").length);
   const layout = useStore((s) => s.layout);
   return (
     <div className="gl-foot gl-foot--dock">
@@ -689,7 +736,7 @@ function StudioScreen() {
           <div role="group" aria-label="Comment" className="gl-seg"><CommentToggle /></div>
         </div>
         <div className="gl-toolbar"><StageBar /></div>
-        <div className="gl-3d-body" data-agent-keep={c3 || undefined}><ThreeDPanel fill /></div>
+        <div className="gl-3d-body" data-agent-keep={c3 || undefined}><ThreeDPanel fill chrome={more ? "glass-more" : "glass"} /></div>
         <Comments3D />
         <div className="gl-foot gl-sim-foot gl-mono"><span>{physics.info || "—"}</span></div>
         <div className="gl-foot"><SwatchTray /></div>
@@ -705,6 +752,11 @@ function StudioScreen() {
 
 // ---------- missing panel ----------
 function GapsPanel({ route, onClose }: { route: Route; onClose(): void }) {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
   const here = new Set(gapsFor(route as Screen).map((g) => g.id));
   const order: Screen[] = ["all", "start", "sketch", "pattern", "studio"];
   const title: Record<Screen, string> = { all: "Everywhere", start: "Start", sketch: "01 Sketch", pattern: "02 Design & pattern", studio: "03 3D studio" };
@@ -747,6 +799,10 @@ export function GlassApp() {
   const [gapsOpen, setGapsOpen] = useState(false);
   const meter = useRef<HTMLButtonElement>(null);
   const dragging = useImport();
+  useEffect(() => {
+    document.body.classList.toggle("gl-dev", DEV);
+    return () => document.body.classList.remove("gl-dev");
+  }, []);
   useEffect(() => installNarrator(), []);
   useEffect(() => installAutosave(), []);
   useScreenGestures();
@@ -770,7 +826,7 @@ export function GlassApp() {
   return (
     <MicCtx.Provider value={{ mic, press, release, meter }}>
     <div className={`gl gl--${route}${DEV ? " gl--dev" : ""}`}>
-      <ShaderBg />
+      <ShaderBg paused={route === "studio"} />
       <Header route={route} onGaps={() => setGapsOpen((o) => !o)} gapCount={GAPS.length} />
       {route === "start" && <Start mic={mic} press={press} release={release} />}
       {route === "sketch" && <SketchScreen />}

@@ -33,7 +33,7 @@ export const WRAP_TABLE: Record<string, Entry | null> = {
   cuff: { kind: "cuff", snapR: 30 },
   collar_stand: { kind: "stand", snapR: 30 },
   neckband: { kind: "stand", snapR: 30 },
-  collar: { kind: "collar", snapR: 2.5 },
+  collar: { kind: "collar", snapR: 14 },
   hood: { kind: "hood" },                            // a hood down, lying on the upper back
   skirt_front: { kind: "skirt", snapR: 80, maxGap: 60 },   // a full skirt stands well off the legs
   skirt_back: { kind: "skirt", snapR: 80, maxGap: 60 },
@@ -241,7 +241,7 @@ function sleeveFrame(p: Piece, seams: Seam[], av: Avatar, arm: 1 | -1, cuffHeigh
   const y0 = p.bbox[1], y1 = p.bbox[3];
   // The underarm lines: from the sleeve's own underarm seam when it has one (hand-dragged points in between
   // cannot blow the tube up), else the widest slice under the lowest-left point.
-  const self = seams.find((s) => s.b && isSide(s.a) && s.a.piece === p.id && s.b.piece === p.id);
+  const self = seams.find((s) => s.b && isSide(s.a) && s.a.piece === p.id && s.b.piece === p.id && !isDart(s));
   let yU: number, sl: (y: number) => [number, number];
   if (self && self.b && isSide(self.a)) {
     const line = (side: SeamSide) => {
@@ -461,10 +461,10 @@ function waistbandMap(av: Avatar, p: Piece): Mapper {
 }
 
 /** A trouser leg (front or back half): round the hips above the crotch, a tube round the leg below it. */
-function legMap(av: Avatar, p: Piece): Mapper {
+function legMap(av: Avatar, p: Piece, yTop = av.waistY): Mapper {
   // the right leg is the left leg's mirror image (its piece is mirrored in x): map it as a left leg, mirror back
   if (p.side === "right") {
-    const left = legMap(av, { ...p, side: "left", outline: p.outline.map(([x, y]) => [-x, y] as [number, number]), bbox: [-p.bbox[2], p.bbox[1], -p.bbox[0], p.bbox[3]] });
+    const left = legMap(av, { ...p, side: "left", outline: p.outline.map(([x, y]) => [-x, y] as [number, number]), bbox: [-p.bbox[2], p.bbox[1], -p.bbox[0], p.bbox[3]] }, yTop);
     return (x, y) => { const v = left(-x, y); v.x = -v.x; return v; };
   }
   const s = 1 as 1 | -1, back = /back/.test(p.pattern);
@@ -473,7 +473,7 @@ function legMap(av: Avatar, p: Piece): Mapper {
   let rise = p.bbox[1] + 26;
   { let best = Infinity; for (const [x, y] of p.outline) { if (s * x < best && y > p.bbox[1] + 10 && y < p.bbox[3] - 3) { best = s * x; rise = y; } } }   // not the hem's inner corner
   const y0 = p.bbox[1], y1 = p.bbox[3] - 0.5;   // a trouser hem is straight
-  const yw = av.waistY;
+  const yw = yTop;
   // a leg longer than waist to floor (B's trousers break over the shoe) is laid a little shorter; the physics
   // lets it down onto the floor
   const kY = Math.min(1, (yw - 1.5) / Math.max(1, y1 - y0));
@@ -529,10 +529,31 @@ function snapped(base: Mapper, pts: SnapPoint[], R: number): Mapper {
   };
 }
 
-function snapPoints(piece: Piece, base: Mapper, seams: Seam[], placed: Map<string, Mapper>, pieces: Map<string, Piece>): SnapPoint[] {
+function snapPoints(piece: Piece, base: Mapper, seams: Seam[], placed: Map<string, Mapper>, pieces: Map<string, Piece>, dartsOnly = false): SnapPoint[] {
   const out: SnapPoint[] = [];
   for (const s of seams) {
     if (s.type !== "seam" || !s.b || !isSide(s.a)) continue;
+    if (isDart(s)) {
+      if (s.a.piece !== piece.id) continue;
+      const wa = walkSide(piece.outline, s.a), wb = walkSide(piece.outline, s.b);
+      if (!seamMatches(wa.total, wb.total)) continue;
+      const n = Math.max(4, Math.ceil(Math.max(wa.total, wb.total) / 1.5));
+      const mine: SnapPoint[] = [];
+      for (let i = 0; i <= n; i++) {
+        const f = i / n;
+        const [ax, ay] = sidePoint(piece.outline, wa, f);
+        const [bx, by] = sidePoint(piece.outline, wb, f);
+        const pa = base(ax, ay), pb = base(bx, by);
+        const mid = pa.clone().add(pb).multiplyScalar(0.5);
+        mine.push({ x: ax, y: ay, d: mid.clone().sub(pa) });
+        mine.push({ x: bx, y: by, d: mid.sub(pb) });
+      }
+      const gaps = mine.map((q) => q.d.length()).sort((a, b) => a - b);
+      if (gaps[gaps.length >> 1] > 15) continue;
+      out.push(...mine);
+      continue;
+    }
+    if (dartsOnly) continue;
     let own: SeamSide, other: SeamSide;
     if (s.a.piece === piece.id && s.b.piece !== piece.id) { own = s.a; other = s.b; }
     else if (s.b.piece === piece.id && s.a.piece !== piece.id) { own = s.b; other = s.a; }
@@ -572,7 +593,7 @@ function partnerY(piece: Piece, seams: Seam[], placed: Map<string, Mapper>, piec
     const other = s.a.piece === piece.id ? s.b : s.b.piece === piece.id ? s.a : null;
     if (!other || other.piece === piece.id) continue;
     const om = placed.get(other.piece), op = pieces.get(other.piece);
-    if (!om || !op || /^skirt_/.test(op.pattern)) continue;
+    if (!om || !op || /^(skirt|leg)_/.test(op.pattern)) continue;
     const w = walkSide(op.outline, other);
     for (let i = 0; i <= 8; i++) { const [x, y] = sidePoint(op.outline, w, i / 8); sum += om(x, y).y; n++; }
   }
@@ -584,10 +605,26 @@ function withPushOut(av: Avatar, m: Mapper, gap = SKIN_GAP, maxGap = MAX_GAP): M
   return (x, y) => { const p = m(x, y); pullIn(av, p, maxGap); pushOut(av, p, gap); return p; };
 }
 
+/** True when `s` is a dart self-seam (two edges on the same piece meeting at an apex). */
+export function isDart(s: Seam): boolean {
+  return s.type === "seam" && !!s.b && isSide(s.a) && s.a.piece === s.b.piece && (s.a.end === s.b.end || s.a.start === s.b.start);
+}
+
+/** Outline vertex indices of dart apexes on `pieceId`, skipped by `hasNeedle`. */
+export function dartVertices(pieceId: string, seams: Seam[]): Set<number> {
+  const out = new Set<number>();
+  for (const s of seams) {
+    if (!isDart(s) || !isSide(s.a) || !s.b || s.a.piece !== pieceId) continue;
+    out.add(s.a.end === s.b.end ? s.a.end : s.a.start);
+  }
+  return out;
+}
+
 /** A needle in an outline: a corner sharper than 25° between two edges longer than 6 cm (no drafted piece has one). */
-export function hasNeedle(outline: [number, number][]): boolean {
+export function hasNeedle(outline: [number, number][], skip?: Set<number>): boolean {
   const k = outline.length;
   for (let i = 0; i < k; i++) {
+    if (skip?.has(i)) continue;
     const a = outline[(i - 1 + k) % k], b = outline[i], c = outline[(i + 1) % k];
     const l1 = Math.hypot(a[0] - b[0], a[1] - b[1]), l2 = Math.hypot(c[0] - b[0], c[1] - b[1]);
     if (l1 < 6 || l2 < 6) continue;
@@ -625,7 +662,7 @@ export function placePieces(pieceList: Piece[], seams: Seam[], av: Avatar, opts:
   for (const { p, e } of withEntry) {
     if (!p.drape || topstitched.has(p.id)) continue;
     if (!e) { skipped.push(p.id); continue; }
-    if (hasNeedle(p.outline)) {
+    if (hasNeedle(p.outline, dartVertices(p.id, seams))) {
       console.warn(`[3d] piece "${p.id}" has a needle-sharp point (a hand edit?): hidden rather than drawn as a spike`);
       skipped.push(p.id);
       continue;
@@ -686,8 +723,9 @@ export function placePieces(pieceList: Piece[], seams: Seam[], av: Avatar, opts:
       }
       case "collar": base = neckRing(av, p, "collar", standH, seams, pieces); break;
     }
-    const pts = e.snapR ? snapPoints(p, base, seams, maps, pieces) : [];
-    maps.set(p.id, withPushOut(av, snapped(base, pts, e.snapR ?? 1), e.gap, e.maxGap));
+    const hasDart = seams.some((s) => isDart(s) && isSide(s.a) && s.a.piece === p.id);
+    const pts = e.snapR || hasDart ? snapPoints(p, base, seams, maps, pieces, !e.snapR) : [];
+    maps.set(p.id, withPushOut(av, snapped(base, pts, e.snapR ?? 4), e.gap, e.maxGap));
     plain.set(p.id, withPushOut(av, base, e.gap, e.maxGap));
   }
 

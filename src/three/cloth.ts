@@ -49,7 +49,7 @@ interface SeamLink { i: number[]; w: number[]; d0: number; target: number; k: nu
 /** A seam sewn softly because its sides don't match. */
 export interface EasedSeam { id: string; diffCm: number; reason: "mismatch" | "overstretch" }
 
-interface Attached { obj: PieceObject; host: PieceObject; tri: Int32Array; bary: Float32Array; lift: number }
+interface Attached { obj: PieceObject; host: PieceObject; tri: Int32Array; bary: Float32Array; lift: number; buf: Float32Array }
 
 export class Cloth {
   readonly n: number;
@@ -326,7 +326,7 @@ export class Cloth {
       tri.set([HT[bt], HT[bt + 1], HT[bt + 2]], v * 3);
       bary.set(bw, v * 3);
     }
-    this.attached.push({ obj: a.obj, host: a.host, tri, bary, lift: a.lift });
+    this.attached.push({ obj: a.obj, host: a.host, tri, bary, lift: a.lift, buf: new Float32Array(nv * 3) });
   }
 
   /** Advances one frame. Returns the status. */
@@ -718,7 +718,7 @@ export class Cloth {
       const hoff = this.offsets.get(a.host.piece.id)! * 3;
       const H3 = this.pos.subarray(hoff);
       const nv = a.obj.rest.length / 3;
-      const buf = new Float32Array(nv * 3);
+      const buf = a.buf;
       for (let v = 0; v < nv; v++) {
         const [p, q, r] = [a.tri[3 * v], a.tri[3 * v + 1], a.tri[3 * v + 2]];
         const [u, w, z] = [a.bary[3 * v], a.bary[3 * v + 1], a.bary[3 * v + 2]];
