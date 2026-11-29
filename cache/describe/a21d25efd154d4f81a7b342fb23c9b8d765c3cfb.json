@@ -1,0 +1,9 @@
+{
+ "input": "gemini-3.1-flash-lite\nv5-concrete\nSingle-breasted navy blazer with notch lapels, two flap pockets and a chest welt pocket",
+ "value": {
+  "garment": "jacket",
+  "description": "a navy single-breasted blazer with notch lapels, a chest welt pocket on the left chest, and two flap pockets stitched onto the front",
+  "model": "gemini-3.1-flash-lite"
+ },
+ "savedAt": "2026-11-29T02:03:03.107Z"
+}
