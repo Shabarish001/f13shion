@@ -5,6 +5,7 @@
 //   es "Vestido verde esmeralda de seda · escote en V · midi · manga tres cuartos"
 // describeSpecParts() returns the same line as segments tagged with the spec paths they show and whether those
 // values were assumed (Spec.assumed), so the UI can style assumptions. Languages: en, de, es; others -> English.
+import { skinOf } from "./skins";
 import type { Garment, PartName, Spec } from "../contract";
 import { colorName, type Gender } from "./colors";
 
@@ -216,7 +217,12 @@ export function describeSpecParts(spec: Spec, language?: string): SummaryPart[] 
   const plainBlue = mainHex && /denim/.test(spec.fabric) && colorName(mainHex) === "denim blue";
   const colourWord = (lang: Lang, gender?: Gender, plural?: boolean) =>
     plainBlue ? ({ en: "blue", de: deBlue(gender!, plural), es: plural ? "azules" : "azul" })[lang] : colorName(mainHex!, lang, gender, plural);
-  if (l === "en") {
+  // an animal skin names the garment by itself: "Leopard-print oxford shirt" (its ground is the garment's colour)
+  const skin = print?.type === "f13" && print.motif ? skinOf(print.motif) : null;
+  if (l === "en" && skin) {
+    head.push([`${skin.name === "snakeskin" ? "snakeskin" : skin.name}-print`, [`prints.${printPart}`, ...colourPath]]);
+    head.push([fabric, ["fabric"]], [g.en, ["garment"]]);
+  } else if (l === "en") {
     if (mainHex) head.push([colourWord("en"), colourPath]);
     if (print) head.push([PRINT[print.type][0], [`prints.${printPart}`]]);
     head.push([fabric, ["fabric"]], [g.en, ["garment"]]);

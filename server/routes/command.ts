@@ -27,7 +27,7 @@ import type { EditWant } from "../../src/sketch/fidelity.ts";
 import { briefToRequest } from "../../src/sketch/request.ts";
 import { keepScreen } from "../../src/agent/stay.ts";
 import { skinFix } from "../../src/spec/skins.ts";
-import { aimAtLook, aimsAtLook, coarseLook, FOLLOWUP_RULES, followUpPlan, isFollowUp, keepLocal, LOOK_RULES, recentKey, recentLines, type Look, type Turn } from "../../src/voice/context.ts";
+import { printTweakPlan, aimAtLook, aimsAtLook, coarseLook, FOLLOWUP_RULES, followUpPlan, isFollowUp, keepLocal, LOOK_RULES, recentKey, recentLines, type Look, type Turn } from "../../src/voice/context.ts";
 
 // "model@effort". Measured 28 Nov 2026 on src/voice/check.ts (60 commands x2, en/de/es, 7 garments):
 //   gemini-3.5-flash-lite@low  99%  p50 648 ms  p90 846 ms   <- pick (best that stays well under 1.5 s)
@@ -183,6 +183,9 @@ export async function routeCommand(text: string, state: unknown, model = COMMAND
   // the browser uses, so hands-free Talk (/api/talk) gets it too.
   // Placements ("two flowers in the bottom left corner of the dress") and prints on part of the garment ("the bottom
   // half of the skirt flower-printed"): src/region/plan.ts, the same local plan the browser runs.
+  // a change to the print on the garment ("make the print thicker"): the tile, never a redraw (src/voice/context.ts)
+  const tweak = printTweakPlan(text, st, st.recent);
+  if (tweak) return { calls: tweak, dropped: [], model: "local", ms: Date.now() - started };
   const placed = placementPlan(text);
   if (placed) return { calls: guardParts(placed, text, st).calls, dropped: [], model: "local", ms: Date.now() - started };
   const printPlan = motifPrintPlan(text, { parts: (st.parts ?? []) as CommandState["parts"] });
@@ -232,6 +235,8 @@ export async function routeCommand(text: string, state: unknown, model = COMMAND
 
 /** The route's answer: cached (cache/edit/), then today's validation and homophone rules. Shared with the checks. */
 export async function routeCached(text: string, state: CommandState | undefined) {
+  const tweak = printTweakPlan(text, state ?? {}, state?.recent);
+  if (tweak) return { calls: tweak, dropped: [], model: "local", ms: 0, cached: false };
   const follow = followUpPlan(text, state?.recent, state ?? {});
   if (follow) return { calls: guardParts(follow, text, state).calls, dropped: [], model: "local", ms: 0, cached: false };
   const key = routeKey(text, state, COMMAND_MODEL);

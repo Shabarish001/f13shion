@@ -396,3 +396,59 @@ export function viewOfAzimuth(deg: number): NonNullable<Look["view"]> {
   return side;
 }
 
+
+
+// ---------- a change to the print that is on ("make the print thicker"): the tile, never a redraw ----------
+const TWEAKS: [RegExp, NonNullable<Extract<Call, { name: "set_print" }>["args"]["look"]>][] = [
+  [/\b(thicker|bolder|heavier|stronger|fatter|dicker|kräftiger|más grueso|más gruesas?)\b/i, { weight: 1.4, words: "bolder markings with thicker strokes" }],
+  [/\b(bigger|larger|enlarge|größer|grösser|más grandes?)\b/i, { scale: 1.5, words: "bigger markings, fewer of them" }],
+  [/\b(smaller|tinier|kleiner|más pequeñ[oa]s?)\b/i, { scale: 0.67, words: "smaller markings, more of them" }],
+  [/\b(thinner|finer|lighter strokes|more delicate|feiner|dünner|más fin[oa]s?)\b/i, { weight: 0.7, words: "finer markings with thinner strokes" }],
+  [/\b(denser|busier|closer together|more of them|tighter|dichter|más dens[oa])\b/i, { spacing: 0.75, words: "denser, more markings packed closer together" }],
+  [/\b(sparser|fewer|more spaced( out)?|more space|less busy|spread out|lockerer|weniger|más espaciad[oa])\b/i, { spacing: 1.35, words: "sparser markings with more space between them" }],
+  [/\b(brighter|lighter|more vivid|heller|leuchtender|más clar[oa]|más brillante)\b/i, { tone: "brighter", words: "brighter, more saturated colours" }],
+  [/\b(darker|deeper|dunkler|más oscur[oa])\b/i, { tone: "darker", words: "darker, deeper colours" }],
+  [/\b(more contrast|higher contrast|contrastier|mehr kontrast|más contraste)\b/i, { tone: "contrast", words: "stronger contrast between the markings and the ground" }],
+];
+const PRINT_NOUN = /\b(print|pattern|prints|stripes|spots|rosettes|markings|motif|motifs|tile|muster|druck|estampado|rayas|manchas)\b/i;
+const OTHER_TARGET = /\b(logo|graphic|badge|patch|text|lettering|sleeves?|collar|cuffs?|pocket|hem|length|skirt|dress|shirt|hood|fit|size)\b/i;
+
+/** The look a sentence asks of the print ("thicker and bigger" -> weight 1.4, scale 1.5, both sets of words), or null. */
+export function printTweak(text: string): NonNullable<Extract<Call, { name: "set_print" }>["args"]["look"]> | null {
+  const hits = TWEAKS.filter(([re]) => re.test(text)).map(([, l]) => l);
+  if (!hits.length) return null;
+  const out: NonNullable<Extract<Call, { name: "set_print" }>["args"]["look"]> = {};
+  for (const l of hits) {
+    if (l.scale) out.scale = (out.scale ?? 1) * l.scale;
+    if (l.weight) out.weight = (out.weight ?? 1) * l.weight;
+    if (l.spacing) out.spacing = (out.spacing ?? 1) * l.spacing;
+    if (l.tone) out.tone = l.tone;
+  }
+  out.words = hits.map((l) => l.words).join(", ");
+  return out;
+}
+
+/**
+ * "make the print thicker", "bigger markings", "the leopard denser", "darker": a change to the F13 print on the garment,
+ * planned without a model. It names the print ("print", "pattern", "spots", its motif) or is a bare tweak right after a
+ * print edit. Never a redraw of the garment. `state.printMotifs`: what is on each part.
+ */
+export function printTweakPlan(text: string, state: { printMotifs?: Record<string, string>; parts?: string[] }, recent?: Turn[]): Call[] | null {
+  const look = printTweak(text);
+  if (!look) return null;
+  const on = Object.entries(state.printMotifs ?? {});
+  const lastPrint = [...(recent ?? [])].reverse().flatMap((r) => r.calls).find((c) => c.name === "set_print" && c.args.type === "motif" && c.args.motif) as Extract<Call, { name: "set_print" }> | undefined;
+  if (!on.length && !lastPrint) return null;
+  const t = text.trim();
+  const motifs = [...new Set(on.map(([, m]) => m.toLowerCase()))];
+  const names = PRINT_NOUN.test(t) || motifs.some((m) => m.split(/\s+/).some((w) => w.length > 3 && new RegExp(`\\b${w}`, "i").test(t)));
+  const bareAfterPrint = !names && t.split(/\s+/).length <= 4 && !OTHER_TARGET.test(t) && lastPrint != null && recent?.at(-1)?.calls.some((c) => c.name === "set_print");
+  if (!names && !bareAfterPrint) return null;
+  if (OTHER_TARGET.test(t.replace(PRINT_NOUN, " ")) && !PRINT_NOUN.test(t)) return null;
+  // the print the words mean: one named by its motif, else the one on most parts, else the last one set
+  const named = on.find(([, m]) => m.split(/\s+/).some((w) => w.length > 3 && new RegExp(`\\b${w}`, "i").test(t)));
+  const motif = named?.[1] ?? (motifs.length ? on.map(([, m]) => m).sort((a, b) => on.filter(([, x]) => x === b).length - on.filter(([, x]) => x === a).length)[0] : lastPrint!.args.motif!);
+  const partsWith = on.filter(([, m]) => m === motif).map(([p]) => p);
+  const part = partsWith.length === 0 ? (lastPrint?.args.part ?? "all") : partsWith.length > 1 || (state.parts && partsWith.length >= state.parts.filter((p) => p !== "strap").length) ? "all" : partsWith[0];
+  return [{ name: "set_print", args: { part: part as PartName | "all", type: "motif", motif, look } }];
+}

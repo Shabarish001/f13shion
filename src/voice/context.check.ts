@@ -9,6 +9,7 @@ import { describeCall, motifRequest, type Call, type CommandState } from "./tool
 import { turnFromCalls, isFollowUp, viewOfAzimuth, type Turn } from "./context.ts";
 import { keepScreen, screenFor } from "../agent/stay.ts";
 import { skinChoice, skinHint, skinOf, skinRequest } from "../spec/skins.ts";
+import { cheetahSvg, leopardSvg } from "../spec/skinTile.ts";
 import { regionCommand } from "../region/intent.ts";
 
 const HOODIE_PARTS = ["body", "cuff", "hem", "hood", "pocket", "sleeve"];
@@ -226,6 +227,41 @@ for (const [text, motif] of [
     const t = turnFromCalls(text, out.calls);
     if (t) recent.push(t);
   }
+}
+
+// ---- a change to the print on the garment: the tile (set_print with a look), never a redraw ----
+{
+  const leo = ["body", "collar", "sleeve", "cuff", "pocket", "yoke"];
+  const LEOSHIRT = (recent?: Turn[]): CommandState => ({ ...SHIRT(recent), screen: "pattern", printMotifs: Object.fromEntries(leo.map((p) => [p, "leopard skin"])) });
+  const cases: [string, (a: Record<string, unknown>) => boolean, string][] = [
+    ["Make the print thicker.", (a) => (a.look as { weight?: number })?.weight! > 1, "weight > 1"],
+    ["make the leopard bigger", (a) => (a.look as { scale?: number })?.scale! > 1, "scale > 1"],
+    ["smaller spots please", (a) => (a.look as { scale?: number })?.scale! < 1, "scale < 1"],
+    ["make the pattern darker", (a) => (a.look as { tone?: string })?.tone === "darker", "tone darker"],
+    ["the print thicker and more spaced out", (a) => (a.look as { weight?: number; spacing?: number })?.weight! > 1 && (a.look as { spacing?: number })?.spacing! > 1, "weight and spacing > 1"],
+  ];
+  for (const [text, pred, what] of cases) {
+    total++;
+    const out = await routeCached(text, LEOSHIRT());
+    const line = `print · "${text}" -> ${out.calls.map(describeCall).join(" + ") || out.reply} [${out.model}]`;
+    if (has(out.calls, "set_print", (a) => a.part === "all" && a.motif === "leopard skin" && pred(a)) && !has(out.calls, "change_design")) { pass++; console.log(`   ✓ ${line}`); }
+    else fail.push(`${line}: want set_print all leopard skin, ${what}, no change_design`);
+  }
+  // a bare "denser" right after the print went on
+  total++;
+  const t = turnFromCalls("make this shirt leopard print", [{ name: "set_print", args: { part: "all", type: "motif", motif: "leopard skin" } }] as Call[])!;
+  const bare = await routeCached("denser", LEOSHIRT([t]));
+  if (has(bare.calls, "set_print", (a) => (a.look as { spacing?: number })?.spacing! < 1)) pass++; else fail.push(`"denser" after a print -> ${bare.calls.map(describeCall).join(" + ")}`);
+  // not the print: a graphic or a part
+  for (const text of ["make the logo bigger", "make the sleeves longer"]) {
+    total++;
+    const out = await routeCached(text, LEOSHIRT());
+    if (!has(out.calls, "set_print")) pass++; else fail.push(`"${text}" became a print change: ${out.calls.map(describeCall).join(" + ")}`);
+  }
+  // the coded tiles change visibly, the same look gives the same tile, and the title names the skin
+  total++;
+  const a1 = leopardSvg({ seed: 7 }), a2 = leopardSvg({ seed: 7 }), a3 = leopardSvg({ seed: 7, weight: 1.4 }), a4 = leopardSvg({ seed: 20 });
+  if (a1 === a2 && a1 !== a3 && a1 !== a4 && cheetahSvg() !== cheetahSvg({ spacing: 0.75 })) pass++; else fail.push("coded leopard/cheetah tiles: same look must repeat, a new look or seed must differ");
 }
 
 // standalone sentences keep their old cache key (the offline demo): never follow-ups

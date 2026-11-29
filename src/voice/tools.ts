@@ -33,7 +33,10 @@ export const ArgSchemas = {
   // "add flower print please" was answered "I can add stripes, checks, or dots, but not floral prints").
   set_print: z.object({ part: z.enum([...PARTS, "all"]), type: z.enum(["stripes", "check", "dots", "none", "motif"]), motif: z.string().min(1).max(60).optional(),
     // v2.5: only part of the garment, in the user's words ("bottom half of the skirt", "border along the hem", "left side", "fading up from the hem")
-    zone: z.string().max(120).optional() }),
+    zone: z.string().max(120).optional(),
+    // a change to the print that is on ("make the print thicker"), planned locally (src/voice/context.ts printTweakPlan): not in TOOL_DEFS
+    look: z.object({ scale: z.number().positive().max(4).optional(), weight: z.number().positive().max(4).optional(), spacing: z.number().positive().max(4).optional(),
+      tone: z.enum(["brighter", "darker", "contrast"]).optional(), words: z.string().max(120).optional() }).optional() }),
   // x, y, widthCm (cm on the piece): from a box drawn on the sketch (src/region). Not in TOOL_DEFS: the model never sends them.
   // where / count / size (src/region/spot.ts): "bottom left of the dress", 2, "small" -> that many, there, that big.
   // artwork: one large engineered placement artwork ("flowers blooming up from the bottom left") instead of a motif.
@@ -289,6 +292,8 @@ export interface CommandState {
   canUndo: boolean;
   /** The last few edit turns, oldest first (src/voice/memory.ts records them, src/voice/context.ts reads them). */
   recent?: Turn[];
+  /** The motif of each part's F13 print ("leopard skin"), so "make the print thicker" knows what is on. */
+  printMotifs?: Record<string, string>;
   /** Where the user looks and points (src/agent/look.ts): targets "here", "this" and edits that name no place. */
   look?: Look;
 }
@@ -410,7 +415,10 @@ export function describeCall(c: Call): string {
   const a = c.args as Record<string, unknown>;
   switch (c.name) {
     case "recolor": return `recolor · ${c.args.part} ${c.args.colorName || c.args.color}`;
-    case "set_print": return `set_print · ${c.args.part} ${c.args.type}`;
+    case "set_print": {
+      const l = c.args.look, how = l ? [l.scale && `×${l.scale} size`, l.weight && `×${l.weight} weight`, l.spacing && `×${l.spacing} spacing`, l.tone].filter(Boolean).join(", ") : "";
+      return `set_print · ${c.args.part} ${c.args.type === "motif" && c.args.motif ? c.args.motif : c.args.type}${how ? ` (${how})` : ""}`;
+    }
     case "set_measurement": return `set_measurement · ${c.args.name} ${c.args.cm} cm`;
     case "change_design": return `change_design · ${c.args.change}`;
     case "place_graphic": return `place_graphic · ${c.args.count && c.args.count > 1 ? `${c.args.count} × ` : ""}${c.args.prompt} → ${c.args.where ?? c.args.pieceId ?? "default spot"}`;

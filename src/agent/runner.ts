@@ -224,6 +224,8 @@ async function act(c: Call, step: Step, plan: Plan, signal: AbortSignal, opts: R
         : c.name === "recolor" ? `${c.args.part} ${c.args.colorName || c.args.color}`
         : c.name === "change_design" ? "redrawn"
         // "zebra" with no "print" or "little": the markings, and one line on how to get the animals (src/spec/skins.ts)
+        // a change to the print on ("make the print thicker"): what changed, in words
+        : c.name === "set_print" && c.args.look?.words ? `${c.args.motif ?? "print"}: ${c.args.look.words}`
         : (c.name === "set_print" && c.args.type === "motif" && c.args.motif ? skinHint(c.args.motif) : null) ?? takeGraphicNote() ?? (c.name === "place_graphic" ? "placed" : undefined);
       return { name, ok: true, note };
     }

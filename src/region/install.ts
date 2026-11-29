@@ -25,6 +25,8 @@ export function opCall(op: GraphicOp, target: string | null): Call {
 /** The graphic plan for a sentence, or null (then the model routes it as usual). */
 export function graphicPlan(text: string): Call[] | null {
   if (!resolveGraphic(null)) return null;
+  // "make the print thicker" is about the fabric print, not a graphic (src/voice/context.ts printTweakPlan)
+  if (/\b(print|pattern|stripes|spots|rosettes|markings)\b/i.test(text) && Object.values(store().spec.prints).some((p) => p?.type === "f13")) return null;
   const { labels, selected, last } = region();
   // after a reload the labels are gone: the motifs' own words still name them ("flower")
   const named = [...new Set(Object.values(labels))];

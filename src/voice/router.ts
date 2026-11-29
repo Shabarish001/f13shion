@@ -80,6 +80,7 @@ export function summarize(): CommandState {
     ...(recentTurns().length ? { recent: recentTurns() } : {}),
     // where the user looks and points: "here", "this" and edits that name no place aim there
     look: lookNow(),
+    printMotifs: Object.fromEntries(Object.entries(s.spec.prints).filter(([, p]) => p?.type === "f13" && p.motif).map(([k, p]) => [k, p!.motif!])),
   };
 }
 
@@ -151,7 +152,7 @@ export async function dispatch(c: Call): Promise<string | null> {
       return null;
     case "set_print":
       if (c.args.type === "motif") {
-        try { await putF13Print(c.args.part === "all" ? "all" : c.args.part, c.args.motif ?? "floral"); }   // "all": one tile on every fabric part
+        try { await putF13Print(c.args.part === "all" ? "all" : c.args.part, c.args.motif ?? "floral", c.args.look); }   // "all": one tile on every fabric part
         catch (e) { store().setError(e instanceof Error ? e.message : String(e)); }
         return null;
       }
