@@ -1,0 +1,256 @@
+/* Motion for the Glass app (docs/design/motion.md). Tokens: :root in glass.css. Loaded after glass.css. */
+
+/* ---------- keyframes ---------- */
+@keyframes mo-fade-in { from { opacity: 0; } }
+@keyframes mo-rise-in { from { opacity: 0; transform: translateY(var(--mo-rise)); } }
+/* screens start at .35, not 0: a heavy mount (the 3D) can hold the first frames, and a held frame must not be empty */
+@keyframes mo-from-right { from { opacity: .35; transform: translateX(var(--mo-dist)); } }
+@keyframes mo-from-left { from { opacity: .35; transform: translateX(calc(-1 * var(--mo-dist))); } }
+@keyframes mo-from-below { from { opacity: .35; transform: translateY(calc(1.4 * var(--mo-dist))); } }
+@keyframes mo-slide-in-r { from { opacity: 0; transform: translateX(16px); } }
+@keyframes mo-pop { from { opacity: 0; transform: scale(.4); } }
+@keyframes mo-land { 0% { transform: scale(.3); opacity: 0; } 60% { transform: scale(1.18); opacity: 1; } 100% { transform: none; } }
+@keyframes mo-shimmer { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
+@keyframes mo-breathe { 50% { opacity: .55; } }
+@keyframes mo-sheen { from { transform: translateX(-120%) skewX(-18deg); } to { transform: translateX(320%) skewX(-18deg); } }
+
+/* ---------- screens: panels slide in from the side of the dot you went to ---------- */
+.gl-grid > .gl-panel { animation: mo-from-below var(--mo-d3) var(--mo-ease-panel) backwards; }
+.gl[data-mo-dir="fwd"] .gl-grid > .gl-panel { animation-name: mo-from-right; }
+.gl[data-mo-dir="back"] .gl-grid > .gl-panel { animation-name: mo-from-left; }
+.gl-grid > .gl-panel:nth-child(2) { animation-delay: var(--mo-stagger); }
+.gl-grid > .gl-panel:nth-child(3) { animation-delay: calc(2 * var(--mo-stagger)); }
+.gl-head { animation: mo-fade-in var(--mo-d3) var(--mo-ease) backwards; }
+/* the start page: kicker, title, line, brief, cards rise one after the other */
+.gl-start > * { animation: mo-rise-in var(--mo-d4) var(--mo-ease-panel) backwards; }
+.gl-start > :nth-child(2) { animation-delay: 60ms; }
+.gl-start > :nth-child(3) { animation-delay: 120ms; }
+.gl-start > :nth-child(4) { animation-delay: 180ms; }
+.gl-start > :nth-child(5) { animation-delay: 240ms; }
+.gl-start > .gl-orbbar { animation: mo-fade-in var(--mo-d4) var(--mo-ease) 300ms backwards; }
+
+/* ---------- page dots: a thumb that slides and stretches; a light that travels while busy ---------- */
+.gl-dots { isolation: isolate; }
+.gl-dots-track { position: relative; display: flex; align-items: center; gap: 2px; }
+.mo-thumb { position: absolute; left: 0; top: 50%; width: 22px; height: 9px; margin-top: -4.5px; pointer-events: none; z-index: 1;
+  transform: translateX(calc(var(--i, 0) * 24px)); transition: transform var(--mo-d3) var(--mo-ease-panel); }
+.mo-thumb::before { content: ""; position: absolute; left: 50%; top: 0; width: 9px; height: 9px; margin-left: -4.5px; border-radius: 999px !important;
+  background: #fff; box-shadow: 0 0 10px rgba(255,255,255,.55); }
+.mo-thumb[data-moving]::before { animation: mo-thumb-stretch var(--mo-d3) var(--mo-ease-panel); }
+@keyframes mo-thumb-stretch { 40% { transform: scaleX(2.3); } }
+.gl-dots[data-thumb] .gl-dot[aria-current="page"] i { background: rgba(255,255,255,.42); transform: none; }
+.gl-dot i { transition: background-color var(--mo-d1) var(--mo-ease), transform var(--mo-d2) var(--mo-ease-land), opacity var(--mo-d2) var(--mo-ease); }
+.gl-dot:hover:not(:disabled) i { transform: scale(1.25); }
+.gl-dot:active:not(:disabled) i { transform: scale(.8); }
+/* busy: one soft light travels left to right and lights each dot as it passes */
+.gl-dots::after { content: ""; position: absolute; inset: 0; border-radius: 999px !important; pointer-events: none; z-index: -1; opacity: 0;
+  background: radial-gradient(24px 18px at var(--mo-x, 0%) 50%, rgba(255,255,255,.38), rgba(255,255,255,0) 100%);
+  transition: opacity var(--mo-d3) var(--mo-ease); }
+.gl-dots--busy::after { opacity: 1; animation: mo-travel 1.6s var(--mo-ease-inout) infinite; }
+@property --mo-x { syntax: "<percentage>"; inherits: false; initial-value: 0%; }
+@keyframes mo-travel { from { --mo-x: 8%; } to { --mo-x: 92%; } }
+.gl-dots--busy .gl-dot i { animation: mo-dot-pass 1.6s var(--mo-ease-inout) infinite; }
+.gl-dots--busy .gl-dot:nth-of-type(1) i { animation-delay: .18s; }
+.gl-dots--busy .gl-dot:nth-of-type(2) i { animation-delay: .5s; }
+.gl-dots--busy .gl-dot:nth-of-type(3) i { animation-delay: .82s; }
+@keyframes mo-dot-pass { 0%, 100% { opacity: .55; } 18% { opacity: 1; background-color: #fff; } 40% { opacity: .55; } }
+
+/* ---------- buttons, chips, toggles ---------- */
+.gl :is(.gl-btn, .gl-cta, .gl-chip, .gl-hbtn, .gl-radios button, .gl-go, .gl-mic, .gl-send, .gl-card, .gl-tabs2 button, .gl-orbbar-btn,
+  .gl-resume, .gl-dots-arrow, .gl-menu-list > *, .sk-bar > button, .sk-seg button, .pe-seg button, .pe-ghost, .pe-primary, .chip, .vr-pin) {
+  transition: background-color var(--mo-d1) var(--mo-ease), color var(--mo-d1) var(--mo-ease), border-color var(--mo-d1) var(--mo-ease),
+    opacity var(--mo-d2) var(--mo-ease), transform var(--mo-d1) var(--mo-ease), outline-offset var(--mo-d1) var(--mo-ease);
+}
+.gl :is(.gl-btn, .gl-cta, .gl-chip, .gl-hbtn, .gl-radios button, .gl-go, .gl-mic, .gl-send, .gl-tabs2 button, .gl-orbbar-btn, .gl-resume,
+  .gl-dots-arrow, .sk-bar > button, .sk-seg button, .pe-seg button, .pe-ghost, .pe-primary, .chip):active:not(:disabled) {
+  transform: scale(.97); transition-duration: var(--mo-d0); background-color: #2c2236; color: var(--invfg);
+}
+.gl .gl-card:active:not(:disabled) { transform: scale(.985); transition-duration: var(--mo-d0); }
+/* focus: the ring snaps in from further out */
+.gl :focus-visible { outline-offset: 2px; }
+.gl :is(button, a, input, select, [tabindex]):not(:focus-visible) { outline-offset: 5px; }
+/* CTA arrows nudge towards where they go */
+.gl :is(.gl-cta, .gl-go, .gl-send, .gl-resume) svg { transition: transform var(--mo-d2) var(--mo-ease); }
+.gl :is(.gl-cta, .gl-go, .gl-send, .gl-resume):hover:not(:disabled) svg { transform: translateX(3px); }
+/* a button that is working carries a slow sheen */
+.gl [data-busy] { position: relative; overflow: hidden; }
+.gl [data-busy]::after { content: ""; position: absolute; top: 0; bottom: 0; left: 0; width: 40%; pointer-events: none;
+  background: linear-gradient(90deg, rgba(255,255,255,0), rgba(255,255,255,.28), rgba(255,255,255,0)); animation: mo-sheen 1.6s var(--mo-ease-inout) infinite; }
+.gl .gl-btn[data-busy]::after { background: linear-gradient(90deg, rgba(26,20,35,0), rgba(26,20,35,.1), rgba(26,20,35,0)); }
+/* the start cards lift under the pointer */
+.gl-card .gl-card-mark { transition: transform var(--mo-d3) var(--mo-ease-panel); }
+.gl-card:hover:not(:disabled) .gl-card-mark { transform: translateX(4px); }
+/* pressed toggles: the ink fills, it does not jump */
+.gl-radios button[aria-checked="true"], .gl-btn[aria-pressed="true"] { transition-duration: var(--mo-d2); }
+
+/* ---------- chat, toasts, menus, small things ---------- */
+.gl-chat .as-line:last-child, .fc-log .as-line:last-child { animation: mo-rise-in var(--mo-d2) var(--mo-ease) backwards; }
+.gl-chat .as-line--you:last-child, .gl-chat .as-line--heard:last-child { transform-origin: 100% 100%; animation-name: mo-bubble-in; }
+@keyframes mo-bubble-in { from { opacity: 0; transform: translateY(var(--mo-rise)) scale(.96); } }
+.gl-chat-try .gl-chip { animation: mo-rise-in var(--mo-d2) var(--mo-ease) backwards; }
+.gl-chat-try .gl-chip:nth-of-type(2) { animation-delay: var(--mo-stagger); }
+.gl-chat-try .gl-chip:nth-of-type(3) { animation-delay: calc(2 * var(--mo-stagger)); }
+body:has(.gl) .edit-toast { animation: mo-slide-in-r var(--mo-d2) var(--mo-ease) backwards; }
+body:has(.gl) .edit-toast.mo-leaving, .gl > .gl-error.mo-leaving { animation: mo-leave-r var(--mo-d2) var(--mo-ease) forwards; pointer-events: none; }
+@keyframes mo-leave-r { to { opacity: 0; transform: translateX(16px); } }
+.gl > .gl-error { animation: mo-slide-in-r var(--mo-d2) var(--mo-ease) backwards; }
+.gl-menu-list { transform-origin: 100% 0; animation: mo-menu-in var(--mo-d2) var(--mo-ease) backwards; }
+@keyframes mo-menu-in { from { opacity: 0; transform: translateY(-4px) scale(.98); } }
+.gl-gaps { animation: mo-rise-in var(--mo-d3) var(--mo-ease-panel) backwards; }
+.gl .part-menu { animation: mo-rise-in var(--mo-d2) var(--mo-ease) backwards; }
+.gl .sk-tip { animation: mo-fade-in var(--mo-d1) var(--mo-ease) backwards; }
+.gl-sk-empty > * { animation: mo-rise-in var(--mo-d3) var(--mo-ease-panel) backwards; }
+.gl-sk-empty > :nth-child(2) { animation-delay: 50ms; } .gl-sk-empty > :nth-child(3) { animation-delay: 100ms; }
+/* the version strip makes room for a new version (the one small layout animation) */
+.gl .vr-v { animation: mo-vchip var(--mo-d3) var(--mo-ease-panel) backwards; overflow: hidden; }
+@keyframes mo-vchip { from { max-width: 0; min-width: 0; padding-left: 0; padding-right: 0; opacity: 0; } to { max-width: 64px; } }
+.gl .vr-next { animation: mo-vchip var(--mo-d3) var(--mo-ease-panel) backwards, mo-breathe var(--mo-loop) var(--mo-ease-inout) var(--mo-d3) infinite; }
+/* comment pins drop onto the drawing; the card rises */
+.gl .vr-pin { animation: mo-pin-drop var(--mo-d3) var(--mo-ease-land) backwards; }
+.gl .vr-pin--drawing { animation: mo-pin-drop var(--mo-d3) var(--mo-ease-land) backwards, vr-pulse 1.6s var(--mo-ease-inout) infinite; }
+@keyframes mo-pin-drop { from { opacity: 0; transform: translateY(-12px) scale(.6); } }
+.gl .vr-card { animation: mo-rise-in var(--mo-d2) var(--mo-ease) backwards; }
+.gl .vr-stage { animation: mo-fade-in var(--mo-d3) var(--mo-ease) backwards; }
+.gl .vr-compare > .vr-fig { animation: mo-rise-in var(--mo-d3) var(--mo-ease-panel) backwards; }
+.gl .vr-compare > .vr-fig + .vr-fig { animation-delay: 60ms; }
+/* region tool: the box settles when you let go, the handles pop in */
+.gl .rg-box--draft { animation: mo-settle var(--mo-d3) var(--mo-ease-panel); }
+@keyframes mo-settle { from { transform: scale(1.025); } }
+.gl .rg-sel { animation: mo-fade-in var(--mo-d2) var(--mo-ease) backwards; }
+.gl .rg-handle { animation: mo-pop var(--mo-d2) var(--mo-ease-land) 60ms backwards; transition: transform var(--mo-d1) var(--mo-ease); }
+.gl .rg-handle:hover { transform: scale(1.3); }
+/* the docked plan card and other overlays */
+.gl-3d-body canvas { animation: mo-fade-in var(--mo-d4) var(--mo-ease) backwards; }
+.gl-photo img { animation: mo-fade-in var(--mo-d4) var(--mo-ease) backwards; }
+.gl-thumb svg { animation: mo-fade-in var(--mo-d3) var(--mo-ease) backwards; }
+.gl-tabs2 + * { animation: mo-fade-in var(--mo-d2) var(--mo-ease) backwards; }
+
+/* ---------- skeletons: a slow glass shimmer, never a spinner ---------- */
+.mo-skel { position: relative; overflow: hidden; background: rgba(26,20,35,.06); }
+.mo-skel::after, .gl-3d-body:not(:has(canvas))::after, .gl-photo[data-busy]::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(100deg, rgba(255,255,255,0) 20%, rgba(255,255,255,.55) 50%, rgba(255,255,255,0) 80%);
+  animation: mo-shimmer var(--mo-loop) var(--mo-ease-inout) infinite;
+}
+.gl-photo { position: relative; overflow: hidden; }
+.mo-skel-pat { position: absolute; inset: 0; z-index: 2; display: grid; grid-template-columns: repeat(4, 1fr); gap: 18px; padding: 70px 40px 40px;
+  background: #fffaf6; animation: mo-fade-in var(--mo-d3) var(--mo-ease) backwards; }
+.mo-skel-pat > i { display: block; background: rgba(26,20,35,.06); position: relative; overflow: hidden; clip-path: polygon(12% 0, 88% 0, 100% 18%, 92% 100%, 8% 100%, 0 18%); }
+.mo-skel-pat > i:nth-child(2n) { clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%); margin: 20% 0; }
+.mo-skel-pat > i:nth-child(3n) { clip-path: polygon(20% 0, 80% 0, 100% 100%, 0 100%); }
+.mo-skel-pat > i::after { content: ""; position: absolute; inset: 0; background: linear-gradient(100deg, rgba(255,255,255,0) 20%, rgba(255,255,255,.7) 50%, rgba(255,255,255,0) 80%);
+  animation: mo-shimmer var(--mo-loop) var(--mo-ease-inout) infinite; }
+.mo-skel-pat > i:nth-child(2)::after { animation-delay: .15s; } .mo-skel-pat > i:nth-child(3)::after { animation-delay: .3s; }
+.mo-skel-pat > i:nth-child(4)::after { animation-delay: .45s; } .mo-skel-pat > i:nth-child(n+5)::after { animation-delay: .6s; }
+.mo-skel-pat > span { position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%); }
+
+/* ---------- F13 is drawing ---------- */
+/* the asked-for garment: a pen draws its outline (draw, hold, lift) over the faint dashed sewing line */
+.gl .sk-ghost-trace { display: block; fill: none; stroke: var(--mo-ink); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke;
+  stroke-dasharray: 1 1; stroke-dashoffset: 1; animation: mo-pen 2.8s var(--mo-ease-inout) infinite; }
+.gl .sk-ghost-detail.sk-ghost-trace { stroke-width: 1.1; animation-delay: .35s; opacity: .7; }
+@keyframes mo-pen { 0% { stroke-dashoffset: 1; } 45%, 62% { stroke-dashoffset: 0; } 100% { stroke-dashoffset: -1; } }
+.gl .sk-ghost-body { stroke-opacity: .22; animation-duration: 3.2s; }
+.gl .sk-ghost svg { animation: mo-fade-in var(--mo-d3) var(--mo-ease) backwards; }
+/* the words and seconds: one mono chip with the thinking orb (SketchPanel's own label stays for screen readers) */
+.gl .sk-ghost .sk-spin, .gl .sk-progress .sk-spin { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.gl .sk-progress { background: none !important; box-shadow: none !important; border: 0 !important; }
+.mo-drawchip { position: absolute; left: 50%; bottom: 14px; z-index: 5; transform: translateX(-50%); display: flex; align-items: center; gap: 10px; height: 34px; padding: 0 12px 0 6px;
+  background: var(--pn); backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur); border: 1px solid var(--edge); box-shadow: var(--sh);
+  font-family: var(--mono); font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--fg); white-space: nowrap; pointer-events: none;
+  animation: mo-chip-in var(--mo-d3) var(--mo-ease-panel) backwards; }
+@keyframes mo-chip-in { from { opacity: 0; transform: translate(-50%, 8px); } }
+.mo-drawchip b { font-weight: 600; font-variant-numeric: tabular-nums; min-width: 4ch; text-align: right; color: var(--mu); }
+.mo-drawchip .gl-orb { color: var(--fg); }
+/* a redraw of the same garment: the current drawing is retraced by the pen, its colours held back */
+.gl .sk-host.is-drawing { opacity: .55; }
+.mo-retrace .mo-shape { stroke: var(--mo-ink); stroke-width: 1.1px; vector-effect: non-scaling-stroke; stroke-dasharray: 1 1; fill-opacity: .14;
+  transition: fill-opacity var(--mo-d4) var(--mo-ease);
+  animation: mo-pen 2.8s var(--mo-ease-inout) calc(var(--mo-k, 0) * 140ms) infinite backwards; }
+/* the drawing arrives: each part's ink is drawn, then its fill comes up, parts 35 ms apart */
+.mo-drawin .mo-shape { stroke: var(--mo-ink); stroke-width: 1.2px; vector-effect: non-scaling-stroke; stroke-dasharray: 1 1; stroke-dashoffset: 1; fill-opacity: 0;
+  animation: mo-draw 620ms var(--mo-ease-inout) calc(var(--mo-k, 0) * 35ms) forwards, mo-fill var(--mo-d4) var(--mo-ease) calc(var(--mo-k, 0) * 35ms + 420ms) forwards; }
+@keyframes mo-draw { to { stroke-dashoffset: 0; } }
+@keyframes mo-fill { to { fill-opacity: 1; stroke-opacity: 0; } }
+.mo-drawin-fade { animation: mo-rise-in var(--mo-d4) var(--mo-ease-panel) backwards; }
+/* a new version: the old drawing wipes off behind a thin ink line */
+.mo-wipe { position: absolute; z-index: 3; pointer-events: none; animation: mo-wipe var(--mo-d4) var(--mo-ease-inout) forwards; }
+.mo-wipe svg { width: 100%; height: 100%; display: block; }
+.mo-wipe::after { content: ""; position: absolute; top: 0; bottom: 0; left: 0; width: 1px; background: var(--mo-ink); box-shadow: 0 0 12px rgba(26,20,35,.35);
+  animation: mo-wipe-line var(--mo-d4) var(--mo-ease-inout) forwards; }
+@keyframes mo-wipe { from { clip-path: inset(0 0 0 0); } to { clip-path: inset(0 0 0 100%); } }
+@keyframes mo-wipe-line { from { transform: translateX(0); } to { transform: translateX(var(--mo-w, 600px)); } }
+/* what changed pings once: a square outline that settles onto the part */
+.mo-ping { position: absolute; z-index: 4; pointer-events: none; border: 1.5px solid var(--mo-ink); background: rgba(26,20,35,.05);
+  animation: mo-ping 900ms var(--mo-ease) forwards; }
+@keyframes mo-ping { 0% { opacity: 0; transform: scale(1.12); } 25% { opacity: 1; transform: none; } 70% { opacity: 1; } 100% { opacity: 0; } }
+.mo-ping span { position: absolute; left: -1.5px; bottom: 100%; margin-bottom: 4px; padding: 2px 6px; background: var(--inv); color: var(--invfg);
+  font: 500 10px var(--mono); letter-spacing: .08em; text-transform: uppercase; white-space: nowrap; }
+
+/* ---------- pattern: pieces travel, outlines morph, seams flash when they land ---------- */
+.gl [data-mo-morph] .pe-piece:not(.is-moving) { transition: transform var(--mo-d4) var(--mo-ease-panel); }
+.gl [data-mo-morph] .pe-piece:not(.is-moving) > path { transition: d var(--mo-d4) var(--mo-ease-panel); }
+.gl [data-mo-morph="land"] .pe-seam-line { animation: mo-seam 700ms var(--mo-ease) 380ms backwards; }
+@keyframes mo-seam { 0% { stroke: var(--mo-ink); stroke-width: .9; opacity: 1; } 100% { } }
+.gl .pe-piece { transition: opacity var(--mo-d2) var(--mo-ease); }
+.gl .pe-piece .pe-allow { transition: fill var(--mo-d1) var(--mo-ease), stroke var(--mo-d1) var(--mo-ease); }
+.gl .pe-handles { animation: mo-fade-in var(--mo-d2) var(--mo-ease) backwards; }
+.gl .pe-graphic.is-selected { transition: opacity var(--mo-d1) var(--mo-ease); }
+.gl .pe-info > * { animation: mo-fade-in var(--mo-d2) var(--mo-ease) backwards; }
+
+/* ---------- 3D: a plum line under the toolbar follows the solver ---------- */
+.mo-sim { position: absolute; left: 0; right: 0; top: 0; height: 2px; z-index: 6; pointer-events: none; overflow: hidden; opacity: 0;
+  transition: opacity var(--mo-d3) var(--mo-ease) 200ms; }
+.mo-sim[data-on] { opacity: 1; transition-delay: 0ms; }
+.mo-sim i { position: absolute; inset: 0; background: var(--mo-ink); transform-origin: 0 50%; transform: scaleX(var(--p, 0)); transition: transform var(--mo-d2) linear; }
+.mo-sim::after { content: ""; position: absolute; top: 0; bottom: 0; width: 80px; left: 0; background: linear-gradient(90deg, rgba(255,250,246,0), rgba(255,250,246,.8), rgba(255,250,246,0));
+  transform: translateX(calc(var(--p, 0) * var(--mo-w, 600px) - 80px)); transition: transform var(--mo-d2) linear; }
+.mo-sim-label { position: absolute; right: 10px; top: 8px; z-index: 6; pointer-events: none; font: 500 10px var(--mono); letter-spacing: .08em; text-transform: uppercase;
+  color: var(--mu); background: var(--pn); padding: 3px 7px; border: 1px solid var(--line); font-variant-numeric: tabular-nums; animation: mo-fade-in var(--mo-d2) var(--mo-ease) backwards; }
+.gl-3d .gl-toolbar .gl-label[title] { transition: color var(--mo-d2) var(--mo-ease); }
+
+/* ---------- voice: the orb follows the mic, eases between states ---------- */
+.gl-orb { transition: transform var(--mo-d2) var(--mo-ease-land); }
+.gl-orbbar-orb:active .gl-orb { transform: scale(.9); transition-duration: var(--mo-d0); }
+.gl-orbbar-orb[aria-pressed="true"] .gl-orb { transform: scale(1.08); }
+.gl-orb-halo { position: absolute; inset: -5px; border-radius: 50% !important; pointer-events: none; background: radial-gradient(closest-side, rgba(26,20,35,.16), rgba(26,20,35,0));
+  transform: scale(calc(.9 + var(--level, 0) * 1.6)); opacity: calc(.35 + var(--level, 0) * 2); transition: transform 90ms linear, opacity 90ms linear; }
+.gl-orb--listening .gl-orb-ring { animation-duration: 2.2s; animation-timing-function: var(--mo-ease); }
+.gl-orb--listening .gl-orb-ring + .gl-orb-ring { animation-delay: 1.1s; }
+.gl-orb--speaking .gl-orb-tilt { animation: mo-orb-breathe 1.4s var(--mo-ease-inout) infinite; }
+@keyframes mo-orb-breathe { 0%, 100% { transform: rotate(-18deg) scale(.95); } 50% { transform: rotate(-18deg) scale(1.06); } }
+.mo-wave { display: inline-flex; align-items: center; gap: 2px; height: 16px; margin-right: 10px; flex: none; }
+.mo-wave i { display: block; width: 2px; height: 16px; background: var(--fg); transform: scaleY(.15); transition: transform 90ms linear; }
+.gl-mic[aria-pressed="true"] svg { animation: mo-breathe 1.2s var(--mo-ease-inout) infinite; }
+
+/* ---------- reduced motion: things fade or appear, nothing travels or loops ---------- */
+@media (prefers-reduced-motion: reduce) {
+  .gl :is(.gl-btn, .gl-cta, .gl-chip, .gl-hbtn, .gl-radios button, .gl-go, .gl-mic, .gl-send, .gl-tabs2 button, .gl-orbbar-btn, .gl-resume, .gl-dots-arrow, .gl-card):active:not(:disabled) { transform: none; }
+  .gl :is(.gl-cta, .gl-go, .gl-send, .gl-resume):hover svg, .gl-card:hover .gl-card-mark, .gl-dot:hover i, .gl .rg-handle:hover { transform: none; }
+  .gl-dots--busy::after, .gl-dots--busy .gl-dot i, .gl [data-busy]::after, .mo-skel::after, .gl-3d-body:not(:has(canvas))::after, .gl-photo[data-busy]::after,
+  .mo-skel-pat > i::after, .gl .vr-next, .gl-orb--speaking .gl-orb-tilt, .gl-mic[aria-pressed="true"] svg { animation: none !important; }
+  .gl .vr-pin--drawing { animation: none; }
+  .mo-thumb[data-moving]::before { animation: none; }
+  .gl .sk-ghost-trace { animation: none; stroke-dashoffset: 0; opacity: .8; }
+  .mo-retrace .mo-shape { animation: none; stroke-dasharray: none; }
+  .mo-drawin .mo-shape { animation: mo-fill var(--mo-d3) var(--mo-ease) forwards; stroke-dasharray: none; stroke-opacity: 0; }
+  .mo-wipe, .mo-wipe::after { animation: mo-unwipe var(--mo-d3) var(--mo-ease) forwards; }
+  @keyframes mo-unwipe { to { opacity: 0; } }
+  .mo-ping { animation: mo-unping 900ms var(--mo-ease) forwards; }
+  @keyframes mo-unping { 0%, 70% { opacity: 1; } 100% { opacity: 0; } }
+  .gl [data-mo-morph] .pe-piece, .gl [data-mo-morph] .pe-piece > path { transition: none !important; }
+  .mo-sim i, .mo-sim::after { transition: none; }
+  .gl-orb-halo { transform: none; }
+}
+
+/* the orb's meridians keep one duration; the speed between states is eased by useOrbRate (no jump) */
+.gl-orb .gl-orb-m { animation-duration: 6s; }
+
+/* the first drawing: the ghost sits on the same cream grid the drawing lands on (the placeholder stage used to
+   collapse to a 1 px column, drawn as a stray vertical line) */
+.gl .gl-sketch-body > .placeholder { border: 0; padding: 0; align-items: stretch; justify-content: stretch; }
+.gl .gl-sketch-body > .placeholder > .sk-stage { flex: 1 1 auto; width: 100%; max-height: none; aspect-ratio: auto; }
+/* compare: the changed part's outline settles onto V2 once, after the figures are in */
+.gl .vr-compare .vr-outline { animation: mo-outline-in 700ms var(--mo-ease-panel) 260ms backwards; }
+@keyframes mo-outline-in { from { opacity: 0; transform: scale(1.14); } }
+@media (prefers-reduced-motion: reduce) { .gl .vr-compare .vr-outline { animation: mo-fade-in var(--mo-d3) var(--mo-ease) 200ms backwards; } }

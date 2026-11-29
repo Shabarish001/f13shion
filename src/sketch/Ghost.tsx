@@ -64,6 +64,9 @@ export function GarmentGhost({ garment, label }: { garment: Garment; label: stri
       <svg viewBox="-4 -4 208 248" aria-hidden="true" focusable="false">
         <path className="sk-ghost-body" d={outline} />
         {details.map((d) => <path key={d} className="sk-ghost-detail" d={d} />)}
+        {/* a pen tracing the outline (shown by the Glass motion styles: docs/design/motion.md) */}
+        <path className="sk-ghost-trace" d={outline} pathLength={1} />
+        {details.map((d) => <path key={`t${d}`} className="sk-ghost-detail sk-ghost-trace" d={d} pathLength={1} />)}
       </svg>
       <span className="sk-spin">{label.replace("your design", `your ${NAME[garment]}`)}</span>
     </div>
@@ -77,6 +80,7 @@ export const GHOST_CSS = `
   stroke-width: 1.4; stroke-dasharray: 5 4; stroke-linejoin: round; vector-effect: non-scaling-stroke; animation: sk-stitch 1.6s linear infinite; }
 .sk-ghost-detail { fill: none; stroke: var(--accent, #22443a); stroke-opacity: .3; stroke-width: 1; stroke-dasharray: 3 3;
   stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.sk-ghost-trace { display: none; }
 @keyframes sk-stitch { to { stroke-dashoffset: -18; } }
 @media (prefers-reduced-motion: reduce) { .sk-ghost-body { animation: none; } }
 `;

@@ -61,6 +61,7 @@ import "@fontsource/jetbrains-mono/500.css";
 import "@fontsource/jetbrains-mono/600.css";
 import { AvatarCard, PhotoButtons, StageBar, SwatchTray } from "./StudioStage";
 import "./glass.css";
+import { DotThumb, MicWave, PatternSkeleton, SimProgress, SketchMotion, Ticker, useExitGhosts, useOrbRate, usePatternMorph, useRouteDir } from "./motion/motion";
 
 // ---------- routing (pushState, so the design in memory survives moving between screens) ----------
 type Route = "start" | "sketch" | "pattern" | "studio";
@@ -92,9 +93,11 @@ function NotBuilt({ id, children, className = "" }: { id: string; children: Reac
 
 export type OrbMode = "idle" | "listening" | "thinking" | "speaking";
 export function Orb({ mode = "idle", size = 40 }: { mode?: OrbMode; size?: number }) {
+  const ref = useRef<HTMLSpanElement>(null);
+  useOrbRate(ref, mode);   // the meridians spin up and down smoothly between states (motion.md)
   return (
-    <span className={`gl-orb gl-orb--${mode}`} role="img" aria-label={`Assistant ${mode}`} style={{ width: size, height: size }}>
-      {mode === "listening" && <><span className="gl-orb-ring" /><span className="gl-orb-ring" /></>}
+    <span ref={ref} className={`gl-orb gl-orb--${mode}`} role="img" aria-label={`Assistant ${mode}`} style={{ width: size, height: size }}>
+      {mode === "listening" && <><span className="gl-orb-halo" /><span className="gl-orb-ring" /><span className="gl-orb-ring" /></>}
       <svg viewBox="0 0 100 100" width={size} height={size} aria-hidden>
         <g className="gl-orb-tilt" fill="none" stroke="currentColor" strokeWidth={size < 24 ? 4 : 2.2}>
           <circle cx="50" cy="50" r="48" />
@@ -140,9 +143,10 @@ function PageDots() {
   const busy = drawing || packing;
   const i = SCREENS.findIndex(([r]) => r === route);
   return (
-    <nav className={`gl-dots${busy ? " gl-dots--busy" : ""}`} aria-label="Screens" aria-busy={busy}>
+    <nav className={`gl-dots${busy ? " gl-dots--busy" : ""}`} aria-label="Screens" aria-busy={busy} data-thumb>
       <button type="button" className="gl-dots-arrow" aria-label="Previous screen" title="Previous screen (←)" disabled={i <= 0} onClick={() => step(-1)}>
         <svg aria-hidden width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4"><path d="M15 5l-7 7 7 7" /></svg></button>
+      <span className="gl-dots-track"><DotThumb i={i} />
       {SCREENS.map(([r, label]) => {
         const disabled = r !== "sketch" && !hasSketch;
         return (
@@ -150,7 +154,7 @@ function PageDots() {
             title={disabled ? `${label} (draw a sketch first)` : label}
             aria-current={route === r ? "page" : undefined} disabled={disabled} onClick={() => go(r)}><i /></button>
         );
-      })}
+      })}</span>
       <button type="button" className="gl-dots-arrow" aria-label="Next screen" title="Next screen (→)" disabled={i >= SCREENS.length - 1 || (i >= 0 && !hasSketch)} onClick={() => step(1)}>
         <svg aria-hidden width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4"><path d="M9 5l7 7-7 7" /></svg></button>
     </nav>
@@ -236,7 +240,7 @@ function Header({ route, onGaps, gapCount }: { route: Route; onGaps(): void; gap
         <button type="button" className="gl-hbtn gl-hbtn--icon" data-agent="undo" disabled={!canUndo} onClick={() => useStore.getState().undo()} aria-label="Undo" title="Undo the last change"><UndoIcon /></button>
         <button type="button" className="gl-hbtn gl-hbtn--icon" aria-pressed={!muted} onClick={() => { unlockAudio(); useSpeaker.getState().setMuted(!muted); }}
           aria-label={muted ? "Voice off" : "Voice on"} title={muted ? "Talk-back is off: click to hear the answers" : "Talk-back is on: the app answers out loud"}><SpeakerIcon off={muted} /></button>
-        <button type="button" className="gl-hbtn gl-hbtn--inv" data-agent="pack" disabled={!brief || packing} onClick={pack}
+        <button type="button" className="gl-hbtn gl-hbtn--inv" data-agent="pack" data-busy={packing || undefined} disabled={!brief || packing} onClick={pack}
           title={brief ? "Open the tech pack for the factory in a new tab (choose the factory's language there)" : "Start a design first"}>{packing ? "Opening…" : "Factory pack"}</button>
         <KeysPill />
       </div>
@@ -307,6 +311,7 @@ function OrbBar({ docked = false, hint }: { docked?: boolean; hint?: string }) {
         <Orb mode={mode} size={docked ? 30 : 40} />
       </button>
       <span className="gl-orbbar-text" role="status" aria-live="polite" title={text}>
+        {mic === "recording" && <MicWave on />}
         {text.includes("SPACE") ? <>Hold <kbd>SPACE</kbd> {text.split("SPACE ")[1]}</> : text}
       </span>
       {docked && route !== "sketch" && <AskBox />}
@@ -493,7 +498,7 @@ function SketchScreen() {
           <VersionStrip />
         </div>
         <div className="gl-sketch-body vr-host" ref={body}>
-          {hasSketch || busy ? <><SketchPanel /><RegionLayer root={body} /><PinLayer root={body} /><VersionStage /></> : <SketchEmpty />}
+          {hasSketch || busy ? <><SketchPanel /><RegionLayer root={body} /><PinLayer root={body} /><VersionStage /><SketchMotion root={body} orb={<Orb mode="thinking" size={22} />} /></> : <SketchEmpty />}
         </div>
         <div className="gl-foot gl-foot--dock">
           <OrbBar docked />
@@ -555,11 +560,11 @@ function Look() {
   return (
     <aside className="gl-panel gl-look" aria-label="Look">
       <div className="gl-label">LOOK</div>
-      <figure className="gl-photo">
+      <figure className="gl-photo" data-busy={busy || undefined}>
         {img ? <img src={img} alt="Photoreal render" /> : <div className="gl-photo-empty">No photoreal image yet</div>}
         <figcaption>
           <span>PHOTOREAL</span>
-          <button type="button" className="gl-btn gl-btn--sm" data-agent="render" disabled={!brief || busy} onClick={() => void useStore.getState().render().catch((e) => useStore.getState().setError(String(e)))}>{busy ? "Rendering…" : "Render"}</button>
+          <button type="button" className="gl-btn gl-btn--sm" data-agent="render" data-busy={busy || undefined} disabled={!brief || busy} onClick={() => void useStore.getState().render().catch((e) => useStore.getState().setError(String(e)))}>{busy ? "Rendering…" : "Render"}</button>
         </figcaption>
       </figure>
       <div className="gl-thumbs">
@@ -593,10 +598,10 @@ function Inspector() {
         <>
           <div className="gl-insp-head"><h2>{piece.name}</h2><span className="gl-mono">× {piece.cutInFabric}{piece.side !== "center" ? " · MIRRORED" : ""}</span></div>
           <dl className="gl-dl">
-            <dt>AREA</dt><dd>{Math.round(piece.areaCm2)} CM²</dd>
+            <dt>AREA</dt><dd><Ticker value={piece.areaCm2} /> CM²</dd>
             <dt>GRAIN</dt><dd>{piece.grain.toUpperCase()}</dd>
             <dt>SEAM ALLOWANCE</dt><dd>{saLabel(piece).toUpperCase()}</dd>
-            <dt>SIZE</dt><dd>{(piece.bbox[2] - piece.bbox[0]).toFixed(1)} × {(piece.bbox[3] - piece.bbox[1]).toFixed(1)} CM</dd>
+            <dt>SIZE</dt><dd><Ticker value={piece.bbox[2] - piece.bbox[0]} format={cm1} /> × <Ticker value={piece.bbox[3] - piece.bbox[1]} format={cm1} /> CM</dd>
           </dl>
           <div className="gl-label">SEWS TO</div>
           <div className="gl-list">
@@ -646,26 +651,31 @@ function SizeBar() {
   );
 }
 
+const cm1 = (n: number) => n.toFixed(1);
+const m2 = (n: number) => n.toFixed(2);
+
 function PatternStats() {
   const pieces = useStore((s) => s.pieces.length);
   const seams = useStore((s) => s.seams.filter((x) => x.type !== "topstitch").length);
   const layout = useStore((s) => s.layout);
   return (
     <div className="gl-foot gl-foot--dock">
-      <span className="gl-stats gl-mono"><span>{pieces} PIECES</span><span>{seams} SEAMS</span>
-        {layout && <><span title={`${layout.fabricWidthCm} cm wide fabric`}>{(layout.lengthCm / 100).toFixed(2)} M<span className="gl-stat-x"> · {layout.fabricWidthCm} CM</span></span><span className="gl-stat-x">{Math.round(layout.usage * (layout.usage <= 1 ? 100 : 1))}% USED</span></>}</span>
+      <span className="gl-stats gl-mono"><span><Ticker value={pieces} /> PIECES</span><span><Ticker value={seams} /> SEAMS</span>
+        {layout && <><span title={`${layout.fabricWidthCm} cm wide fabric`}><Ticker value={layout.lengthCm / 100} format={m2} /> M<span className="gl-stat-x"> · {layout.fabricWidthCm} CM</span></span><span className="gl-stat-x"><Ticker value={layout.usage * (layout.usage <= 1 ? 100 : 1)} />% USED</span></>}</span>
       <OrbBar docked />
     </div>
   );
 }
 
 function PatternScreen() {
+  const pat = useRef<HTMLDivElement>(null);
+  usePatternMorph(pat);   // pieces travel and morph to a rebuilt pattern, seams flash when they land
   return (
     <div className="gl-grid gl-grid--pattern">
       <Look />
       <section className="gl-panel gl-pat" aria-label="Pattern">
         <div className="gl-toolbar gl-toolbar--over"><SizeBar /></div>
-        <div className="gl-pat-body"><PatternEditor /></div>
+        <div className="gl-pat-body" ref={pat}><PatternEditor /><PatternSkeleton /></div>
         <PatternStats />
       </section>
       <Inspector />
@@ -719,6 +729,8 @@ function StudioScreen() {
   const fitMap = useView3D((v) => v.fitMap);
   const [more, setMore] = useState(false);
   const c3 = useC3((s) => s.mode);
+  const pat = useRef<HTMLDivElement>(null);
+  usePatternMorph(pat);
   const status = !physics.on ? "STATIC" : physics.status === "settled" ? "SETTLED" : physics.status === "failed" ? "NO PHYSICS" : physics.status === "running" ? "SETTLING…" : "";
   return (
     <div className="gl-grid gl-grid--studio">
@@ -737,13 +749,13 @@ function StudioScreen() {
           <div role="group" aria-label="Comment" className="gl-seg"><CommentToggle /></div>
         </div>
         <div className="gl-toolbar"><StageBar /></div>
-        <div className="gl-3d-body" data-agent-keep={c3 || undefined}><ThreeDPanel fill chrome={more ? "glass-more" : "glass"} /></div>
+        <div className="gl-3d-body" data-agent-keep={c3 || undefined}><SimProgress /><ThreeDPanel fill chrome={more ? "glass-more" : "glass"} /></div>
         <Comments3D />
         <div className="gl-foot gl-sim-foot gl-mono"><span>{physics.info || "—"}</span></div>
         <div className="gl-foot"><SwatchTray /></div>
       </section>
       <section className="gl-panel gl-2d" aria-label="2D pattern window">
-        <div className="gl-pat-body"><PatternEditor /></div>
+        <div className="gl-pat-body" ref={pat}><PatternEditor /></div>
         <div className="gl-foot gl-foot--dock"><OrbBar docked /></div>
       </section>
       <StudioProps />
@@ -800,6 +812,8 @@ export function GlassApp() {
   const [gapsOpen, setGapsOpen] = useState(false);
   const meter = useRef<HTMLButtonElement>(null);
   const dragging = useImport();
+  const dir = useRouteDir(route, ["start", "sketch", "pattern", "studio"] as const);   // which side the new screen comes from
+  useExitGhosts();   // toasts slide out instead of vanishing
   useEffect(() => {
     document.body.classList.toggle("gl-dev", DEV);
     return () => document.body.classList.remove("gl-dev");
@@ -826,7 +840,7 @@ export function GlassApp() {
   }, meter);
   return (
     <MicCtx.Provider value={{ mic, press, release, meter }}>
-    <div className={`gl gl--${route}${DEV ? " gl--dev" : ""}`}>
+    <div className={`gl gl--${route}${DEV ? " gl--dev" : ""}`} data-mo-dir={dir}>
       <ShaderBg paused={route === "studio"} />
       <Header route={route} onGaps={() => setGapsOpen((o) => !o)} gapCount={GAPS.length} />
       {route === "start" && <Start mic={mic} press={press} release={release} />}

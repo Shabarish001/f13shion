@@ -1,0 +1,67 @@
+/* Motion for the factory pack tab (src/pack, docs/design/motion.md): A4 skeleton sheets while it is written,
+   sheets rise in as they land, each task's dot becomes a tick, drawings still coming shimmer in their frame. */
+
+@keyframes mo-sheet-in { from { opacity: 0; transform: translateY(14px); } }
+@keyframes mo-pack-shimmer { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
+@keyframes mo-pack-breathe { 50% { opacity: .4; } }
+@keyframes mo-tick-land { 0% { transform: scale(.3); } 60% { transform: scale(1.25); } 100% { transform: none; } }
+@keyframes mo-tick-draw { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+
+/* sheets arrive one after the other */
+.pack .pack-doc:not(.pack-wait) > .sheet { animation: mo-sheet-in var(--mo-d4) var(--mo-ease-panel) backwards; }
+.pack .pack-doc > .sheet:nth-of-type(2) { animation-delay: 70ms; }
+.pack .pack-doc > .sheet:nth-of-type(3) { animation-delay: 140ms; }
+.pack .pack-doc > .sheet:nth-of-type(4) { animation-delay: 210ms; }
+.pack .pack-doc > .sheet:nth-of-type(n+5) { animation-delay: 280ms; }
+
+/* while the pack is written: page-shaped skeletons with a slow shimmer, the words on the first one */
+.pack .pack-wait { position: relative; }
+.pack .pack-wait .sheet-placeholder, .pack .pack-wait::after {
+  position: relative; overflow: hidden;
+  background-color: #fff;
+  background-image:
+    linear-gradient(#ebe6ea, #ebe6ea), linear-gradient(#f2eef1, #f2eef1), linear-gradient(#f2eef1, #f2eef1),
+    linear-gradient(#f5f2f4, #f5f2f4), linear-gradient(#f5f2f4, #f5f2f4), linear-gradient(#f5f2f4, #f5f2f4), linear-gradient(#f5f2f4, #f5f2f4);
+  background-repeat: no-repeat;
+  background-size: 46% 22px, 30% 10px, 100% 42%, 100% 9px, 92% 9px, 96% 9px, 70% 9px;
+  background-position: 14mm 18mm, 14mm calc(18mm + 34px), 14mm calc(18mm + 70px), 14mm 72%, 14mm calc(72% + 22px), 14mm calc(72% + 44px), 14mm calc(72% + 66px);
+  background-origin: content-box;
+}
+.pack .pack-wait .sheet-placeholder { background-size: 46% 22px, 30% 10px, calc(100% - 28mm) 42%, calc(100% - 28mm) 9px, 80% 9px, 84% 9px, 60% 9px; background-origin: border-box; }
+.pack .pack-wait::after { content: ""; display: block; box-sizing: border-box; width: 210mm; max-width: calc(100% - 32px); min-height: 297mm; margin: 0 auto 16px;
+  box-shadow: 0 1px 3px rgb(0 0 0 / .12); opacity: .7; background-origin: border-box;
+  background-size: 34% 18px, 22% 10px, calc(50% - 20mm) 30%, calc(100% - 28mm) 9px, 80% 9px, 84% 9px, 60% 9px;
+  -webkit-mask-image: linear-gradient(#000 40%, transparent); mask-image: linear-gradient(#000 40%, transparent); }
+.pack .pack-wait .sheet-placeholder::after { content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(100deg, rgba(255,255,255,0) 30%, rgba(255,255,255,.75) 50%, rgba(255,255,255,0) 70%);
+  animation: mo-pack-shimmer var(--mo-loop) var(--mo-ease-inout) infinite; }
+.pack .pack-wait .sheet-placeholder p { position: absolute; left: 14mm; bottom: 16mm; margin: 0; z-index: 1;
+  font: 500 11px "JetBrains Mono", ui-monospace, monospace; letter-spacing: .08em; text-transform: uppercase; color: #5b4d5d; }
+.pack .pack-wait .sheet-placeholder p::before { content: ""; display: inline-block; width: 6px; height: 6px; margin-right: 10px; vertical-align: 1px;
+  background: #1a1423; animation: mo-pack-breathe 1.2s var(--mo-ease-inout) infinite; }
+
+/* tasks: a breathing dot while loading, a tick that lands when done */
+.pack .task { transition: color var(--mo-d2) var(--mo-ease); }
+.pack .task-loading .task-dot { animation: mo-pack-breathe 1.2s var(--mo-ease-inout) infinite; }
+.pack .task-dot { position: relative; transition: background-color var(--mo-d2) var(--mo-ease); }
+.pack .task-done .task-dot { width: 12px; height: 12px; margin: -2px; animation: mo-tick-land var(--mo-d3) var(--mo-ease-land); }
+.pack .task-done .task-dot::after { content: ""; position: absolute; left: 3.2px; top: 3.4px; width: 5px; height: 2.6px; border: solid #fff; border-width: 0 0 1.6px 1.6px;
+  transform: rotate(-45deg); animation: mo-tick-draw var(--mo-d2) var(--mo-ease) 120ms backwards; }
+.pack .task-done .task-label { color: var(--ink); }
+.pack .task-total { animation: mo-sheet-in var(--mo-d3) var(--mo-ease-panel) backwards; }
+
+/* drawings still coming: their frame shimmers (the words stay) */
+.pack .svg-frame[aria-busy="true"] { position: relative; overflow: hidden; background: #f7f4f6; }
+.pack .svg-frame[aria-busy="true"]::after { content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(100deg, rgba(255,255,255,0) 30%, rgba(255,255,255,.8) 50%, rgba(255,255,255,0) 70%);
+  animation: mo-pack-shimmer var(--mo-loop) var(--mo-ease-inout) infinite; }
+.pack .svg-frame[aria-busy="true"] .spinner, .pack .cover-wait .spinner { display: none; }
+.pack .svg-frame img, .pack .cover img { animation: mo-sheet-in var(--mo-d4) var(--mo-ease-panel) backwards; }
+.pack .pack-bar button { transition: background-color var(--mo-d1) var(--mo-ease), transform var(--mo-d1) var(--mo-ease); }
+.pack .pack-bar button:active:not(:disabled) { transform: scale(.97); }
+
+@media (prefers-reduced-motion: reduce) {
+  .pack .sheet, .pack .task-done .task-dot, .pack .task-done .task-dot::after, .pack .task-total, .pack .svg-frame img, .pack .cover img { animation: none !important; }
+  .pack .pack-wait .sheet-placeholder::after, .pack .svg-frame[aria-busy="true"]::after { animation: none; display: none; }
+  .pack .task-loading .task-dot, .pack .pack-wait .sheet-placeholder p::before { animation: none; }
+}

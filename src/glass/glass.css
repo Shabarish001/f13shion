@@ -1,6 +1,20 @@
 /* Glass theme (docs/design/flow/Ac*.dc.html): light ground, white frosted panels, dark hairlines, sharp corners. */
 /* Fonts are self-hosted (Fontsource, imported in Glass.tsx), so the stage works without Wi-Fi. */
 
+/* Motion tokens (docs/design/motion.md). On :root: the plan card, floating chat and pack tab live outside .gl. */
+:root {
+  --mo-d0: 80ms; --mo-d1: 120ms; --mo-d2: 200ms; --mo-d3: 320ms; --mo-d4: 480ms;
+  --mo-ease: cubic-bezier(.2, .7, .2, 1);          /* crisp ease-out: UI */
+  --mo-ease-panel: cubic-bezier(.32, .72, 0, 1);   /* soft, spring-like settle: panels, travel */
+  --mo-ease-land: cubic-bezier(.34, 1.4, .64, 1);  /* the one allowed overshoot: dot, pin, tick */
+  --mo-ease-inout: cubic-bezier(.65, 0, .35, 1);   /* loops that go and come back */
+  --mo-stagger: 40ms; --mo-dist: 18px; --mo-rise: 6px; --mo-loop: 2.4s;
+  --mo-ink: #1a1423;
+}
+@media (prefers-reduced-motion: reduce) {
+  :root { --mo-d3: 160ms; --mo-d4: 160ms; --mo-dist: 0px; --mo-rise: 0px; --mo-stagger: 0ms; }
+}
+
 .gl {
   --bg: #e9ecf0;
   --fg: #0b0c0e; --ln: rgba(11, 12, 14, .30); --pn: rgba(255, 255, 255, .82); --solid: #f6f7f9;
