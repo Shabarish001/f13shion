@@ -33,6 +33,9 @@ const INSET = 1.0;
 export interface Pose {
   /** Extra rotation of each named bone (local, applied after the A pose), in radians: [x, y, z]. */
   bones?: Record<string, [number, number, number]>;
+  /** The runway walk (anim/walk.ts): each foot's pitch about x (radians, + = toes down) from flat on the floor, by
+   *  dress-form side (+1 = wearer's left). The foot is turned so, and its shoe is built flat and turned with it. */
+  feet?: Partial<Record<1 | -1, number>>;
 }
 
 /** Bakes the person, posed and fitted to the dress form `av`, as a group of static meshes in cm. */
@@ -43,6 +46,8 @@ export interface Outfit {
   slimHands?: boolean; fitLegs?: boolean | "thighs" | "hips"; base?: "pants" | "tee" | "none";
   /** The body the pattern is drafted for (cm): the torso is shaped to these girths. */
   girths?: { chest: number; neck?: number; waist: number; hip: number };
+  /** Height and inseam (cm, floor to crotch) asked in the studio; a missing one keeps the model's own. */
+  proportions?: { height?: number | null; inseam?: number | null };
 }
 
 export function personGroup(gltf: GLTF, av: Avatar, pose: Pose = {}, opts: Outfit = {}): THREE.Group {
@@ -62,6 +67,8 @@ export function personGroup(gltf: GLTF, av: Avatar, pose: Pose = {}, opts: Outfi
   const sideName = (side: 1 | -1) => (side * flip > 0 ? "_l" : "_r");
   // the model stands with its palms down: each palm's normal in its hand bone's own frame, for relaxHands
   const palmRest = new Map<string, THREE.Vector3>();
+  const footRest = new Map<string, THREE.Quaternion>();   // each foot flat on the floor (the model's own stance)
+  for (const s of ["_l", "_r"]) { const f = bones.get(`foot${s}`); if (f) footRest.set(s, f.getWorldQuaternion(new THREE.Quaternion())); }
   for (const s of ["_l", "_r"]) {
     const h = bones.get(`hand${s}`);
     if (h) palmRest.set(s, new THREE.Vector3(0, -1, 0).applyQuaternion(h.getWorldQuaternion(new THREE.Quaternion()).invert()));
@@ -87,6 +94,13 @@ export function personGroup(gltf: GLTF, av: Avatar, pose: Pose = {}, opts: Outfi
     const d = (a: V3, b: V3): V3 => [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
     align(`thigh${s}`, `calf${s}`, d(leg.hip, leg.knee));
     align(`calf${s}`, `foot${s}`, d(leg.knee, leg.ankle));
+  }
+  for (const [sd, pitch] of Object.entries(pose.feet ?? {})) {
+    const s = sideName(Number(sd) as 1 | -1), f = bones.get(`foot${s}`), rest = footRest.get(s);
+    if (!f || !rest || pitch === undefined) continue;
+    const want = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), pitch).multiply(rest);
+    f.quaternion.copy(f.parent!.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(want));
+    f.updateMatrixWorld(true);
   }
   relaxHands(bones, W, av, sideName, palmRest);
   for (const [name, r] of Object.entries(pose.bones ?? {})) {
@@ -146,6 +160,7 @@ export function personGroup(gltf: GLTF, av: Avatar, pose: Pose = {}, opts: Outfi
   }
   // the neck on the dress form's neck (z = -0.5): the collar is drafted to it; the torso sections follow the body
   const dz = neckZ.length ? -0.5 - (pct(neckZ, 0.02) + pct(neckZ, 0.98)) / 2 : 0;
+  const dz0 = dz;   // (the walk's shoes, where dz is a local name)
   const p = { x: 0, y: 0, z: 0 };
   // underwear, painted on the skin by a smooth level set (positive inside), so its edges are clean curves
   const hipY = W(`thigh${sideName(1)}`).y * k, shoulderY = av.arms[0].joint[1];
@@ -172,8 +187,12 @@ export function personGroup(gltf: GLTF, av: Avatar, pose: Pose = {}, opts: Outfi
   // base clothes: one level set (positive inside) and its colour per vertex
   const ankleY = W(`foot${sideName(1)}`).y * k, waistY = hipY + 9, neckY = av.neckCenter[1] - 2;
   const PANTS = [0.07, 0.075, 0.09], TEE = [0.93, 0.93, 0.92], SHOES = [0.9, 0.9, 0.88]   // white ankle socks above the sneakers;
+  // each foot's own ankle height (both the same standing; one lifted in the walk)
+  const ankleR = W(`foot${sideName(-1)}`).y * k, ankleAt = (x: number) => (x >= 0 ? ankleY : ankleR);
+  const floorAnkle = Math.min(ankleY, ankleR);   // the planted foot (standing: both)
   const baseCover = (x: number, y: number, z: number, part: number): [number, number[]] => {
     let f = -10, col = PANTS;
+    const ankleY = ankleAt(x);
     const take = (g: number, c: number[]) => { if (g > f) { f = g; col = c; } };
     if (part === FOOT || part === LEG_L || part === LEG_R) take(ankleY + 3 - y, SHOES);
     if (opts.base === "pants" && (part === TORSO || part === LEG_L || part === LEG_R)) take(Math.min(waistY - y, y - (ankleY + 3)), PANTS);
@@ -255,8 +274,8 @@ export function personGroup(gltf: GLTF, av: Avatar, pose: Pose = {}, opts: Outfi
       // plus ease), so they read as cloth with its own volume, not as paint
       const straight = (i: number, q: THREE.Vector3) => {
         // a clean hem: the last row of the leg (cut from the skin in a jagged line) drops to one level over the shoe
-        const hem = q.y < ankleY + 6.5;
-        if (hem) q.y = 6.8;
+        const ay = ankleAt(q.x), hem = q.y < ay + 6.5;
+        if (hem) q.y = 6.8 + (ay - floorAnkle);
         if (zone[i] !== LEG_L && zone[i] !== LEG_R && !hem) return;
         const leg = legLines[q.x > 0 ? 0 : 1];
         if (!leg || q.y > leg.knee.y + 22) return;
@@ -278,10 +297,27 @@ export function personGroup(gltf: GLTF, av: Avatar, pose: Pose = {}, opts: Outfi
       // shoes: a real shoe built round each foot (a last: rounded toe, heel, flat sole, instep), not the foot's skin
       const feet: V3[][] = [[], []];
       for (let i = 0; i < kind.length; i++) {
-        if (kind[i] !== 2 || pos[3 * i + 1] > 9) continue;
+        if (kind[i] !== 2 || pos[3 * i + 1] > 9 + (ankleAt(pos[3 * i]) - floorAnkle)) continue;
         feet[pos[3 * i] > 0 ? 0 : 1].push([pos[3 * i], pos[3 * i + 1], pos[3 * i + 2]]);
       }
-      const parts = feet.map((f) => shoeGeometry(f)).filter((g): g is THREE.BufferGeometry => !!g);
+      const parts = feet.map((f, n) => {
+        const side = n === 0 ? 1 : -1, pitch = pose.feet?.[side];
+        if (pitch === undefined || f.length < 20) return shoeGeometry(f);
+        // walking: the shoe is built round the foot laid flat (turned back about its ankle), then turned with it
+        const j = W(`foot${sideName(side)}`).multiplyScalar(k), c = Math.cos(-pitch), sn = Math.sin(-pitch);
+        const flat = f.map(([x, y, z]): V3 => { const dy = y - j.y, dz = z - (j.z + dz0); return [x, j.y + dy * c - dz * sn, j.z + dz0 + dy * sn + dz * c]; });
+        const lift = Math.min(...flat.map((p) => p[1])) - 0.3;
+        for (const p of flat) p[1] -= lift;
+        const g = shoeGeometry(flat);
+        if (!g) return null;
+        const P = g.getAttribute("position"), c2 = Math.cos(pitch), s2 = Math.sin(pitch);
+        for (let i = 0; i < P.count; i++) {
+          const dy = P.getY(i) + lift - j.y, dz = P.getZ(i) - (j.z + dz0);
+          P.setXYZ(i, P.getX(i), j.y + dy * c2 - dz * s2, j.z + dz0 + dy * s2 + dz * c2);
+        }
+        g.computeVertexNormals();
+        return g;
+      }).filter((g): g is THREE.BufferGeometry => !!g);
       const shoes = parts.length ? mergeGeometries(parts) : null;
       parts.forEach((g) => g.dispose());
       if (shoes) {
@@ -315,7 +351,51 @@ export function personGroup(gltf: GLTF, av: Avatar, pose: Pose = {}, opts: Outfi
   for (const { src, pos } of baked) if (isBody(src)) for (let i = 1; i < pos.length; i += 3) { top = Math.max(top, pos[i]); bottom = Math.min(bottom, pos[i]); }
   const jaw = bones.get("head") ? W("head").y * k : top - 23;
   out.userData.measure = { height: top - bottom, head: top - jaw, ...measurePerson(bodyCloud, joints, out.userData.sculpt) };
+  // inseam: floor to crotch, the lowest skin of the torso between the legs
+  let crotch = Infinity;
+  for (const q of bodyCloud) if (q.zone === TORSO && Math.abs(q.x) < 3 && q.y > 40) crotch = Math.min(crotch, q.y);
+  if (Number.isFinite(crotch)) out.userData.measure.inseam = crotch - bottom;
+  reshape(out, opts.proportions);
   return out;
+}
+
+/**
+ * Taller or shorter, longer or shorter legs: every height y of the baked person and of its collision shapes is
+ * mapped by f, which scales the legs (floor to crotch) by inseam/crotch and the rest by what is left of the height,
+ * blended smoothly over a few cm at the crotch (no kink). Widths are untouched (the girths stay the pattern's).
+ */
+function reshape(out: THREE.Group, p: Outfit["proportions"]) {
+  const m = out.userData.measure as Record<string, number>, H0 = m.height, c0 = m.inseam;
+  if (!p || !c0 || (!p.height && !p.inseam)) return;
+  const H = p.height ?? H0, I = p.inseam ?? c0;
+  if (Math.abs(H - H0) < 0.3 && Math.abs(I - c0) < 0.3) return;
+  const kL = I / c0, kT = (H - I) / (H0 - c0), w = 4;
+  const sp = (x: number) => w * Math.log1p(Math.exp(x / w));
+  const f = (y: number) => kL * y + (kT - kL) * (sp(y - c0) - sp(-c0));
+  out.traverse((o) => {
+    const mesh = o as THREE.Mesh;
+    if (!mesh.isMesh) return;
+    const P = mesh.geometry.getAttribute("position") as THREE.BufferAttribute;
+    for (let i = 0; i < P.count; i++) P.setY(i, f(P.getY(i)));
+    P.needsUpdate = true;
+    mesh.geometry.computeBoundingSphere();
+  });
+  const av = out.userData.fitted as Avatar | undefined;
+  if (av) out.userData.fitted = reshapeAvatar(av, f);
+  out.userData.measure = { ...m, height: f(H0), inseam: f(c0) };
+}
+
+/** The collision shapes with every height mapped by f. */
+export function reshapeAvatar(av: Avatar, f: (y: number) => number): Avatar {
+  const v = (p: V3): V3 => [p[0], f(p[1]), p[2]];
+  const legs = av.legs.map((l) => { const hip = v(l.hip), knee = v(l.knee), ankle = v(l.ankle); return { ...l, hip, knee, ankle, length: len3(sub3(knee, hip)) + len3(sub3(ankle, knee)) }; });
+  return {
+    ...av,
+    torso: { kind: "loft", sections: av.torso.sections.map((s) => ({ ...s, y: f(s.y) })) },
+    capsules: av.capsules.map((c) => ({ ...c, a: v(c.a), b: v(c.b) })),
+    arms: av.arms.map((a) => ({ ...a, joint: v(a.joint) })),
+    legs, neckPointY: f(av.neckPointY), neckCenter: v(av.neckCenter), waistY: f(av.waistY), hipY: f(av.hipY), crotchY: f(av.crotchY),
+  };
 }
 
 /** p-th percentile of a list (0..1). */

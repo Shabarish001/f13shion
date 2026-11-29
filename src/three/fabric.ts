@@ -50,7 +50,13 @@ const PHYSICS: Record<Weave, FabricPhysics> = {
   knit: { bend: 0.1, compress: 0.3, stretch: 0.92, maxStretch: 1.4, damp: 0.99, weight: 1, cling: 60 },     // stretches, hugs
   wool: { bend: 0.45, compress: 0.45, stretch: 1, maxStretch: 1.2, damp: 0.98, weight: 1.4, cling: 0 },       // thick, stiff
 };
-export const physicsOf = (fabric: string | undefined): FabricPhysics => PHYSICS[weaveOf(fabric)];
+/** Studio sliders (scenes/swatches.ts): per weave overrides of the preset, applied on the next drape. */
+export const physicsTuning = new Map<Weave, Partial<FabricPhysics>>();
+export const physicsOf = (fabric: string | undefined): FabricPhysics => {
+  const w = weaveOf(fabric), t = physicsTuning.get(w);
+  return t ? { ...PHYSICS[w], ...t } : PHYSICS[w];
+};
+export const presetPhysicsOf = (fabric: string | undefined): FabricPhysics => PHYSICS[weaveOf(fabric)];
 export const DEFAULT_PHYSICS = PHYSICS.poplin;
 
 const N = 256;

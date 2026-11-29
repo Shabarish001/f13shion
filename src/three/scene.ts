@@ -121,6 +121,12 @@ export class ShirtView {
   private stitches: Stitches | null = null;
   private hems: Hems | null = null;
   buttons: Buttons | null = null;
+  /** Called every frame before the physics (scene presets, the runway walk: src/three/scenes, src/three/anim). */
+  readonly tickers = new Set<(dt: number) => void>();
+  /** "full": frame the whole body, head to shoes (scenes/camera.ts); "auto" does so when the garment covers the legs. */
+  framing: "auto" | "full" | "garment" = "auto";
+  /** The runway walk (anim/walk.ts) shows its own baked person meanwhile; the pose's person is hidden. */
+  walkPerson: THREE.Group | null = null;
 
   constructor(private host: HTMLElement, measurementsM: Omit<Measurements, "size">) {
     this.renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true, alpha: false });
@@ -164,7 +170,9 @@ export class ShirtView {
     });
 
     // Studio light: soft room reflections, a key light with soft floor shadows, a fill and a rim from behind.
-    this.scene.add(new THREE.HemisphereLight(0xffffff, 0xcfcfcf, 0.5));
+    const hemi = new THREE.HemisphereLight(0xffffff, 0xcfcfcf, 0.5);
+    hemi.name = "rig:hemi";   // rig:* = the default studio (scenes/presets.ts restyles or hides them)
+    this.scene.add(hemi);
     // a large soft key from the front, a little to the side and high (as a studio softbox), so the face and the
     // garment are evenly lit and the body leaves a soft contact shadow at its feet
     const key = new THREE.DirectionalLight(0xfffaf4, 2.4);
@@ -178,12 +186,15 @@ export class ShirtView {
     key.shadow.blurSamples = 20;
     key.shadow.bias = -0.0004;
     key.shadow.normalBias = 0.4;
+    key.name = "rig:key";
     this.scene.add(key);
     const fill = new THREE.DirectionalLight(0xf2f5ff, 0.8);
     fill.position.set(-220, 120, 120);
+    fill.name = "rig:fill";
     this.scene.add(fill);
     const rim = new THREE.DirectionalLight(0xffffff, 1.6);
     rim.position.set(-80, 220, -260);
+    rim.name = "rig:rim";
     this.scene.add(rim);
 
     const floor = new THREE.Mesh(
@@ -192,6 +203,7 @@ export class ShirtView {
     );
     floor.rotation.x = -Math.PI / 2;
     floor.receiveShadow = true;
+    floor.name = "rig:floor";
     this.scene.add(floor);
 
     this.measurementsM = measurementsM;
@@ -223,6 +235,7 @@ export class ShirtView {
     const dt = Math.min(0.05, (now - this.last) / 1000);
     this.last = now;
     if (this.poseAnim) this.stepPose(dt);
+    for (const f of this.tickers) f(dt);
     if (this.morph) this.stepMorph(dt);
     else this.onFrame?.(dt);
     this.controls.update();
@@ -235,9 +248,16 @@ export class ShirtView {
     for (const o of this.objects.values()) { o.mesh.geometry.computeBoundingBox(); box.union(o.mesh.geometry.boundingBox!); }
     if (box.isEmpty()) box.set(new THREE.Vector3(-70, 85, -20), new THREE.Vector3(70, 165, 20));
     box.max.y = Math.max(box.max.y, 162);   // keep the mannequin's neck in frame
+    // a dress or trousers (or "full" asked): head to shoes, so the legs are never cut off
+    if (this.framing === "full" || (this.framing === "auto" && box.min.y < 75)) {
+      const top = (this.personMeasure?.height ?? 176) + 2;
+      box.min.set(Math.min(box.min.x, -40), 0, Math.min(box.min.z, -20));
+      box.max.set(Math.max(box.max.x, 40), Math.max(box.max.y, top), Math.max(box.max.z, 20));
+    }
     const c = box.getCenter(new THREE.Vector3()), size = box.getSize(new THREE.Vector3());
     const t = Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2));
-    const dist = Math.max((size.y / 2) / t, (size.x / 2) / (t * this.camera.aspect)) * 1.3 + size.z / 2;
+    const full = box.min.y < 1;   // head to shoes: a tighter margin (the floor and the head are the frame)
+    const dist = Math.max((size.y / 2) / t, (size.x / 2) / (t * this.camera.aspect)) * (full ? 1.12 : 1.3) + size.z / 2;
     const az = this.camera.position.clone().sub(this.controls.target);
     az.y = 0;
     const dir = (az.lengthSq() > 1 ? az.normalize() : new THREE.Vector3(0.42, 0, 0.91)).setY(0.16).normalize();
@@ -320,6 +340,7 @@ export class ShirtView {
       this.person = personGroup(gltf, av, pose, outfit);
       Object.assign(this.person.userData, { body, pose, outfit });
       this.stage.add(this.person);
+      this.person.visible = !this.walkPerson;   // the walk shows its own person
       this.avatarGroup.visible = false;
       // the garment is laid out and simulated on shapes fitted to this body (the body itself is never deformed)
       const fitted = this.person.userData.fitted as Avatar | undefined;
@@ -364,6 +385,7 @@ export class ShirtView {
         slimHands: false,   // the hands keep their own shape (a cuff rests on the hand, as on a real wrist)
         fitLegs: ["trousers", "shorts", "jumpsuit"].includes(g) ? true : ["skirt", "dress"].includes(g) ? "thighs" : "hips",
         base: ["skirt", "trousers", "shorts"].includes(g) ? "tee" : ["dress", "jumpsuit"].includes(g) ? "none" : "pants",
+        ...(this.proportions ? { proportions: this.proportions } : {}),
         // the pattern's body (B derives waist and hip from the chest when they are not given)
         ...(input.measurements ? { girths: {
           chest: input.measurements.chest, neck: input.measurements.neck, waist: input.measurements.waist ?? input.measurements.chest * 0.85, hip: input.measurements.hip ?? input.measurements.chest + 2,
@@ -525,6 +547,36 @@ export class ShirtView {
       this.avatarGroup.visible = vis;
       this.stage.add(this.avatarGroup);
     }
+  }
+
+  /** Height and inseam asked in the studio (body.ts): the person and its shapes are stretched to them (people.ts). */
+  private proportions: { height: number | null; inseam: number | null } | null = null;
+  setProportions(height: number | null, inseam: number | null) {
+    const next = height || inseam ? { height, inseam } : null;
+    if (JSON.stringify(next) === JSON.stringify(this.proportions)) return;
+    this.proportions = next;
+    const { proportions: _drop, ...rest } = this.outfit;
+    void _drop;
+    this.outfit = next ? { ...rest, proportions: next } : rest;
+    this.refreshPerson();
+  }
+
+  /** What the runway walk (anim/walk.ts) bakes its person from: the body, the dress form posed now, the outfit. */
+  walkSource() { return { body: this.body, base: this.baseAvatar, pose: this.pose, outfit: this.outfit, fitted: this.avatar }; }
+
+  /** The walk's person replaces the pose's person on screen (null: back to the pose's person). */
+  setWalkPerson(g: THREE.Group | null) {
+    if (this.walkPerson && this.walkPerson !== g) this.walkPerson.removeFromParent();
+    this.walkPerson = g;
+    if (g && !g.parent) this.stage.add(g);
+    if (this.person) this.person.visible = !g;
+    this.avatarGroup.visible = !g && !this.person;
+  }
+
+  /** The body's shapes move (a walk frame): the cloth collides with them from now on, without a new wrap. */
+  setLiveAvatar(av: Avatar) {
+    this.avatar = av;
+    this.onAvatar?.(av);
   }
 
   /** True while a pose change is running. */

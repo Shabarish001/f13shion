@@ -1,0 +1,21 @@
+/* 3D studio presentation controls (StudioStage.tsx) */
+.gl-stage { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.gl-stage-sel { height: 28px; border: 1px solid var(--ln); }
+.gl-tray { display: flex; flex-direction: column; gap: 6px; width: 100%; }
+.gl-tray-row { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+.gl-tray-row > .gl-label { width: 52px; flex: none; }
+.gl-swatch { display: inline-flex; flex-direction: column; align-items: center; gap: 2px; padding: 2px; border: 1px solid transparent; background: transparent; cursor: grab; }
+.gl-swatch:active { cursor: grabbing; }
+.gl-swatch:hover, .gl-swatch-on .gl-swatch { border-color: var(--fg); }
+.gl-swatch-face { width: 26px; height: 26px; border: 1px solid var(--ln); display: block; }
+.gl-swatch--fabric .gl-swatch-face { width: 34px; height: 26px; }
+.gl-swatch-name { font-family: var(--mono); font-size: 9px; letter-spacing: .04em; }
+.gl-swatch--color .gl-swatch-name { display: none; }
+.gl-tray-note { text-transform: none; letter-spacing: 0; }
+.gl-avatar { display: flex; flex-direction: column; gap: 8px; }
+.gl-sliders { display: flex; flex-direction: column; gap: 4px; }
+.gl-sliders label { display: grid; grid-template-columns: 64px 1fr 44px; align-items: center; gap: 6px; font-family: var(--mono); font-size: 10px; letter-spacing: .06em; color: var(--mu); }
+.gl-sliders label span { text-align: right; color: var(--fg); }
+.gl-sliders input[type="range"] { width: 100%; accent-color: var(--fg); }
+.gl-photo { display: flex; flex-direction: column; gap: 6px; align-items: stretch; }
+.gl-photo-note { text-transform: none; letter-spacing: 0; }

@@ -9,6 +9,7 @@ import { attachPhysics, currentCloth, usePhysics } from "./physics";
 import { bodyFor, useBody } from "./body";
 import { drapeReport } from "./report";
 import { registerCapture } from "../render/renderNow";
+import { attachStudio, setWalk } from "./scenes/studio";
 
 export function Shirt3D({ onView }: { onView?: (v: ShirtView | null) => void }) {
   const host = useRef<HTMLDivElement>(null);
@@ -20,12 +21,18 @@ export function Shirt3D({ onView }: { onView?: (v: ShirtView | null) => void }) 
     void import("../ar/exportGlb").then((ar) => ar.registerView(view)); // QR / AR (src/ar)
     void import("../ar/viewActions").then((ar) => ar.registerCamera(view)); // view buttons (src/ar)
     const detachPhysics = attachPhysics(view);
+    const detachStudio = attachStudio(view);   // scene presets, framing, turntable, walk, clip (scenes/studio.ts)
     const detachInteraction = attachInteraction(view, el);
     // man or woman dress form, from the panel's choice and the garment
-    const applyBody = () => view.setBody(bodyFor(useBody.getState().choice, useStore.getState().spec.garment));
+    // (the brief's gender first: women's trousers go on the woman); height and inseam reshape the person
+    const applyBody = () => {
+      const b = useBody.getState(), s = useStore.getState();
+      view.setBody(bodyFor(b.choice, s.spec.garment, s.spec.brief ?? s.brief));
+      view.setProportions(b.height, b.inseam);
+    };
     applyBody();
     const offBody = useBody.subscribe(applyBody);
-    const offGarment = useStore.subscribe((s, p) => { if (s.spec.garment !== p.spec.garment) applyBody(); });
+    const offGarment = useStore.subscribe((s, p) => { if (s.spec.garment !== p.spec.garment || s.brief !== p.brief || s.spec.brief !== p.spec.brief) applyBody(); });
     // fit map, compare sizes, printed or embroidered graphics
     const applyOptions = () => {
       const o = useView3D.getState(), grading = useStore.getState().grading;
@@ -33,17 +40,10 @@ export function Shirt3D({ onView }: { onView?: (v: ShirtView | null) => void }) 
       view.setFitMap(o.fitMap);
       view.setCompare(o.compare ? grading[o.compare] ?? null : null);
       if (o.pose !== view.poseName) view.setPose(o.pose);
-      // runway: a new pose every 4.5 s while the view turns slowly
-      if (o.runway && !runway) {
-        runway = window.setInterval(() => {
-          const order = ["a", "down", "turn"] as const;
-          useView3D.setState({ pose: order[(order.indexOf(useView3D.getState().pose) + 1) % order.length] });
-        }, 4500);
-        view.controls.autoRotate = true;
-      }
-      if (!o.runway && runway) { clearInterval(runway); runway = 0; }
+      // runway: the real walk cycle (scenes/studio.ts, anim/walk.ts), the cloth simulating through it
+      if (o.runway !== runway) { runway = o.runway; setWalk(o.runway ? "play" : "stop"); }
     };
-    let runway = 0;
+    let runway = false;
     applyOptions();
     const offOptions = useView3D.subscribe(applyOptions);
     // click (not drag) selects
@@ -69,7 +69,8 @@ export function Shirt3D({ onView }: { onView?: (v: ShirtView | null) => void }) 
     return () => {
       canvas.removeEventListener("pointerdown", onDown);
       canvas.removeEventListener("pointerup", onUp);
-      offBody(); offGarment(); offOptions(); clearInterval(runway);
+      offBody(); offGarment(); offOptions();
+      detachStudio();
       detachInteraction();
       detachPhysics();
       detach();

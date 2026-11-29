@@ -25,6 +25,7 @@ const SOURCE_LABEL: Record<RenderSource, string> = {
 export function ThreeDPanel({ onView, fill }: { onView?: (v: ShirtView | null) => void; fill?: boolean } = {}) {
   const renderImage = useStore((s) => s.renderImage);
   const garment = useStore((s) => s.spec.garment ?? "shirt");
+  const brief = useStore((s) => s.spec.brief ?? s.brief);
   const drape = useStore((s) => drapeSource(s.spec, s.pieces, s.measurements));
   const drapes = drape !== null;
   const { busy, source, startedAt, failed } = useRenderState();
@@ -75,7 +76,7 @@ export function ThreeDPanel({ onView, fill }: { onView?: (v: ShirtView | null) =
         onChange={(e) => useBody.setState({ choice: e.target.value as BodyChoice })}
         style={bodySelect}
       >
-        <option value="auto">Auto ({bodyFor("auto", garment)})</option>
+        <option value="auto">Auto ({bodyFor("auto", garment, brief)})</option>
         <option value="woman">Woman</option>
         <option value="man">Man</option>
       </select>

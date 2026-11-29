@@ -46,6 +46,7 @@ import "@fontsource-variable/instrument-sans/wght.css";
 import "@fontsource/jetbrains-mono/400.css";
 import "@fontsource/jetbrains-mono/500.css";
 import "@fontsource/jetbrains-mono/600.css";
+import { AvatarCard, PhotoButtons, StageBar, SwatchTray } from "./StudioStage";
 import "./glass.css";
 
 // ---------- routing (pushState, so the design in memory survives moving between screens) ----------
@@ -619,7 +620,6 @@ const GSM: Record<string, number> = { oxford: 130, poplin: 110, linen: 160, silk
 function StudioProps() {
   const fabric = useStore((s) => s.spec.fabric);
   const brief = useStore((s) => s.brief);
-  const body = useBody((b) => b.choice);
   const { busy } = useRenderState();
   const p = physicsOf(fabric);
   const w = weaveOf(fabric);
@@ -639,13 +639,9 @@ function StudioProps() {
           </dl>
           <div className="gl-label">FABRIC</div>
           <FabricPick list={FABRICS_3D} />
-          <label className="gl-label" htmlFor="gl-body">AVATAR</label>
-          <select id="gl-body" className="gl-hsel" value={body} onChange={(e) => useBody.setState({ choice: e.target.value as BodyChoice })}>
-            <option value="auto">Auto (by garment)</option><option value="man">Man</option><option value="woman">Woman</option>
-          </select>
           <SizeBar />
-          <button type="button" className="gl-cta" disabled={!brief || busy} title="An AI photo made from this 3D view: details may differ from the pattern"
-            onClick={() => void useStore.getState().render().catch((e) => useStore.getState().setError(String(e)))}>{busy ? "Making the photo…" : "AI photo"} <Arrow /></button>
+          <AvatarCard />
+          <PhotoButtons busy={busy} disabled={!brief} />
         </div>
       ) : (
         <div className="gl-review"><ClientReview /></div>
@@ -674,8 +670,10 @@ function StudioScreen() {
             <button type="button" className="gl-btn" aria-expanded={more} onClick={() => setMore((m) => !m)} title="Size compare, pose, runway, graphics, view on your phone">MORE</button>
           </div>
         </div>
+        <div className="gl-toolbar"><StageBar /></div>
         <div className="gl-3d-body"><ThreeDPanel fill /></div>
         <div className="gl-foot gl-sim-foot gl-mono"><span>{physics.info || "—"}</span></div>
+        <div className="gl-foot"><SwatchTray /></div>
       </section>
       <section className="gl-panel gl-2d" aria-label="2D pattern window">
         <div className="gl-pat-body"><PatternEditor /></div>
