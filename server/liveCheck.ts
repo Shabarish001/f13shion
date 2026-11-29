@@ -11,10 +11,20 @@ import { F13_URL } from "./f13.ts";
 import { geminiConfigured, geminiFetch, GeminiError, MODELS } from "./ai.ts";
 
 export type KeyState = "ok" | "missing" | "rejected" | "unreachable" | "error" | "checking";
-export interface LiveState { espresso: KeyState; gemini: KeyState; checkedAt: string | null; detail: Record<string, string> }
+/** Real drawings (POST /api/draw, /api/import): the key check proves the key, not that F13 draws today. */
+export interface DrawState { failStreak: number; lastOkAt: string | null; lastFailAt: string | null; lastFailCode: number | null }
+export interface LiveState { espresso: KeyState; gemini: KeyState; checkedAt: string | null; detail: Record<string, string>; draws: DrawState }
 
-const state: LiveState = { espresso: "checking", gemini: "checking", checkedAt: null, detail: {} };
+const state: LiveState = { espresso: "checking", gemini: "checking", checkedAt: null, detail: {},
+  draws: { failStreak: 0, lastOkAt: null, lastFailAt: null, lastFailCode: null } };
 export const liveState = () => state;
+
+/** Record how a real drawing request ended (server/index.ts calls it when /api/draw or /api/import answers). */
+export function noteDraw(status: number) {
+  const d = state.draws, now = new Date().toISOString();
+  if (status < 400) Object.assign(d, { failStreak: 0, lastOkAt: now });
+  else if (status >= 500 || status === 429) Object.assign(d, { failStreak: d.failStreak + 1, lastFailAt: now, lastFailCode: status });
+}
 
 const TIMEOUT_MS = 20_000;
 const RECHECK_MS = 5 * 60_000;

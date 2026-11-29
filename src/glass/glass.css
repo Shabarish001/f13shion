@@ -237,7 +237,7 @@ kbd { font-family: var(--mono); border: 1px solid var(--ln); padding: 1px 6px; m
 .gl-error { position: absolute; z-index: 25; left: 50%; top: 68px; transform: translateX(-50%); max-width: 80vw; background: #fff; border: 1px solid #b00020; color: #b00020; padding: 10px 40px 10px 14px; font-size: 13px; box-shadow: var(--sh); }
 .gl-error button { position: absolute; right: 6px; top: 4px; border: 0; background: transparent; font-size: 18px; cursor: pointer; color: inherit; }
 
-@media (max-width: 1360px) { .gl-design { display: none; } }
+
 @media (max-width: 1100px) {
   .gl { height: auto; min-height: 100vh; overflow: visible; }
   .gl-grid--sketch, .gl-grid--pattern, .gl-grid--studio { grid-template-columns: 1fr; }
@@ -463,7 +463,7 @@ body:has(.gl) .edit-toast-x, body:has(.gl) .edit-toast-action { border-radius: 0
 
 /* toasts and panels over the shader */
 body:has(.gl) .edit-toast { background: #1a1423; }
-body:has(.gl) .edit-toasts { top: 132px; right: calc(var(--gap, 12px) + 14px); }
+
 .gl-gaps { top: 76px; right: 12px; border-color: var(--edge); }
 
 @media (max-width: 1100px) {
@@ -475,5 +475,67 @@ body:has(.gl) .edit-toasts { top: 132px; right: calc(var(--gap, 12px) + 14px); }
   .gl-head { margin: 8px 8px 0; }
   .gl-hbtn--inv { margin: 6px; }
 }
-@media (max-width: 1600px) { .gl-design { display: none; } }
 @media (max-width: 760px) { body:has(.gl) .edit-toasts { top: auto; bottom: 12px; right: 12px; } }
+.gl-sk-empty { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; text-align: center; padding: 24px;
+  background-color: #fffaf6; background-image: linear-gradient(var(--line) 1px, transparent 1px), linear-gradient(90deg, var(--line) 1px, transparent 1px); background-size: 48px 48px; border: 1px solid var(--line); }
+.gl-sk-empty p { margin: 0; max-width: 44ch; font-size: 16px; line-height: 1.5; color: var(--mu); }
+.gl-sk-empty .gl-empty-list { justify-content: center; }
+
+/* ---------- header "More" menu ---------- */
+.gl-menu { position: relative; display: flex; }
+.gl-menu-list { position: absolute; top: calc(100% + 8px); right: 0; z-index: 30; min-width: 220px; display: flex; flex-direction: column;
+  background: var(--solid); border: 1px solid var(--edge); box-shadow: var(--sh); padding: 6px 0; }
+.gl-menu-list > * { display: flex; justify-content: space-between; gap: 16px; padding: 10px 16px; border: 0; background: transparent; text-align: left;
+  font-size: 13px; color: var(--fg); text-decoration: none; cursor: pointer; }
+.gl-menu-list > *:hover:not(:disabled) { background: var(--inv); color: var(--invfg); }
+.gl-menu-list > *:disabled { color: var(--mu); cursor: default; }
+.gl-menu-list .gl-mono { font-size: 10px; letter-spacing: .08em; opacity: .7; }
+.gl-design { max-width: 26vw; }
+.gl-head-l { flex: 1 1 0; }
+
+/* ---------- one error surface: a toast bottom right (never over a toolbar) ---------- */
+.gl > .gl-error { position: fixed; z-index: 40; left: auto; top: auto; right: 26px; bottom: 80px; transform: none; max-width: min(420px, calc(100vw - 32px));
+  background: #1a1423; color: #fff8f1; border: 0; border-left: 3px solid #e0566a; padding: 12px 40px 12px 14px; font-size: 13px; line-height: 1.4;
+  box-shadow: 0 20px 50px -12px rgba(26,20,35,.5); animation: gl-toast-in .18s ease-out; }
+.gl > .gl-error button { color: #fff8f1; top: 6px; }
+@keyframes gl-toast-in { from { opacity: 0; transform: translateY(6px); } }
+@media (prefers-reduced-motion: reduce) { .gl > .gl-error { animation: none; } }
+/* an edit that failed already says so in its own toast: show one, not two */
+body:has(.edit-toast--error) .gl > .gl-error { display: none; }
+body:has(.gl) .edit-toasts { top: auto; bottom: 80px; right: 26px; }
+
+/* ---------- debug text only with ?dev ---------- */
+.gl:not(.gl--dev) .as-line--did, .gl:not(.gl--dev) .as-ms { display: none; }
+body:not(.gl-dev):has(.gl) .edit-toast-detail, body:not(.gl-dev):has(.gl) .edit-toast-ms { display: none; }
+@media (max-width: 760px) {
+  body:has(.gl) .edit-toasts, .gl > .gl-error { bottom: 12px; right: 12px; }
+}
+
+/* ---------- sketch: one toolbar row (Sketch's Front/Back/Fit/SVG bar lifted into the Glass toolbar) ---------- */
+.gl-sketch .gl-sketch-body { overflow: visible; }
+.gl .gl-sketch .sk-bar { position: absolute; top: -45px; left: 50%; transform: translateX(-50%); z-index: 4; max-width: 46%; flex-wrap: nowrap; overflow: hidden; }
+.gl-sketch .gl-toolbar { height: 59px; flex-wrap: nowrap; }
+.gl > .gl-head { z-index: 10; }
+
+/* ---------- studio: C's extra controls only under MORE; the solver's real status in the footer ---------- */
+.gl-3d:not(.gl-3d--more) .gl-3d-body div[style*="top: 52px"][style*="flex-direction: column"],
+.gl-3d:not(.gl-3d--more) .gl-3d-body button[style*="right: 12px"][style*="top: 52px"],
+.gl-3d:not(.gl-3d--more) .gl-3d-body label[style*="right: 12px"][style*="top: 90px"] { display: none !important; }
+.gl-sim-foot { font-size: 10px; letter-spacing: .06em; color: var(--mu); text-transform: uppercase; min-height: 38px; }
+.gl-sim-foot span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.gl-props .gl-review { margin-top: 0; border-top: 0; overflow: auto; }
+.gl-props .gl-radios button { flex: 1 0 30%; }
+.gl-design { display: block; line-height: 54px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; max-width: 24vw; }
+@media (max-width: 760px) { .gl-design { display: none !important; } }
+.gl-colors > div > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gl-colors > div > span.gl-mono { flex: none; }
+.gl-resume { position: relative; z-index: 1; display: flex; align-items: center; gap: 14px; max-width: 760px; width: 100%; padding: 12px 16px; border: 1px solid var(--edge);
+  background: var(--pn); backdrop-filter: var(--blur); box-shadow: var(--sh); cursor: pointer; text-align: left; font-size: 14px; color: var(--fg); }
+.gl-resume:hover { background: var(--inv); color: var(--invfg); }
+.gl-resume:hover .gl-label { color: inherit; }
+.gl-resume-name { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.gl-head-r { flex: 0 0 auto; } .gl-head-l { flex: 1 1 auto; min-width: 0; }
+@media (max-width: 760px) { .gl-head-r { flex: 1 1 0; } .gl-head-l { flex: none; } }
+.gl .pe-bar .pe-seg button, .gl .pe-bar .pe-ghost, .gl .pe-bar .pe-primary { padding: 0 9px; }
+.gl-pat .pe-bar { gap: 6px 8px; padding-right: 214px; }
+.gl .pe-info { height: 96px; }

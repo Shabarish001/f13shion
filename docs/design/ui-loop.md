@@ -90,3 +90,33 @@ the squares; a brand. Add the Waves shader behind."
 **After**: `r3-after-{start,sketch,compare,pattern,studio,studio-1280,phone}.jpg` (headless screenshots use the
 software light mode, so the shader looks softer and grainier than on a GPU). check:demo offline 19/19 (one earlier
 run missed step 14 by a timing race under the software shader at full rate; fixed by the light mode).
+
+## Round 4: the reviewer's critique (docs/critique/sketch-ui.md, 3d.md), orchestrator's order
+
+**Changed**
+- No fake shirt: the store starts with no drawing (`src/store.ts`); the sketch panel shows "No drawing yet" with the
+  three examples; Continue to pattern is disabled until F13 has drawn. A failed first drawing restores the previous
+  brief (`src/pipeline.ts`, `useLastFail`) and shows "F13 couldn't draw this" with **Try again**.
+- Header: the design's short name ("Light blue oxford · V2 · L") with an ellipsis at every width, no empty cell;
+  Missing, Projects and Classic moved into one "⋯" menu; the pack opens in English.
+- One error surface: a dark toast bottom right that goes after 7 s and on the next screen; no banner over the
+  toolbar (when an edit's own toast already shows the failure, only that one shows).
+- Debug text (tool lines, ms timings, toast details) only with `?dev`; dashed "not built" controls only with `?dev`
+  (the menu still lists them).
+- Keys pill: `server/liveCheck.ts` records every real `/api/draw` and `/api/import` result; after 2 failures in a
+  row the pill turns amber "F13 failing" (tooltip: the last code), and it re-reads health after each drawing.
+- Sketch: one toolbar row (Sketch's Front/Back/Fit/SVG bar lifted into the Glass toolbar by CSS), Select is the
+  default tool, three TRY chips that fit the garment (the next ones appear as you use them; only the demo-cached
+  chips, so they work offline), no "Answer buttons" chip.
+- Pattern: identical colours merged ("Body, collar, cuff… · light blue"; "All parts" when one colour), one seam
+  count (B's count hidden, the footer's stays), B's bar and our size bar in one row at 1280, info panel no longer
+  clipped.
+- Studio: fabric chips set `spec.fabric` directly (one undo step, re-drapes without the AI, works in demo mode);
+  WIRE/AXES/SEGMENT/SIM readout/Trims/Stitch hidden; real solver status (SETTLING… / SETTLED / NO PHYSICS) and its
+  info line in the footer; C's extra controls under **MORE**; Client review is a tab; weight in g/m², stretch and
+  drape in words; "Render" is "AI photo"; ThreeDPanel's failure text names the garment.
+- Autosave (`src/glass/autosave.ts`): the design (brief, drawing, spec) is kept in this browser; a refresh on a
+  work screen brings it back, the start page offers "Continue". (Restoring it automatically on the start page made
+  the next design undoable, which changed the edit commands' cache keys: the offline demo then missed step 14.)
+
+**After**: `r4-after-{sketch,pattern,pattern-1280,studio,menu,error,empty-sketch}.jpg`. check:demo offline 19/19.

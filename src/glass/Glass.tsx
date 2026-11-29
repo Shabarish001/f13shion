@@ -22,7 +22,7 @@ import { useChat } from "../assistant/chat";
 import { usePushToTalk } from "../brief/usePushToTalk";
 import { newDesign, submitText, isBusy, importFile } from "../brief/submit";
 import { useImport } from "../brief/useImport";
-import { describeSpec } from "../spec/describe";
+import { describeSpec, describeSpecParts } from "../spec/describe";
 import { colorName } from "../spec/colors";
 import { DESIGNS, EDITS, Conflicts } from "../app/DesignPanel";
 import { setSketchUi, useSketchUi } from "../sketch/state";
@@ -38,7 +38,9 @@ import { VersionStage, VersionStrip } from "../versions/VersionView";
 import { setMode, useVersions } from "../versions/store";
 import "../versions/versions.css";
 import { KeysPill } from "./KeysPill";
+import { useLastFail } from "../pipeline";
 import { ShaderBg } from "./Shader";
+import { installAutosave, restoreSaved, savedDesign } from "./autosave";
 import "./glass.css";
 
 // ---------- routing (pushState, so the design in memory survives moving between screens) ----------
@@ -54,6 +56,9 @@ export function go(r: Route) {
 }
 window.addEventListener("popstate", () => useRoute.setState({ route: routeOf(location.pathname) }));
 export const GLASS_PATHS = Object.values(PATHS);
+/** ?dev shows the debug text (tool calls, timings) that a designer never needs. */
+const DEV = new URLSearchParams(location.search).has("dev");
+if (DEV) document.body.classList.add("gl-dev");
 
 // ---------- small parts ----------
 const Arrow = () => <svg aria-hidden width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M4 12h16M14 6l6 6-6 6" /></svg>;
@@ -62,6 +67,7 @@ const Mic = () => <svg aria-hidden width="18" height="18" viewBox="0 0 24 24" fi
 /** A control the design has but the app does not: visible, dashed, disabled, with the reason on hover. */
 function NotBuilt({ id, children, className = "" }: { id: string; children: ReactNode; className?: string }) {
   const g = gap(id);
+  if (!DEV) return null;   // on screen only with ?dev; the menu's "Not built yet" lists them all
   return <button type="button" className={`gl-btn gl-gap ${className}`} disabled title={g ? `Not built yet (${g.owner}): ${g.note}` : "Not built yet"}>{children}</button>;
 }
 
@@ -107,6 +113,17 @@ function Header({ route, onGaps, gapCount }: { route: Route; onGaps(): void; gap
   const canUndo = useStore((s) => s.history.length > 0);
   const muted = useSpeaker((s) => s.muted);
   const [packing, setPacking] = useState(false);
+  const [menu, setMenu] = useState(false);
+  const nv = useVersions((v) => v.versions.length);
+  const cur = useVersions((v) => v.current);
+  const shortName = describeSpecParts(spec).slice(0, 2).map((p, i) => (i ? p.sep : "") + p.text).join("");
+  useEffect(() => {
+    if (!menu) return;
+    const close = (e: Event) => { if (!(e.target as Element).closest?.(".gl-menu")) setMenu(false); };
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setMenu(false); };
+    window.addEventListener("pointerdown", close); window.addEventListener("keydown", esc);
+    return () => { window.removeEventListener("pointerdown", close); window.removeEventListener("keydown", esc); };
+  }, [menu]);
   const tabs: [Route, string, string][] = [["sketch", "01", "Sketch"], ["pattern", "02", "Design & pattern"], ["studio", "03", "3D studio"]];
   const pack = async () => {
     setPacking(true);
@@ -118,7 +135,7 @@ function Header({ route, onGaps, gapCount }: { route: Route; onGaps(): void; gap
     <header className="gl-head">
       <div className="gl-head-l">
         <a href="/" className="gl-logo" onClick={(e) => { e.preventDefault(); go("start"); }}>f13shion</a>
-        {brief && <span className="gl-design" title={brief}>{describeSpec(spec)}{route === "studio" ? ` · ${size}` : ""}</span>}
+        {brief && <span className="gl-design" title={`${brief}\n${describeSpec(spec)}`}>{shortName}{nv > 1 ? ` · V${cur ?? nv}` : ""}{route !== "sketch" ? ` · ${size}` : ""}</span>}
       </div>
       <nav aria-label="Flow" className="gl-tabs">
         {tabs.map(([r, n, label]) => (
@@ -133,7 +150,18 @@ function Header({ route, onGaps, gapCount }: { route: Route; onGaps(): void; gap
         <button type="button" className="gl-hbtn gl-hbtn--inv" disabled={!brief || packing} onClick={pack}
           title={brief ? "Open the tech pack for the factory in a new tab (choose the factory's language there)" : "Start a design first"}>{packing ? "Opening…" : "Factory pack"}</button>
         <KeysPill />
-        <button type="button" className="gl-hbtn gl-hbtn--gap" onClick={onGaps} aria-expanded={undefined} title="What the design shows that is not built yet">Missing {gapCount}</button>
+        <div className="gl-menu">
+          <button type="button" className="gl-hbtn gl-hbtn--icon" aria-haspopup="menu" aria-expanded={menu} aria-label="More" title="More" onClick={() => setMenu((m) => !m)}>
+            <svg aria-hidden width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.8" /><circle cx="12" cy="12" r="1.8" /><circle cx="19" cy="12" r="1.8" /></svg>
+          </button>
+          {menu && (
+            <div className="gl-menu-list" role="menu">
+              <button type="button" role="menuitem" onClick={() => { setMenu(false); onGaps(); }}>Not built yet <span className="gl-mono">{gapCount}</span></button>
+              <button type="button" role="menuitem" disabled title={gap("projects")?.note}>Projects <span className="gl-mono">SOON</span></button>
+              <a role="menuitem" href="/classic">Classic layout</a>
+            </div>
+          )}
+        </div>
       </div>
     </header>
   );
@@ -177,6 +205,18 @@ const CARDS: [string, string, string][] = [
   [DESIGNS[4], "Grauer Hoodie", "KÄNGURUTASCHE"],
 ];
 
+/** On the start page: the design saved in this browser, one click away (only when nothing is open). */
+function Resume() {
+  const brief = useStore((s) => s.brief);
+  const [saved] = useState(savedDesign);
+  if (brief || !saved) return null;
+  return (
+    <button type="button" className="gl-resume" onClick={() => { if (restoreSaved()) go("sketch"); }}>
+      <span className="gl-label">CONTINUE</span><span className="gl-resume-name">{saved.brief}</span><Arrow />
+    </button>
+  );
+}
+
 function Start({ mic, press, release }: { mic: string; press(): void; release(): void }) {
   const [text, setText] = useState("");
   const picker = useRef<HTMLInputElement>(null);
@@ -203,11 +243,10 @@ function Start({ mic, press, release }: { mic: string; press(): void; release():
         </div>
         <div className="gl-row-c">
           <button type="button" className="gl-btn" onClick={() => picker.current?.click()}>Import sketch</button>
-          <NotBuilt id="front-back">Front + back</NotBuilt>
-          <NotBuilt id="brief-lang" className="gl-mono">AUTO</NotBuilt>
           <input ref={picker} type="file" hidden accept="image/*,.svg" onChange={(e) => pick(e.target.files?.[0])} />
         </div>
       </form>
+      <Resume />
       <div className="gl-cards">
         {CARDS.map(([brief, name, tags]) => (
           <button key={name} type="button" className="gl-card" disabled={busy} onClick={() => start(brief)} title={brief}>
@@ -250,6 +289,54 @@ function Reply({ placeholder = "Say or type what to change…" }: { placeholder?
   );
 }
 
+/** The sketch panel before F13 has drawn anything, or after the first drawing failed (with Retry). */
+function SketchEmpty() {
+  const failed = useLastFail((f) => f.brief);
+  return (
+    <div className="gl-sk-empty" role={failed ? "alert" : undefined}>
+      {failed ? <>
+        <div className="gl-label">F13 COULDN'T DRAW THIS</div>
+        <p>“{failed}”</p>
+        <button type="button" className="gl-cta" onClick={() => { if (!isBusy()) void newDesign(failed); }}>Try again <Arrow /></button>
+      </> : <>
+        <div className="gl-label">NO DRAWING YET</div>
+        <p>Describe a garment on the left, hold <kbd>SPACE</kbd> and say it, or pick an example.</p>
+        <div className="gl-empty-list">{CARDS.map(([b, name]) => <button key={name} type="button" className="gl-btn" onClick={() => { if (!isBusy()) void newDesign(b); }}>{name}</button>)}</div>
+      </>}
+    </div>
+  );
+}
+
+// Three suggestions that fit the garment, next ones as you use them. Only the demo chips (EDITS): those are cached
+// for every example design, so they work offline too.
+const TRY_ORDER: Record<string, string[]> = {
+  shirt: [EDITS[0], EDITS[1], EDITS[2], EDITS[4], EDITS[5]],
+  dress: [EDITS[3], EDITS[2], EDITS[4], EDITS[0], EDITS[5]],
+  trousers: [EDITS[4], EDITS[2], EDITS[5]],
+  other: [EDITS[0], EDITS[2], EDITS[4], EDITS[5]],
+};
+const TRY_KIND: Record<string, string> = { shirt: "shirt", blouse: "shirt", dress: "dress", skirt: "dress", jumpsuit: "dress", trousers: "trousers", shorts: "trousers" };
+const useTried = create<{ brief: string; used: string[] }>(() => ({ brief: "", used: [] }));
+
+function TryChips() {
+  const brief = useStore((s) => s.brief);
+  const garment = useStore((s) => s.spec.garment);
+  const busy = useStore((s) => s.busy.sketch || s.busy.spec);
+  const canUndo = useStore((s) => s.history.length > 0);
+  const tried = useTried();
+  const used = tried.brief === brief ? tried.used : [];
+  if (!brief) return null;
+  const list = (TRY_ORDER[TRY_KIND[garment] ?? "other"]).filter((c) => !used.includes(c) && (c !== "undo that" || canUndo)).slice(0, 3);
+  if (!list.length) return null;
+  return (
+    <div className="gl-chat-try">
+      <span className="gl-label">TRY</span>
+      {list.map((d) => <button key={d} type="button" className="gl-chip" disabled={busy}
+        onClick={() => { if (isBusy()) return; useTried.setState({ brief, used: [...used, d] }); void submitText(d); }}>{d}</button>)}
+    </div>
+  );
+}
+
 function SketchScreen() {
   const brief = useStore((s) => s.brief);
   const partClick = useSketchUi((s) => s.partClick);
@@ -261,21 +348,10 @@ function SketchScreen() {
     <div className="gl-grid gl-grid--sketch">
       <aside className="gl-panel gl-chat" aria-label="Conversation">
         <div className="gl-chat-scroll">
-          {!brief && !busy && (
-            <div className="gl-empty">
-              <div className="gl-label">NO DESIGN YET</div>
-              <p>Type below what to make, hold <kbd>SPACE</kbd> and say it, or start from an example. The shirt on the right is a sample.</p>
-              <div className="gl-empty-list">{CARDS.map(([b, name]) => <button key={name} type="button" className="gl-btn" onClick={() => { if (!isBusy()) void newDesign(b); }}>{name}</button>)}</div>
-            </div>
-          )}
           <ChatLog max={40} />
           <Conflicts />
         </div>
-        <div className="gl-chat-try">
-          <span className="gl-label">TRY</span>
-          {EDITS.map((d) => <button key={d} type="button" className="gl-chip" disabled={!brief || busy} onClick={() => { if (!isBusy()) void submitText(d); }}>{d}</button>)}
-          <NotBuilt id="reply-chips" className="gl-chip">Answer buttons</NotBuilt>
-        </div>
+        <TryChips />
         <Reply />
       </aside>
       <section className="gl-panel gl-sketch" aria-label="Sketch">
@@ -286,10 +362,11 @@ function SketchScreen() {
             <button type="button" className="gl-btn" aria-pressed={mode === "comment"} aria-keyshortcuts="C" disabled={!hasSketch} title="Click a part and leave a comment: F13 draws a new version with it (C)" onClick={() => setMode(mode === "comment" ? "select" : "comment")}>Comment</button>
             <button type="button" className="gl-btn" aria-pressed={mode === "select" && partClick === "recolour"} aria-keyshortcuts="V" title="Click a part of the drawing to select it and recolour it or give it a print (V)" onClick={() => { setMode("select"); setSketchUi({ partClick: "recolour" }); }}>Recolour</button>
           </div>
-          <span className="gl-label gl-tool-hint">{mode === "comment" ? "Click a part to comment" : partClick === "recolour" ? "Click a part to recolour it" : "Click a part: it lights up in the pattern and 3D"}</span>
           <VersionStrip />
         </div>
-        <div className="gl-sketch-body vr-host" ref={body}><SketchPanel /><PinLayer root={body} /><VersionStage /></div>
+        <div className="gl-sketch-body vr-host" ref={body}>
+          {hasSketch || busy ? <><SketchPanel /><PinLayer root={body} /><VersionStage /></> : <SketchEmpty />}
+        </div>
         <div className="gl-foot gl-foot--dock">
           <OrbBar docked />
           <button type="button" className="gl-cta" disabled={!hasSketch} onClick={() => go("pattern")}>Continue to pattern <Arrow /></button>
@@ -303,17 +380,25 @@ function SketchScreen() {
 const FABRICS_2D = ["oxford", "linen", "poplin", "denim", "silk", "wool"];
 const MEAS: [CoreMeasurement | "waist" | "hip", string][] = [["chest", "Chest"], ["waist", "Waist"], ["hip", "Hip"], ["neck", "Neck"], ["shoulder", "Shoulder"], ["sleeve", "Sleeve"], ["backLength", "Back length"], ["wrist", "Wrist"]];
 
+/** Fabric chips set spec.fabric directly (one undo step): the 3D re-drapes with the new physics, no AI round trip,
+ * so it works in demo mode too. */
+function setFabric(f: string) {
+  const st = useStore.getState();
+  if (weaveOf(st.spec.fabric) === weaveOf(f) && st.spec.fabric === f) return;
+  st.beginStep();
+  st.setSpec({ ...st.spec, fabric: f });
+  st.endStep();
+}
+
 function FabricPick({ list, label = "Fabric" }: { list: string[]; label?: string }) {
   const fabric = useStore((s) => s.spec.fabric);
   const brief = useStore((s) => s.brief);
-  const busy = useStore((s) => s.busy.sketch || s.busy.spec);
   const w = weaveOf(fabric);
   return (
     <div role="radiogroup" aria-label={label} className="gl-radios">
       {list.map((f) => {
         const on = w === weaveOf(f);
-        return <button key={f} type="button" role="radio" aria-checked={on} disabled={!brief || busy}
-          onClick={() => { if (!on && !isBusy()) void submitText(`make it in ${f}`); }}>{f.toUpperCase()}</button>;
+        return <button key={f} type="button" role="radio" aria-checked={on} disabled={!brief} onClick={() => setFabric(f)}>{f.toUpperCase()}</button>;
       })}
     </div>
   );
@@ -322,6 +407,13 @@ function FabricPick({ list, label = "Fabric" }: { list: string[]; label?: string
 function SketchThumb({ svg, label }: { svg?: string; label: string }) {
   if (!svg) return <div className="gl-thumb gl-thumb--empty">{label}: open the back view on the sketch to draw it</div>;
   return <div className="gl-thumb" role="img" aria-label={label} dangerouslySetInnerHTML={{ __html: svg }} />;
+}
+
+/** Parts that share a colour on one row: "BODY, COLLAR, CUFF · light blue", not seven identical rows. */
+function colourRows(colors: Record<string, string | undefined>): [string, string[]][] {
+  const by = new Map<string, string[]>();
+  for (const [part, hex] of Object.entries(colors)) if (hex) by.set(hex.toLowerCase(), [...(by.get(hex.toLowerCase()) ?? []), part]);
+  return [...by.entries()].sort((a, b) => b[1].length - a[1].length);
 }
 
 function Look() {
@@ -348,8 +440,9 @@ function Look() {
       <div className="gl-label">FABRIC <small>{spec.fabric}</small></div>
       <FabricPick list={FABRICS_2D.slice(0, 3)} />
       <div className="gl-colors">
-        {Object.entries(spec.colors).map(([part, hex]) => (
-          <div key={part}><span><i style={{ background: hex }} />{part.toUpperCase()}</span><span className="gl-mono" title={colorName(hex!, "en")}>{hex?.toUpperCase()}</span></div>
+        {colourRows(spec.colors).map(([hex, parts]) => (
+          <div key={hex}><span title={parts.join(", ")}><i style={{ background: hex }} />{parts.length === Object.keys(spec.colors).length && parts.length > 1 ? "ALL PARTS" : parts.join(", ").toUpperCase()}</span>
+            <span className="gl-mono" title={hex.toUpperCase()}>{colorName(hex, "en").toUpperCase()}</span></div>
         ))}
       </div>
       <NotBuilt id="photoreal-auto" className="gl-btn--sm">Auto-update photoreal</NotBuilt>
@@ -454,41 +547,43 @@ function PatternScreen() {
 // ---------- 03 3D studio ----------
 const FABRICS_3D = ["oxford", "linen", "denim", "jersey", "silk", "wool"];
 
+// Typical fabric weights (g/m²) and how much each stretches: what a designer reads, not the engine's multipliers.
+const GSM: Record<string, number> = { oxford: 130, poplin: 110, linen: 160, silk: 80, satin: 110, denim: 340, knit: 180, wool: 280 };
+
 function StudioProps() {
   const fabric = useStore((s) => s.spec.fabric);
-  const size = useStore((s) => s.measurements.size);
   const brief = useStore((s) => s.brief);
   const body = useBody((b) => b.choice);
   const { busy } = useRenderState();
   const p = physicsOf(fabric);
-  const [tab, setTab] = useState<"fabric" | "trims" | "stitch">("fabric");
+  const w = weaveOf(fabric);
+  const [tab, setTab] = useState<"fabric" | "review">("fabric");
   return (
     <aside className="gl-panel gl-props" aria-label="Properties">
-      <div role="tablist" aria-label="Object browser" className="gl-tabs2">
-        {(["fabric", "trims", "stitch"] as const).map((t) => <button key={t} type="button" role="tab" aria-selected={tab === t} onClick={() => setTab(t)}>{t.toUpperCase()}</button>)}
+      <div role="tablist" aria-label="Properties" className="gl-tabs2">
+        {([["fabric", "FABRIC"], ["review", "CLIENT REVIEW"]] as const).map(([t, l]) => <button key={t} type="button" role="tab" aria-selected={tab === t} onClick={() => setTab(t)}>{l}</button>)}
       </div>
       {tab === "fabric" ? (
         <div className="gl-props-body">
           <h2>{fabric}</h2>
           <dl className="gl-dl">
-            <dt>WEAVE</dt><dd>{weaveOf(fabric).toUpperCase()}</dd>
-            <dt>WEIGHT</dt><dd>×{p.weight}</dd>
-            <dt>BEND</dt><dd>{p.bend}</dd>
+            <dt>WEIGHT</dt><dd>{GSM[w] ?? "—"} G/M²</dd>
             <dt>STRETCH</dt><dd>{p.maxStretch <= 1.1 ? "LOW" : p.maxStretch <= 1.3 ? "MEDIUM" : "HIGH"}</dd>
-            <dt>CLING</dt><dd>{p.cling}</dd>
-            <dt>SIZE</dt><dd>{size}</dd>
+            <dt>DRAPE</dt><dd>{p.bend <= 0.15 ? "FLUID" : p.bend <= 0.4 ? "SOFT" : "CRISP"}</dd>
           </dl>
+          <div className="gl-label">FABRIC</div>
+          <FabricPick list={FABRICS_3D} />
           <label className="gl-label" htmlFor="gl-body">AVATAR</label>
           <select id="gl-body" className="gl-hsel" value={body} onChange={(e) => useBody.setState({ choice: e.target.value as BodyChoice })}>
             <option value="auto">Auto (by garment)</option><option value="man">Man</option><option value="woman">Woman</option>
           </select>
           <SizeBar />
-          <button type="button" className="gl-cta" disabled={!brief || busy} onClick={() => void useStore.getState().render().catch((e) => useStore.getState().setError(String(e)))}>{busy ? "Rendering…" : "Render"} <Arrow /></button>
+          <button type="button" className="gl-cta" disabled={!brief || busy} title="An AI photo made from this 3D view: details may differ from the pattern"
+            onClick={() => void useStore.getState().render().catch((e) => useStore.getState().setError(String(e)))}>{busy ? "Making the photo…" : "AI photo"} <Arrow /></button>
         </div>
       ) : (
-        <div className="gl-props-body"><NotBuilt id="trims-stitch">{tab === "trims" ? "Buttons, zips, labels" : "Stitch types"}</NotBuilt></div>
+        <div className="gl-review"><ClientReview /></div>
       )}
-      <div className="gl-review"><ClientReview /></div>
     </aside>
   );
 }
@@ -496,27 +591,29 @@ function StudioProps() {
 function StudioScreen() {
   const physics = usePhysics();
   const fitMap = useView3D((v) => v.fitMap);
+  const [more, setMore] = useState(false);
+  const status = !physics.on ? "STATIC" : physics.status === "settled" ? "SETTLED" : physics.status === "failed" ? "NO PHYSICS" : physics.status === "running" ? "SETTLING…" : "";
   return (
     <div className="gl-grid gl-grid--studio">
-      <section className="gl-panel gl-3d" aria-label="3D window">
+      <section className={`gl-panel gl-3d${more ? " gl-3d--more" : ""}`} aria-label="3D window">
         <div className="gl-toolbar">
           <div role="toolbar" aria-label="3D tools" className="gl-seg">
             <button type="button" className="gl-btn gl-btn--inv" aria-pressed={physics.on} onClick={() => setPhysics(!physics.on)}>
               {physics.on ? "■ STOP SIM" : "▶ SIMULATE"}</button>
-            <span className="gl-label">{physics.on ? physics.status.toUpperCase() : "STATIC"}</span>
+            <span className="gl-label" title={physics.info}>{status}</span>
           </div>
           <div role="group" aria-label="Shading" className="gl-seg">
-            <NotBuilt id="wire">WIRE</NotBuilt>
             <button type="button" className="gl-btn" aria-pressed={fitMap} onClick={() => useView3D.setState({ fitMap: true })}>STRAIN</button>
             <button type="button" className="gl-btn" aria-pressed={!fitMap} onClick={() => useView3D.setState({ fitMap: false })}>FABRIC</button>
+            <button type="button" className="gl-btn" aria-expanded={more} onClick={() => setMore((m) => !m)} title="Size compare, pose, runway, graphics, view on your phone">MORE</button>
           </div>
         </div>
         <div className="gl-3d-body"><ThreeDPanel fill /></div>
-        <div className="gl-foot"><FabricPick list={FABRICS_3D} /><NotBuilt id="sim-readout" className="gl-btn--sm">SIM 86/120 · FPS</NotBuilt><NotBuilt id="gizmo" className="gl-btn--sm">AXES</NotBuilt></div>
+        <div className="gl-foot gl-sim-foot gl-mono"><span>{physics.info || "—"}</span></div>
       </section>
       <section className="gl-panel gl-2d" aria-label="2D pattern window">
         <div className="gl-pat-body"><PatternEditor /></div>
-        <div className="gl-foot gl-foot--dock"><OrbBar docked /><NotBuilt id="segment" className="gl-btn--sm">SEGMENT</NotBuilt></div>
+        <div className="gl-foot gl-foot--dock"><OrbBar docked /></div>
       </section>
       <StudioProps />
     </div>
@@ -545,6 +642,21 @@ function GapsPanel({ route, onClose }: { route: Route; onClose(): void }) {
   );
 }
 
+// ---------- the one error surface: a toast bottom right, gone after 7 s or on the next screen ----------
+function ErrorToast() {
+  const error = useStore((s) => s.error);
+  const route = useRoute((r) => r.route);
+  const first = useRef(true);
+  useEffect(() => { if (first.current) { first.current = false; return; } useStore.getState().setError(null); }, [route]);
+  useEffect(() => {
+    if (!error) return;
+    const t = setTimeout(() => { if (useStore.getState().error === error) useStore.getState().setError(null); }, 7000);
+    return () => clearTimeout(t);
+  }, [error]);
+  if (!error) return null;
+  return <div className="gl-error" role="alert">{error}<button type="button" onClick={() => useStore.getState().setError(null)} aria-label="Dismiss">×</button></div>;
+}
+
 // ---------- shell ----------
 export function GlassApp() {
   const route = useRoute((r) => r.route);
@@ -553,6 +665,8 @@ export function GlassApp() {
   const meter = useRef<HTMLButtonElement>(null);
   const dragging = useImport();
   useEffect(() => installNarrator(), []);
+  useEffect(() => installAutosave(), []);
+  useEffect(() => { setSketchUi({ partClick: "select" }); }, []);   // the design opens with Select: a part lights up everywhere
   useEffect(() => { void liveAvailable(); }, []);
   useEffect(() => {
     const go1 = () => unlockAudio();
@@ -570,7 +684,7 @@ export function GlassApp() {
   }, meter);
   return (
     <MicCtx.Provider value={{ mic, press, release, meter }}>
-    <div className={`gl gl--${route}`}>
+    <div className={`gl gl--${route}${DEV ? " gl--dev" : ""}`}>
       <ShaderBg />
       <Header route={route} onGaps={() => setGapsOpen((o) => !o)} gapCount={GAPS.length} />
       {route === "start" && <Start mic={mic} press={press} release={release} />}
@@ -579,7 +693,7 @@ export function GlassApp() {
       {route === "studio" && <StudioScreen />}
       {gapsOpen && <GapsPanel route={route} onClose={() => setGapsOpen(false)} />}
       {dragging && <div className="gl-drop">Drop the drawing to start a design</div>}
-      {error && <div className="gl-error" role="alert">{error}<button type="button" onClick={() => useStore.getState().setError(null)} aria-label="Dismiss">×</button></div>}
+      <ErrorToast />
     </div>
     </MicCtx.Provider>
   );

@@ -2,7 +2,7 @@
 import express from "express";
 import { execSync } from "node:child_process";
 import { geminiConfigured, MISSING_KEY } from "./ai.ts";
-import { checkKeys, liveState, startKeyChecks } from "./liveCheck.ts";
+import { checkKeys, liveState, noteDraw, startKeyChecks } from "./liveCheck.ts";
 import draw from "./routes/draw.ts";
 import spec from "./routes/spec.ts";
 import transcribe from "./routes/transcribe.ts";
@@ -37,6 +37,8 @@ app.get("/api/health", (_req, res) => {
   });
 });
 
+// Real drawing results feed the header pill: amber "F13 failing" after 2 failures in a row (see liveCheck.ts).
+app.use(["/api/draw", "/api/import"], (req, res, next) => { if (req.method === "POST") res.on("finish", () => noteDraw(res.statusCode)); next(); });
 app.use("/api", draw);       // POST /api/draw        Sketch subchat
 app.use("/api", spec);       // POST /api/spec        Spec subchat
 app.use("/api", transcribe); // POST /api/transcribe  Brief subchat

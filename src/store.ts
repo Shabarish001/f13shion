@@ -9,27 +9,11 @@ import type { Busy, Commands, Graphic, Measurements, PartName, Piece, Seam, Sket
 import { editActions } from "./voice/actions";
 
 import mockSpec from "../mocks/spec.json";
-import mockSketchSvg from "../mocks/sketch.svg?raw";
-import mockSketchParts from "../mocks/sketch_parts.json";
 import mockPieces from "../mocks/pieces_M.json";
 import mockGrading from "../mocks/grading.json";
 import mockLayout from "../mocks/layout.json";
 import { openPack } from "./pack/snapshot";
 import { installPatternSync, patternActions, type PatternActions } from "./pattern/actions";
-
-// mocks/sketch_parts.json uses F13's own part names; fold them into PartName for the starting sketch.
-const MOCK_ALIASES: Record<string, PartName | null> = {
-  body: "body", "shirt interior": "body", sleeve: "sleeve", cuff: "cuff", collar: "collar",
-  "button-down tab": "placket", button: null,
-};
-function mockSketch(): Sketch {
-  const parts: Sketch["parts"] = {};
-  for (const [name, ids] of Object.entries(mockSketchParts["sketch.svg"])) {
-    const part = MOCK_ALIASES[name];
-    if (part) parts[part] = [...(parts[part] ?? []), ...ids];
-  }
-  return { svg: mockSketchSvg, parts };
-}
 
 const { size: _size, ...mMeasurements } = mockPieces.measurements;
 
@@ -37,7 +21,7 @@ export const initialState: StoreState = {
   brief: "",
   busy: { sketch: false, spec: false, transcribe: false },
   error: null,
-  sketch: mockSketch(),
+  sketch: null,   // no placeholder drawing: the screens show an empty state until F13 has drawn something
   spec: mockSpec as Spec,
   measurements: { size: "M", ...mMeasurements } as Measurements,
   pieces: mockPieces.pieces as unknown as Piece[],
