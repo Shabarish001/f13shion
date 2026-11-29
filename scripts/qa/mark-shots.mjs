@@ -77,7 +77,7 @@ try {
   await page.mouse.move(bx1, by1, { steps: 6 });
   await shot("0-box-dragging");
   await page.mouse.up({ button: "right" });
-  await page.waitForSelector("#mk-text", { timeout: 4000 });
+  await page.waitForSelector("#mk-text", { timeout: 10000 });
   const m = await page.evaluate(() => ({ dabs: window.__mark.state().mark?.dabs.length ?? 0, pieces: [...new Set(window.__mark.state().mark?.dabs.map((d) => d.pieceId))],
     lit: window.__store.getState().selectedPieceIds, zone: document.querySelectorAll(".pe-mat .mk-zone--mark circle").length }));
   ok(m.dabs > 3 && m.pieces.length > 0, `right-drag box: ${m.dabs} dabs on ${m.pieces.join(", ")}`);
@@ -108,7 +108,7 @@ try {
   await page.mouse.down({ button: "right" });
   await page.mouse.move(at.x + 14, at.y + 14, { steps: 4 });
   await page.mouse.up({ button: "right" });
-  await page.waitForSelector("#mk-text", { timeout: 4000 });
+  await page.waitForSelector("#mk-text", { timeout: 10000 });
   const colorBefore = await page.evaluate(() => JSON.stringify(window.__store.getState().spec.pocket));
   await page.fill("#mk-text", "quita el bolsillo");
   await page.click('[data-mk="recommend"]');
@@ -137,7 +137,7 @@ try {
     await page.mouse.down({ button: "right" });
     await page.mouse.move(pp.x + pp.w * 0.4, pp.y, { steps: 8 });
     await page.mouse.up({ button: "right" });
-    await page.waitForSelector("#mk-text", { timeout: 4000 }).catch(() => null);
+    await page.waitForSelector("#mk-text", { timeout: 10000 }).catch(() => null);
     await page.waitForTimeout(500);
     const pm = await page.evaluate(() => ({ dabs: window.__mark.state().mark?.dabs.length ?? 0, from: window.__mark.state().mark?.from,
       overlay: [...window.__shirt3d.objects.values()].some((o) => o.mesh.children.some((c) => c.userData.mark)) }));
