@@ -502,7 +502,7 @@ export class Cloth {
     const P = this.pos, hipY = this.av.hipY;
     for (let i = 0, n = this.n; i < n; i++) {
       const k = 3 * i, y = P[k + 1];
-      if (y >= hipY || this.w[i] === 0 || this.skirt[i]) continue;
+      if (y >= hipY || this.w[i] === 0 || this.skirt[i] === 1) continue;
       const leg = this.av.legs.find((l) => l.side === (P[k] >= 0 ? 1 : -1)) ?? this.av.legs[0];
       const [u, v] = y > leg.knee[1] ? [leg.hip, leg.knee] : [leg.knee, leg.ankle];
       const t = Math.max(0, Math.min(1, (y - u[1]) / (v[1] - u[1] || 1)));

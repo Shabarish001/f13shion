@@ -362,7 +362,9 @@ export function fitAvatarToPerson(av: Avatar, cloud: { x: number; y: number; z: 
     // the ellipse must hold the chest's full depth away from the middle too (the pecs, the shoulder blades): the depth
     // each point needs at its own width, over the front and back (|x| < 0.7 a; a few points of the bust apex may stay out, the fabric spans them)
     const need = near.filter((p) => Math.abs(p.x) < 0.7 * a).map((p) => Math.abs(p.z - zc) / Math.sqrt(1 - (p.x / a) ** 2));
-    const b = Math.max((z1 - z0) / 2, pct(need, 0.96)) + ROOM;
+    // (never much deeper than the body itself: a squarer slice than an ellipse would otherwise blow the shape up into
+    // a balloon below the chest; the bust and shoulder blades have their own shapes)
+    const b = Math.max((z1 - z0) / 2, Math.min(pct(need, 0.96), ((z1 - z0) / 2) * 1.08)) + ROOM;
     // over the shoulders the yoke and the collar stand are drafted to the dress form's slope: there the section keeps
     // the form's girth, only grown where the person is bigger, and never by more than 1.5 cm
     if (s.y > shoulderY + 1) return { y: s.y, a: Math.max(a + 0.6, s.a), b: Math.max(b + 0.8, s.b), zc };   // (a little more room on the trapezius)
@@ -777,6 +779,7 @@ function relaxHands(bones: Map<string, THREE.Bone>, W: (n: string) => THREE.Vect
     const want = flat(new THREE.Vector3(-arm.side, 0, 0)), now = flat(palm());
     const ang = Math.atan2(now.clone().cross(want).dot(axis), now.dot(want));
     turnWorld(hand, new THREE.Quaternion().setFromAxisAngle(axis, ang * 0.85));   // not quite flat on the thigh
+    hand.scale.setScalar(0.93); hand.updateMatrixWorld(true);   // the model's hands read a little large at this scale
     const P = palm();
     // fingers together: each finger's root turned towards the middle finger's direction (in the palm's plane)
     const mid = bones.get(`middle_01${s}`), midDir = mid ? W(`middle_02${s}`).sub(W(`middle_01${s}`)).normalize() : null;
