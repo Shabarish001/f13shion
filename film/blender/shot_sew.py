@@ -61,14 +61,14 @@ for m in {s.material for s in tee.material_slots}:
     st = N['StampAmt'].inputs[1]
     for f, v in ((1, 0.0), (DRAFT1 - 6, 0.0), (DRAFT1 + 2, 1.0), (FLY0 - 2, 1.0), (MID, 0.0)): st.default_value = v; st.keyframe_insert('default_value', frame=f)
 finish(tee); finish(w)
-light_sweep(SWEEP, SWEEP + 24, z=1.3, energy=1600)
+light_sweep(SWEEP, SWEEP + 24, z=1.3, energy=800)
 
 cam = camera(lens=40)
 key_cam(cam, 1, (0.55, -3.45, 1.30), (0.48, 0.0, 1.15), lens=40)          # wide: form left, pattern right
 key_cam(cam, FLY0 - 4, (0.40, -3.05, 1.28), (0.42, 0.0, 1.15), lens=42)   # slow push while drafting
 key_cam(cam, FLY1 + 10, (0.10, -2.85, 1.26), (0.02, 0.0, 1.15), lens=42)  # whip to the form as pieces land
-key_cam(cam, SWEEP, (0.85, -2.45, 1.32), (0.0, 0.0, 1.15), lens=46)
-key_cam(cam, END, (1.55, -1.95, 1.36), (0.0, 0.0, 1.14), lens=48)         # orbit to 3/4
+key_cam(cam, SWEEP, (0.95, -2.60, 1.36), (0.0, 0.0, 1.22), lens=44)
+key_cam(cam, END, (1.75, -2.30, 1.42), (0.0, 0.0, 1.24), lens=44)         # orbit to 3/4, full head in frame
 for fc in cam.animation_data.action.fcurves:
     for kp in fc.keyframe_points: kp.interpolation = 'BEZIER'; kp.handle_left_type = kp.handle_right_type = 'AUTO_CLAMPED'
 foc = cinematic(cam, focus=(0.6, -0.05, 1.15), fstop=2.4)

@@ -6,7 +6,7 @@ a = sys.argv[sys.argv.index('--') + 1:]; out, files = a[0], a[1:]
 bpy.ops.wm.read_factory_settings(use_empty=True)
 sc = bpy.context.scene; sc.render.engine = 'BLENDER_WORKBENCH'; sc.render.resolution_x = sc.render.resolution_y = 400
 sc.display.shading.light = 'STUDIO'; sc.display.shading.color_type = 'OBJECT'
-body = mannequin(); tee, _, _ = build_tee(name='Tee')
+body = mannequin(); tee, _, _ = build_tee(json.loads(os.environ.get('PARAMS', '{}')), name='Tee')
 if os.environ.get('WELD'):
     from garment import weld_copy
     w, _ = weld_copy(tee, None); bpy.data.objects.remove(tee, do_unlink=True); tee = w

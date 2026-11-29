@@ -6,7 +6,7 @@ from scene import *
 from garment import weld_copy, drape_setup
 bpy.ops.wm.read_factory_settings(use_empty=True)
 sc = bpy.context.scene
-body = mannequin(); tee, seams, p = tee_with_materials()
+body = mannequin(); tee, seams, p = tee_with_materials(json.loads(os.environ.get('PARAMS', '{}')))
 w, remap = weld_copy(tee, None); bpy.data.objects.remove(tee, do_unlink=True)
 END = int(os.environ.get('END', 160))
 drape_setup(w, body, frames=(1, END))
