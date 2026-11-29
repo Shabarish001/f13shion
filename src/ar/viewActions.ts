@@ -95,7 +95,7 @@ export function showView(name: ViewName) {
 export function captureView(): string {
   const view = openView();
   const { renderer, scene, camera } = view;
-  const ratio = renderer.getPixelRatio(), selected = view.selectedId, hovered = view.hoveredId;
+  const ratio = renderer.getPixelRatio(), selected = view.selectedIds, hovered = view.hoveredId;
   const floor = scene.children.find((o) => (o as THREE.Mesh).isMesh && (o as THREE.Mesh).geometry.type === "CircleGeometry") as THREE.Mesh | undefined;
   const floorMaterial = floor?.material;
   const shadowOnly = new THREE.ShadowMaterial({ opacity: 0.14 });

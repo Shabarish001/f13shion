@@ -52,7 +52,7 @@ export function Shirt3D({ onView }: { onView?: (v: ShirtView | null) => void }) 
     const onUp = (e: PointerEvent) => {
       if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 4) return;
       down = null;
-      useStore.setState({ selectedPieceId: view.pick(e.clientX, e.clientY) });
+      useStore.getState().selectPiece(view.pick(e.clientX, e.clientY));      // that piece alone
     };
     const canvas = view.renderer.domElement;
     canvas.addEventListener("pointerdown", onDown);

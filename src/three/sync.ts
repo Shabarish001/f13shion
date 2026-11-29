@@ -50,7 +50,7 @@ export function attachSync(view: ShirtView): () => void {
   let prev = useStore.getState();
   let prevShown = draped(prev);
   view.update({ ...prevShown, spec: prev.spec, changed: [] });
-  view.setSelected(prev.selectedPieceId);
+  view.setSelected(prev.selectedPieceIds);
   const offTex = onTextureChange((ids) => view.refreshTextures(ids));
   const off = useStore.subscribe((s) => {
     const shown = draped(s);
@@ -62,7 +62,7 @@ export function attachSync(view: ShirtView): () => void {
     if (tex) view.update({ ...shown, spec: s.spec, changed: [], texturesOnly: true });
     // a new fabric moves differently: drop the cloth again with its physics
     if (!geom && s.spec.fabric !== prev.spec.fabric) view.redrape();
-    if (s.selectedPieceId !== prev.selectedPieceId) view.setSelected(s.selectedPieceId);
+    if (s.selectedPieceIds !== prev.selectedPieceIds) view.setSelected(s.selectedPieceIds);
     // the realistic photo shows one design: a new design (or size) makes it stale, for the panel and the pack
     if ((s.spec !== prev.spec || s.version !== prev.version) && s.renderImage && s.renderImage === prev.renderImage) {
       prev = s;

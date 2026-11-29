@@ -85,7 +85,8 @@ export class ShirtView {
   hidden: string[] = [];
   seams: Seam[] = [];
   spec: Spec | null = null;
-  selectedId: string | null = null;
+  selectedIds: string[] = [];          // every lit piece (contract v2.3), the main one first
+  get selectedId(): string | null { return this.selectedIds[0] ?? null; }
   hoveredId: string | null = null;
   /** Shape changes (size, piece, spec) blend from the old drape to the new one in this time (s). */
   morphSeconds = 0.4;
@@ -254,9 +255,9 @@ export class ShirtView {
     const size = new THREE.Vector2();
     this.renderer.getSize(size);
     const pos = this.camera.position.clone(), target = this.controls.target.clone(), aspect = this.camera.aspect;
-    const sel = this.selectedId, hov = this.hoveredId, fit = !!this.fitMat;
+    const sel = this.selectedIds, hov = this.hoveredId, fit = !!this.fitMat;
     try {
-      this.selectedId = null; this.hoveredId = null; this.applySelection();
+      this.selectedIds = []; this.hoveredId = null; this.applySelection();
       this.setFitMap(false);   // the photo shows the fabric, not the fit map
       this.renderer.setSize(768, 1024, false);
       this.camera.aspect = 768 / 1024;
@@ -273,7 +274,7 @@ export class ShirtView {
       this.controls.target.copy(target);
       this.camera.updateProjectionMatrix();
       this.controls.update();
-      this.selectedId = sel; this.hoveredId = hov; this.applySelection();
+      this.selectedIds = sel; this.hoveredId = hov; this.applySelection();
       this.setFitMap(fit);
     }
   }
@@ -656,30 +657,31 @@ export class ShirtView {
     for (const [id, o] of this.objects) if (!ids || ids.includes(id)) this.setTexture(o, this.spec);
   }
 
-  setSelected(id: string | null) {
-    this.selectedId = id;
+  setSelected(ids: string | string[] | null) {
+    this.selectedIds = Array.isArray(ids) ? ids : ids ? [ids] : [];
     this.applySelection();
   }
 
-  private outline: THREE.LineLoop | null = null;
+  private outlines: THREE.LineLoop[] = [];
 
   private applySelection() {
-    if (this.outline) {
-      this.outline.removeFromParent(); this.outline.geometry.dispose(); (this.outline.material as THREE.Material).dispose();
-      this.outline = null;
+    for (const line of this.outlines) {
+      line.removeFromParent(); line.geometry.dispose(); (line.material as THREE.Material).dispose();
     }
+    this.outlines = [];
     this.applyGlow();
     for (const [id, o] of this.objects) {
-      const on = id === this.selectedId;
+      const on = this.selectedIds.includes(id);
       if (on && o.mesh.visible) {
         // contour: the piece's own boundary loop, sharing its position buffer (so it follows the cloth)
         const g = new THREE.BufferGeometry();
         g.setAttribute("position", o.mesh.geometry.getAttribute("position"));
         g.setIndex(Array.from(o.flat.boundary));
-        this.outline = new THREE.LineLoop(g, new THREE.LineBasicMaterial({ color: HIGHLIGHT, depthTest: false, transparent: true, opacity: 0.9 }));
-        this.outline.renderOrder = 10;
-        this.outline.raycast = () => {};
-        this.garment.add(this.outline);
+        const line = new THREE.LineLoop(g, new THREE.LineBasicMaterial({ color: HIGHLIGHT, depthTest: false, transparent: true, opacity: 0.9 }));
+        line.renderOrder = 10;
+        line.raycast = () => {};
+        this.outlines.push(line);
+        this.garment.add(line);
       }
     }
   }
@@ -693,7 +695,7 @@ export class ShirtView {
 
   private applyGlow() {
     for (const [id, o] of this.objects) {
-      const sel = id === this.selectedId, hov = id === this.hoveredId;
+      const sel = this.selectedIds.includes(id), hov = id === this.hoveredId;
       o.material.emissive.copy(sel ? HIGHLIGHT : hov ? HOVER : BLACK);
       o.material.emissiveIntensity = sel ? 0.3 : hov ? 0.14 : 0;
     }
