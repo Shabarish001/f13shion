@@ -110,27 +110,13 @@
 .gl-ib--real { position: relative; }
 .gl-real-dot { position: absolute; top: 7px; right: 7px; width: 6px; height: 6px; border-radius: 50% !important; background: transparent; }
 .gl-real-dot.is-ok { background: #4cc38a; }
+.gl-real-dot.is-stale { background: #e0b400; }
 .gl-real-dot.is-busy { background: #ffb347; animation: gl-sim-blink 1s ease-in-out infinite; }
 .gl-real { position: absolute; inset: 0; z-index: 7; display: flex; align-items: center; justify-content: center;
   background: linear-gradient(180deg, #fffaf6 0%, #ecdcd5 100%); animation: gl-fade .22s ease-out; }
 @keyframes gl-fade { from { opacity: 0; } }
-.gl-real > img { max-width: 100%; max-height: calc(100% - 120px); object-fit: contain; transition: opacity .3s, filter .3s; }
-.gl-real > img.is-stale { opacity: .55; filter: blur(2px); }
-.gl-real-empty { display: flex; flex-direction: column; align-items: center; gap: 14px; color: var(--mu); text-align: center; }
-.gl-real-empty svg { width: 34px; height: 34px; color: var(--fg); }
-.gl-real-empty p { margin: 0; font-size: 15px; }
-.gl-real-busy { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); display: flex; align-items: center; gap: 10px; padding: 10px 16px;
-  background: var(--pn); backdrop-filter: var(--blur); border: 1px solid var(--edge); box-shadow: var(--sh); font-size: 13px; }
-.gl-real-spin { width: 14px; height: 14px; border: 2px solid var(--line); border-top-color: var(--fg); border-radius: 50% !important; animation: fc-rot .8s linear infinite; }
 @keyframes fc-rot { to { transform: rotate(360deg); } }
-.gl-real-bar { position: absolute; left: 12px; right: 12px; bottom: 12px; display: flex; align-items: center; gap: 12px; padding: 4px 4px 4px 12px;
-  background: var(--pn); backdrop-filter: var(--blur); border: 1px solid var(--edge); }
-.gl-real-bar .gl-mono { font-size: 10px; letter-spacing: .08em; white-space: nowrap; }
-.gl-real-note { flex: 1; min-width: 0; font-size: 12px; color: var(--mu); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.gl-real-bar .gl-ib[data-tip]::after { top: auto; bottom: calc(100% + 8px); left: auto; right: 0; transform: translate(0, 3px); }
-.gl-real-bar .gl-ib[data-tip]:hover::after { transform: none; }
-.is-immersive .gl-real-bar { bottom: 74px; }
-@media (prefers-reduced-motion: reduce) { .gl-real, .gl-real-spin, .gl-real-dot.is-busy { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .gl-real, .gl-real-dot.is-busy { animation: none; } }
 /* the 3D panel's own photo overlay (with "Back to 3D") is replaced by the Real view */
 .gl-3d-body div:has(> img[alt="Realistic render of the garment"]) { display: none !important; }
 

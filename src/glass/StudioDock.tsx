@@ -4,8 +4,7 @@
 // swatch tray and the solver line. Owned by A (Glass UI).
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { create } from "zustand";
-import { useStore } from "../store";
-import { useRenderState } from "../render/renderNow";
+import { RealCompare, useRealStatus } from "../render/RealView";
 import { studioStill } from "../three/scenes/studio";
 import { usePhysics, setPhysics } from "../three/physics";
 import { useView3D } from "../three/viewOptions";
@@ -91,8 +90,7 @@ export function StudioDock({ more, setMore, immersive, setImmersive, pattern, se
   const fitMap = useView3D((v) => v.fitMap);
   const wire = useView3D((v) => v.wireframe);
   const real = useRealView((v) => v.on);
-  const img = useStore((s) => s.renderImage);
-  const rs = useRenderState();
+  const realTone = useRealStatus().tone;
   const [open, toggle] = useOpenMenu();
   const dock = useRef<HTMLDivElement>(null);
   const status = !physics.on ? "Static" : physics.status === "settled" ? "Settled" : physics.status === "failed" ? "No physics" : physics.status === "running" ? "Settling" : "";
@@ -123,8 +121,8 @@ export function StudioDock({ more, setMore, immersive, setImmersive, pattern, se
       <div className="gl-dock gl-dock--r" role="toolbar" aria-label="View">
         <div className="gl-dock-seg" role="radiogroup" aria-label="3D or photoreal">
           <button type="button" role="radio" className="gl-ib" aria-checked={!real} data-tip="The live 3D" aria-label="3D" onClick={() => useRealView.setState({ on: false })}><IcCube /></button>
-          <button type="button" role="radio" className="gl-ib gl-ib--real" aria-checked={real} data-tip="Real: the photoreal image of this design" aria-label="Real"
-            onClick={() => useRealView.setState({ on: true })}><IcSpark /><span className={`gl-real-dot${rs.busy ? " is-busy" : img ? " is-ok" : ""}`} /></button>
+          <button type="button" role="radio" className="gl-ib gl-ib--real" aria-checked={real} data-tip={`Real: the photoreal image of this design · ${realTone === "busy" ? "updating" : realTone === "ok" ? "up to date" : realTone === "stale" ? "changed, will update" : "no photo yet"}`} aria-label="Real"
+            onClick={() => useRealView.setState({ on: true })}><IcSpark /><span className={`gl-real-dot${realTone === "busy" ? " is-busy" : realTone === "ok" ? " is-ok" : realTone === "stale" ? " is-stale" : ""}`} /></button>
         </div>
         <span className="gl-dock-sep" />
         {immersive && <>
@@ -145,11 +143,6 @@ export const useRealView = create<{ on: boolean }>(() => ({ on: false }));
 
 export function RealLayer() {
   const on = useRealView((v) => v.on);
-  const img = useStore((s) => s.renderImage);
-  const brief = useStore((s) => s.brief);
-  const { busy, startedAt, source } = useRenderState();
-  const [, tick] = useState(0);
-  useEffect(() => { if (!busy) return; const t = setInterval(() => tick((n) => n + 1), 500); return () => clearInterval(t); }, [busy]);
   useEffect(() => {
     if (!on) return;
     const esc = (e: KeyboardEvent) => { if (e.key === "Escape") { e.stopPropagation(); useRealView.setState({ on: false }); } };
@@ -157,23 +150,10 @@ export function RealLayer() {
     return () => window.removeEventListener("keydown", esc, true);
   }, [on]);
   if (!on) return null;
-  const make = () => void useStore.getState().render().catch((e) => useStore.getState().setError(String(e)));
+  // the 3D ⟷ real slider, its status and the Live switch (render/RealView.tsx; render/live.ts keeps it current)
   return (
     <div className="gl-real" role="region" aria-label="Photoreal view">
-      {img ? <img src={img} alt="Photoreal image of the garment" className={busy ? "is-stale" : ""} /> : !busy && (
-        <div className="gl-real-empty">
-          <IcSpark />
-          <p>See this design as a photo.</p>
-          <button type="button" className="gl-cta" data-agent="render" disabled={!brief} onClick={make}>Make it real</button>
-        </div>
-      )}
-      {busy && <div className="gl-real-busy" role="status"><span className="gl-real-spin" />Making it real… {startedAt ? Math.round((Date.now() - startedAt) / 1000) : 0} s</div>}
-      <div className="gl-real-bar">
-        <span className="gl-mono">{busy ? "RENDERING" : img ? `AI PHOTO${source ? ` · ${String(source).toUpperCase()}` : ""}` : "NO PHOTO YET"}</span>
-        <span className="gl-real-note">An image model repaints the 3D: details may differ from the pattern.</span>
-        {img && <button type="button" className="gl-ib" data-tip="Make a new photo" aria-label="Re-render" disabled={busy} onClick={make}><IcSpark /></button>}
-        <button type="button" className="gl-ib" data-tip="Studio still: the 3D itself, high resolution (exact)" aria-label="Studio still" onClick={() => void studioStill()}><IcCamera /></button>
-      </div>
+      <RealCompare big actions={<button type="button" className="rv-btn" title="Studio still: the 3D itself, high resolution (exact pattern)" onClick={() => void studioStill()}>STILL</button>} />
     </div>
   );
 }

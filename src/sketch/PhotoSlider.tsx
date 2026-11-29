@@ -8,6 +8,8 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { Sketch } from "../contract";
 import { fetchPhoto } from "./generate";
 import { useSketchUi } from "./state";
+import { useLiveReal } from "../render/live";
+import { LiveSwitch } from "../render/RealView";
 
 type Mode = "wipe" | "fade";
 
@@ -47,6 +49,14 @@ export function PhotoSlider({ sketch }: { sketch: Sketch | null }) {
   // A new drawing starts on the drawing side.
   useEffect(() => { setT(0); }, [sketch]);
 
+  // Live (render/live.ts): every new drawing gets its photo without a click, 1.5 s after it lands
+  const auto = useLiveReal((l) => l.auto);
+  useEffect(() => {
+    if (!auto || !sketch || !request || photo || busy || error) return;
+    const t = setTimeout(() => void fetchPhoto(sketch), 1500);
+    return () => clearTimeout(t);
+  }, [auto, sketch, request, photo, busy, error]);
+
   // Follow the live sketch's viewBox (Fit crops it), so the photo sits on exactly the same coordinates.
   useLayoutEffect(() => {
     const stage = ref.current?.parentElement;
@@ -85,6 +95,7 @@ export function PhotoSlider({ sketch }: { sketch: Sketch | null }) {
           <>
             <button type="button" className="ps-btn" onClick={() => void fetchPhoto(sketch)}
               title="Ask F13 for a photorealistic photo of this garment, aligned with the drawing">Photo</button>
+            <LiveSwitch compact />
             {error && <span className="ps-err" role="alert">{error}</span>}
           </>
         )}
@@ -125,6 +136,7 @@ export function PhotoSlider({ sketch }: { sketch: Sketch | null }) {
             <button key={m} type="button" aria-pressed={mode === m} onClick={() => setMode(m)}>{m === "wipe" ? "Wipe" : "Fade"}</button>
           ))}
         </div>
+        <LiveSwitch compact />
       </div>
     </div>
   );

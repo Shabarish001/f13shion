@@ -159,7 +159,7 @@ function changedFor(c: Call): Element | null {
     case "set_size": case "set_measurement": case "add_piece": case "remove_piece": return first(".gl-pat-body") ?? first(".pe-stage, .pe svg");
     case "simulate": case "shading": case "compare_size": case "avatar": case "pose": return first(".gl-3d-body");
     case "change_design": case "use_version": case "compare_versions": case "sketch_view": return first(".gl-sketch-body") ?? first(".sk-host");
-    case "render": return first(".gl-photo");
+    case "render": return first(".gl-look .rv") ?? first(".gl-photo");
     // the graphic, where it now is (src/region selects it, so its handles show)
     case "place_graphic": case "resize_graphic": case "move_graphic": case "rotate_graphic": return first(".rg-sel");
     default: return null;
@@ -254,7 +254,7 @@ function background(c: Call, step: Step, plan: Plan, opts: RunOpts, signal: Abor
     // Show the finished result where it lives (unless a plan is driving the screen right now).
     if (r.ok && !agent().busy) {
       // the studio shows the photo itself (its Real view): stay there
-      if (c.name === "render") { if (ui.screen() !== "studio" && ui.screen() !== "pattern") ui.navigate("pattern"); void ui.settleFrames(3).then(() => spotlight(first(".gl-photo"), "✓ Photoreal render")); }
+      if (c.name === "render") { if (ui.screen() !== "studio" && ui.screen() !== "pattern") ui.navigate("pattern"); void ui.settleFrames(3).then(() => spotlight(first(".gl-look .rv") ?? first(".gl-photo"), "✓ Photoreal render")); }
       else r.tab?.focus();
     }
     if (!opts.silent) {

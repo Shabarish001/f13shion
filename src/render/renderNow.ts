@@ -10,8 +10,8 @@ import mockRenderUrl from "../../mocks/render.png";
 
 export type RenderSource = "astra" | "gemini" | "f13" | "mock";
 
-export const useRenderState = create<{ busy: boolean; source: RenderSource | null; ms: number | null; startedAt: number | null; failed: boolean }>(() => ({
-  busy: false, source: null, ms: null, startedAt: null, failed: false,
+export const useRenderState = create<{ busy: boolean; source: RenderSource | null; ms: number | null; startedAt: number | null; failed: boolean; shot: string | null }>(() => ({
+  busy: false, source: null, ms: null, startedAt: null, failed: false, shot: null,   // shot: the 3D capture the last photo was made from
 }));
 
 let capture: (() => string) | null = null;
@@ -68,6 +68,7 @@ export async function renderNow(): Promise<string | null> {
   try {
     let image = "";
     try { image = capture ? capture() : await offscreenCapture(); } catch (e) { console.warn("[render] capture failed", e); }
+    const shot = image || null;
     const prompt = renderPrompt(store().spec);
     const design = (st: ReturnType<typeof store>) => [st.spec, st.pieces, st.version];
     const before = design(store());
@@ -88,7 +89,7 @@ export async function renderNow(): Promise<string | null> {
       console.info(`[render] ${j.source}${j.cached ? " (cache)" : ""} in ${j.ms} ms`, j.tried ?? "");
       if (stale()) return keep();
       if (j.source === "mock" && !dev) { useRenderState.setState({ source: null, failed: true }); return null; }
-      useRenderState.setState({ source: j.source });
+      useRenderState.setState({ source: j.source, shot });
       return j.png;
     } catch (e) {
       console.warn("[render] /api/render failed", e);
