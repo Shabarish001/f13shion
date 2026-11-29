@@ -49,6 +49,24 @@ const PIECE: Record<string, Tri> = {
   patch: ["patch", "Aufnäher", "parche"], front_left: ["front", "Vorderteil", "delantero"], back: ["back", "Rücken", "espalda"],
   sleeve_left: ["sleeve", "Ärmel", "manga"],
 };
+// place_graphic: where the graphic went (by piece id: front pieces = the chest), and the motif in each language.
+type Spot = "chest" | "back" | "sleeve" | "pocket" | "piece";
+const graphicSpot = (id: string): Spot =>
+  /pocket/.test(id) ? "pocket" : /sleeve|cuff/.test(id) ? "sleeve" : /back|yoke/.test(id) ? "back" : /front|bodice/.test(id) ? "chest" : "piece";
+const GRAPHIC_WHERE: Record<Spot, Tri> = {
+  chest: ["on the chest", "auf der Brust", "en el pecho"],
+  back: ["on the back", "auf dem Rücken", "en la espalda"],
+  sleeve: ["on the sleeve", "auf dem Ärmel", "en la manga"],
+  pocket: ["on the pocket", "auf der Tasche", "en el bolsillo"],
+  piece: ["placed", "platziert", "colocado"],
+};
+const MOTIF: Record<string, Tri> = {
+  bee: ["bee", "Biene", "abeja"], heart: ["heart", "Herz", "corazón"], star: ["star", "Stern", "estrella"],
+  flower: ["flower", "Blume", "flor"], anchor: ["anchor", "Anker", "ancla"], logo: ["logo", "Logo", "logo"],
+  smiley: ["smiley", "Smiley", "carita sonriente"], "lightning bolt": ["lightning bolt", "Blitz", "rayo"],
+  skull: ["skull", "Totenkopf", "calavera"], sun: ["sun", "Sonne", "sol"], moon: ["moon", "Mond", "luna"], leaf: ["leaf", "Blatt", "hoja"],
+};
+
 const pieceWord = (id: string, lang: Lang) => {
   // B's ids vary by garment ("front_left", "bodice_front_left", "sleeve_right"): say where, not the id.
   const where = /front/.test(id) ? "front_left" : /back/.test(id) ? "back" : /sleeve/.test(id) ? "sleeve_left" : /pocket/.test(id) ? "pocket" : id;
@@ -113,9 +131,13 @@ export function phrase(a: Act, lang: Lang): string {
       return L(lang, [change ? `Redrawn with ${midSentence(change)}.` : "Redrawn.", "Neu gezeichnet.", "Redibujado."]);
     }
     case "place_graphic": {
-      const motif = canonicalMotif(String(args.prompt ?? ""));
-      const where = pieceWord(String(args.pieceId ?? ""), lang);
-      return L(lang, [`${cap(motif)} added to the ${where}.`, `Motiv hinzugefügt: ${where}.`, `Motivo añadido: ${where}.`]);
+      // A placed graphic shows on the sketch (src/sketch/graphics.ts), on the pattern piece and in 3D, for every
+      // garment (all 11 have patterns and 3D). Say where it went and where it shows.
+      const en = canonicalMotif(String(args.prompt ?? ""));
+      const m = MOTIF[en];
+      const motif = m ? L(lang, m) : lang === "en" ? en : L(lang, ["", "Motiv", "Motivo"]);
+      const where = L(lang, GRAPHIC_WHERE[graphicSpot(String(args.pieceId ?? ""))]);
+      return L(lang, [`${cap(motif)} ${where}: sketch, pattern and 3D.`, `${cap(motif)} ${where}: Skizze, Schnitt und 3D.`, `${cap(motif)} ${where}: boceto, patrón y 3D.`]);
     }
     case "undo": {
       const n = Number(args.steps ?? 1);
