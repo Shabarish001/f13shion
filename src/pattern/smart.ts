@@ -27,6 +27,8 @@ export interface Span {
   straight: boolean;
   mid: Pt;                // point halfway along: the bend handle
   normal: Vec;            // unit normal of the chord, pointing out of the piece
+  smoothA: boolean;       // its start / end is not a corner (the outline runs on smoothly there: a seam end mid-curve)
+  smoothB: boolean;
 }
 export interface Shape { keys: number[]; spans: Span[] }
 
@@ -100,7 +102,8 @@ export function analyse(o: Pt[], ends: Set<number> = new Set()): Shape {
     // is then (dy, -dx) for area > 0.
     const tx = (pb[0] - pa[0]) / cl, ty = (pb[1] - pa[1]) / cl;
     const normal: Vec = ccw ? [ty, -tx] : [-ty, tx];
-    return { k, a, b, idx, s: d.map((x) => x / len), len, straight: dev < STRAIGHT_CM, mid, normal };
+    return { k, a, b, idx, s: d.map((x) => x / len), len, straight: dev < STRAIGHT_CM, mid, normal,
+      smoothA: turnDeg(o, a) < CORNER_DEG, smoothB: turnDeg(o, b) < CORNER_DEG };
   });
   return { keys, spans };
 }
@@ -126,11 +129,41 @@ export function moveCorner(shape: Shape, k: number, d: Vec): Deltas {
   return out;
 }
 
-/** Bends span number k: its middle moves by d, its ends stay. */
+/** Bends span number k: its middle moves by d, its ends stay. The bump is a half sine along the arc; where the span
+ *  ends mid-curve (not at a corner) it eases in as a sine squared, so the outline keeps its tangent there. */
 export function bendSpan(shape: Shape, k: number, d: Vec): Deltas {
   const out: Deltas = new Map();
   const sp = shape.spans[k];
-  sp.idx.forEach((i, j) => { if (j > 0 && j < sp.idx.length - 1) add(out, i, d, Math.sin(Math.PI * sp.s[j])); });
+  const w = (u: number) => { const b = Math.sin(Math.PI * u); return (u < 0.5 ? sp.smoothA : sp.smoothB) ? b * b : b; };
+  sp.idx.forEach((i, j) => { if (j > 0 && j < sp.idx.length - 1) add(out, i, d, w(sp.s[j])); });
+  return out;
+}
+
+/** Points to add to span k so no segment on it is longer than `maxCm`: a bend then stays a smooth curve instead
+ *  of folding at the few points a straight or sparse edge has. As insertPoints() targets (segment, fraction). */
+export function densify(o: Pt[], sp: Span, maxCm = 1.2): { seg: number; t: number }[] {
+  const out: { seg: number; t: number }[] = [];
+  for (let m = 1; m < sp.idx.length; m++) {
+    const i = sp.idx[m - 1], parts = Math.ceil(dist(o[i], o[sp.idx[m]]) / maxCm);
+    // several on one segment: the one nearest its end first, each later one on what is left (t = q / (q + 1))
+    for (let q = parts - 1; q >= 1; q--) out.push({ seg: i, t: q / (q + 1) });
+  }
+  return out;
+}
+
+/** Smooths span k: each inner point moves towards the average of its neighbours (a few relaxing passes); the ends
+ *  stay. Irons out a lumpy edge after several bends. */
+export function smoothSpan(o: Pt[], shape: Shape, k: number, passes = 6): Deltas {
+  const sp = shape.spans[k];
+  const pts = sp.idx.map((i) => [o[i][0], o[i][1]] as Pt);
+  for (let p = 0; p < passes; p++) {
+    const prev = pts.map((q) => [q[0], q[1]] as Pt);
+    for (let j = 1; j < pts.length - 1; j++) {
+      pts[j] = [prev[j][0] * 0.5 + (prev[j - 1][0] + prev[j + 1][0]) * 0.25, prev[j][1] * 0.5 + (prev[j - 1][1] + prev[j + 1][1]) * 0.25];
+    }
+  }
+  const out: Deltas = new Map();
+  sp.idx.forEach((i, j) => { if (j > 0 && j < sp.idx.length - 1) { const dx = pts[j][0] - o[i][0], dy = pts[j][1] - o[i][1]; if (Math.hypot(dx, dy) > 0.005) out.set(i, [dx, dy]); } });
   return out;
 }
 

@@ -82,3 +82,30 @@ Working from `docs/critique/pattern.md`. Each round is a small commit on main; p
 - `capEase` only applies to sleeves now (the back was showing "cap −1.0").
 - Proof: `r5-before-zoom.jpg` (uniform band, dots for notches, no grain) vs `r5-after-zoom.jpg` / `r5-after-sa.jpg`
   (grain arrows, slits, 3 cm hem set on the back: marker 1.57 → 1.65 m, inspector "1 CM, 3 CM ON THE HEM").
+
+## Round 6: curve editing, add / delete point
+- `edits.ts`: new `topo: Record<pieceId, {n, ops: ({ins: seg, t} | {del: i})[]}>`, applied **before** point moves
+  (`applyTopo`). The engine's seams on that piece are renumbered (a topology that would cut a seam end away is
+  ignored), and `edgeSaCm` is carried over (a split segment keeps its SA). Actions: `insertPoints(pieces, at[])`
+  and `deletePoints(pieces, at[])`. Both renumber the existing point moves, SA edits and joins on the piece
+  (`renumber`) in one undo step. Also `squashLast()`. Included in snapshot/undo, `editsKey`, `hasEdits` and
+  `snapshotEdits`.
+- `smart.ts`: `Span.smoothA/B` (a span end that isn't a corner). `bendSpan` eases in as sin² at a smooth end, so the
+  outline keeps its tangent where a span ends mid-curve. New `densify(o, span, 1.2 cm)` gives the insert targets,
+  and `smoothSpan` relaxes the inner points of an edge (ends stay).
+- Editor:
+  - **Every edge ≥ 3 cm has a bend dot** (straight edges included). Grabbing it first adds points along the edge
+    (and its mirror), so the bend is a smooth curve. Densify + bend undo as one step (`squashLast`), and a click
+    without moving takes the points back.
+  - **Double-click an edge** adds a point there (mirrored). **Double-click a point** in "Show every point" mode
+    deletes it, and so does **Delete** on a chosen corner. Seam ends are refused with a reason.
+  - "Smooth edge" sits next to the SA control for curved edges.
+  - Smart drags are measured in screen px ÷ the current scale. The board shifted under the pointer when the info
+    bar changed height mid-drag, so a bend could flip to "in".
+- Known, not changed: on a centre piece (the back), a bend that crosses CB is mirrored onto itself and so doubles (a
+  5 cm drag moves the CB point ~10 cm). That's in `mirrorDeltas`.
+- Checks (`smart.check.ts`): add a point on the back hem (all seam lengths unchanged, seams renumbered), drag it,
+  delete it, undo. A 66 cm straight edge bent 3 cm after densify has its sharpest turn at 0.5°. "Smooth edge" irons a
+  zig-zag out.
+- Proof: `r6-before-side-bend.jpg` (straight side seam: no bend dot, the nearest one bends the armhole) vs
+  `r6-after-side-bend.jpg` (the side seam bent 3 cm into a smooth curve). Also `r6-before/after-bend.jpg` (back hem).

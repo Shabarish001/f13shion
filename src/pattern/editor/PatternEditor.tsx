@@ -15,7 +15,7 @@ import { cutLine, edgeSa, grainArrow, maxSa, notchSlit, seamSegments } from "../
 import { pieceMarks, type Mark } from "../marks";
 import { alongOutline, capEase, capEaseText, easeText, seamPair } from "../measure";
 import { drawPieceTexture, svgAspect, svgDataUrl } from "../texture";
-import { analyse, applyDeltas, type DeltaSet, type SeamChange, bendSpan, fullMove, moveCorner, moveProblem, moveSpan, seamChanges, seamEnds, snap, type Shape } from "../smart";
+import { analyse, applyDeltas, type DeltaSet, type SeamChange, bendSpan, densify, smoothSpan, type Span, fullMove, moveCorner, moveProblem, moveSpan, seamChanges, seamEnds, snap, type Shape } from "../smart";
 import { seamName } from "./seamNames";
 import "./editor.css";
 
@@ -25,7 +25,7 @@ type PointPick = { pieceId: string; i: number };
 /** A ruler end: a point on the board (cm), and the outline point it snapped to, if any. */
 type RulerPt = { p: Pt; pieceId?: string; i?: number };
 /** A smart drag: a corner (k = key number), the middle of an edge (bend) or a whole edge (k = span number). */
-type SmartDrag = { pieceId: string; kind: "corner" | "bend" | "edge"; k: number; sx: number; sy: number; dx: number; dy: number; shift: boolean; alt: boolean };
+type SmartDrag = { pieceId: string; kind: "corner" | "bend" | "edge"; k: number; sx: number; sy: number; dx: number; dy: number; shift: boolean; alt: boolean; densified?: boolean };
 const SNAP_CM = 0.5, FINE_CM = 0.1;
 const SIZES: Size[] = ["XS", "S", "M", "L", "XL"];
 const BOARD_W = 130;   // cm: width of the pieces board
@@ -195,6 +195,7 @@ export function PatternEditor() {
   // Escape cancels whatever is in progress. Ctrl+Z / Ctrl+Shift+Z (or Ctrl+Y) undo and redo hand edits.
   // Arrow keys nudge the chosen corner by 0.5 cm (Alt: 1 mm).
   const nudgeRef = useRef<(dx: number, dy: number) => boolean>(() => false);
+  const deleteRef = useRef<() => boolean>(() => false);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const typing = e.target instanceof HTMLElement && (e.target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName));
@@ -206,6 +207,7 @@ export function PatternEditor() {
       const mod = e.ctrlKey || e.metaKey;
       if (mod && e.key.toLowerCase() === "z") { e.preventDefault(); if (e.shiftKey) edits().redo(); else edits().undo(); return; }
       if (mod && e.key.toLowerCase() === "y") { e.preventDefault(); edits().redo(); return; }
+      if ((e.key === "Delete" || e.key === "Backspace") && !mod) { if (deleteRef.current()) e.preventDefault(); return; }
       const arrows: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
       const a = arrows[e.key];
       if (a && !mod) { const st = e.altKey ? FINE_CM : SNAP_CM; if (nudgeRef.current(a[0] * st, a[1] * st)) e.preventDefault(); }
@@ -310,23 +312,34 @@ export function PatternEditor() {
     e.stopPropagation();
     if (join) return;
     (e.target as Element).setPointerCapture(e.pointerId);
-    const p = toSvg(e);
     lastGood.current = null;
-    setSDrag({ pieceId, kind, k, sx: p.x, sy: p.y, dx: 0, dy: 0, shift: e.shiftKey, alt: e.altKey });
+    // Bending an edge with few points (a straight hem, a sparse curve): add points along it first, so the bend is a
+    // smooth curve, not a fold at the one point in the middle. Undone together with the bend.
+    let densified = false;
+    if (kind === "bend" && smartShape) {
+      const at = densifyTargets(pieceId, smartShape.spans[k]);
+      if (at.length) { edits().insertPoints(pieces, at); densified = true; }
+    }
+    // sx / sy in screen pixels: the board can shift under the pointer while dragging (the info bar below the board
+    // changes height, points get added), so the drag is measured on screen and scaled to cm as it goes.
+    setSDrag({ pieceId, kind, k, sx: e.clientX, sy: e.clientY, dx: 0, dy: 0, shift: e.shiftKey, alt: e.altKey, densified });
     if (kind === "corner") setActiveKey({ pieceId, k });
     setRefused(null);
   };
   const onSmartMove = (e: RPointerEvent<SVGElement>) => {
     if (!sDrag) return;
-    const p = toSvg(e);
-    setSDrag({ ...sDrag, dx: p.x - sDrag.sx, dy: p.y - sDrag.sy, shift: e.shiftKey, alt: e.altKey });
+    const ctm = svgRef.current?.getScreenCTM();
+    if (!ctm) return;
+    setSDrag({ ...sDrag, dx: (e.clientX - sDrag.sx) / ctm.a, dy: (e.clientY - sDrag.sy) / ctm.d, shift: e.shiftKey, alt: e.altKey });
   };
   const onSmartUp = () => {
     const drag = sDrag;
     setSDrag(null);
-    if (!drag || !preview) return;
+    if (!drag || !preview) { if (drag?.densified) edits().undo(); return; }
+    if (drag.densified && !preview.move.size) edits().undo();   // a click on a bend dot: take the added points back
     if (preview.move.size) {
       edits().applyMove(pieces, preview.move);
+      if (drag.densified) edits().squashLast();
       if (preview.blocked) setRefused(`Stopped there: going further ${lower(preview.blocked)}`);
       return;
     }
@@ -340,6 +353,11 @@ export function PatternEditor() {
       setSelSeam(hit ? hit.id : null); setActiveKey(null);
       setSelEdge({ pieceId: drag.pieceId, k: drag.k });
     }
+  };
+  deleteRef.current = () => {
+    if (!activeKey || !smartShape || activeKey.pieceId !== selectedId || mode !== "pieces") return false;
+    deletePoint(activeKey.pieceId, smartShape.keys[activeKey.k]);
+    return true;
   };
   nudgeRef.current = (dx, dy) => {
     if (!activeKey || !smartShape || activeKey.pieceId !== selectedId || mode !== "pieces") return false;
@@ -385,6 +403,64 @@ export function PatternEditor() {
   const handleR = 4 * cmPerPx;
   const nameOf = (id: string) => byId.get(id)?.name ?? id;
 
+  // ---- adding, deleting and smoothing points (mirrored onto the other side when "Mirror" is on) ----
+  const mirrorPiece = (id: string) => { const p = byId.get(id); const q = p && ed.symmetric ? pairOf(p, pieces) : null; return p && q ? { p, q } : null; };
+  /** Points to add along a span so it can bend smoothly, on its piece and on the mirrored span. */
+  const densifyTargets = (pieceId: string, sp: Span) => {
+    const p = byId.get(pieceId)!;
+    const out = densify(p.outline, sp).map((x) => ({ pieceId, ...x }));
+    const m = mirrorPiece(pieceId);
+    if (m) {
+      const a = mirrorIndex(m.p, m.q, sp.a), b = mirrorIndex(m.p, m.q, sp.b);
+      if (a !== null && b !== null && !(m.q === m.p && a === sp.b && b === sp.a)) {
+        const idx = walk(m.q.outline.length, b, a, 1);   // a mirror image runs the other way round
+        if (idx.length <= sp.idx.length + 1) out.push(...densify(m.q.outline, { idx } as Span).map((x) => ({ pieceId: m.q.id, ...x })));
+      }
+    }
+    return out;
+  };
+  const addPointAt = (e: RMouseEvent, pieceId: string) => {
+    e.stopPropagation();
+    const p = byId.get(pieceId), o = offset.get(pieceId);
+    if (!p || !o) return;
+    const q = toSvg(e), x = q.x - o.dx, y = q.y - o.dy, ol = p.outline, n = ol.length;
+    let best = { seg: 0, t: 0.5, d: Infinity };
+    for (let i = 0; i < n; i++) {
+      const a = ol[i], b = ol[(i + 1) % n], vx = b[0] - a[0], vy = b[1] - a[1], L2 = vx * vx + vy * vy || 1e-9;
+      const t = Math.max(0, Math.min(1, ((x - a[0]) * vx + (y - a[1]) * vy) / L2));
+      const d = Math.hypot(a[0] + vx * t - x, a[1] + vy * t - y);
+      if (d < best.d) best = { seg: i, t, d };
+    }
+    if (best.t < 0.02 || best.t > 0.98) { setRefused("There is a point there already."); return; }
+    const at = [{ pieceId, seg: best.seg, t: best.t }];
+    const m = mirrorPiece(pieceId);
+    if (m) {
+      const a = mirrorIndex(m.p, m.q, best.seg), b = mirrorIndex(m.p, m.q, (best.seg + 1) % n), nq = m.q.outline.length;
+      const seg = a !== null && b === (a + 1) % nq ? { seg: a, t: best.t } : a !== null && b !== null && a === (b + 1) % nq ? { seg: b, t: 1 - best.t } : null;
+      if (seg && !(m.q === m.p && seg.seg === best.seg)) at.push({ pieceId: m.q.id, ...seg });
+    }
+    edits().insertPoints(pieces, at);
+  };
+  const deletePoint = (pieceId: string, i: number) => {
+    const p = byId.get(pieceId);
+    if (!p) return;
+    if (seamEnds(pieceId, seams).has(i)) { setRefused("That point is where a seam starts or ends, so it stays. Unpick the seam first."); return; }
+    if (p.outline.length <= 4) { setRefused("A piece needs at least four points."); return; }
+    const at = [{ pieceId, i }];
+    const m = mirrorPiece(pieceId);
+    if (m) { const j = mirrorIndex(m.p, m.q, i); if (j !== null && !(m.q === m.p && j === i) && !seamEnds(m.q.id, seams).has(j)) at.push({ pieceId: m.q.id, i: j }); }
+    edits().deletePoints(pieces, at);
+    setActiveKey(null);
+  };
+  const smoothEdge = () => {
+    if (!selected || !smartShape || !selEdge) return;
+    const d = smoothSpan(selected.outline, smartShape, selEdge.k);
+    if (!d.size) { setRefused("That edge is already smooth."); return; }
+    const move = fullMove(pieces, seams, selected.id, d, ed.symmetric, ed.followSeams);
+    const bad = moveProblem(pieces, move);
+    if (bad) setRefused(bad.why + " The piece was left as it was."); else edits().applyMove(pieces, move);
+  };
+
   // Seam allowance of the clicked edge: the span's segments, on the piece, its mirror, and the other side of the seam
   // the edge belongs to (both edges of a seam are cut with the same allowance).
   const edgeSel = selEdge && selected && selEdge.pieceId === selected.id && smartShape ? smartShape.spans[selEdge.k] ?? null : null;
@@ -424,6 +500,7 @@ export function PatternEditor() {
       <input type="number" step="0.1" min="0" max="10" aria-label="Seam allowance in cm" key={`${selEdge!.pieceId}-${selEdge!.k}-${edgeSaNow}`} defaultValue={edgeSaNow}
         onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }}
         onBlur={(e) => { const v = Number(e.target.value); if (e.target.value && v >= 0 && Math.abs(v - edgeSaNow) >= 0.05) ed.setSa(v, saTargets()); }} /> cm
+      {!edgeSel.straight && <button className="pe-ghost" onClick={smoothEdge} title="Even out the curve (ends stay)">Smooth edge</button>}
     </span>
   ) : null;
 
@@ -615,9 +692,10 @@ export function PatternEditor() {
                   className={"pe-edge" + (hoverSpan === sp.k || dragging("edge", sp.k) || dragging("bend", sp.k) ? " is-hot" : "")}
                   strokeWidth={12 * cmPerPx}
                   onPointerEnter={() => setHoverSpan(sp.k)} onPointerLeave={() => setHoverSpan(null)}
-                  onPointerDown={(e) => onSmartDown(e, selected.id, "edge", sp.k)} onPointerMove={onSmartMove} onPointerUp={onSmartUp} />
+                  onPointerDown={(e) => onSmartDown(e, selected.id, "edge", sp.k)} onPointerMove={onSmartMove} onPointerUp={onSmartUp}
+                  onDoubleClick={(e) => addPointAt(e, selected.id)} />
               ))}
-              {smartShape.spans.filter((sp) => sp.len >= 3 && sp.idx.length >= 5).map((sp) => {   // only edges with points to bend
+              {smartShape.spans.filter((sp) => sp.len >= 3).map((sp) => {   // any edge 3 cm or longer can be bent (points are added first)
                 // the bend handle rides on its edge: it moves with the offset of the outline point nearest to it
                 const near = sp.idx[Math.floor(sp.idx.length / 2)];
                 const off = pv?.get(near) ?? [0, 0];
@@ -661,7 +739,7 @@ export function PatternEditor() {
               {shape(p).map(([x, y], i) => keys && !keys.has(i) && !picked.has(i) ? null : (
                 <circle key={i} cx={x} cy={y} r={handleR} className={"pe-handle" + (picked.has(i) ? " is-picked" : "") + (pDrag?.pieceId === p.id && pDrag.i === i ? " is-active" : "")}
                   onPointerDown={(e) => onHandleDown(e, p.id, i)} onPointerMove={onHandleMove} onPointerUp={onHandleUp}
-                  onClick={(e) => onHandleClick(e, p.id, i)} />
+                  onClick={(e) => onHandleClick(e, p.id, i)} onDoubleClick={(e) => { e.stopPropagation(); if (!join) deletePoint(p.id, i); }} />
               ))}
             </g>
           );
@@ -758,9 +836,9 @@ export function PatternEditor() {
             <span>Cut {selected.cutInFabric}, {selected.grain} grain, {fmt(selected.areaCm2)} cm²</span>
             {(() => { const c = capEase(selected.id, seams); return c ? <span className="pe-good">{capEaseText(c)}</span> : null; })()}
             {mode === "pieces" && <span className="pe-hint">{allPoints
-              ? "Drag any point; nearby points follow. Shift moves one point."
-              : activeKey ? "Arrow keys nudge the chosen corner by 0.5 cm (Alt: 1 mm)."
-              : "Drag a corner to move it, a round dot to curve its edge, or an edge to push it in or out. Click an edge to edit its seam."}</span>}
+              ? "Drag any point; nearby points follow. Shift moves one point. Double-click a point to delete it."
+              : activeKey ? "Arrow keys nudge the chosen corner by 0.5 cm (Alt: 1 mm). Delete removes it."
+              : "Drag a corner to move it, a round dot to curve its edge, or an edge to push it in or out. Click an edge for its seam and allowance; double-click it to add a point."}</span>}
             {pieceSeams.some((s) => issueOf.has(s.id)) && (
               <span className="pe-bad">{pieceSeams.filter((s) => issueOf.has(s.id)).map((s) => seamName(s)).join(", ")}: lengths don't match</span>
             )}

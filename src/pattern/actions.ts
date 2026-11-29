@@ -258,8 +258,8 @@ export const structureKey = (spec: Partial<Spec>) => {
 };
 
 const snapshotEdits = (): HandEdits => {
-  const { points, seamOrder, flipped, unpicked, joins, moves, sa, symmetric, followSeams } = edits();
-  return { edits: { points, seamOrder, flipped, unpicked, joins, moves, sa, symmetric, followSeams }, extras };
+  const { points, seamOrder, flipped, unpicked, joins, moves, sa, topo, symmetric, followSeams } = edits();
+  return { edits: { points, seamOrder, flipped, unpicked, joins, moves, sa, topo, symmetric, followSeams }, extras };
 };
 const isEmpty = (h: HandEdits) => !h.extras.loop && !h.extras.patch && editsKey(h.edits) === editsKey(NO_EDITS);
 

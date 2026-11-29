@@ -135,5 +135,36 @@ else if (scenario.startsWith("edge:")) {
   console.log("inspector SA:", await page.$eval(".gl-dl", (e) => e.innerText.replace(/\s+/g, " ")).catch(() => "?"));
   await shot("sa");
 }
+else if (scenario.startsWith("bend:")) {
+  // drag the bend dot of a piece's lowest edge 5 cm down, then report the sharpest turn along the outline's bottom
+  const [id, dir = "down"] = scenario.slice(5).split(":");   // down: the lowest edge, 5 cm down; right: the rightmost, 3 cm out
+  await select(id);
+  const dots = await page.$$eval(".pe-smart .pe-bend", (cs) => cs.map((c) => { const b = c.getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2]; }));
+  console.log("bend dots:", dots.length);
+  const [x, y] = dir === "right" ? dots.reduce((a, b) => (b[0] > a[0] ? b : a)) : dots.reduce((a, b) => (b[1] > a[1] ? b : a));
+  const px = (await cmToPx()) * (dir === "right" ? 3 : 5);
+  await page.mouse.move(x, y); await page.mouse.down();
+  for (let i = 1; i <= 8; i++) { await page.mouse.move(x + (dir === "right" ? (px * i) / 8 : 0), y + (dir === "right" ? 0 : (px * i) / 8)); await page.waitForTimeout(30); }
+  console.log("during:", (await page.$eval(".pe-info", (e) => e.innerText)).replace(/\s+/g, " ").slice(0, 160));
+  await page.mouse.up(); await page.waitForTimeout(500);
+  console.log("info:", (await page.$eval(".pe-info", (e) => e.innerText)).replace(/\s+/g, " ").slice(0, 160));
+  const turn = await page.evaluate((id) => {
+    const o = window.__store.getState().pieces.find((p) => p.id === id).outline, n = o.length;
+    const ymax = Math.max(...o.map((p) => p[1]));
+    let worst = 0;
+    for (let i = 0; i < n; i++) {
+      const p = o[(i - 1 + n) % n], q = o[i], r = o[(i + 1) % n];
+      if (q[1] < ymax - 8) continue;   // the bottom 8 cm only
+      const a = Math.atan2(q[1] - p[1], q[0] - p[0]), b = Math.atan2(r[1] - q[1], r[0] - q[0]);
+      let d = Math.abs(b - a) * 180 / Math.PI; if (d > 180) d = 360 - d;
+      if (d < 60) worst = Math.max(worst, d);   // corners (side seam meets hem) are not cusps
+    }
+    return { points: n, worstTurnDeg: Math.round(worst * 10) / 10 };
+  }, id);
+  console.log("after bend:", JSON.stringify(turn));
+  const box = await page.$eval(`g.pe-piece.is-selected`, (g) => { const b = g.getBoundingClientRect(); return { x: b.x - 20, y: b.y - 20, width: b.width + 40, height: b.height + 40 }; });
+  await page.screenshot({ path: path.join(DIR, `${prefix}-bend.jpg`), type: "jpeg", quality: 60, clip: box });
+  console.log("wrote", `${prefix}-bend.jpg`);
+}
 if (errors.length) console.log("page errors:", errors);
 await browser.close();

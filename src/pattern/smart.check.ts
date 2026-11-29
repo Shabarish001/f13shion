@@ -7,6 +7,7 @@ import { seamIssues } from "./engine/seamCheck";
 import { cutLine, edgeSa, notchSlit } from "./allowance";
 import { area as polyArea } from "./engine/geometry";
 import { alongOutline, capEase, capEaseText, easeText } from "./measure";
+import { densify, smoothSpan } from "./smart";
 import { analyse, applyDeltas, fullMove, moveCorner, moveProblem, moveSpan, bendSpan, seamEnds } from "./smart";
 
 let failed = 0;
@@ -105,6 +106,47 @@ console.log("measuring:");
   const cuff = piece("cuff_left").outline;   // a 6.5 cm tall rectangle: corner 0 to corner 2 the short way is width + height
   const w = cuff[1][0] - cuff[0][0];
   check(Math.abs(alongOutline(cuff, 0, 2) - (w + 6.5)) < 0.01 && alongOutline(cuff, 0, 1) === w, `ruler along the cuff outline: ${alongOutline(cuff, 0, 2).toFixed(1)} cm`);
+}
+
+console.log("adding and deleting points, smooth bends:");
+{
+  edits().resetAll();
+  const seamLens = () => JSON.stringify(s().seams.map((x) => [x.id, (x.a as { lengthCm?: number }).lengthCm, x.b?.lengthCm]));
+  const L0 = seamLens(), n0 = piece("back").outline.length;
+  // the back hem: the span whose normal points down
+  const backHem = () => shapeOf("back").spans.reduce((b, sp) => (sp.normal[1] > (b?.normal[1] ?? -1) ? sp : b), null as null | (ReturnType<typeof shapeOf>["spans"][number]));
+  const hem = backHem()!;
+  const seg = hem.idx[1];
+  edits().insertPoints(s().pieces, [{ pieceId: "back", seg, t: 0.5 }]);
+  check(piece("back").outline.length === n0 + 1 && seamLens() === L0 && seamIssues(s().seams).length === 0,
+    `a point added on the back hem: ${n0} -> ${piece("back").outline.length} points, every seam keeps its length (seams renumbered)`);
+  edits().dragPoint(s().pieces, "back", seg + 1, 0, 1, true);
+  check(Math.abs(piece("back").outline[seg + 1][1] - (applyEdits(generatePattern(spec, meas), { ...edits(), points: {} }).pieces.find((p) => p.id === "back")!.outline[seg + 1][1] + 1)) < 0.01,
+    "the new point can be dragged like any other");
+  edits().undo();
+  edits().deletePoints(s().pieces, [{ pieceId: "back", i: seg + 1 }]);
+  check(piece("back").outline.length === n0 && seamLens() === L0, "deleting it gives the original outline back");
+  edits().undo(); edits().undo();
+  check(piece("back").outline.length === n0 && !edits().topo?.back?.ops.length, "undo takes both steps back");
+
+  // A straight edge bent without extra points folds at its middle; with points added first it is a smooth curve.
+  const maxTurn = (o: number[][], idx: number[]) => Math.max(...idx.slice(1, -1).map((i, j) => {
+    const p = o[idx[j]], q = o[i], r = o[idx[j + 2]];
+    const a = Math.atan2(q[1] - p[1], q[0] - p[0]), b = Math.atan2(r[1] - q[1], r[0] - q[0]);
+    let d = Math.abs(b - a) * 180 / Math.PI; if (d > 180) d = 360 - d; return d;
+  }));
+  const fl = piece("front_left"), shp = shapeOf("front_left");
+  const straight = shp.spans.filter((sp) => sp.straight && sp.len > 30).sort((a, b) => b.len - a.len)[0];
+  check(!!straight, `found a long straight edge on the front (${straight?.len.toFixed(1)} cm, ${straight?.idx.length} points)`);
+  const at = densify(fl.outline, straight);
+  edits().insertPoints(s().pieces, at.map((x) => ({ pieceId: "front_left", ...x })));
+  const sh2 = shapeOf("front_left"), sp2 = sh2.spans.find((sp) => sp.straight && Math.abs(sp.len - straight.len) < 0.01)!;
+  const bent = applyDeltas(piece("front_left").outline, bendSpan(sh2, sp2.k, [sp2.normal[0] * 3, sp2.normal[1] * 3]));
+  check(sp2.idx.length > 20 && maxTurn(bent, sp2.idx) < 6, `bent 3 cm out after ${at.length} points were added: the sharpest turn along it is ${maxTurn(bent, sp2.idx).toFixed(1)}° (a smooth curve)`);
+  const lumpy = applyDeltas(piece("front_left").outline, new Map(sp2.idx.slice(1, -1).map((i, j) => [i, [j % 2 ? 0.4 : -0.4, 0] as [number, number]])));
+  const sm = smoothSpan(lumpy, sh2, sp2.k);
+  check(maxTurn(applyDeltas(lumpy, sm), sp2.idx) < maxTurn(lumpy, sp2.idx) / 3, "Smooth edge irons a zig-zag out");
+  edits().resetAll();
 }
 
 console.log("seam allowance, notches:");
