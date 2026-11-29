@@ -491,15 +491,18 @@ export function fitAvatarToPerson(av: Avatar, cloud: { x: number; y: number; z: 
     const j = joints[arm.side];
     if (!j) return arm;
     const side = arm.side > 0 ? "left" : "right", zones = [arm.side > 0 ? ARM_L : ARM_R];
-    const up = radiusAround(cloud, zones, j.shoulder, j.elbow, 3.5, 0, 0.98), fore = radiusAround(cloud, zones, j.elbow, j.wrist, 2.6);
-    set(`upper_arm_${side}`, j.shoulder, j.elbow, up);
+    const up = radiusAround(cloud, zones, j.shoulder, j.elbow, 3.5, 0.05, 0.95), fore = radiusAround(cloud, zones, j.elbow, j.wrist, 2.6);
+    // the upper arm's shape starts a little down the arm: from the joint itself its round top stood above the real
+    // shoulder and the sleeve cap rested on it like a shoulder pad (the torso's top slices hold the shoulder)
+    const dArm = norm3(sub3(j.elbow, j.shoulder));
+    set(`upper_arm_${side}`, [j.shoulder[0] + dArm[0] * 1.5, j.shoulder[1] + dArm[1] * 1.5, j.shoulder[2] + dArm[2] * 1.5], j.elbow, up);
     set(`forearm_${side}`, j.elbow, j.wrist, fore);
     const dir = norm3(sub3(j.wrist, j.shoulder));
     const hand = capsules.find((q) => q.name === `hand_${side}`);
     if (hand) {
       hand.a = [j.wrist[0] + dir[0] * 2, j.wrist[1] + dir[1] * 2, j.wrist[2] + dir[2] * 2];
       hand.b = [j.wrist[0] + dir[0] * 14, j.wrist[1] + dir[1] * 14, j.wrist[2] + dir[2] * 14];
-      hand.ra = 4.2; hand.rb = 3.6;   // the relaxed hand, palm and curled fingers (a skirt or tail falls outside it)
+      hand.ra = 5.2; hand.rb = 5;   // the relaxed hand, palm and curled fingers (a skirt or tail falls outside it)
     }
     const lu = Math.max(1, len3(sub3(j.elbow, j.shoulder))), lf = Math.max(1, len3(sub3(j.wrist, j.elbow)));   // never 0 (no NaN radius)
     const upv = norm3([arm.side * -dir[1], Math.abs(dir[0]), 0]);
@@ -523,7 +526,7 @@ export function fitAvatarToPerson(av: Avatar, cloud: { x: number; y: number; z: 
     // (only under a top: trouser legs, shorts and a jumpsuit need the shape on the joint line, or they tear at the crotch)
     const axis = under ? centredAxis(cloud, zones, j.hip, j.knee) : null;
     if (axis) {
-      const r = radiusAround(cloud, zones, axis[0], axis[1], 5, 0.2, 0.97);
+      const r = radiusAround(cloud, zones, axis[0], axis[1], 5, 0.2, 0.995);   // all of the thigh and the base trousers: a shirt tail's corners fall over them
       set(`thigh_${side}`, axis[0], axis[1], r);
     } else set(`thigh_${side}`, j.hip, j.knee, th);
     set(`shin_${side}`, j.knee, j.ankle, sh);

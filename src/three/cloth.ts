@@ -101,7 +101,7 @@ export class Cloth {
 
   constructor(private av: Avatar, private objs: PieceObject[], seams: Seam[], attachedObjs: { obj: PieceObject; host: PieceObject; at: [number, number]; bboxMin: [number, number]; lift: number }[], pin: (o: PieceObject) => boolean | ((x: number, y: number) => boolean) = () => false, private phys: FabricPhysics = DEFAULT_PHYSICS) {
     this.collider = makeCollider(withoutSeat(av), MARGIN);
-    this.skirtCollider = makeCollider(withoutForearms(skirtAvatar(av)), MARGIN);
+    this.skirtCollider = makeCollider(skirtAvatar(av), MARGIN);   // a skirt falls outside the hands resting at the hips
     this.bodyCollider = makeCollider(withoutForearms(withoutSeat(av)), MARGIN);
     let n = 0;
     for (const o of objs) { this.offsets.set(o.piece.id, n); n += o.rest.length / 3; }
@@ -535,7 +535,7 @@ export class Cloth {
       this.baseY.set(o.piece.id, y / nv);
     }
     this.collider = makeCollider(withoutSeat(av), MARGIN);
-    this.skirtCollider = makeCollider(withoutForearms(skirtAvatar(av)), MARGIN);
+    this.skirtCollider = makeCollider(skirtAvatar(av), MARGIN);   // a skirt falls outside the hands resting at the hips
     this.bodyCollider = makeCollider(withoutForearms(withoutSeat(av)), MARGIN);
     this.wake();
   }
