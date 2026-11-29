@@ -7,6 +7,7 @@
 //   startVote([{ text: "Navy stripes", image: svgOrPngDataUrl, change: "make it navy with stripes" }, …])   // 2 to 6
 // "Apply winner" then sends the winner's `change` (or its text) down the normal edit path.
 import { create } from "zustand";
+import { navigate, screen } from "../agent/ui";
 import { isBusy, submitText } from "../brief/submit";
 import { useStore } from "../store";
 import { drapeSource } from "../three/sync";
@@ -27,7 +28,8 @@ export const useAudience = create<{
   problem: string;
   latest: string | null;           // the last approved drawing that is on the garment
   live: boolean;                   // set by live.ts while the live mode is on
-}>(() => ({ waiting: [], vote: null, approved: 0, viewers: 0, applying: null, problem: "", latest: null, live: false }));
+  back: number;                    // when the designer was last brought back to the review (ms)
+}>(() => ({ waiting: [], vote: null, approved: 0, viewers: 0, applying: null, problem: "", latest: null, live: false, back: 0 }));
 const room = () => useAudience.getState();
 const set = useAudience.setState;
 
@@ -242,6 +244,7 @@ async function edit(text: string): Promise<string | null> {
 
 async function apply(id: string, text: string, done: () => Promise<boolean>) {
   set({ applying: id, problem: "" });
+  const from = screen();
   try {
     const drawing = asDrawing(text);
     const problem = await (drawing ? draw(drawing) : edit(text));
@@ -254,6 +257,8 @@ async function apply(id: string, text: string, done: () => Promise<boolean>) {
     set({ problem: `Not applied: ${e instanceof Error ? e.message : String(e)}` });
   } finally {
     set({ applying: null });
+    // the command bar shows a change on the screen that draws it: come back to the review, and to the 3D the phones follow
+    if (from === "studio" && screen() !== "studio") { set({ back: Date.now() }); navigate("studio"); }
   }
 }
 

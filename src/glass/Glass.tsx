@@ -14,6 +14,7 @@ import { capEase, capEaseText, easeFor } from "../pattern/measure";
 import { saLabel } from "../pattern/allowance";
 import { ThreeDPanel } from "../app/ThreeDPanel";
 import { ClientReview } from "../ar/ClientReview";
+import { useAudience } from "../ar/audience";
 import { FitReport } from "../ar/FitReport";
 import { ChatLog } from "../assistant/Assistant";
 import { installNarrator } from "../assistant/narrator";
@@ -684,7 +685,7 @@ function StudioProps() {
   const { busy } = useRenderState();
   const p = physicsOf(fabric);
   const w = weaveOf(fabric);
-  const [tab, setTab] = useState<"fabric" | "fit" | "review">("fabric");
+  const [tab, setTab] = useState<"fabric" | "fit" | "review">(() => (Date.now() - useAudience.getState().back < 3000 ? "review" : "fabric"));
   return (
     <aside className="gl-panel gl-props" aria-label="Properties">
       <div role="tablist" aria-label="Properties" className="gl-tabs2">
