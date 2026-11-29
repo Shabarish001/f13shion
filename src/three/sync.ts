@@ -49,7 +49,7 @@ export function draped(s: { spec: Spec; pieces: Piece[]; seams: Seam[]; measurem
 export function attachSync(view: ShirtView): () => void {
   let prev = useStore.getState();
   let prevShown = draped(prev);
-  view.update({ ...prevShown, spec: prev.spec, changed: [] });
+  view.update({ ...prevShown, spec: prev.spec, changed: [], measurements: prev.measurements });
   view.setSelected(prev.selectedPieceIds);
   const offTex = onTextureChange((ids) => view.refreshTextures(ids));
   const off = useStore.subscribe((s) => {
@@ -58,7 +58,7 @@ export function attachSync(view: ShirtView): () => void {
     const tex = s.spec.colors !== prev.spec.colors || s.spec.prints !== prev.spec.prints || s.spec.fabric !== prev.spec.fabric;
     const changed = shown.pieces === s.pieces ? s.changedPieceIds ?? [] : [];
     prevShown = shown;
-    if (geom) view.update({ ...shown, spec: s.spec, changed });
+    if (geom || s.measurements.chest !== prev.measurements.chest) view.update({ ...shown, spec: s.spec, changed, measurements: s.measurements });
     if (tex) view.update({ ...shown, spec: s.spec, changed: [], texturesOnly: true });
     // a new fabric moves differently: drop the cloth again with its physics
     if (!geom && s.spec.fabric !== prev.spec.fabric) view.redrape();

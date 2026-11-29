@@ -23,7 +23,7 @@ const LOOK: Record<Weave, { tileCm: number; normal: number; roughness: number; s
   oxford: { tileCm: 2.4, normal: 0.55, roughness: 0.9, sheen: 0.45, sheenRoughness: 0.75, spec: 0.25 },
   poplin: { tileCm: 1.6, normal: 0.3, roughness: 0.82, sheen: 0.45, sheenRoughness: 0.65, spec: 0.3 },
   linen: { tileCm: 3.2, normal: 0.75, roughness: 0.95, sheen: 0.3, sheenRoughness: 0.85, spec: 0.2 },
-  silk: { tileCm: 1.2, normal: 0.2, roughness: 0.8, sheen: 0.35, sheenRoughness: 0.6, spec: 0.25 },
+  silk: { tileCm: 1.2, normal: 0.35, roughness: 0.9, sheen: 0.3, sheenRoughness: 0.75, spec: 0.12 },
   satin: { tileCm: 1.2, normal: 0.12, roughness: 0.38, sheen: 1.0, sheenRoughness: 0.3, spec: 0.8 },
   denim: { tileCm: 2.0, normal: 0.7, roughness: 0.94, sheen: 0.25, sheenRoughness: 0.8, spec: 0.15 },
   knit: { tileCm: 1.8, normal: 0.6, roughness: 0.94, sheen: 0.4, sheenRoughness: 0.8, spec: 0.15 },
@@ -143,17 +143,17 @@ function heightField(w: Weave): Float32Array {
 }
 
 /** Cloth material: sheen, high roughness, weave relief, inside face ~25 % darker. */
-export function makeFabricMaterial(): THREE.MeshPhysicalMaterial {
+export function makeFabricMaterial(insideDark = true): THREE.MeshPhysicalMaterial {
   const m = new THREE.MeshPhysicalMaterial({
     side: THREE.DoubleSide, roughness: 0.85, metalness: 0, sheen: 0.6, sheenRoughness: 0.7, sheenColor: new THREE.Color(0xffffff),
   });
   m.onBeforeCompile = (shader) => {
     shader.fragmentShader = shader.fragmentShader.replace(
       "#include <map_fragment>",
-      "#include <map_fragment>\n  if (!gl_FrontFacing) diffuseColor.rgb *= 0.74;",
+      `#include <map_fragment>\n  if (!gl_FrontFacing) diffuseColor.rgb *= ${insideDark ? "0.74" : "1.0"};`,
     );
   };
-  m.customProgramCacheKey = () => "f13-fabric-inside";
+  m.customProgramCacheKey = () => `f13-fabric-inside-${insideDark}`;
   return m;
 }
 

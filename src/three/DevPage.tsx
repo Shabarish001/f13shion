@@ -67,12 +67,12 @@ function applyQuery(view: ShirtView) {
   if (Q.get("physics") === "0") setPhysics(false);
   if (Q.has("render")) setTimeout(() => void useStore.getState().render(), Number(Q.get("render")) || 3000);
   const cam = Q.get("view");
-  if (cam === "back") view.setView([-70, 145, -200], [0, 120, 0]);
+  if (cam === "back") view.setView([0, 100, -390], [0, 92, 0]);
   if (cam === "close") view.setView([40, 160, 85], [0, 145, 0]);
   if (cam === "collar") view.setView([28, 156, 62], [0, 145, 4]);
   if (cam === "cuff") view.setView([95, 95, 60], [62, 98, 0]);
   if (cam === "front") view.setView([0, 100, 390], [0, 92, 0]);
-  if (cam === "34") view.setView([200, 125, 260], [0, 100, 0]);
+  if (cam === "34") view.setView([255, 105, 290], [0, 92, 0]);
   if (cam === "side") view.setView([390, 100, 0], [0, 92, 0]);
   const d = Q.get("demo");
   if (d) demo(view, d);
@@ -104,7 +104,7 @@ function demo(view: ShirtView, kind: string) {
   // (the page's set-up may drop the cloth again: a fabric, a size, a body) is settled and pinned again.
   let tries = 0, done: ReturnType<typeof currentCloth> | undefined, shot: HTMLImageElement | null = null, eased = false;
   const go = () => {
-    if (++tries > 120) return;
+    if (++tries > 600) return;   // up to 3 min: a headless GPU loads and bakes the person slowly
     view.finishMorph();
     // a pose from the URL: moved frame by frame with the cloth following, as on screen
     for (let f = 0; f < 200 && view.posing; f++) { view.advancePose(1 / 60); runFrames(view, 1); }

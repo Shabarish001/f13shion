@@ -27,12 +27,18 @@ export class Buttons {
     for (const [id, list] of marks) {
       const o = shown.get(id);
       if (!o) continue;
-      for (const m of list) if (m.kind === "hole") this.add(o, m.x, m.y, m.vertical);
+      // a closed button shows where its buttonhole is (front, stand, collar points, waistband); the cuffs' own
+      // buttons sit at their underlap end with no hole on the same piece
+      for (const m of list) {
+        if (m.kind === "hole") this.add(o, m.x, m.y, m.vertical);
+        else if (m.kind === "button" && o.piece.pattern === "cuff") this.add(o, m.x, m.y, false);
+      }
     }
-    // cuffs: one button (barrel-1, or a one-button default), two for barrel-2, none for french (cufflinks)
+    // cuffs the pattern gives no buttons (no sleeve placket drafted): one (barrel-1) or two (barrel-2), none for
+    // french (cufflinks)
     if (spec.cuff !== "french" && spec.cuff !== "none") {
       for (const o of shown.values()) {
-        if (o.piece.pattern !== "cuff") continue;
+        if (o.piece.pattern !== "cuff" || marks.get(o.piece.id)?.some((m) => m.kind === "button")) continue;
         const [x0, y0, x1, y1] = o.piece.bbox;
         const xb = o.piece.side === "right" ? x1 - 1.6 : x0 + 1.6;
         const n = spec.cuff === "barrel-2" ? 2 : 1;

@@ -14,7 +14,7 @@ PEOPLE = {
     "man": dict(gender=1.0, hair="short02/short02.mhclo", skin="young_caucasian_male/young_caucasian_male.mhmat",
                 skin_png="skins/young_caucasian_male/young_lightskinned_male_diffuse.png", brows="eyebrow001/eyebrow001.mhclo",
                 shape=dict(height=0.7, weight=0.5, muscle=0.7, cupsize=0.5)),
-    "woman": dict(gender=0.0, hair="bob02/bob02.mhclo", skin="young_caucasian_female/young_caucasian_female.mhmat",
+    "woman": dict(gender=0.0, hair="ponytail01/ponytail01.mhclo", skin="young_caucasian_female/young_caucasian_female.mhmat",
                   skin_png="skins/young_caucasian_female/young_lightskinned_female_diffuse.png", brows="eyebrow010/eyebrow010.mhclo",
                   shape=dict(height=0.8, weight=0.65, muscle=0.7, cupsize=0.65)),
 }

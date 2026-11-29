@@ -36,6 +36,8 @@ export interface UpdateInput {
   changed: string[];
   /** Only the textures changed (colour, print). */
   texturesOnly?: boolean;
+  /** The body the pattern is drafted for: the person is shaped to its chest, waist and hip. */
+  measurements?: { chest: number; neck?: number; waist?: number; hip?: number };
 }
 
 const HIGHLIGHT = new THREE.Color(0xff9a1f);
@@ -74,8 +76,8 @@ export class ShirtView {
   /** Everything that turns with a pose: the person (or dress form), the garment, the size ghost. */
   readonly stage = new THREE.Group();
   /** Current pose (encargo 10): the arms' angle from the body and the body's turn. */
-  armDeg = 45;
-  poseName: PoseName = "a";
+  armDeg = POSES.down.armDeg;   // arms down by default (Boris): the A pose is one click away
+  poseName: PoseName = "down";
   private poseAnim: { from: number; to: number; rotFrom: number; rotTo: number; t: number; bake: number } | null = null;
   /** Called when the body's shapes move (a pose): the cloth collides with the new ones. */
   onAvatar: ((av: Avatar) => boolean) | null = null;
@@ -288,7 +290,11 @@ export class ShirtView {
 
   /** Rebuilds what changed: flat meshes and textures of changed pieces, the wrap of all (it is cheap). */
   /** True once the realistic person is on screen (or when it is turned off). */
-  get personReady() { return !this.showPerson || (!!this.person && this.avatar !== this.baseAvatar); }
+  get personReady() {
+    const u = this.person?.userData;
+    // the person built for what is asked now (not the old one kept on screen while the new one loads), and fitted
+    return !this.showPerson || (!!u && u.body === this.body && u.pose === this.pose && u.outfit === this.outfit && this.avatar !== this.baseAvatar);
+  }
   /** The person's girths as shown (cm), once it is on screen. */
   get personMeasure(): Record<string, number> | null { return (this.person?.userData.measure as Record<string, number>) ?? null; }
 
@@ -309,6 +315,7 @@ export class ShirtView {
       if (this.disposed || this.body !== body || this.baseAvatar !== av || this.pose !== pose || this.outfit !== outfit || !this.showPerson) return;
       this.dropPerson();
       this.person = personGroup(gltf, av, pose, outfit);
+      Object.assign(this.person.userData, { body, pose, outfit });
       this.stage.add(this.person);
       this.avatarGroup.visible = false;
       // the garment is laid out and simulated on shapes fitted to this body (the body itself is never deformed)
@@ -351,9 +358,13 @@ export class ShirtView {
       // what the person wears under the garment (encargo 17), and how the skin is fitted
       const g = input.spec.garment ?? "shirt";
       const next: Outfit = {
-        slimHands: input.spec.sleeve === "long",
+        slimHands: false,   // the hands keep their own shape (a cuff rests on the hand, as on a real wrist)
         fitLegs: ["trousers", "shorts", "jumpsuit"].includes(g) ? true : ["skirt", "dress"].includes(g) ? "thighs" : "hips",
         base: ["skirt", "trousers", "shorts"].includes(g) ? "tee" : ["dress", "jumpsuit"].includes(g) ? "none" : "pants",
+        // the pattern's body (B derives waist and hip from the chest when they are not given)
+        ...(input.measurements ? { girths: {
+          chest: input.measurements.chest, neck: input.measurements.neck, waist: input.measurements.waist ?? input.measurements.chest * 0.85, hip: input.measurements.hip ?? input.measurements.chest + 2,
+        } } : this.outfit.girths ? { girths: this.outfit.girths } : {}),
       };
       if (JSON.stringify(next) !== JSON.stringify(this.outfit)) { this.outfit = next; this.refreshPerson(); }
     }
@@ -435,7 +446,8 @@ export class ShirtView {
         geo.setAttribute("position", new THREE.BufferAttribute(new Float32Array(nv * 3), 3));
         geo.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
         geo.setIndex(new THREE.BufferAttribute(flat.tris.slice(), 1));
-        const material = o?.material ?? makeFabricMaterial();
+        // folded pieces (collar, stand, cuffs) show both faces from outside: no darker inside on them
+        const material = o?.material ?? makeFabricMaterial(!/^(collar|collar_stand|cuff|neckband|lapel)/.test(p.pattern));
         const mesh = new THREE.Mesh(geo, material);
         mesh.castShadow = true; mesh.receiveShadow = true;
         mesh.name = p.id;

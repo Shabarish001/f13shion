@@ -7,7 +7,7 @@ themselves (MPFB, GPL; Blender, GPL) are not in the repo; only their CC0 output 
 
 Assets: base mesh with macro phenotype (man / woman, age 25, idealized proportions, tall, fit: see `shape` in
 `make_people.py`), `game_engine` skeleton,
-skins `young_caucasian_male` / `young_caucasian_female`, hair `short02` / `bob02` (meshes), eyebrows `eyebrow001` /
+skins `young_caucasian_male` / `young_caucasian_female`, hair `short02` / `ponytail01` (meshes), eyebrows `eyebrow001` /
 `eyebrow010`, `eyelashes01`, eyes `high-poly`. Exported as GLB with WebP textures (skin 2048 px), about 1.8 MB each.
 
 Rebuild them with `make_people.py` (Blender 4.5 with MPFB installed and the system assets unpacked in its user data):

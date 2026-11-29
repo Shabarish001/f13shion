@@ -39,7 +39,11 @@ export interface Pose {
 /** The base clothes worn under the garment (encargo 17): dark trousers and shoes under a top, a white T-shirt and
  *  shoes under a bottom, shoes alone with a dress. fitLegs: the garment covers the legs (trousers), so the leg skin
  *  is fitted inside the leg shapes; otherwise the legs keep the model's own shape. */
-export interface Outfit { slimHands?: boolean; fitLegs?: boolean | "thighs" | "hips"; base?: "pants" | "tee" | "none" }
+export interface Outfit {
+  slimHands?: boolean; fitLegs?: boolean | "thighs" | "hips"; base?: "pants" | "tee" | "none";
+  /** The body the pattern is drafted for (cm): the torso is shaped to these girths. */
+  girths?: { chest: number; neck?: number; waist: number; hip: number };
+}
 
 export function personGroup(gltf: GLTF, av: Avatar, pose: Pose = {}, opts: Outfit = {}): THREE.Group {
   const root = gltf.scene;
@@ -56,6 +60,12 @@ export function personGroup(gltf: GLTF, av: Avatar, pose: Pose = {}, opts: Outfi
   // the dress form's sides: wearer's left is +x; find which model side that is
   const flip = W("upperarm_l").x < 0 ? -1 : 1;     // 1 when the model's _l bones are at +x
   const sideName = (side: 1 | -1) => (side * flip > 0 ? "_l" : "_r");
+  // the model stands with its palms down: each palm's normal in its hand bone's own frame, for relaxHands
+  const palmRest = new Map<string, THREE.Vector3>();
+  for (const s of ["_l", "_r"]) {
+    const h = bones.get(`hand${s}`);
+    if (h) palmRest.set(s, new THREE.Vector3(0, -1, 0).applyQuaternion(h.getWorldQuaternion(new THREE.Quaternion()).invert()));
+  }
 
   // A pose: each upper arm and forearm along the dress form's arm, each thigh and shin along its leg
   const align = (name: string, child: string, dir: V3) => {
@@ -78,6 +88,7 @@ export function personGroup(gltf: GLTF, av: Avatar, pose: Pose = {}, opts: Outfi
     align(`thigh${s}`, `calf${s}`, d(leg.hip, leg.knee));
     align(`calf${s}`, `foot${s}`, d(leg.knee, leg.ankle));
   }
+  relaxHands(bones, W, av, sideName, palmRest);
   for (const [name, r] of Object.entries(pose.bones ?? {})) {
     const b = bones.get(name);
     if (b) b.quaternion.multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(...r)));
@@ -124,9 +135,14 @@ export function personGroup(gltf: GLTF, av: Avatar, pose: Pose = {}, opts: Outfi
       // slimmed at the wrist, so a cuff closes over them.
       if (free[i] !== HAND_L && free[i] !== HAND_R) free[i] = 0;
       void kneeY; void fitW; void loose;
-      if (zone[i] === TORSO && Math.abs(v.y - 153) < 1.5 && Math.abs(v.x) < 6) neckZ.push(v.z);
+      if (isBody(m) && zone[i] === TORSO && Math.abs(v.y - 153) < 1.5 && Math.abs(v.x) < 6) neckZ.push(v.z);
     }
     baked.push({ src: m, pos, free, zone, fitW, loose });
+  }
+  if (opts.girths) {
+    const sh = W(`upperarm${sideName(1)}`).y * k, hipJ = W(`thigh${sideName(1)}`).y * k;
+    const jaw = bones.get("head") ? W("head").y * k : sh + 22;
+    out.userData.sculpt = sculptTorso(baked.filter((b) => isBody(b.src)), sh, hipJ, jaw, opts.girths);
   }
   // the neck on the dress form's neck (z = -0.5): the collar is drafted to it; the torso sections follow the body
   const dz = neckZ.length ? -0.5 - (pct(neckZ, 0.02) + pct(neckZ, 0.98)) / 2 : 0;
@@ -135,11 +151,11 @@ export function personGroup(gltf: GLTF, av: Avatar, pose: Pose = {}, opts: Outfi
   const hipY = W(`thigh${sideName(1)}`).y * k, shoulderY = av.arms[0].joint[1];
   const woman = /woman|female/i.test(meshes.map((m) => (m.material as THREE.Material).name).join(" "));
   let bustY = shoulderY - 20, best = -Infinity;
-  for (const { src, pos, free } of baked) {
+  for (const { src, pos, zone } of baked) {
     if (!isBody(src)) continue;
-    for (let i = 0; i < free.length; i++) {
+    for (let i = 0; i < zone.length; i++) {
       const y = pos[3 * i + 1];
-      if (free[i] === TORSO && y > shoulderY - 35 && y < shoulderY - 8 && pos[3 * i + 2] > best) { best = pos[3 * i + 2]; bustY = y; }
+      if (zone[i] === TORSO && y > shoulderY - 35 && y < shoulderY - 8 && pos[3 * i + 2] > best) { best = pos[3 * i + 2]; bustY = y; }
     }
   }
   const underwear = (x: number, y: number, part: number) => {
@@ -168,7 +184,7 @@ export function personGroup(gltf: GLTF, av: Avatar, pose: Pose = {}, opts: Outfi
     }
     return [f, col];
   };
-  const shellCloud: { x: number; y: number; z: number; zone: number }[] = [];
+  const shellCloud: { x: number; y: number; z: number; zone: number; shell?: boolean }[] = [];
   // each leg's line from the knee to the ankle (view frame) and how wide the trouser leg falls from the knee down
   const legLines = ([1, -1] as const).map((side) => {
     const sn = sideName(side);
@@ -252,7 +268,7 @@ export function personGroup(gltf: GLTF, av: Avatar, pose: Pose = {}, opts: Outfi
         m.name = "base_trousers"; m.castShadow = true; m.receiveShadow = true;
         out.add(m);
         const P = trousers.getAttribute("position");
-        for (let i = 0; i < P.count; i += 2) shellCloud.push({ x: P.getX(i), y: P.getY(i), z: P.getZ(i), zone: P.getY(i) > hipY + 2 ? TORSO : P.getX(i) > 0 ? LEG_L : LEG_R });
+        for (let i = 0; i < P.count; i += 2) shellCloud.push({ x: P.getX(i), y: P.getY(i), z: P.getZ(i), zone: P.getY(i) > hipY + 2 ? TORSO : P.getX(i) > 0 ? LEG_L : LEG_R, shell: true });
       }
       // shoes: a dark leather shell over the foot, a little thicker above the sole
       // the toes are filled out to a smooth last: below the instep every point is pushed out to a rounded outline
@@ -279,18 +295,34 @@ export function personGroup(gltf: GLTF, av: Avatar, pose: Pose = {}, opts: Outfi
       };
       const shoes = shell(pos, I, (i) => kind[i] === 2, (i) => (pos[3 * i + 1] < 2.5 ? 0.5 : 0.8), (_, q) => last(q));
       if (shoes) {
-        const m = new THREE.Mesh(shoes, new THREE.MeshPhysicalMaterial({ name: "base_shoes", color: 0x1d1815, roughness: 0.38, clearcoat: 0.5, clearcoatRoughness: 0.35, side: THREE.DoubleSide }));
+        // matte dark leather uppers on a slightly wider rubber sole (the lowest 1.4 cm, a little lighter and flat)
+        const P = shoes.getAttribute("position"), col = new Float32Array(P.count * 3);
+        for (let i = 0; i < P.count; i++) {
+          const y = P.getY(i), sole = y < 1.4;
+          if (sole) {
+            const L = lasts.find((l) => l.side === Math.sign(P.getX(i)));
+            if (L && Number.isFinite(L.cx)) { P.setX(i, L.cx + (P.getX(i) - L.cx) * 1.04); P.setZ(i, L.cz + (P.getZ(i) - L.cz) * 1.03); }
+            if (y < 0.6) P.setY(i, 0.05);
+          }
+          col.set(sole ? [0.035, 0.03, 0.027] : [0.012, 0.009, 0.008], 3 * i);   // linear: near-black leather, a dark brown sole
+        }
+        shoes.setAttribute("color", new THREE.BufferAttribute(col, 3));
+        shoes.computeVertexNormals();
+        const m = new THREE.Mesh(shoes, new THREE.MeshPhysicalMaterial({
+          name: "base_shoes", vertexColors: true, roughness: 0.72, sheen: 0.25, sheenColor: new THREE.Color(0x3a3029), sheenRoughness: 0.8, side: THREE.DoubleSide,
+        }));
         m.name = "base_shoes"; m.castShadow = true; m.receiveShadow = true;
         out.add(m);
       }
     }
   }
   // the collision shapes, grown to hold this body (the garment then fits the person, not the person the garment)
-  const cloud: { x: number; y: number; z: number; zone: number }[] = [];
+  const cloud: { x: number; y: number; z: number; zone: number; shell?: boolean }[] = [];
   for (const { src, pos, zone } of baked) {
     if (!isBody(src)) continue;
     for (let i = 0; i < zone.length; i++) if (zone[i]) cloud.push({ x: pos[3 * i], y: pos[3 * i + 1], z: pos[3 * i + 2], zone: zone[i] });
   }
+  const bodyCloud = [...cloud];
   cloud.push(...shellCloud);   // the base trousers are worn under the garment: the shapes hold them too
   // the person's joints in the view's frame (cm, chest centred like the skin)
   const J = (n: string): V3 => { const w = W(n).multiplyScalar(k); return [w.x, w.y, w.z + dz]; };
@@ -300,7 +332,11 @@ export function personGroup(gltf: GLTF, av: Avatar, pose: Pose = {}, opts: Outfi
     joints[side] = { shoulder: J(`upperarm${sn}`), elbow: J(`lowerarm${sn}`), wrist: J(`hand${sn}`), hip: J(`thigh${sn}`), knee: J(`calf${sn}`), ankle: J(`foot${sn}`) };
   }
   out.userData.fitted = fitAvatarToPerson(av, cloud, joints);
-  out.userData.measure = measurePerson(cloud, joints);
+  // the whole height (head and hair-free crown included) and the head from crown to the jaw (the head joint)
+  let top = -Infinity, bottom = Infinity;
+  for (const { src, pos } of baked) if (isBody(src)) for (let i = 1; i < pos.length; i += 3) { top = Math.max(top, pos[i]); bottom = Math.min(bottom, pos[i]); }
+  const jaw = bones.get("head") ? W("head").y * k : top - 23;
+  out.userData.measure = { height: top - bottom, head: top - jaw, ...measurePerson(bodyCloud, joints, out.userData.sculpt) };
   return out;
 }
 
@@ -313,18 +349,19 @@ const len3 = (a: V3) => Math.hypot(a[0], a[1], a[2]);
 const norm3 = (a: V3): V3 => { const l = len3(a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
 
 /** How far the skin of `zones` stands off the segment a→b (p97, in the middle of the segment), near and far half. */
-function radiusAround(cloud: { x: number; y: number; z: number; zone: number }[], zones: number[], a: V3, b: V3, floor: number): [number, number] {
+function radiusAround(cloud: { x: number; y: number; z: number; zone: number; shell?: boolean }[], zones: number[], a: V3, b: V3, floor: number,
+  from = 0.1, q = 0.9): [number, number] {
   const ab = sub3(b, a), L2 = ab[0] ** 2 + ab[1] ** 2 + ab[2] ** 2;
   const head: number[] = [], tail: number[] = [];
   for (const p of cloud) {
-    if (!zones.includes(p.zone)) continue;
+    if (!zones.includes(p.zone) || p.shell) continue;   // the limbs themselves, not the base trousers over them
     const t = ((p.x - a[0]) * ab[0] + (p.y - a[1]) * ab[1] + (p.z - a[2]) * ab[2]) / L2;
-    if (t < 0.1 || t > 0.9) continue;
+    if (t < from || t > 0.9) continue;
     const d = Math.hypot(p.x - a[0] - ab[0] * t, p.y - a[1] - ab[1] * t, p.z - a[2] - ab[2] * t);
     if (d > 16) continue;
     (t < 0.5 ? head : tail).push(d);
   }
-  return [Math.max(floor, pct(head, 0.9)), Math.max(floor * 0.8, pct(tail, 0.9))];
+  return [Math.max(floor, pct(head, q)), Math.max(floor * 0.8, pct(tail, q))];
 }
 
 /**
@@ -332,7 +369,7 @@ function radiusAround(cloud: { x: number; y: number; z: number; zone: number }[]
  * body's girth and centre at that height, the arm and leg capsules on the person's own joints with the limbs'
  * own thickness, plus a little room. The garment is laid out and simulated on these, so it sits on the real body.
  */
-export function fitAvatarToPerson(av: Avatar, cloud: { x: number; y: number; z: number; zone: number }[], joints: Joints): Avatar {
+export function fitAvatarToPerson(av: Avatar, cloud: { x: number; y: number; z: number; zone: number; shell?: boolean }[], joints: Joints): Avatar {
   const ROOM = 0.5;
   const last = av.torso.sections.length - 1;
   const shoulderY = joints[1]?.shoulder[1] ?? Infinity;
@@ -362,7 +399,7 @@ export function fitAvatarToPerson(av: Avatar, cloud: { x: number; y: number; z: 
     const j = joints[arm.side];
     if (!j) return arm;
     const side = arm.side > 0 ? "left" : "right", zones = [arm.side > 0 ? ARM_L : ARM_R];
-    const up = radiusAround(cloud, zones, j.shoulder, j.elbow, 3.5), fore = radiusAround(cloud, zones, j.elbow, j.wrist, 2.6);
+    const up = radiusAround(cloud, zones, j.shoulder, j.elbow, 3.5, 0, 0.98), fore = radiusAround(cloud, zones, j.elbow, j.wrist, 2.6);
     set(`upper_arm_${side}`, j.shoulder, j.elbow, up);
     set(`forearm_${side}`, j.elbow, j.wrist, fore);
     const dir = norm3(sub3(j.wrist, j.shoulder));
@@ -371,7 +408,7 @@ export function fitAvatarToPerson(av: Avatar, cloud: { x: number; y: number; z: 
       hand.a = [j.wrist[0] + dir[0] * 2, j.wrist[1] + dir[1] * 2, j.wrist[2] + dir[2] * 2];
       hand.b = [j.wrist[0] + dir[0] * 10, j.wrist[1] + dir[1] * 10, j.wrist[2] + dir[2] * 10];
     }
-    const lu = len3(sub3(j.elbow, j.shoulder)), lf = len3(sub3(j.wrist, j.elbow));
+    const lu = Math.max(1, len3(sub3(j.elbow, j.shoulder))), lf = Math.max(1, len3(sub3(j.wrist, j.elbow)));   // never 0 (no NaN radius)
     const upv = norm3([arm.side * -dir[1], Math.abs(dir[0]), 0]);
     const ru = [up[0] + ROOM, up[1] + ROOM], rf = [fore[0] + ROOM, fore[1] + ROOM];
     return {
@@ -383,21 +420,46 @@ export function fitAvatarToPerson(av: Avatar, cloud: { x: number; y: number; z: 
     const j = joints[leg.side];
     if (!j) return leg;
     const side = leg.side > 0 ? "left" : "right", zones = [leg.side > 0 ? LEG_L : LEG_R];
-    const th = radiusAround(cloud, zones, j.hip, j.knee, 5), sh = radiusAround(cloud, zones, j.knee, j.ankle, 3.5);
+    const th = radiusAround(cloud, zones, j.hip, j.knee, 5, 0.25),   // below the seat (the torso holds the hips)
+      sh = radiusAround(cloud, zones, j.knee, j.ankle, 3.5);
     set(`thigh_${side}`, j.hip, j.knee, th);
     set(`shin_${side}`, j.knee, j.ankle, sh);
-    const l1 = len3(sub3(j.knee, j.hip)), l2 = len3(sub3(j.ankle, j.knee));
+    const l1 = Math.max(1, len3(sub3(j.knee, j.hip))), l2 = Math.max(1, len3(sub3(j.ankle, j.knee)));
+    // the foot capsule moves with the person's own ankle (the shoes are drawn on its feet)
+    const foot = capsules.find((q) => q.name === `foot_${side}`), base = av.legs.find((l) => l.side === leg.side);
+    if (foot && base) {
+      const d = sub3(j.ankle, base.ankle);
+      foot.a = [foot.a[0] + d[0], foot.a[1], foot.a[2] + d[2]]; foot.b = [foot.b[0] + d[0], foot.b[1], foot.b[2] + d[2]];
+    }
     const rt = [th[0] + ROOM, th[1] + ROOM], rs = [sh[0] + ROOM, sh[1] + ROOM];
     return {
       ...leg, hip: j.hip, knee: j.knee, ankle: j.ankle, length: l1 + l2,
       radius: (t: number) => t <= l1 ? rt[0] + (rt[1] - rt[0]) * (t / l1) : rs[0] + (rs[1] - rs[0]) * Math.min(1, (t - l1) / l2),
     };
   });
-  return { ...av, torso: { kind: "loft", sections }, capsules, arms, legs };
+  // the bust (or a man's pecs) where it stands out of the elliptic sections: a rounded shape over each side, so the
+  // fabric spans the bust and falls from it instead of the whole torso being blown up to its depth
+  const torso: Avatar["torso"] = { kind: "loft", sections };
+  for (const side of [1, -1]) {
+    const out = cloud.filter((p) => {
+      if (p.zone !== TORSO || Math.sign(p.x) !== side || p.y > shoulderY - 6 || p.y < shoulderY - 24 || p.z <= 0) return false;
+      const s = sectionAt(torso, p.y);
+      return !!s && (p.x / s.a) ** 2 + ((p.z - s.zc) / s.b) ** 2 > 1;
+    });
+    if (out.length < 6) continue;
+    const apex = out.reduce((m, p) => (p.z > m.z ? p : m));
+    const R = 7, c: V3 = [apex.x, apex.y - 1, apex.z - R];
+    const near = out.filter((p) => Math.hypot(p.x - apex.x, p.y - apex.y, p.z - apex.z) < 9);   // that breast, not the armpit
+    const r = Math.min(R + 3, Math.max(R, ...near.map((p) => Math.hypot(p.x - c[0], p.y - c[1], p.z - c[2])))) + ROOM;
+    capsules.push({ kind: "capsule", name: `bust_${side > 0 ? "left" : "right"}`, a: [c[0], c[1] + 1, c[2]], b: [c[0], c[1] - 1, c[2]], ra: r, rb: r });
+  }
+  return { ...av, torso, capsules, arms, legs };
 }
 
 /** The person's girths as the view shows it (cm): chest, upper arm, thigh, calf, and height. */
-function measurePerson(cloud: { x: number; y: number; z: number; zone: number }[], joints: Joints): Record<string, number> {
+function measurePerson(cloud: { x: number; y: number; z: number; zone: number }[], joints: Joints,
+  lines?: { waistY: number; hipY: number; neckY?: number } | null): Record<string, number> {
+  // (with the torso shaped to the pattern, waist and hip are read on the lines it was shaped at)
   const hull = (pts: [number, number][]) => {
     const P = [...pts].sort((a, b) => a[0] - b[0] || a[1] - b[1]);
     if (P.length < 3) return 0;
@@ -427,11 +489,19 @@ function measurePerson(cloud: { x: number; y: number; z: number; zone: number }[
   let chest = 0;
   for (let y = L.shoulder[1] - 22; y < L.shoulder[1] - 6; y += 1) chest = Math.max(chest, ringAt([0, y, 0], [0, 1, 0], [TORSO], 40));
   const mid = (a: V3, b: V3, f: number): V3 => [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f];
-  let top = -Infinity;
-  for (const p of cloud) top = Math.max(top, p.y);
+  // waist: the narrowest torso slice above the hips; hip: the widest slice round the seat (both legs in)
+  const sliceAt = (y: number, zones: number[]) => hull(cloud.filter((p) => zones.includes(p.zone) && Math.abs(p.y - y) < 0.8).map((p) => [p.x, p.z]));
+  let waist = Infinity, hip = 0;
+  const hy = lines?.hipY ?? L.hip[1];
+  if (lines) waist = sliceAt(lines.waistY, [TORSO]);
+  else for (let y = hy + 10; y < L.shoulder[1] - 30; y += 1) { const g = sliceAt(y, [TORSO]); if (g > 0) waist = Math.min(waist, g); }
+  for (let y = hy - 4; y <= hy + 4; y += 1) hip = Math.max(hip, sliceAt(y, [TORSO, LEG_L, LEG_R]));
   return {
-    height: top,
+    ...(lines?.neckY ? { neck: sliceAt(lines.neckY, [TORSO]) } : {}),
     chest,
+    waist: Number.isFinite(waist) ? waist : 0,
+    hip,
+    forearm: Math.max(...[0.2, 0.3].map((f) => ringAt(mid(L.elbow, L.wrist, f), sub3(L.wrist, L.elbow), [ARM_L], 8))),
     upperArm: ringAt(mid(L.shoulder, L.elbow, 0.5), sub3(L.elbow, L.shoulder), [ARM_L], 9),
     thigh: Math.max(...[0.12, 0.18, 0.24].map((f) => ringAt(mid(L.hip, L.knee, f), sub3(L.knee, L.hip), [LEG_L], 13))),
     calf: Math.max(...[0.2, 0.3, 0.4].map((f) => ringAt(mid(L.knee, L.ankle, f), sub3(L.ankle, L.knee), [LEG_L], 10))),
@@ -552,6 +622,127 @@ function personMaterial(sm: THREE.MeshStandardMaterial): THREE.Material {
   if (/hair|brow|lash/i.test(name))
     return new THREE.MeshStandardMaterial({ name, map: sm.map, color: /woman_hair/.test(name) ? new THREE.Color(0x7a5236) : sm.color, roughness: 0.65, alphaTest: /lash/i.test(name) ? 0.3 : 0.45, side: THREE.DoubleSide });
   return new THREE.MeshPhysicalMaterial({ name, map: sm.map, color: sm.color, roughness: 0.15, clearcoat: 0.6, alphaTest: 0.3 });
+}
+
+/** Perimeter of the convex hull of 2D points: what a tape measure reads round a body slice. */
+function hullPerimeter(pts: [number, number][]): number {
+  const P = [...pts].sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  if (P.length < 3) return 0;
+  const cr = (o: number[], a: number[], b: number[]) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+  const lo: number[][] = [], hi: number[][] = [];
+  for (const p of P) { while (lo.length >= 2 && cr(lo[lo.length - 2], lo[lo.length - 1], p) <= 0) lo.pop(); lo.push(p); }
+  for (const p of [...P].reverse()) { while (hi.length >= 2 && cr(hi[hi.length - 2], hi[hi.length - 1], p) <= 0) hi.pop(); hi.push(p); }
+  const h = [...lo.slice(0, -1), ...hi.slice(0, -1)];
+  let per = 0;
+  for (let i = 0; i < h.length; i++) per += Math.hypot(h[i][0] - h[(i + 1) % h.length][0], h[i][1] - h[(i + 1) % h.length][1]);
+  return per;
+}
+
+/**
+ * The torso shaped to the pattern's body: at the chest, waist and hip lines each horizontal slice of the skin is
+ * scaled about its own centre so the tape there reads the pattern's girth; between the lines the scale blends, and it
+ * fades out towards the armpits and down the thighs, so the arms, neck, head and lower legs are untouched.
+ * Returns the lines and the scale used at each.
+ */
+function sculptTorso(body: { pos: Float32Array; zone: Uint8Array }[], sh: number, hipJ: number, jaw: number,
+  want: { chest: number; neck?: number; waist: number; hip: number }) {
+  const inTorso = (z: number, y: number) => z === TORSO || ((z === LEG_L || z === LEG_R) && y > hipJ - 14);
+  const slice = (y: number, legs: boolean) => {
+    const pts: [number, number][] = [];
+    for (const { pos, zone } of body) for (let i = 0; i < zone.length; i++) {
+      const py = pos[3 * i + 1];
+      if (Math.abs(py - y) < 1.2 && (zone[i] === TORSO || (legs && (zone[i] === LEG_L || zone[i] === LEG_R)))) pts.push([pos[3 * i], pos[3 * i + 2]]);
+    }
+    return pts;
+  };
+  const girth = (y: number, legs = false) => hullPerimeter(slice(y, legs));
+  const scan = (y0: number, y1: number, legs: boolean, best: (a: number, b: number) => boolean) => {
+    let by = y0, bg = girth(y0, legs);
+    for (let y = y0; y <= y1; y += 1) { const g = girth(y, legs); if (g > 0 && best(g, bg)) { bg = g; by = y; } }
+    return { y: by, g: bg };
+  };
+  const chest = scan(sh - 22, sh - 6, false, (a, b) => a > b);
+  const hip = scan(hipJ - 12, hipJ + 4, true, (a, b) => a > b);
+  const waist = scan(hip.y + 10, chest.y - 10, false, (a, b) => a < b);
+  if (!chest.g || !waist.g || !hip.g) return null;
+  const fc = want.chest / chest.g, fw = want.waist / waist.g, fh = want.hip / hip.g;
+  const lerp = (a: number, b: number, t: number) => a + (b - a) * Math.max(0, Math.min(1, t));
+  // the neck: a shirt's collar size is the neck plus about 2 cm; the neck is shaped between the shoulders and the jaw
+  const neckY = (sh + 9 + jaw - 3) / 2, neckG = want.neck ? girth(neckY) : 0;
+  const fn = neckG ? Math.max(0.85, Math.min(1.3, (want.neck! - 2) / neckG)) : 1;
+  const f = (y: number) =>
+    y >= sh + 3 ? (y >= jaw ? 1 : y > jaw - 3 ? lerp(fn, 1, (y - (jaw - 3)) / 3) : lerp(1, fn, (y - (sh + 3)) / 6))
+    : y >= chest.y ? lerp(fc, 1, (y - chest.y) / Math.max(1, sh - 3 - chest.y))
+      : y >= waist.y ? lerp(fw, fc, (y - waist.y) / (chest.y - waist.y))
+        : y >= hip.y ? lerp(fh, fw, (y - hip.y) / (waist.y - hip.y))
+          : lerp(fh, 1, (hip.y - y) / 14);
+  // each 1 cm band's centre (front-back), so a slice grows about itself
+  const zc = new Map<number, [number, number]>();
+  for (const { pos, zone } of body) for (let i = 0; i < zone.length; i++) {
+    const y = pos[3 * i + 1];
+    if (!inTorso(zone[i], y)) continue;
+    const key = Math.round(y), r = zc.get(key), z = pos[3 * i + 2];
+    if (r) { r[0] = Math.min(r[0], z); r[1] = Math.max(r[1], z); } else zc.set(key, [z, z]);
+  }
+  for (const { pos, zone } of body) for (let i = 0; i < zone.length; i++) {
+    const y = pos[3 * i + 1];
+    if (!inTorso(zone[i], y)) continue;
+    const s = f(y), r = zc.get(Math.round(y));
+    if (!r || Math.abs(s - 1) < 1e-4) continue;
+    const c = (r[0] + r[1]) / 2;
+    pos[3 * i] *= s; pos[3 * i + 2] = c + (pos[3 * i + 2] - c) * s;
+  }
+  return { chestY: chest.y, waistY: waist.y, hipY: hip.y, neckY, scale: { chest: fc, waist: fw, hip: fh, neck: fn } };
+}
+
+/** Turns a bone by a rotation given in world space (its children follow). */
+function turnWorld(b: THREE.Bone, q: THREE.Quaternion) {
+  const bw = b.getWorldQuaternion(new THREE.Quaternion()), pw = b.parent!.getWorldQuaternion(new THREE.Quaternion());
+  b.quaternion.copy(pw.invert().multiply(q).multiply(bw));
+  b.updateMatrixWorld(true);
+}
+
+/**
+ * Relaxed hands, as a model stands: each palm turned to face the thigh (thumb forward), the fingers drawn together
+ * and gently curled (more at the middle joints), the thumb resting along the index finger.
+ */
+function relaxHands(bones: Map<string, THREE.Bone>, W: (n: string) => THREE.Vector3, av: Avatar,
+  sideName: (side: 1 | -1) => string, palmRest: Map<string, THREE.Vector3>) {
+  const deg = Math.PI / 180;
+  for (const arm of av.arms) {
+    const s = sideName(arm.side), hand = bones.get(`hand${s}`), rest = palmRest.get(s);
+    if (!hand || !rest) continue;
+    const palm = () => rest.clone().applyQuaternion(hand.getWorldQuaternion(new THREE.Quaternion())).normalize();
+    // twist about the forearm so the palm faces the body's centre line
+    const axis = W(`hand${s}`).sub(W(`lowerarm${s}`)).normalize();
+    const flat = (v: THREE.Vector3) => v.clone().addScaledVector(axis, -v.dot(axis)).normalize();
+    const want = flat(new THREE.Vector3(-arm.side, 0, 0)), now = flat(palm());
+    const ang = Math.atan2(now.clone().cross(want).dot(axis), now.dot(want));
+    turnWorld(hand, new THREE.Quaternion().setFromAxisAngle(axis, ang * 0.85));   // not quite flat on the thigh
+    const P = palm();
+    // fingers together: each finger's root turned towards the middle finger's direction (in the palm's plane)
+    const mid = bones.get(`middle_01${s}`), midDir = mid ? W(`middle_02${s}`).sub(W(`middle_01${s}`)).normalize() : null;
+    for (const f of ["index", "ring", "pinky"]) {
+      const b = bones.get(`${f}_01${s}`);
+      if (!b || !midDir || !bones.get(`${f}_02${s}`)) continue;
+      const d = W(`${f}_02${s}`).sub(W(`${f}_01${s}`)).normalize();
+      const a = Math.atan2(d.clone().cross(midDir).dot(P), d.dot(midDir));
+      turnWorld(b, new THREE.Quaternion().setFromAxisAngle(P, a * 0.6));
+    }
+    // curl: each joint bends its finger towards the palm
+    const CURL: Record<string, number[]> = { index: [10, 18, 12], middle: [14, 22, 14], ring: [17, 24, 15], pinky: [20, 26, 16], thumb: [0, 8, 10] };
+    for (const [f, angles] of Object.entries(CURL)) {
+      for (let j = 0; j < 3; j++) {
+        const name = `${f}_0${j + 1}${s}`, child = j < 2 ? `${f}_0${j + 2}${s}` : null, b = bones.get(name);
+        if (!b || !angles[j]) continue;
+        const tip = child && bones.get(child) ? W(child) : null;
+        const d = tip ? tip.sub(W(name)).normalize() : b.getWorldDirection(new THREE.Vector3());
+        const ax = d.clone().cross(P).normalize();
+        if (ax.lengthSq() < 0.5) continue;
+        turnWorld(b, new THREE.Quaternion().setFromAxisAngle(ax, angles[j] * deg));
+      }
+    }
+  }
 }
 
 /**
