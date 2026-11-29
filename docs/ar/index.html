@@ -28,11 +28,12 @@
     .page { max-width: 560px; margin: 0 auto; }
 
     /* the first screen: the person, whole, with room around; the name stands behind them, as on a magazine cover.
-       A vertical drag scrolls the page (pan-y); across turns; two fingers tilt and zoom */
-    .stage { position: relative; height: 100vh; height: 100svh; min-height: 520px; overflow: hidden; touch-action: pan-y; cursor: grab;
+       On the 3D one finger always moves the eye (.orbit, touch-action none); the band under it scrolls the page */
+    .stage { --band: max(100px, 15.5vh); --band: max(100px, 15.5svh); position: relative; height: 100vh; height: 100svh; min-height: 520px; overflow: hidden; touch-action: pan-y;
              user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
              background: radial-gradient(110% 55% at 50% 46%, #f7f7f5 0%, rgba(247, 247, 245, 0) 70%), linear-gradient(180deg, #d5d5d2 0%, #e2e2df 50%, #ececea 76%, var(--paper) 100%); }
-    .stage:active { cursor: grabbing; }
+    .orbit { position: absolute; z-index: 2; left: 0; right: 0; top: 0; bottom: var(--band); touch-action: none; cursor: grab; }
+    .orbit:active { cursor: grabbing; }
     .stage:focus-visible { outline-offset: -6px; }
     .mast { position: absolute; z-index: 0; left: 0; right: 0; top: 8.6vh; top: calc(8.6svh + env(safe-area-inset-top)); font: 400 min(11vw, 61px)/1 var(--word);
             letter-spacing: .035em; text-indent: .035em; text-align: center; text-transform: uppercase; white-space: nowrap; pointer-events: none; }
@@ -134,7 +135,7 @@
 </head>
 <body>
   <main class="page">
-    <section class="stage" id="stage" tabindex="0" aria-label="The garment in 3D, worn. Left and right arrows turn it, up and down tilt it, plus and minus zoom.">
+    <section class="stage" id="stage" tabindex="0" aria-label="The garment in 3D, worn. Left and right arrows turn it, up and down look from above or below, plus and minus zoom.">
       <h1 class="mast">f13shion</h1>
       <model-viewer loading="eager" interaction-prompt="none" camera-orbit="0deg 88deg 4.5m" field-of-view="30deg" min-field-of-view="2deg" max-field-of-view="60deg"
         min-camera-orbit="auto 0deg 1m" max-camera-orbit="auto 180deg 30m"
@@ -142,6 +143,7 @@
       <model-viewer loading="eager" interaction-prompt="none" camera-orbit="0deg 88deg 4.5m" field-of-view="30deg" min-field-of-view="2deg" max-field-of-view="60deg"
         min-camera-orbit="auto 0deg 1m" max-camera-orbit="auto 180deg 30m"
         environment-image="studio.hdr" tone-mapping="neutral" exposure="1" shadow-intensity="1" shadow-softness="0.9"></model-viewer>
+      <div class="orbit" id="orbit"></div>
       <p class="onair" id="badge" hidden><i aria-hidden="true"></i>Live</p>
       <p class="waiting" id="waiting">Opening…</p>
       <p class="problem" id="problem" role="alert" hidden></p>
@@ -235,11 +237,11 @@
 
       var FOV = 30;            // degrees, up and down, with the whole body in view
       var ROOM = 0.67;         // the person takes this share of the screen's height: an object with air all round
-      var CLOSEST = 0.55;      // the smallest share of that view we zoom to: the body is never lost
+      var CLOSEST = 0.35;      // the smallest share of that view we zoom to: close, never inside, never lost
       var HINT_TURN = 26, HINT_MS = 2600;          // degrees and time of the opening turn
-      var HOME = 88, LOW = 100, HIGH = 79;          // tilt: level, a little up and down (tilted() keeps the eye between the feet and the head)
+      var HOME = 88, EDGE = 0.6;                    // tilt: level at first; all the way from straight above (0) to straight below (180)
       var cam = { theta: 0, phi: HOME, zoom: 1, y: null };   // turn, tilt, share of the height in view, height looked at (m)
-      var glide = null, hint = null, frame = 0;
+      var glide = null, hint = null, fling = null, frame = 0;
       var handled = false;                          // the visitor has moved the person: the hint never starts
 
       var clamp = function (v, lo, hi) { return Math.min(hi, Math.max(lo, v)); };
@@ -259,22 +261,17 @@
         return clamp(y, b.centre - room, b.centre + room);
       }
 
-      /** The tilt, kept so that the eye is never below the floor nor above the head, wherever it looks. */
-      function tilted(phi, y, b) {
-        var top = Math.acos(clamp((b.height - y) / b.away, -1, 1)) / rad, bottom = Math.acos(clamp(-y / b.away, -1, 1)) / rad;
-        return clamp(phi, Math.max(HIGH, top), Math.min(LOW, bottom));
-      }
-
       function apply() {
         var b = body();
         if (!b) return;
         var fov = 2 * Math.atan(Math.tan(FOV * rad / 2) * cam.zoom) / rad;
         var y = cam.y === null || cam.zoom >= 0.999 ? b.centre : cam.y;
-        cam.phi = tilted(cam.phi, y, b);
+        cam.phi = clamp(cam.phi, EDGE, 180 - EDGE);
         var v = slots[view.front];                 // only the one being looked at: the other waits, undrawn
         v.cameraOrbit = cam.theta.toFixed(2) + "deg " + cam.phi.toFixed(2) + "deg " + b.away.toFixed(3) + "m";
         v.fieldOfView = fov.toFixed(3) + "deg";
         v.cameraTarget = "auto " + y.toFixed(3) + "m auto";
+        v.shadowIntensity = clamp((100 - cam.phi) / 14, 0, 1);     // from under the floor the shadow would hide the soles
         if (v.jumpCameraToGoal) v.jumpCameraToGoal();
       }
       function loop(now) {
@@ -292,12 +289,20 @@
           var h = clamp((now - hint.start) / HINT_MS, 0, 1), swing = Math.sin(Math.PI * h);
           cam.theta = HINT_TURN * swing * swing;   // soft at both ends
           if (h >= 1) hint = null;
+        } else if (fling) {                      // the eye keeps going after the finger leaves, and eases to a stop
+          var dt = clamp((now - fling.last) / 1000, 0, 0.05), slower = Math.exp(-dt / 0.3);
+          fling.last = now;
+          cam.theta = wrap(cam.theta + fling.turn * dt);
+          cam.phi = clamp(cam.phi + fling.tilt * dt, EDGE, 180 - EDGE);
+          fling.turn *= slower;
+          fling.tilt *= slower;
+          if (Math.hypot(fling.turn, fling.tilt) < 4) fling = null;
         }
         apply();
-        if (glide || hint) run();
+        if (glide || hint || fling) run();
       }
       function run() { if (!frame) frame = requestAnimationFrame(loop); }
-      function stop() { hint = null; glide = null; handled = true; }
+      function stop() { hint = null; glide = null; fling = null; handled = true; }
 
       /** Back to the first view: from the front, level, whole. */
       function reset() {
@@ -311,88 +316,95 @@
         run();
       }
 
-      // ---------- gestures: one finger across turns (up and down scrolls the page); two fingers tilt and zoom ----------
+      // ---------- gestures, on the 3D: one finger orbits, two fingers zoom, two taps go back ----------
 
-      var gesture = null, tapped = null;
-      var onButton = function (e) { return !!(e.target.closest && e.target.closest("button")); };
+      var orbit = $("orbit"), gesture = null, tapped = null;
+      var TURN = 0.6, TILT = 0.45;                  // degrees for each pixel the finger travels, across and up or down
       function pair(touches) {
         var a = touches[0], c = touches[1], box = slots[view.front].getBoundingClientRect(), middle = (a.clientY + c.clientY) / 2;
-        return { apart: Math.max(10, Math.hypot(a.clientX - c.clientX, a.clientY - c.clientY)), middle: middle,
+        return { apart: Math.max(10, Math.hypot(a.clientX - c.clientX, a.clientY - c.clientY)),
                  // how far above the middle of the picture the fingers are, as a share of its height
                  above: (box.top + box.height / 2 - middle) / box.height };
       }
+      function grab(x, y) { return { kind: "one", x: x, y: y, theta: cam.theta, phi: cam.phi, at: Date.now(), moved: false, trail: [] }; }
+      function pull(g, x, y) {
+        if (!g.moved && Math.hypot(x - g.x, y - g.y) <= 4) return;
+        g.moved = true;
+        cam.theta = wrap(g.theta - (x - g.x) * TURN);
+        cam.phi = clamp(g.phi - (y - g.y) * TILT, EDGE, 180 - EDGE);
+        g.trail.push({ x: x, y: y, t: performance.now() });
+        if (g.trail.length > 12) g.trail.shift();
+        apply();
+      }
+      /** Let go while moving: carry on at that speed. */
+      function release(g) {
+        if (still) return;
+        var now = performance.now(), recent = g.trail.filter(function (p) { return now - p.t < 120; });
+        if (recent.length < 2) return;
+        var a = recent[0], z = recent[recent.length - 1], dt = (z.t - a.t) / 1000;
+        if (dt < 0.015) return;
+        var turn = clamp(-(z.x - a.x) / dt * TURN, -360, 360), tilt = clamp(-(z.y - a.y) / dt * TILT, -240, 240);
+        if (Math.hypot(turn, tilt) < 30) return;
+        fling = { turn: turn, tilt: tilt, last: now };
+        run();
+      }
 
-      stage.addEventListener("touchstart", function (e) {
-        if (onButton(e)) return;
+      orbit.addEventListener("touchstart", function (e) {
+        if (e.cancelable) e.preventDefault();
         stop();
         if (e.touches.length === 2) {
-          if (e.cancelable) e.preventDefault();
           var b = body(), p = pair(e.touches);
           var y = b && cam.y !== null && cam.zoom < 0.999 ? cam.y : b ? b.centre : 0;
-          // the point of the person between the fingers stays there while zooming
-          gesture = b ? { kind: "two", apart: p.apart, middle: p.middle, above: p.above, zoom: cam.zoom, phi: cam.phi, point: y + p.above * b.seen * cam.zoom } : null;
-        } else if (e.touches.length === 1) {
-          var t = e.touches[0];
-          gesture = { kind: "?", x: t.clientX, y: t.clientY, theta: cam.theta, at: Date.now() };
-        } else gesture = null;
+          gesture = b ? { kind: "two", apart: p.apart, above: p.above, zoom: cam.zoom, point: y + p.above * b.seen * cam.zoom } : null;
+        } else if (e.touches.length === 1) gesture = grab(e.touches[0].clientX, e.touches[0].clientY);
+        else gesture = null;
       }, { passive: false });
 
-      stage.addEventListener("touchmove", function (e) {
-        if (!gesture) return;
-        if (gesture.kind === "two") {
-          if (e.touches.length < 2) return;
-          if (e.cancelable) e.preventDefault();
-          var b = body(), p = pair(e.touches);
-          if (!b) return;
-          cam.zoom = clamp(gesture.zoom * gesture.apart / p.apart, CLOSEST, 1);
-          cam.y = within(gesture.point - gesture.above * b.seen * cam.zoom, cam.zoom, b);
-          // both fingers up or down: the view tilts (a small wobble while pinching does not count)
-          var moved = p.middle - gesture.middle;
-          cam.phi = clamp(gesture.phi - Math.sign(moved) * Math.max(0, Math.abs(moved) - 12) * 0.16, HIGH, LOW);
-          apply();
-          return;
-        }
-        var t = e.touches[0], dx = t.clientX - gesture.x, dy = t.clientY - gesture.y;
-        if (gesture.kind === "?" && Math.hypot(dx, dy) > 6) gesture.kind = Math.abs(dx) >= Math.abs(dy) ? "turn" : "scroll";
-        if (gesture.kind !== "turn") return;
+      orbit.addEventListener("touchmove", function (e) {
         if (e.cancelable) e.preventDefault();
-        cam.theta = wrap(gesture.theta - dx * 0.75);
+        if (!gesture) return;
+        if (gesture.kind === "one") { pull(gesture, e.touches[0].clientX, e.touches[0].clientY); return; }
+        if (e.touches.length < 2) return;
+        var b = body(), p = pair(e.touches);
+        if (!b) return;
+        cam.zoom = clamp(gesture.zoom * gesture.apart / p.apart, CLOSEST, 1);
+        // seen level, the point between the fingers stays there; from above or below the zoom goes to the middle
+        var level = Math.pow(Math.sin(cam.phi * rad), 2);
+        cam.y = within(b.centre + (gesture.point - gesture.above * b.seen * cam.zoom - b.centre) * level, cam.zoom, b);
         apply();
       }, { passive: false });
 
-      stage.addEventListener("touchend", function (e) {
+      orbit.addEventListener("touchend", function (e) {
         var g = gesture;
         gesture = null;
         if (e.touches.length) return;                 // one finger left of a pair: wait for a new touch
-        if (!g || g.kind !== "?" || Date.now() - g.at > 300) { tapped = null; return; }
+        if (!g || g.kind !== "one") { tapped = null; return; }
+        if (g.moved) { tapped = null; release(g); return; }
+        if (Date.now() - g.at > 300) { tapped = null; return; }
         var now = Date.now();
         if (tapped && now - tapped.at < 350 && Math.hypot(g.x - tapped.x, g.y - tapped.y) < 48) { tapped = null; reset(); }
         else tapped = { at: now, x: g.x, y: g.y };
       });
-      stage.addEventListener("touchcancel", function () { gesture = null; tapped = null; });
+      orbit.addEventListener("touchcancel", function () { gesture = null; tapped = null; });
 
-      // a mouse, on a computer: drag turns and tilts (the wheel scrolls)
+      // a mouse, on a computer: drag orbits (the wheel scrolls)
       var drag = null;
-      stage.addEventListener("pointerdown", function (e) {
-        if (e.pointerType !== "mouse" || e.button !== 0 || onButton(e)) return;
+      orbit.addEventListener("pointerdown", function (e) {
+        if (e.pointerType !== "mouse" || e.button !== 0) return;
         stop();
-        drag = { x: e.clientX, y: e.clientY, theta: cam.theta, phi: cam.phi };
-        stage.setPointerCapture(e.pointerId);
+        drag = grab(e.clientX, e.clientY);
+        orbit.setPointerCapture(e.pointerId);
       });
-      stage.addEventListener("pointermove", function (e) {
-        if (!drag || e.pointerType !== "mouse") return;
-        cam.theta = wrap(drag.theta - (e.clientX - drag.x) * 0.5);
-        cam.phi = clamp(drag.phi - (e.clientY - drag.y) * 0.15, HIGH, LOW);
-        apply();
-      });
-      ["pointerup", "pointercancel"].forEach(function (kind) { stage.addEventListener(kind, function () { drag = null; }); });
-      stage.addEventListener("dblclick", function (e) { if (!onButton(e)) reset(); });
+      orbit.addEventListener("pointermove", function (e) { if (drag && e.pointerType === "mouse") pull(drag, e.clientX, e.clientY); });
+      orbit.addEventListener("pointerup", function () { if (drag) release(drag); drag = null; });
+      orbit.addEventListener("pointercancel", function () { drag = null; });
+      orbit.addEventListener("dblclick", reset);
       function zoomTo(zoom) {
         var b = body();
         if (!b) return;
         stop();
         cam.zoom = clamp(zoom, CLOSEST, 1);
-        cam.y = within(b.centre + b.height * 0.25 * (1 - cam.zoom) / (1 - CLOSEST), cam.zoom, b);
+        cam.y = within(cam.y === null ? b.centre : cam.y, cam.zoom, b);
         apply();
       }
       stage.addEventListener("wheel", function (e) {      // a trackpad pinch arrives as ctrl + wheel
@@ -402,8 +414,8 @@
       }, { passive: false });
       stage.addEventListener("keydown", function (e) {    // no buttons on the first screen: the keys do the same
         if (e.target !== stage) return;
-        var k = e.key, turn = k === "ArrowLeft" ? 15 : k === "ArrowRight" ? -15 : 0, tilt = k === "ArrowUp" ? -4 : k === "ArrowDown" ? 4 : 0;
-        if (turn || tilt) { stop(); cam.theta = wrap(cam.theta + turn); cam.phi = clamp(cam.phi + tilt, HIGH, LOW); apply(); }
+        var k = e.key, turn = k === "ArrowLeft" ? 15 : k === "ArrowRight" ? -15 : 0, tilt = k === "ArrowUp" ? -6 : k === "ArrowDown" ? 6 : 0;
+        if (turn || tilt) { stop(); cam.theta = wrap(cam.theta + turn); cam.phi = clamp(cam.phi + tilt, EDGE, 180 - EDGE); apply(); }
         else if (k === "+" || k === "=") zoomTo(cam.zoom / 1.15);
         else if (k === "-") zoomTo(cam.zoom * 1.15);
         else if (k === "Home" || k === "0") reset();
