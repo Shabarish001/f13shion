@@ -39,6 +39,7 @@ import { physicsOf, weaveOf } from "../three/fabric";
 import { useView3D } from "../three/viewOptions";
 import { useBody, type BodyChoice } from "../three/body";
 import { useRenderState } from "../render/renderNow";
+import { RealCompare } from "../render/RealView";
 import type { CoreMeasurement, Size } from "../contract";
 import { GAPS, gap, gapsFor, type Screen } from "./gaps";
 import { PinLayer } from "../versions/PinLayer";
@@ -565,20 +566,11 @@ function colourRows(colors: Record<string, string | undefined>): [string, string
 function Look() {
   const spec = useStore((s) => s.spec);
   const sketch = useStore((s) => s.sketch);
-  const img = useStore((s) => s.renderImage);
   const back = useSketchUi((s) => s.back);
-  const { busy } = useRenderState();
-  const brief = useStore((s) => s.brief);
   return (
     <aside className="gl-panel gl-look" aria-label="Look">
       <div className="gl-label">LOOK</div>
-      <figure className="gl-photo" data-busy={busy || undefined}>
-        {img ? <img src={img} alt="Photoreal render" /> : <div className="gl-photo-empty">No photoreal image yet</div>}
-        <figcaption>
-          <span>PHOTOREAL</span>
-          <button type="button" className="gl-btn gl-btn--sm" data-agent="render" data-busy={busy || undefined} disabled={!brief || busy} onClick={() => void useStore.getState().render().catch((e) => useStore.getState().setError(String(e)))}>{busy ? "Rendering…" : "Render"}</button>
-        </figcaption>
-      </figure>
+      <RealCompare />
       <div className="gl-thumbs">
         <SketchThumb svg={sketch?.svg} label="Front" />
         <SketchThumb svg={back?.sketch.svg} label="Back" />
@@ -591,7 +583,6 @@ function Look() {
             <span className="gl-mono" title={hex.toUpperCase()}>{colorName(hex, "en").toUpperCase()}</span></div>
         ))}
       </div>
-      <NotBuilt id="photoreal-auto" className="gl-btn--sm">Auto-update photoreal</NotBuilt>
     </aside>
   );
 }

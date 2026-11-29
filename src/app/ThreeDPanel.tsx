@@ -1,5 +1,7 @@
 // Person C's 3D drape: the shirt sewn on the mannequin, synced with the store. While "Make it real" runs, a
 // progress veil; when a realistic render exists it shows on top, full panel, with its source and a close button.
+// In the Glass app (chrome "glass*") the 3D always stays visible: the photo lives in render/RealView's corner
+// card, which updates live without covering the cloth.
 import { useCallback, useEffect, useState } from "react";
 import { useStore } from "../store";
 import { Shirt3D } from "../three/Shirt3D";
@@ -128,20 +130,20 @@ export function ThreeDPanel({ onView, fill, chrome = "full" }: { onView?: (v: Sh
       {drapes && !glass && <label style={physicsBox} title={physics.info}>
         <input type="checkbox" checked={physics.on} onChange={(e) => setPhysics(e.target.checked)} /> Physics {physics.on ? (physics.status === "running" ? (physics.info.startsWith("arranging") ? "· arranging and sewing…" : "· settling…") : physics.status === "failed" ? `· failed, showing the ${garment} without physics` : physics.status === "settled" && physics.info.startsWith("time-capped") ? "· time-capped (still moving a little)" : physics.status === "settled" && physics.eased ? `· ${physics.eased} seam${physics.eased > 1 ? "s" : ""} eased (lengths differ)` : "") : "off"}
       </label>}
-      {failed && !busy && !renderImage && drapes && (
+      {failed && !busy && !renderImage && drapes && !glass && (
         <div role="alert" style={failNote}>
           <span>Couldn't make the photo.</span>
           <button style={toolBtn} onClick={() => void useStore.getState().render()}>Try again</button>
           <button style={toolBtn} aria-label="Dismiss" onClick={() => useRenderState.setState({ failed: false })}>×</button>
         </div>
       )}
-      {busy && (
+      {busy && !glass && (
         <div role="status" aria-live="polite" style={veil}>
           <div style={spinner} />
           <span>Making it real… {startedAt ? Math.round((Date.now() - startedAt) / 1000) : 0} s</span>
         </div>
       )}
-      {renderImage && !busy && drapes && (
+      {renderImage && !busy && drapes && !glass && (
         <div style={{ position: "absolute", inset: 0, background: "#f3f1ed", display: "flex", alignItems: "center", justifyContent: "center" }}>
           <img src={renderImage} alt="Realistic render of the garment" style={{ maxWidth: "100%", maxHeight: "100%", objectFit: "contain" }} />
           {source && <span style={badge}>{SOURCE_LABEL[source]}</span>}
