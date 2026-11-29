@@ -6,8 +6,8 @@ def mat(name, base, rough=0.5, metal=0.0, sheen=0.0, emit=None, strength=1.0):
     m = bpy.data.materials.new(name); m.use_nodes = True
     b = m.node_tree.nodes['Principled BSDF']
     b.inputs['Base Color'].default_value = (*base, 1); b.inputs['Roughness'].default_value = rough; b.inputs['Metallic'].default_value = metal
-    b.inputs['Sheen'].default_value = sheen
-    if emit: b.inputs['Emission'].default_value = (*emit, 1); b.inputs['Emission Strength'].default_value = strength
+    b.inputs['Sheen Weight'].default_value = sheen
+    if emit: b.inputs['Emission Color'].default_value = (*emit, 1); b.inputs['Emission Strength'].default_value = strength
     return m
 
 def chrome():

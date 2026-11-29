@@ -31,8 +31,8 @@ key(kb, SLV0, 0); key(kb, SLV1, 1)
 
 def edit_jersey(name, with_print):
     m = bpy.data.materials.new(name); m.use_nodes = True; N = m.node_tree.nodes; L = m.node_tree.links
-    b = N['Principled BSDF']; b.inputs['Roughness'].default_value = 0.92; b.inputs['Sheen'].default_value = 0.6
-    b.inputs['Sheen Tint'].default_value = 0.6; b.inputs['Specular'].default_value = 0.25
+    b = N['Principled BSDF']; b.inputs['Roughness'].default_value = 0.92; b.inputs['Sheen Weight'].default_value = 0.6
+    b.inputs['Specular IOR Level'].default_value = 0.25
     uvn = N.new('ShaderNodeUVMap'); uvn.uv_map = 'UVMap'
     cream = N.new('ShaderNodeRGB'); cream.outputs[0].default_value = (*CREAM, 1)
     cob = N.new('ShaderNodeRGB'); cob.outputs[0].default_value = (*srgb('#2747A0'), 1)

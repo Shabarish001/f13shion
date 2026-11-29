@@ -22,11 +22,19 @@ def look_at(ob, target):
 
 def studio(res=(1920, 1080), samples=96):
     sc = bpy.context.scene
-    sc.render.engine = 'BLENDER_EEVEE'; sc.render.resolution_x, sc.render.resolution_y = res; sc.render.fps = 30
+    ENG = os.environ.get('ENGINE', 'eevee')
+    sc.render.resolution_x, sc.render.resolution_y = res; sc.render.fps = 30
     sc.view_settings.view_transform = 'Filmic'; sc.view_settings.look = 'Medium High Contrast'; sc.view_settings.exposure = -0.75
-    ee = sc.eevee; ee.use_gtao = True; ee.gtao_distance = 0.35; ee.gtao_factor = 1.2; ee.use_ssr = True; ee.use_soft_shadows = True
-    ee.taa_render_samples = samples; ee.shadow_cube_size = '2048'; ee.shadow_cascade_size = '4096'; ee.use_bloom = False
-    ee.use_shadow_high_bitdepth = True
+    if ENG == 'cycles':
+        sc.render.engine = 'CYCLES'; sc.cycles.device = 'CPU'; sc.cycles.samples = max(8, samples // 2)
+        sc.cycles.use_denoising = True; sc.cycles.denoiser = 'OPENIMAGEDENOISE'; sc.cycles.max_bounces = 4
+        sc.cycles.use_adaptive_sampling = True; sc.cycles.adaptive_threshold = 0.03
+    else:
+        sc.render.engine = 'BLENDER_EEVEE_NEXT'; ee = sc.eevee
+        for k, v in dict(use_gtao=True, gtao_distance=0.35, use_shadows=True, use_raytracing=True,
+                         taa_render_samples=samples, shadow_ray_count=2, shadow_step_count=8, use_bloom=False).items():
+            try: setattr(ee, k, v)
+            except Exception as ex: print('eevee', k, ex)
     # world: brand sky (dark floor reflection band for the chrome, light top)
     w = bpy.data.worlds.new('Sky'); sc.world = w; w.use_nodes = True; nt = w.node_tree
     bg = nt.nodes['Background']; tc = nt.nodes.new('ShaderNodeTexCoord'); sep = nt.nodes.new('ShaderNodeSeparateXYZ'); ramp = nt.nodes.new('ShaderNodeValToRGB')
@@ -51,10 +59,10 @@ def studio(res=(1920, 1080), samples=96):
     for p in me.polygons: p.use_smooth = True
     cyc = bpy.data.objects.new('Cyc', me); sc.collection.objects.link(cyc)
     cm = bpy.data.materials.new('CycMat'); cm.use_nodes = True; N = cm.node_tree.nodes; L = cm.node_tree.links
-    b = N['Principled BSDF']; b.inputs['Roughness'].default_value = 0.9; b.inputs['Specular'].default_value = 0.2; b.inputs['Emission Strength'].default_value = 0.55
+    b = N['Principled BSDF']; b.inputs['Roughness'].default_value = 0.9; b.inputs['Specular IOR Level'].default_value = 0.2; b.inputs['Emission Strength'].default_value = 0.55
     tc = N.new('ShaderNodeTexCoord'); sp = N.new('ShaderNodeSeparateXYZ'); mr = N.new('ShaderNodeMapRange'); rp = N.new('ShaderNodeValToRGB')
     L.new(tc.outputs['Object'], sp.inputs[0]); L.new(sp.outputs['Z'], mr.inputs[0]); mr.inputs[1].default_value = 0.0; mr.inputs[2].default_value = 4.0
-    L.new(mr.outputs[0], rp.inputs[0]); L.new(rp.outputs[0], b.inputs['Base Color']); L.new(rp.outputs[0], b.inputs['Emission'])
+    L.new(mr.outputs[0], rp.inputs[0]); L.new(rp.outputs[0], b.inputs['Base Color']); L.new(rp.outputs[0], b.inputs['Emission Color'])
     rp.color_ramp.elements[0].color = (*srgb('#E6E7F3'), 1); rp.color_ramp.elements[1].position = 1.0; rp.color_ramp.elements[1].color = (*srgb('#B7C6F0'), 1)
     if MATTE:
         rp.color_ramp.elements[0].color = (*srgb('#F2F3F5'), 1); rp.color_ramp.elements[1].position = 0.75; rp.color_ramp.elements[1].color = (*srgb('#8F949C'), 1)
@@ -96,7 +104,7 @@ def tee_with_materials(p=None, name='Tee', color=CREAM, mono=False, print_img='p
 
 def seam_material():
     m = bpy.data.materials.new('Seam'); m.use_nodes = True; b = m.node_tree.nodes['Principled BSDF']
-    b.inputs['Base Color'].default_value = (*srgb('#2A4A8F'), 1); b.inputs['Emission'].default_value = (*srgb('#3C64C8'), 1)
+    b.inputs['Base Color'].default_value = (*srgb('#2A4A8F'), 1); b.inputs['Emission Color'].default_value = (*srgb('#3C64C8'), 1)
     b.inputs['Emission Strength'].default_value = 1.2; b.inputs['Roughness'].default_value = 0.4
     N = m.node_tree.nodes; L = m.node_tree.links; out = N['Material Output']
     tr = N.new('ShaderNodeBsdfTransparent'); mx = N.new('ShaderNodeMixShader'); mx.name = 'SeamShow'
@@ -112,3 +120,23 @@ def finish(tee, thickness=0.0022):
     sub = tee.modifiers.new('Sub', 'SUBSURF'); sub.levels = 1; sub.render_levels = 2
     so = tee.modifiers.new('Thick', 'SOLIDIFY'); so.thickness = thickness; so.offset = 1.0
     return tee
+
+def cinematic(cam, focus=(0, 0, 1.2), fstop=2.4):
+    """Shallow depth of field on a focus empty, motion blur, chrome-friendly contrast."""
+    sc = bpy.context.scene
+    e = bpy.data.objects.new('Focus', None); sc.collection.objects.link(e); e.location = focus
+    cam.data.dof.use_dof = True; cam.data.dof.focus_object = e; cam.data.dof.aperture_fstop = fstop
+    sc.render.use_motion_blur = True
+    try: sc.render.motion_blur_shutter = 0.5
+    except Exception: pass
+    return e
+
+def light_sweep(f0, f1, z=1.25, energy=4000):
+    """A narrow strip light that travels across the form (front, left to right) between f0 and f1."""
+    sc = bpy.context.scene
+    Ld = bpy.data.lights.new('Sweep', 'AREA'); Ld.shape = 'RECTANGLE'; Ld.size = 0.06; Ld.size_y = 2.6; Ld.color = (0.85, 0.9, 1.0)
+    o = bpy.data.objects.new('Sweep', Ld); sc.collection.objects.link(o)
+    for f, x, en in ((f0 - 1, -1.6, 0), (f0, -1.6, energy), (f1, 1.6, energy), (f1 + 1, 1.6, 0)):
+        o.location = (x, -1.4, z); look_at(o, (x * 0.2, 0, z)); Ld.energy = en
+        o.keyframe_insert('location', frame=f); o.keyframe_insert('rotation_euler', frame=f); Ld.keyframe_insert('energy', frame=f)
+    return o

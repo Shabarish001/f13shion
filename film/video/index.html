@@ -4,63 +4,434 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=1920, height=1080" />
     <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
-    <script src="assets/data/pattern.js"></script>
-    <script src="assets/data/helpers.js"></script>
+    <script src="assets/data/track_body.js"></script>
     <style>
       @font-face { font-family: "Michroma"; src: url("assets/fonts/michroma-latin-400-normal.woff2") format("woff2"); }
       @font-face { font-family: "Instrument Sans"; src: url("assets/fonts/instrument-sans-latin-wght-normal.woff2") format("woff2"); font-weight: 400 700; }
-      :root { --plum: #1a1423; --cream: #fff8f1; --cobalt: #2a4a8f; --sky0: #eef0fa; --sky1: #c3cff4; --sky2: #5d84e2; --sky3: #2a4a8f; }
+      @font-face { font-family: "JetBrains Mono"; src: url("assets/fonts/jetbrains-mono-latin-500-normal.woff2") format("woff2"); font-weight: 500; }
+      :root { --plum: #1a1423; --cream: #fff8f1; --cobalt: #2a4a8f; --sky0: #eef0fa; --sky1: #c3cff4; --sky2: #5d84e2; --sky3: #2a4a8f; --pt: #2f7bff; }
       * { margin: 0; padding: 0; box-sizing: border-box; }
-      html, body { margin: 0; width: 1920px; height: 1080px; overflow: hidden; background: var(--plum); }
-      #root { position: relative; width: 100%; height: 100%; overflow: hidden; }
+      html, body { margin: 0; width: 1920px; height: 1080px; overflow: hidden; background: #000; }
+      #root { position: relative; width: 1920px; height: 1080px; overflow: hidden; font-family: "Instrument Sans"; color: var(--plum); }
+      .clip { position: absolute; }
+      .full { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; }
+      /* the blue frame (reference ground) */
+      #frame { background: linear-gradient(180deg, #5d9cf0 0%, #4f8ae6 45%, #6fb8d8 100%); }
+      /* app window */
+      #win { left: 150px; top: 84px; width: 1620px; height: 912px; border-radius: 18px; overflow: hidden; background: #d9dbe0;
+             box-shadow: 0 40px 90px rgba(10, 20, 60, .35); transform-origin: 50% 50%; }
+      #bar { position: absolute; left: 0; top: 0; width: 100%; height: 46px; background: #f4f5f7; border-bottom: 1px solid rgba(26,20,35,.10);
+             display: flex; align-items: center; gap: 10px; padding: 0 18px; z-index: 30; }
+      #bar i { width: 13px; height: 13px; border-radius: 50%; background: #d4d6dc; display: block; }
+      #bar b { margin-left: 14px; font-family: "Michroma"; font-size: 15px; letter-spacing: 1px; font-weight: 400; }
+      #bar span { margin-left: 10px; font-size: 15px; color: #67646c; }
+      #vp { position: absolute; left: 0; top: 46px; width: 1620px; height: 866px; overflow: hidden; background: linear-gradient(180deg, #e9eaee, #c9ccd2); }
+      #vp video, #vp .still { position: absolute; left: 0; top: 0; width: 1620px; height: 866px; object-fit: cover; }
+      /* tool palette (dark, rounded, like the reference) */
+      .pal { position: absolute; width: 74px; border-radius: 14px; background: #1c1d22; padding: 10px 0; display: flex; flex-direction: column; align-items: center; gap: 8px; z-index: 20; }
+      .pal div { width: 54px; height: 54px; border-radius: 10px; display: flex; align-items: center; justify-content: center; }
+      .pal div.on { background: #2f7bff; }
+      .pal svg { width: 34px; height: 34px; }
+      /* cursor */
+      .cur { position: absolute; width: 40px; height: 40px; z-index: 40; pointer-events: none; }
+      /* blue click points */
+      .pt { position: absolute; width: 18px; height: 18px; margin: -9px 0 0 -9px; border-radius: 50%; background: var(--pt); border: 3px solid #fff; box-shadow: 0 2px 8px rgba(0,0,0,.25); z-index: 25; }
+      .ring { position: absolute; width: 60px; height: 60px; margin: -30px 0 0 -30px; border-radius: 50%; border: 3px solid var(--pt); z-index: 24; }
+      .lab { position: absolute; z-index: 26; font: 600 17px "Instrument Sans"; letter-spacing: 2px; color: #fff; background: rgba(28,29,34,.86); padding: 6px 10px; border-radius: 6px; white-space: nowrap; }
+      /* supers */
+      .sup { position: absolute; left: 96px; top: 724px; z-index: 50; font-family: "Michroma"; font-size: 76px; letter-spacing: -2px; line-height: 1; color: var(--plum); white-space: nowrap; }
+      .sup.light { color: #fff; text-shadow: 0 4px 30px rgba(10,20,60,.35); }
+      /* prompt bar */
+      #prompt { left: 330px; top: 700px; width: 960px; height: 92px; border-radius: 46px; background: #fff; box-shadow: 0 18px 50px rgba(10,20,60,.22);
+                display: flex; align-items: center; gap: 18px; padding: 0 30px; z-index: 35; }
+      #prompt .spark { width: 46px; height: 46px; border-radius: 50%; background: var(--cobalt); display: flex; align-items: center; justify-content: center; color: #fff; font: 400 14px "Michroma"; }
+      #ptext { font-size: 30px; font-weight: 500; white-space: nowrap; overflow: hidden; }
+      #ptext .caret { display: inline-block; width: 3px; height: 32px; background: var(--cobalt); vertical-align: -5px; margin-left: 2px; }
+      /* chips */
+      .chip { position: absolute; z-index: 36; font: 600 24px "Instrument Sans"; padding: 12px 20px; border-radius: 30px; background: #fff; box-shadow: 0 10px 30px rgba(10,20,60,.2); white-space: nowrap; display: flex; gap: 10px; align-items: center; }
+      .chip em { font: 500 22px "JetBrains Mono"; font-style: normal; color: var(--cobalt); }
+      .chip i { width: 22px; height: 22px; border-radius: 50%; display: block; }
+      /* pattern window */
+      #patwin { background: #cfd1d6; }
+      #patwin .grid { position: absolute; inset: 0; background-image: linear-gradient(rgba(255,255,255,.35) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.35) 1px, transparent 1px); background-size: 40px 40px; }
+      .btn { position: absolute; z-index: 36; font: 700 20px "Instrument Sans"; letter-spacing: 2px; color: #fff; background: #1c1d22; padding: 14px 22px; border-radius: 10px; }
+      .pip { position: absolute; z-index: 34; border-radius: 12px; overflow: hidden; background: #cfd1d6; box-shadow: 0 16px 40px rgba(10,20,60,.28); border: 3px solid #fff; }
+      .flash { background: #fff; z-index: 90; }
+      .flare { position: absolute; z-index: 60; width: 900px; height: 1400px; top: -160px; background: linear-gradient(90deg, rgba(255,255,255,0) 0%, rgba(220,232,255,.55) 48%, rgba(255,255,255,.9) 50%, rgba(220,232,255,.55) 52%, rgba(255,255,255,0) 100%); transform: rotate(18deg); mix-blend-mode: screen; }
+      /* product page */
+      #pdp { background: #fbfaf8; }
+      #pdp .nav { position: absolute; left: 0; top: 0; width: 100%; height: 70px; border-bottom: 1px solid rgba(26,20,35,.1); display: flex; align-items: center; padding: 0 44px; gap: 40px; font-size: 18px; }
+      #pdp .nav b { font: 400 22px "Michroma"; letter-spacing: 1px; margin-right: auto; }
+      #pdp .main { position: absolute; left: 150px; top: 100px; width: 600px; height: 740px; border-radius: 10px; overflow: hidden; background: #e7e6f3; }
+      #pdp .main img { position: absolute; width: 100%; height: 100%; object-fit: cover; }
+      #pdp .th { position: absolute; left: 44px; width: 86px; height: 106px; border-radius: 6px; overflow: hidden; background: #e7e6f3; }
+      #pdp .th img { width: 100%; height: 100%; object-fit: cover; }
+      #pdp .info { position: absolute; left: 820px; top: 120px; width: 640px; }
+      #pdp h1 { font: 400 40px "Michroma"; letter-spacing: -1px; line-height: 1.15; }
+      #pdp .price { margin-top: 18px; font: 600 34px "Instrument Sans"; }
+      #pdp .sizes { margin-top: 34px; display: flex; gap: 12px; }
+      #pdp .sizes div { width: 70px; height: 54px; border: 1.5px solid rgba(26,20,35,.3); border-radius: 8px; display: flex; align-items: center; justify-content: center; font-weight: 600; font-size: 20px; }
+      #pdp .sizes div.sel { background: var(--plum); color: var(--cream); border-color: var(--plum); }
+      #pdp .bag { margin-top: 34px; height: 76px; border-radius: 40px; background: var(--cobalt); color: #fff; display: flex; align-items: center; justify-content: center; font: 700 24px "Instrument Sans"; letter-spacing: 1px; }
+      #pdp .meta { margin-top: 26px; font-size: 20px; line-height: 1.6; color: rgba(26,20,35,.7); }
+      #pdp .d3 { position: absolute; left: 670px; top: 120px; padding: 8px 14px; border-radius: 20px; background: #fff; font: 700 16px "Instrument Sans"; letter-spacing: 1px; box-shadow: 0 6px 16px rgba(0,0,0,.12); }
+      #pub { position: absolute; right: 60px; top: 96px; z-index: 40; display: flex; align-items: center; gap: 12px; padding: 14px 24px; border-radius: 30px; background: #1f9d55; color: #fff; font: 700 22px "Instrument Sans"; letter-spacing: 2px; }
+      /* open / close */
+      #plum { background: var(--plum); z-index: 80; }
+      #mark { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; z-index: 81; }
+      #endwords { left: 0; top: 0; width: 1920px; height: 1080px; z-index: 82; display: flex; align-items: center; justify-content: center; gap: 46px; font: 400 64px "Michroma"; letter-spacing: -1px; color: #fff; }
+      #endmark { left: 0; top: 430px; width: 1920px; z-index: 83; text-align: center; font: 400 190px "Michroma"; letter-spacing: -4px; color: #fff; }
+      #fade { background: #000; z-index: 99; }
     </style>
   </head>
   <body>
     <div id="root" data-composition-id="main" data-start="0" data-duration="60" data-width="1920" data-height="1080">
-      <div id="mark" data-composition-id="mark" data-composition-src="compositions/mark.html" data-start="0" data-duration="3.3" data-track-index="1" data-track-kind="graphics" data-width="1920" data-height="1080"></div>
-      <div id="body" data-composition-id="body" data-composition-src="compositions/body.html" data-start="3.3" data-duration="7" data-track-index="1" data-track-kind="graphics" data-width="1920" data-height="1080"></div>
-      <div id="sketch" data-composition-id="sketch" data-composition-src="compositions/sketch.html" data-start="10.3" data-duration="4.7" data-track-index="1" data-track-kind="graphics" data-width="1920" data-height="1080"></div>
-      <div id="pattern" data-composition-id="pattern" data-composition-src="compositions/pattern.html" data-start="15" data-duration="8" data-track-index="1" data-track-kind="graphics" data-width="1920" data-height="1080"></div>
-      <div id="sew" data-composition-id="sew" data-composition-src="compositions/sew.html" data-start="23" data-duration="12" data-track-index="1" data-track-kind="graphics" data-width="1920" data-height="1080"></div>
-      <div id="edit" data-composition-id="edit" data-composition-src="compositions/edit.html" data-start="35" data-duration="9" data-track-index="1" data-track-kind="graphics" data-width="1920" data-height="1080"></div>
-      <div id="pdp" data-composition-id="pdp" data-composition-src="compositions/pdp.html" data-start="44" data-duration="9" data-track-index="1" data-track-kind="graphics" data-width="1920" data-height="1080"></div>
-      <div id="end" data-composition-id="end" data-composition-src="compositions/end.html" data-start="53" data-duration="7" data-track-index="1" data-track-kind="graphics" data-width="1920" data-height="1080"></div>
-      <div id="rail" data-composition-id="rail" data-composition-src="compositions/rail.html" data-start="3.3" data-duration="49.7" data-track-index="2" data-track-kind="graphics" data-width="1920" data-height="1080"></div>
-      <audio id="sfx-whoosh-0" class="clip" data-start="2.6" data-duration="0.9" data-track-index="20" data-volume="0.55" src="assets/audio/whoosh.mp3"></audio>
-      <audio id="sfx-whoosh-1" class="clip" data-start="13.6" data-duration="0.9" data-track-index="20" data-volume="0.55" src="assets/audio/whoosh.mp3"></audio>
-      <audio id="sfx-whoosh-2" class="clip" data-start="15.35" data-duration="0.9" data-track-index="20" data-volume="0.55" src="assets/audio/whoosh.mp3"></audio>
-      <audio id="sfx-whoosh-3" class="clip" data-start="22.05" data-duration="0.9" data-track-index="20" data-volume="0.55" src="assets/audio/whoosh.mp3"></audio>
-      <audio id="sfx-whoosh-4" class="clip" data-start="23.75" data-duration="0.9" data-track-index="20" data-volume="0.55" src="assets/audio/whoosh.mp3"></audio>
-      <audio id="sfx-whoosh-5" class="clip" data-start="34.85" data-duration="0.9" data-track-index="20" data-volume="0.55" src="assets/audio/whoosh.mp3"></audio>
-      <audio id="sfx-whoosh-6" class="clip" data-start="43.85" data-duration="0.9" data-track-index="20" data-volume="0.55" src="assets/audio/whoosh.mp3"></audio>
-      <audio id="sfx-whoosh-7" class="clip" data-start="52.9" data-duration="0.9" data-track-index="20" data-volume="0.55" src="assets/audio/whoosh.mp3"></audio>
-      <audio id="sfx-click-0" class="clip" data-start="3.3" data-duration="0.03" data-track-index="21" data-volume="0.8" src="assets/audio/click.mp3"></audio>
-      <audio id="sfx-click-1" class="clip" data-start="4.5" data-duration="0.03" data-track-index="21" data-volume="0.8" src="assets/audio/click.mp3"></audio>
-      <audio id="sfx-click-2" class="clip" data-start="15.0" data-duration="0.03" data-track-index="21" data-volume="0.8" src="assets/audio/click.mp3"></audio>
-      <audio id="sfx-click-3" class="clip" data-start="19.95" data-duration="0.03" data-track-index="21" data-volume="0.8" src="assets/audio/click.mp3"></audio>
-      <audio id="sfx-click-4" class="clip" data-start="23.0" data-duration="0.03" data-track-index="21" data-volume="0.8" src="assets/audio/click.mp3"></audio>
-      <audio id="sfx-click-5" class="clip" data-start="35.0" data-duration="0.03" data-track-index="21" data-volume="0.8" src="assets/audio/click.mp3"></audio>
-      <audio id="sfx-click-6" class="clip" data-start="38.95" data-duration="0.03" data-track-index="21" data-volume="0.8" src="assets/audio/click.mp3"></audio>
-      <audio id="sfx-click-7" class="clip" data-start="40.45" data-duration="0.03" data-track-index="21" data-volume="0.8" src="assets/audio/click.mp3"></audio>
-      <audio id="sfx-click-8" class="clip" data-start="47.45" data-duration="0.03" data-track-index="21" data-volume="0.8" src="assets/audio/click.mp3"></audio>
-      <audio id="sfx-click-9" class="clip" data-start="48.85" data-duration="0.03" data-track-index="21" data-volume="0.8" src="assets/audio/click.mp3"></audio>
-      <audio id="sfx-click-10" class="clip" data-start="50.55" data-duration="0.03" data-track-index="21" data-volume="0.8" src="assets/audio/click.mp3"></audio>
-      <audio id="sfx-pop-0" class="clip" data-start="7.9" data-duration="0.25" data-track-index="22" data-volume="0.5" src="assets/audio/pop.mp3"></audio>
-      <audio id="sfx-pop-1" class="clip" data-start="8.25" data-duration="0.25" data-track-index="22" data-volume="0.5" src="assets/audio/pop.mp3"></audio>
-      <audio id="sfx-pop-2" class="clip" data-start="8.65" data-duration="0.25" data-track-index="22" data-volume="0.5" src="assets/audio/pop.mp3"></audio>
-      <audio id="sfx-pop-3" class="clip" data-start="12.9" data-duration="0.25" data-track-index="22" data-volume="0.5" src="assets/audio/pop.mp3"></audio>
-      <audio id="sfx-pop-4" class="clip" data-start="18.7" data-duration="0.25" data-track-index="22" data-volume="0.5" src="assets/audio/pop.mp3"></audio>
-      <audio id="sfx-pop-5" class="clip" data-start="18.95" data-duration="0.25" data-track-index="22" data-volume="0.5" src="assets/audio/pop.mp3"></audio>
-      <audio id="sfx-pop-6" class="clip" data-start="47.6" data-duration="0.25" data-track-index="22" data-volume="0.5" src="assets/audio/pop.mp3"></audio>
-      <audio id="sfx-sew-0" class="clip" data-start="0.1" data-duration="1.8" data-track-index="23" data-volume="0.45" src="assets/audio/sew.mp3"></audio>
-      <audio id="sfx-sew-1" class="clip" data-start="3.75" data-duration="1.8" data-track-index="23" data-volume="0.45" src="assets/audio/sew.mp3"></audio>
-      <audio id="sfx-sew-2" class="clip" data-start="17.2" data-duration="1.8" data-track-index="23" data-volume="0.45" src="assets/audio/sew.mp3"></audio>
-      <audio id="sfx-sew-3" class="clip" data-start="25.9" data-duration="1.8" data-track-index="23" data-volume="0.45" src="assets/audio/sew.mp3"></audio>
-      <audio id="sfx-sew-4" class="clip" data-start="54.0" data-duration="1.8" data-track-index="23" data-volume="0.45" src="assets/audio/sew.mp3"></audio>
+      <!-- Diva House (Kulakovka), 120 BPM: beat 0.5 s, downbeats 1.48 + 2n; drop 15.48; lift 31.48 -->
+      <audio id="music" data-start="0" data-duration="60" data-volume="0.9" src="assets/audio/music-diva-house.mp3"></audio>
+      <audio id="sfx-w1" data-start="3.38" data-duration="0.9" data-volume="0.5" src="assets/audio/whoosh.mp3"></audio>
+      <audio id="sfx-w2" data-start="27.38" data-duration="0.9" data-volume="0.5" src="assets/audio/whoosh.mp3"></audio>
+      <audio id="sfx-w3" data-start="53.38" data-duration="0.9" data-volume="0.5" src="assets/audio/whoosh.mp3"></audio>
+      <audio id="sfx-c1" data-start="8.48" data-duration="0.1" data-volume="0.7" src="assets/audio/click.mp3"></audio>
+      <audio id="sfx-c2" data-start="8.98" data-duration="0.1" data-volume="0.7" src="assets/audio/click.mp3"></audio>
+      <audio id="sfx-c3" data-start="9.98" data-duration="0.1" data-volume="0.7" src="assets/audio/click.mp3"></audio>
+      <audio id="sfx-c4" data-start="10.98" data-duration="0.1" data-volume="0.7" src="assets/audio/click.mp3"></audio>
+      <audio id="sfx-c5" data-start="29.48" data-duration="0.1" data-volume="0.7" src="assets/audio/click.mp3"></audio>
+      <audio id="sfx-p1" data-start="20.48" data-duration="0.25" data-volume="0.45" src="assets/audio/pop.mp3"></audio>
+      <audio id="sfx-p2" data-start="20.98" data-duration="0.25" data-volume="0.45" src="assets/audio/pop.mp3"></audio>
+      <audio id="sfx-p3" data-start="21.48" data-duration="0.25" data-volume="0.45" src="assets/audio/pop.mp3"></audio>
+      <audio id="sfx-p4" data-start="21.98" data-duration="0.25" data-volume="0.45" src="assets/audio/pop.mp3"></audio>
+      <audio id="sfx-s1" data-start="0.4" data-duration="1.8" data-volume="0.35" src="assets/audio/sew.mp3"></audio>
+      <audio id="sfx-s2" data-start="29.6" data-duration="1.8" data-volume="0.35" src="assets/audio/sew.mp3"></audio>
+
+      <div id="frame" class="clip full" data-start="0" data-duration="60"></div>
+
+      <div id="win" class="clip" data-start="3.48" data-duration="50.6" data-layout-allow-overflow>
+        <div id="bar"><i></i><i></i><i></i><b>F13SHION</b><span id="bar-file">Tee_01 · 3D</span></div>
+        <div id="vp">
+          <!-- 2 Describe: the form, prompt -->
+          <img id="s2-still" class="still clip" data-start="3.48" data-duration="4.0" src="assets/img/form-still.png" />
+          <!-- 3 Draw on the body (Blender, tracked points) -->
+          <video id="s3-v" class="clip" data-start="7.48" data-duration="9.0" src="assets/video/body.mp4" muted playsinline></video>
+          <!-- 4 Sketch -->
+          <div id="s4" class="clip full" data-start="16.48" data-duration="3.0" style="width:1620px;height:866px;background:#f7f7f5">
+            <img id="s4-sk" src="assets/img/sketch-tee.png" style="position:absolute;left:330px;top:40px;width:960px;height:720px;object-fit:contain" />
+            <svg id="s4-svg" viewBox="0 0 760 540" style="position:absolute;left:330px;top:100px;width:960px;height:682px">
+              <path id="s4-line" d="M320 50 L194 68 L64 143 L128 253 L194 206 L194 488 L566 488 L566 206 L632 253 L696 143 L566 68 L440 50 Q380 104 320 50 Z" fill="none" stroke="#2f7bff" stroke-width="4" pathLength="1" stroke-dasharray="1" stroke-dashoffset="1" />
+              <circle id="s4-print" cx="440" cy="143" r="27" fill="none" stroke="#2f7bff" stroke-width="3" opacity="0" />
+            </svg>
+            <div id="s4-scan" style="position:absolute;left:300px;top:40px;width:1020px;height:6px;background:#2f7bff;box-shadow:0 0 24px #2f7bff;opacity:0"></div>
+          </div>
+          <!-- 5 Pattern window -->
+          <div id="patwin" class="clip full" data-start="19.48" data-duration="4.0" style="width:1620px;height:866px">
+            <div class="grid"></div>
+            <img src="assets/img/form-still.png" style="position:absolute;left:0;top:0;width:1620px;height:866px;object-fit:cover;opacity:.16;filter:grayscale(1)" />
+            <svg id="pat-svg" viewBox="0 0 1620 866" style="position:absolute;left:0;top:0;width:1620px;height:866px"></svg>
+          </div>
+          <!-- 6 Sew -->
+          <video id="s6-v" class="clip" data-start="23.48" data-duration="12.0" src="assets/video/sew.mp4" muted playsinline></video>
+          <!-- 7 Edit -->
+          <video id="s7-v" class="clip" data-start="35.48" data-duration="10.0" src="assets/video/edit.mp4" muted playsinline></video>
+          <!-- 8 PDP -->
+          <div id="pdp" class="clip full" data-start="45.48" data-duration="8.6" style="width:1620px;height:866px">
+            <div class="nav"><b>F13SHION</b><span>New</span><span>Tees</span><span>Studio</span><span>Bag (0)</span></div>
+            <div class="main" id="pdp-main"><img id="pdp-i1" src="assets/img/model-cream-front.png" /><img id="pdp-i2" src="assets/img/model-cobalt-front.png" /><img id="pdp-i3" src="assets/img/model-cobalt-34.png" /></div>
+            <div class="th" id="th1" style="top:100px"><img src="assets/img/model-cobalt-front.png" /></div>
+            <div class="th" id="th2" style="top:216px"><img src="assets/img/model-cobalt-34.png" /></div>
+            <div class="th" id="th3" style="top:332px"><img src="assets/img/flatlay-cobalt.png" /></div>
+            <div class="th" id="th4" style="top:448px"><img src="assets/img/fabric-cobalt.png" /></div>
+            <div class="d3" id="pdp-3d">3D VIEW</div>
+            <div class="info">
+              <h1 id="pdp-h">BOXY TEE — COBALT F13 MONOGRAM</h1>
+              <div class="price" id="pdp-price">€ 65</div>
+              <div class="sizes" id="pdp-sizes"><div>XS</div><div>S</div><div class="sel">M</div><div>L</div><div>XL</div></div>
+              <div class="bag" id="pdp-bag">ADD TO BAG</div>
+              <div class="meta" id="pdp-meta">Heavyweight jersey · drop shoulder · cropped 62 cm<br />Pattern, grading and 3D by F13</div>
+            </div>
+            <div id="pub">✓ PUBLISHED</div>
+          </div>
+          <!-- overlays: palette, cursor, points, prompt, chips, pip -->
+          <div id="pal-l" class="pal clip" data-start="7.48" data-duration="9.0" style="left:24px;top:150px">
+            <div class="on"><svg viewBox="0 0 34 34"><path d="M6 28 L10 18 L24 4 L30 10 L16 24 Z" fill="none" stroke="#fff" stroke-width="2.4"/><circle cx="8" cy="27" r="3" fill="#7fb2ff"/></svg></div>
+            <div><svg viewBox="0 0 34 34"><path d="M5 26 C12 6 22 6 29 26" fill="none" stroke="#cfd2da" stroke-width="2.4"/></svg></div>
+            <div><svg viewBox="0 0 34 34"><rect x="7" y="7" width="20" height="20" rx="3" fill="#cfd2da"/></svg></div>
+            <div><svg viewBox="0 0 34 34"><path d="M17 5 L17 29 M5 17 L29 17" stroke="#cfd2da" stroke-width="2.4"/></svg></div>
+          </div>
+          <div id="pal-r" class="pal clip" data-start="19.48" data-duration="4.0" style="left:1520px;top:150px">
+            <div><svg viewBox="0 0 34 34"><path d="M6 6 L22 14 L14 16 L12 24 Z" fill="#cfd2da"/></svg></div>
+            <div class="on"><svg viewBox="0 0 34 34"><path d="M5 17 L29 17" stroke="#fff" stroke-width="2.4"/><circle cx="5" cy="17" r="3.5" fill="#fff"/><circle cx="29" cy="17" r="3.5" fill="#fff"/></svg></div>
+            <div><svg viewBox="0 0 34 34"><path d="M5 22 C12 10 22 10 29 22" fill="none" stroke="#cfd2da" stroke-width="2.4" stroke-dasharray="3 3"/></svg></div>
+            <div><svg viewBox="0 0 34 34"><circle cx="15" cy="15" r="8" fill="none" stroke="#cfd2da" stroke-width="2.4"/><path d="M21 21 L29 29" stroke="#cfd2da" stroke-width="2.4"/></svg></div>
+          </div>
+          <div id="pts" class="clip full" data-start="7.48" data-duration="9.0" style="width:1620px;height:866px;z-index:25"></div>
+          <div id="prompt" class="clip" data-start="3.48" data-duration="4.0"><div class="spark">F13</div><div id="ptext"><span id="ptext-t"></span><span class="caret"></span></div></div>
+          <div id="draft" class="chip clip" data-start="23.48" data-duration="4.0" style="left:1010px;top:96px"><i style="background:#2f7bff"></i>F13 is drafting the pattern<span id="dots">…</span></div>
+          <div id="simbtn" class="btn clip" data-start="27.9" data-duration="2.6" style="left:1340px;top:30px">SIMULATE ▸</div>
+          <div id="pip6" class="pip clip" data-start="27.48" data-duration="4.0" style="left:1180px;top:520px;width:400px;height:300px">
+            <svg id="pip6-svg" viewBox="0 0 400 300" style="width:100%;height:100%"></svg>
+          </div>
+          <div id="pip7" class="pip clip" data-start="35.48" data-duration="10.0" style="left:36px;top:36px;width:560px;height:420px">
+            <svg id="pip7-svg" viewBox="0 0 560 420" style="width:100%;height:100%"></svg>
+          </div>
+          <div id="ch1" class="chip clip" data-start="36.48" data-duration="9.0" style="left:36px;top:480px"><i style="background:#2f7bff"></i>HEM <em>−8 cm</em></div>
+          <div id="ch2" class="chip clip" data-start="37.48" data-duration="8.0" style="left:36px;top:548px"><i style="background:#2f7bff"></i>SLEEVE <em>−5 cm</em></div>
+          <div id="ch3" class="chip clip" data-start="39.48" data-duration="6.0" style="left:36px;top:616px"><i style="background:#2a4a8f"></i>COBALT</div>
+          <div id="ch4" class="chip clip" data-start="40.48" data-duration="5.0" style="left:36px;top:684px"><i style="background:conic-gradient(#2a4a8f 0 25%,#5d84e2 0 50%,#2a4a8f 0 75%,#5d84e2 0)"></i>F13 MONOGRAM</div>
+          <svg id="cursor" class="cur clip" data-start="7.48" data-duration="38.0" viewBox="0 0 40 40"><path d="M4 2 L4 32 L12 24 L18 37 L23 35 L17 22 L28 22 Z" fill="#111" stroke="#fff" stroke-width="2"/></svg>
+          <div id="flare" class="flare clip" data-start="31.3" data-duration="1.2"></div>
+        </div>
+      </div>
+
+      <!-- supers -->
+      <div id="sp2" class="sup clip" data-start="3.98" data-duration="3.3" style="top:150px;left:250px">Describe it.</div>
+      <div id="sp3" class="sup clip" data-start="7.98" data-duration="2.9" style="left:1000px;top:150px">Draw it on<br />the body.</div>
+      <div id="sp4" class="sup clip" data-start="16.98" data-duration="2.4" style="top:150px;left:250px">Or sketch it.</div>
+      <div id="sp5" class="sup clip" data-start="19.98" data-duration="3.3" style="top:860px;left:250px">F13 drafts the pattern.</div>
+      <div id="sp6" class="sup clip" data-start="31.48" data-duration="3.8" style="top:860px;left:250px">Sew it in 3D.</div>
+      <div id="sp7a" class="sup clip" data-start="35.98" data-duration="2.8" style="top:860px;left:780px">Change anything.</div>
+      <div id="sp7b" class="sup clip" data-start="42.48" data-duration="2.9" style="top:860px;left:780px">F13 re-cuts it.</div>
+      <div id="sp8" class="sup clip" data-start="46.48" data-duration="4.8" style="top:880px;left:250px">Live on your product page.</div>
+
+      <div id="flash" class="clip full flash" data-start="15.48" data-duration="0.5"></div>
+      <div id="flash2" class="clip full flash" data-start="39.48" data-duration="0.4"></div>
+      <div id="flash3" class="clip full flash" data-start="3.48" data-duration="0.35"></div>
+
+      <!-- 1 Open -->
+      <div id="plum" class="clip full" data-start="0" data-duration="3.9"><div id="plum-l" style="position:absolute;left:0;top:0;width:960px;height:1080px;background:#1a1423"></div><div id="plum-r" style="position:absolute;left:960px;top:0;width:960px;height:1080px;background:#1a1423"></div></div>
+      <svg id="mark" class="clip" data-start="0" data-duration="3.9" viewBox="0 0 1920 1080">
+        <g id="mark-g">
+          <text id="mark-word" x="960" y="590" text-anchor="middle" fill="#fff8f1" fill-opacity="0" stroke="#fff8f1" stroke-width="2.2" stroke-dasharray="3200" stroke-dashoffset="3200" style="font-family:Michroma;font-size:176px;letter-spacing:-4px">F13SHION</text>
+          <line id="mark-stitch" x1="250" y1="660" x2="250" y2="660" stroke="#fff8f1" stroke-width="3" stroke-dasharray="16 12"></line>
+        </g>
+      </svg>
+      <!-- 9 Close -->
+      <div id="endwords" class="clip" data-start="55.48" data-duration="2.0"><span id="ew1">Describe.</span><span id="ew2">Pattern.</span><span id="ew3">Sew.</span><span id="ew4">Sell.</span></div>
+      <div id="endmark" class="clip" data-start="57.48" data-duration="2.52">F13SHION</div>
+      <div id="fade" class="clip full" data-start="59.0" data-duration="1.0"></div>
     </div>
+
     <script>
-      window.__timelines = window.__timelines || {};
-      window.__timelines["main"] = gsap.timeline({ paused: true });
+      (function () {
+        window.__timelines = window.__timelines || {};
+        const tl = gsap.timeline({ paused: true });
+        const VP = { w: 1620, h: 866 };
+
+        // ---------- pattern geometry (same numbers as blender/garment.py, cm) ----------
+        function bodyPath(P, drop, s, ox, oy) {
+          const pts = [];
+          const topY = (x) => { const ax = Math.abs(x); if (ax >= P.NECK_W) return P.LEN + P.RISE * (P.HALF_W - ax) / (P.HALF_W - P.NECK_W); const t = ax / P.NECK_W; return P.LEN + P.RISE - drop * Math.sqrt(Math.max(0, 1 - t * t)); };
+          pts.push([-P.HALF_W, 0], [P.HALF_W, 0]);
+          for (let i = 0; i <= 40; i++) { const x = P.HALF_W - 2 * P.HALF_W * i / 40; pts.push([x, topY(x)]); }
+          return pts.map((p, i) => (i ? "L" : "M") + (ox + p[0] * s).toFixed(1) + " " + (oy - p[1] * s).toFixed(1)).join(" ") + " Z";
+        }
+        function sleevePath(P, s, ox, oy) {
+          const w = 2 * P.ARM, wc = w * P.CUFF;
+          const pts = [[-w / 2, P.SLV_LEN], [w / 2, P.SLV_LEN], [wc / 2, 0], [-wc / 2, 0]];
+          return pts.map((p, i) => (i ? "L" : "M") + (ox + p[0] * s).toFixed(1) + " " + (oy - p[1] * s).toFixed(1)).join(" ") + " Z";
+        }
+        const P0 = { HALF_W: 31, LEN: 70, ARM: 23, NECK_W: 10, NECK_DROP_F: 9, NECK_DROP_B: 2, RISE: 3, SLV_LEN: 25, CUFF: 0.92 };
+        const NS = "http://www.w3.org/2000/svg";
+        function el(svg, tag, attrs) { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); svg.appendChild(e); return e; }
+        function stamp(svg, id, x, y, r) {
+          const g = el(svg, "g", { id, transform: `translate(${x} ${y})` });
+          el(g, "circle", { r, fill: "none", stroke: "#1a1423", "stroke-width": 2.2 });
+          const t = el(g, "text", { "text-anchor": "middle", y: r * 0.36, fill: "#1a1423", style: `font-family:Michroma;font-size:${r * 0.9}px` }); t.textContent = "F13";
+          return g;
+        }
+
+        // ---------- 5 pattern window: pieces over the faint form, F13 stamp on each ----------
+        const ps = document.getElementById("pat-svg");
+        const S5 = 5.2, base5 = 690;
+        const pieces5 = [
+          { id: "pb", d: bodyPath(P0, P0.NECK_DROP_B, S5, 560, base5), sx: 560, sy: base5 - 18 * S5 },
+          { id: "pf", d: bodyPath(P0, P0.NECK_DROP_F, S5, 1060, base5), sx: 1060, sy: base5 - 18 * S5 },
+          { id: "psl", d: sleevePath(P0, S5, 250, 380), sx: 250, sy: 380 - 10 * S5 },
+          { id: "psr", d: sleevePath(P0, S5, 1370, 380), sx: 1370, sy: 380 - 10 * S5 },
+        ];
+        pieces5.forEach((p, i) => {
+          el(ps, "path", { id: p.id, d: p.d, fill: "#ffffff", stroke: "#3a3d45", "stroke-width": 2 });
+          stamp(ps, p.id + "-st", p.sx, p.sy, 34);
+        });
+
+        // ---------- pip 6: sewing lines between the pattern pieces ----------
+        const p6 = document.getElementById("pip6-svg");
+        el(p6, "rect", { width: 400, height: 300, fill: "#cfd1d6" });
+        const s6 = 1.9;
+        el(p6, "path", { d: bodyPath(P0, 2, s6, 120, 250), fill: "#fff", stroke: "#3a3d45", "stroke-width": 1.4 });
+        el(p6, "path", { d: bodyPath(P0, 9, s6, 280, 250), fill: "#fff", stroke: "#3a3d45", "stroke-width": 1.4 });
+        const seamsD = [
+          `M${120 + 31 * s6} ${250} L${120 + 31 * s6} ${250 - 47 * s6}`, `M${280 - 31 * s6} ${250} L${280 - 31 * s6} ${250 - 47 * s6}`,
+          `M${120 + 10 * s6} ${250 - 73 * s6} L${120 + 31 * s6} ${250 - 70 * s6}`, `M${280 - 31 * s6} ${250 - 70 * s6} L${280 - 10 * s6} ${250 - 73 * s6}`,
+        ];
+        const seamEls = seamsD.map((d, i) => el(p6, "path", { id: "sm" + i, d, stroke: "#e0303a", "stroke-width": 3, fill: "none", pathLength: 1, "stroke-dasharray": 1, "stroke-dashoffset": 1 }));
+        const links = [el(p6, "path", { id: "lk0", d: `M${120 + 31 * s6} ${250 - 20 * s6} L${280 - 31 * s6} ${250 - 20 * s6}`, stroke: "#e0303a", "stroke-width": 1.4, "stroke-dasharray": "4 4", fill: "none", opacity: 0 }),
+                       el(p6, "path", { id: "lk1", d: `M${120 + 20 * s6} ${250 - 71.5 * s6} L${280 - 20 * s6} ${250 - 71.5 * s6}`, stroke: "#e0303a", "stroke-width": 1.4, "stroke-dasharray": "4 4", fill: "none", opacity: 0 })];
+
+        // ---------- pip 7: the live pattern being edited (hem up 8, sleeve up 5) ----------
+        const p7 = document.getElementById("pip7-svg");
+        el(p7, "rect", { width: 560, height: 420, fill: "#cfd1d6" });
+        const s7 = 3.4;
+        const pf7 = el(p7, "path", { id: "pf7", fill: "#fff", stroke: "#3a3d45", "stroke-width": 1.6 });
+        const ps7 = el(p7, "path", { id: "ps7", fill: "#fff", stroke: "#3a3d45", "stroke-width": 1.6 });
+        const hemLine = el(p7, "line", { id: "hem7", stroke: "#2f7bff", "stroke-width": 3 });
+        const ed = { len: 70, slv: 25, col: 0 };
+        function draw7() {
+          const P = Object.assign({}, P0, { LEN: ed.len, SLV_LEN: ed.slv });
+          const oy = 380 - (70 - ed.len) * s7;
+          pf7.setAttribute("d", bodyPath(P, 9, s7, 220, 380 - 0 * s7 + 0));
+          pf7.setAttribute("transform", `translate(0 ${-(70 - ed.len) * s7 * 0})`);
+          ps7.setAttribute("d", sleevePath(P, s7, 470, 200));
+          const c = ed.col; const fill = `rgb(${Math.round(255 - (255 - 42) * c)},${Math.round(255 - (255 - 74) * c)},${Math.round(255 - (255 - 143) * c)})`;
+          pf7.setAttribute("fill", fill); ps7.setAttribute("fill", fill);
+          hemLine.setAttribute("x1", 220 - 31 * s7); hemLine.setAttribute("x2", 220 + 31 * s7); hemLine.setAttribute("y1", 380); hemLine.setAttribute("y2", 380);
+        }
+        draw7();
+
+        // ---------- 1 Open: the wordmark sews on, lands on 3.48 ----------
+        tl.fromTo("#mark-stitch", { attr: { x2: 250 } }, { attr: { x2: 1670 }, duration: 2.4, ease: "power2.inOut" }, 0.5);
+        tl.fromTo("#mark-word", { attr: { "stroke-dashoffset": 3200 } }, { attr: { "stroke-dashoffset": 0 }, duration: 2.4, ease: "power2.inOut" }, 0.5);
+        tl.fromTo("#mark-word", { attr: { "fill-opacity": 0 } }, { attr: { "fill-opacity": 1 }, duration: 0.12, ease: "none" }, 3.36);
+        tl.fromTo("#mark-g", { scale: 1, transformOrigin: "960px 560px" }, { scale: 1.06, duration: 0.12, ease: "power4.out" }, 3.36);
+        tl.to("#mark-g", { opacity: 0, duration: 0.18, ease: "power2.in" }, 3.48);
+        tl.fromTo("#plum-l", { x: 0 }, { x: -980, duration: 0.42, ease: "power3.in" }, 3.48);
+        tl.fromTo("#plum-r", { x: 0 }, { x: 980, duration: 0.42, ease: "power3.in" }, 3.48);
+        tl.fromTo("#flash3", { opacity: 0.7 }, { opacity: 0, duration: 0.35, ease: "power2.out" }, 3.48);
+        tl.fromTo("#win", { y: 160, scale: 0.9 }, { y: 0, scale: 1, duration: 0.6, ease: "power3.out" }, 3.48);
+
+        // ---------- 2 Describe: prompt types on the beats ----------
+        const words = "Oversized boxy tee, heavyweight cream jersey, F13 circle print".split(" ");
+        const pt = document.getElementById("ptext-t");
+        tl.fromTo("#prompt", { y: 40, opacity: 0 }, { y: 0, opacity: 1, duration: 0.3, ease: "power3.out" }, 3.7);
+        words.forEach((w, i) => tl.set(pt, { textContent: words.slice(0, i + 1).join(" ") }, 3.98 + i * 0.25));
+        tl.to("#prompt", { y: 30, opacity: 0, duration: 0.25, ease: "power2.in" }, 7.2);
+        tl.fromTo("#s2-still", { scale: 1.0 }, { scale: 1.06, duration: 4.0, ease: "none" }, 3.48);
+
+        // ---------- 3 Draw on the body: cursor + blue points ride the tracked 3D landmarks ----------
+        const T = window.F13_TRACK_BODY;   // {end, clicks:{NAME:frame}, track:{frame:{NAME:[u,v]}}}
+        const ptsBox = document.getElementById("pts");
+        const toPx = (uv) => [uv[0] * VP.w, (1 - uv[1]) * VP.h];
+        const names = Object.keys(T.clicks);
+        const ptEls = {}, labEls = {}, ringEls = {};
+        names.forEach((n) => {
+          ptEls[n] = Object.assign(document.createElement("div"), { className: "pt", id: "pt-" + n }); ptsBox.appendChild(ptEls[n]);
+          ringEls[n] = Object.assign(document.createElement("div"), { className: "ring", id: "rg-" + n }); ptsBox.appendChild(ringEls[n]);
+          labEls[n] = Object.assign(document.createElement("div"), { className: "lab", id: "lb-" + n, textContent: n }); ptsBox.appendChild(labEls[n]);
+        });
+        const cur = document.getElementById("cursor");
+        const t0 = 7.48;
+        function at(f) { return T.track[Math.max(1, Math.min(T.end, Math.round(f)))]; }
+        const st3 = { f: 1 };
+        function upd3() {
+          const f = st3.f, tr = at(f);
+          names.forEach((n) => {
+            const [x, y] = toPx(tr[n]); const on = f >= T.clicks[n] ? 1 : 0;
+            ptEls[n].style.left = x + "px"; ptEls[n].style.top = y + "px"; ptEls[n].style.opacity = on;
+            ringEls[n].style.left = x + "px"; ringEls[n].style.top = y + "px";
+            labEls[n].style.left = x + 18 + "px"; labEls[n].style.top = y - 40 + "px"; labEls[n].style.opacity = f >= T.clicks[n] && f < T.clicks[n] + 75 ? 1 : 0;
+          });
+          // cursor: glide between click targets, then follow the pen along the last line
+          const order = names.map((n) => [T.clicks[n], n]);
+          let px = VP.w * 0.62, py = VP.h * 0.3;
+          for (let i = 0; i < order.length; i++) {
+            const [fc, n] = order[i]; const [fp, np] = i ? order[i - 1] : [0, null];
+            if (f <= fc) { const a = np ? toPx(at(f)[np]) : [VP.w * 0.66, VP.h * 0.2]; const b = toPx(at(f)[n]); const u = Math.min(1, Math.max(0, (f - (fc - 12)) / 12)); const e = u * u * (3 - 2 * u); px = a[0] + (b[0] - a[0]) * e; py = a[1] + (b[1] - a[1]) * e; break; }
+            const b = toPx(at(f)[n]); px = b[0]; py = b[1];
+          }
+          if (f > 150) { const u = Math.min(1, (f - 150) / 30); px += u * 300; py += u * 120; }
+          cur.style.left = px - 4 + "px"; cur.style.top = py - 2 + "px";
+        }
+        tl.fromTo(st3, { f: 1 }, { f: T.end, duration: T.end / 30, ease: "none", onUpdate: upd3 }, t0);
+        names.forEach((n) => {
+          const tc = t0 + T.clicks[n] / 30;
+          tl.fromTo("#rg-" + n, { scale: 0.3, opacity: 1 }, { scale: 1.4, opacity: 0, duration: 0.45, ease: "power2.out" }, tc);
+          tl.fromTo("#pt-" + n, { scale: 1.8 }, { scale: 1, duration: 0.25, ease: "back.out(3)" }, tc);
+        });
+        tl.fromTo("#flash", { opacity: 0.85 }, { opacity: 0, duration: 0.5, ease: "power2.out" }, 15.48);
+        tl.fromTo("#win", { scale: 1.0 }, { scale: 1.05, duration: 0.14, ease: "power4.out" }, 15.48);
+        tl.to("#win", { scale: 1.0, duration: 0.6, ease: "power2.inOut" }, 15.75);
+        tl.set("#bar-file", { textContent: "Tee_01 · Sketch" }, 16.48);
+
+        // ---------- 4 Sketch: drop in, scan, the clean outline snaps on ----------
+        tl.fromTo("#s4-sk", { y: -120, rotation: -6, opacity: 0 }, { y: 0, rotation: 0, opacity: 1, duration: 0.4, ease: "back.out(1.6)" }, 16.48);
+        tl.fromTo("#s4-scan", { y: 0, opacity: 1 }, { y: 700, duration: 0.9, ease: "power1.inOut" }, 16.98);
+        tl.to("#s4-scan", { opacity: 0, duration: 0.1 }, 17.88);
+        tl.fromTo("#s4-line", { attr: { "stroke-dashoffset": 1 } }, { attr: { "stroke-dashoffset": 0 }, duration: 1.0, ease: "power2.inOut" }, 17.1);
+        tl.fromTo("#s4-print", { opacity: 0, scale: 0.4, transformOrigin: "440px 143px" }, { opacity: 1, scale: 1, duration: 0.25, ease: "back.out(3)" }, 17.98);
+        tl.to("#s4-sk", { opacity: 0.12, duration: 0.4 }, 18.48);
+        tl.set("#bar-file", { textContent: "Tee_01 · Pattern" }, 19.48);
+
+        // ---------- 5 Pattern: pieces cut in, stamps on the beats ----------
+        pieces5.forEach((p, i) => {
+          tl.fromTo("#" + p.id, { opacity: 0, y: 30 }, { opacity: 1, y: 0, duration: 0.3, ease: "power3.out" }, 19.48 + i * 0.12);
+          tl.fromTo("#" + p.id + "-st", { opacity: 0, scale: 2.4 }, { opacity: 1, scale: 1, duration: 0.18, ease: "power4.in" }, 20.3 + i * 0.5);
+        });
+        tl.fromTo("#pat-svg", { scale: 1, transformOrigin: "810px 433px" }, { scale: 1.08, duration: 4.0, ease: "none" }, 19.48);
+        tl.set("#bar-file", { textContent: "Tee_01 · 3D" }, 23.48);
+
+        // ---------- 6 Sew ----------
+        tl.fromTo("#draft", { opacity: 0, y: 20 }, { opacity: 1, y: 0, duration: 0.3, ease: "power3.out" }, 23.6);
+        ["…", ".", "..", "…", ".", "..", "…", "."].forEach((d, i) => tl.set("#dots", { textContent: d }, 23.98 + i * 0.5));
+        tl.to("#draft", { opacity: 0, duration: 0.2 }, 27.28);
+        tl.fromTo("#pip6", { scale: 0.6, opacity: 0, transformOrigin: "100% 100%" }, { scale: 1, opacity: 1, duration: 0.35, ease: "back.out(1.6)" }, 27.48);
+        seamEls.forEach((e, i) => tl.fromTo(e, { attr: { "stroke-dashoffset": 1 } }, { attr: { "stroke-dashoffset": 0 }, duration: 0.45, ease: "power2.out" }, 27.98 + i * 0.25));
+        links.forEach((e, i) => tl.fromTo(e, { opacity: 0 }, { opacity: 1, duration: 0.2 }, 28.98 + i * 0.25));
+        tl.to("#pip6", { opacity: 0, scale: 0.8, duration: 0.25, ease: "power2.in" }, 31.2);
+        tl.fromTo("#simbtn", { opacity: 0, y: -10 }, { opacity: 1, y: 0, duration: 0.25, ease: "power3.out" }, 27.9);
+        // cursor goes to SIMULATE and clicks on 29.48
+        tl.set("#cursor", { left: 1100, top: 380 }, 27.9);
+        tl.to("#cursor", { left: 1420, top: 52, duration: 0.9, ease: "power2.inOut" }, 28.4);
+        tl.fromTo("#simbtn", { scale: 1 }, { scale: 0.92, duration: 0.08, yoyo: true, repeat: 1, ease: "power2.inOut" }, 29.48);
+        tl.set("#simbtn", { backgroundColor: "#2f7bff" }, 29.48);
+        tl.to("#simbtn", { opacity: 0, duration: 0.3 }, 30.2);
+        tl.to("#cursor", { left: 1700, top: 600, duration: 0.6, ease: "power2.in" }, 29.7);
+        tl.fromTo("#flare", { x: -900, opacity: 1 }, { x: 1900, duration: 1.0, ease: "power2.inOut" }, 31.3);
+        tl.fromTo("#win", { scale: 1.0 }, { scale: 1.035, duration: 0.14, ease: "power4.out" }, 31.48);
+        tl.to("#win", { scale: 1.0, duration: 0.8, ease: "power2.inOut" }, 31.7);
+
+        // ---------- 7 Edit: the pattern changes, the 3D follows on the same frames ----------
+        tl.set("#cursor", { left: 300, top: 470 }, 35.48);
+        tl.fromTo("#pip7", { x: -620 }, { x: 0, duration: 0.4, ease: "power3.out" }, 35.48);
+        tl.to("#cursor", { left: 220, top: 400, duration: 0.4, ease: "power2.inOut" }, 35.9);
+        tl.to(ed, { len: 62, duration: 1.1, ease: "power2.inOut", onUpdate: draw7 }, 36.48);
+        tl.to("#cursor", { top: 372, duration: 1.1, ease: "power2.inOut" }, 36.48);
+        tl.to("#cursor", { left: 560, top: 210, duration: 0.4, ease: "power2.inOut" }, 37.1);
+        tl.to(ed, { slv: 20, duration: 0.9, ease: "power2.inOut", onUpdate: draw7 }, 37.48);
+        tl.to(ed, { col: 1, duration: 0.12, ease: "power4.out", onUpdate: draw7 }, 39.48);
+        tl.fromTo("#flash2", { opacity: 0.6 }, { opacity: 0, duration: 0.4, ease: "power2.out" }, 39.48);
+        tl.fromTo("#win", { scale: 1.0 }, { scale: 1.04, duration: 0.12, ease: "power4.out" }, 39.48);
+        tl.to("#win", { scale: 1.0, duration: 0.5, ease: "power2.inOut" }, 39.65);
+        ["#ch1", "#ch2", "#ch3", "#ch4"].forEach((c) => tl.fromTo(c, { scale: 0.5, opacity: 0, transformOrigin: "0% 50%" }, { scale: 1, opacity: 1, duration: 0.22, ease: "back.out(2.5)" }, ({ "#ch1": 36.48, "#ch2": 37.48, "#ch3": 39.48, "#ch4": 40.48 })[c]));
+        tl.to("#cursor", { opacity: 0, duration: 0.2 }, 45.2);
+        tl.set("#bar-file", { textContent: "f13shion.store / boxy-tee" }, 45.48);
+
+        // ---------- 8 PDP: the page builds on the beats ----------
+        tl.fromTo("#pdp .nav", { opacity: 0, y: -20 }, { opacity: 1, y: 0, duration: 0.3, ease: "power3.out" }, 45.48);
+        tl.fromTo("#pdp-main", { clipPath: "inset(100% 0 0 0)" }, { clipPath: "inset(0% 0 0 0)", duration: 0.45, ease: "power3.out" }, 45.6);
+        ["#th1", "#th2", "#th3", "#th4"].forEach((t, i) => tl.fromTo(t, { x: -40, opacity: 0 }, { x: 0, opacity: 1, duration: 0.25, ease: "power3.out" }, 45.98 + i * 0.12));
+        tl.fromTo("#pdp-h", { opacity: 0, y: 24 }, { opacity: 1, y: 0, duration: 0.3, ease: "power3.out" }, 46.48);
+        tl.fromTo("#pdp-price", { opacity: 0, y: 24 }, { opacity: 1, y: 0, duration: 0.3, ease: "power3.out" }, 46.98);
+        tl.fromTo("#pdp-sizes div", { opacity: 0, y: 16 }, { opacity: 1, y: 0, duration: 0.2, stagger: 0.06, ease: "power3.out" }, 47.48);
+        tl.fromTo("#pdp-bag", { opacity: 0, scale: 0.9 }, { opacity: 1, scale: 1, duration: 0.3, ease: "back.out(2)" }, 47.98);
+        tl.fromTo("#pdp-meta", { opacity: 0 }, { opacity: 1, duration: 0.3 }, 48.48);
+        tl.fromTo("#pdp-3d", { opacity: 0, scale: 0.6 }, { opacity: 1, scale: 1, duration: 0.25, ease: "back.out(3)" }, 48.98);
+        tl.fromTo("#pdp-i1", { opacity: 1 }, { opacity: 0, duration: 0.01 }, 47.48);
+        tl.fromTo("#pdp-i2", { opacity: 1 }, { opacity: 0, duration: 0.01 }, 49.48);
+        tl.fromTo("#pdp-bag", { scale: 1 }, { scale: 0.95, duration: 0.08, yoyo: true, repeat: 1 }, 50.98);
+        tl.fromTo("#pub", { opacity: 0, scale: 0.4 }, { opacity: 1, scale: 1, duration: 0.25, ease: "back.out(3)" }, 51.48);
+
+        // ---------- 9 Close ----------
+        tl.to("#win", { scale: 0.55, y: -40, duration: 0.7, ease: "power3.inOut" }, 53.48);
+        tl.to("#win", { opacity: 0, y: -600, duration: 0.5, ease: "power3.in" }, 54.6);
+        ["#ew1", "#ew2", "#ew3", "#ew4"].forEach((w, i) => tl.fromTo(w, { opacity: 0, y: 30 }, { opacity: 1, y: 0, duration: 0.12, ease: "power4.out" }, 55.48 + i * 0.5));
+        tl.fromTo("#endmark", { scale: 1.25, opacity: 0 }, { scale: 1, opacity: 1, duration: 0.18, ease: "power4.out" }, 57.48);
+        tl.fromTo("#fade", { opacity: 0 }, { opacity: 1, duration: 1.0, ease: "none" }, 59.0);
+
+        // supers: 0.3 s on, held, quick cut off (the clip window does the cut)
+        ["#sp2", "#sp3", "#sp4", "#sp5", "#sp6", "#sp7a", "#sp7b", "#sp8"].forEach((s) => {
+          const st = parseFloat(document.querySelector(s).dataset.start);
+          tl.fromTo(s, { opacity: 0, y: 26 }, { opacity: 1, y: 0, duration: 0.3, ease: "power4.out" }, st);
+        });
+        window.__timelines["main"] = tl;
+      })();
     </script>
   </body>
 </html>

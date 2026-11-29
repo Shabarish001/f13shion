@@ -10,6 +10,14 @@ NX, N_LOW, N_ARM, N_SLV = 39, 30, 15, 16
 HEM_Z = 0.80
 TEX = os.path.join(os.path.dirname(__file__), '..', 'assets', 'tex')
 
+def shoulder_z(ax):
+    """Measured top of the MakeHuman form's shoulder line (z, m) at |x| (m); extrapolated down the arm past 0.24."""
+    T = [(0.06, 1.585), (0.08, 1.563), (0.10, 1.547), (0.12, 1.539), (0.15, 1.527), (0.18, 1.517), (0.21, 1.504), (0.24, 1.484)]
+    if ax <= T[0][0]: return T[0][1]
+    for (x0, z0), (x1, z1) in zip(T, T[1:]):
+        if ax <= x1: return z0 + (z1 - z0) * (ax - x0) / (x1 - x0)
+    return T[-1][1] - (ax - T[-1][0]) * 0.85
+
 def top_y(x, p, drop):
     ax = abs(x)
     if ax >= p['NECK_W']:
@@ -68,12 +76,29 @@ def build_tee(p=None, cy=-0.02, name='Tee'):
     parts = {}
     for side, drop, mi in (('front', p['NECK_DROP_F'], 0), ('back', p['NECK_DROP_B'], 1)):
         front = side == 'front'
-        def place(i, j, x, y, front=front):
+        def place(i, j, x, y, front=front, drop=drop):
+            # lower body: vertical tube (ellipse section). Top: folded over the shoulder along a quarter arc whose radius
+            # is the column's depth from the centre plane, so the shoulder seam starts closed and arc length is kept.
             v = y / p['LEN']
             a = 0.30 - 0.03 * max(0, v - 0.75) / 0.25
             b = (0.215 if front else 0.185) - 0.07 * max(0, v - 0.80) / 0.20
             px, py = ellipse_point(x / 100.0, a, b, cy, front)
-            return Vector((px, py, HEM_Z + (70.0 - p['LEN']) / 100.0 + y / 100.0))
+            d = abs(py - cy); sgn = -1 if front else 1
+            ax_ = abs(px)
+            zs = shoulder_z(ax_) + 0.015
+            line = (p['LEN'] + p['RISE'] * (p['HALF_W'] - min(abs(x), p['HALF_W'])) / (p['HALF_W'] - p['NECK_W'])) if abs(x) >= p['NECK_W'] else p['LEN'] + p['RISE']
+            s_ = (line - y) / 100.0                      # distance below the (extended) shoulder line, metres
+            arc = math.pi / 2 * d
+            if d < 1e-4: return Vector((px, py, zs - s_))
+            if s_ <= arc:
+                th = s_ / d
+                q = Vector((px, cy + sgn * d * math.sin(th), zs - d * (1 - math.cos(th))))
+            else:
+                q = Vector((px, py, zs - d - (s_ - arc)))
+            if ax_ < 0.11:                               # keep the neckline outside the neck (smooth ellipse collar)
+                rn = 0.085 * math.sqrt(1 - (ax_ / 0.11) ** 2)
+                if abs(q.y - cy) < rn: q.y = cy + sgn * rn
+            return q
         parts[side] = grid_mesh(name + '_' + side, body_pts(p, drop), place, mi)
     fob, fidx = parts['front']; bob, bidx = parts['back']
     arm_rows = list(range(N_LOW, ny + 1))
@@ -90,7 +115,7 @@ def build_tee(p=None, cy=-0.02, name='Tee'):
             phi = 2 * math.pi * (i + 0.5) / ncol
             ring = c0 + d * (p['SLV_LEN'] / 100.0 * r_ + 0.04) + (-up * math.cos(phi) + fw * math.sin(phi)) * rad
             cap = loop3[i] + Vector((s * 0.025, 0, 0))
-            t = min(1.0, r_ / 0.35); t = t * t * (3 - 2 * t)
+            t = min(1.0, r_ / 0.35)
             return cap.lerp(ring, t)
         sleeves[s] = grid_mesh(name + '_sleeve_' + ('L' if s > 0 else 'R'), spts, place, 2)
     objs = [fob, bob, sleeves[1][0], sleeves[-1][0]]
@@ -120,9 +145,10 @@ def build_tee(p=None, cy=-0.02, name='Tee'):
     for n, (_, a, b) in enumerate(seams): me.edges[start + n].vertices = (a, b)
     me.update()
     for k, v in layout.items(): tee['lay_' + k] = list(v)
+    tee['pat'] = {k: float(v) for k, v in p.items()}
     return tee, seams, p
 
-def flat_positions(tee, p, origin, scale=1.0, lift=None):
+def flat_positions(tee, p, origin, scale=1.0, lift=None, place=None, yaw=0.0):
     """Pattern-sheet layout: each piece laid flat from its own 2D cm coordinates, in the vertical plane y=origin[1]
     facing the camera (-Y). Back | front in the middle, sleeves to the sides. Returns a Vector per vertex."""
     me = tee.data; uv = me.uv_layers['UVMap'].data
@@ -130,22 +156,24 @@ def flat_positions(tee, p, origin, scale=1.0, lift=None):
     for poly in me.polygons:
         for li, vi in zip(poly.loop_indices, poly.vertices): vuv[vi] = uv[li].uv.copy()
     W = 2 * p['HALF_W'] / 100.0; C = 2 * p['ARM'] / 100.0; gap = 0.07
-    place = {'back': (-W / 2 - gap / 2, 0.0), 'front': (W / 2 + gap / 2, 0.0),
+    place = place or {'back': (-W / 2 - gap / 2, 0.0), 'front': (W / 2 + gap / 2, 0.0),
              'sleeveL': (W + gap + C / 2 + 0.03, 0.38), 'sleeveR': (-W - gap - C / 2 - 0.03, 0.38)}
+    cy_, sy_ = math.cos(yaw), math.sin(yaw)
     out = [None] * len(me.vertices)
     for key, (ox, oz) in place.items():
         start, n = tee['lay_' + key]
         for vi in range(start, start + n):
             u, v = vuv[vi]
-            out[vi] = Vector((origin[0] + (ox + (u - 0.5)) * scale, origin[1], origin[2] + (oz + v) * scale))
+            lx = (ox + (u - 0.5)) * scale
+            out[vi] = Vector((origin[0] + lx * cy_, origin[1] + lx * sy_, origin[2] + (oz + v) * scale))
     return out
 
 # ---------------------------------------------------------------- materials
 def jersey(name, color, print_img=None, mono=False):
     m = bpy.data.materials.new(name); m.use_nodes = True; nt = m.node_tree; N = nt.nodes; L = nt.links
     b = N['Principled BSDF']
-    b.inputs['Roughness'].default_value = 0.92; b.inputs['Sheen'].default_value = 0.6; b.inputs['Sheen Tint'].default_value = 0.6
-    b.inputs['Specular'].default_value = 0.25
+    b.inputs['Roughness'].default_value = 0.92; b.inputs['Sheen Weight'].default_value = 0.6
+    b.inputs['Specular IOR Level'].default_value = 0.25
     uvn = N.new('ShaderNodeUVMap'); uvn.uv_map = 'UVMap'
     col = N.new('ShaderNodeRGB'); col.outputs[0].default_value = (*color, 1); col.name = 'BaseRGB'
     base = col.outputs[0]
@@ -166,7 +194,28 @@ def jersey(name, color, print_img=None, mono=False):
         pm = N.new('ShaderNodeMath'); pm.operation = 'MULTIPLY'; pm.name = 'PrintAmt'; pm.inputs[1].default_value = 1.0
         L.new(t.outputs['Alpha'], pm.inputs[0])
         mix = N.new('ShaderNodeMixRGB'); L.new(pm.outputs[0], mix.inputs[0]); L.new(base, mix.inputs[1]); L.new(t.outputs[0], mix.inputs[2]); base = mix.outputs[0]
+    # F13 stamp on each flat pattern piece (UV centre-low), animated by StampAmt; off by default
+    sm_ = N.new('ShaderNodeMapping'); sm_.vector_type = 'TEXTURE'; ssz = 0.085
+    sm_.inputs['Location'].default_value = (0.5 - ssz / 2, 0.125 - ssz / 2, 0); sm_.inputs['Scale'].default_value = (ssz, ssz, 1)
+    L.new(uvn.outputs[0], sm_.inputs[0])
+    st_ = N.new('ShaderNodeTexImage'); st_.image = bpy.data.images.load(os.path.join(TEX, 'print_f13.png'), check_existing=True); st_.extension = 'CLIP'
+    L.new(sm_.outputs[0], st_.inputs[0])
+    sa = N.new('ShaderNodeMath'); sa.operation = 'MULTIPLY'; sa.name = 'StampAmt'; sa.inputs[1].default_value = 0.0
+    L.new(st_.outputs['Alpha'], sa.inputs[0])
+    smx = N.new('ShaderNodeMixRGB'); L.new(sa.outputs[0], smx.inputs[0]); L.new(base, smx.inputs[1]); L.new(st_.outputs[0], smx.inputs[2]); base = smx.outputs[0]
     L.new(base, b.inputs['Base Color'])
+    # drafting reveal: pieces appear bottom-up along pattern height (UV v); a cobalt scan edge leads. Draft=2 -> fully shown
+    sep = N.new('ShaderNodeSeparateXYZ'); L.new(uvn.outputs[0], sep.inputs[0])
+    dv = N.new('ShaderNodeValue'); dv.name = 'Draft'; dv.outputs[0].default_value = 2.0
+    sub = N.new('ShaderNodeMath'); sub.operation = 'SUBTRACT'; L.new(dv.outputs[0], sub.inputs[0]); L.new(sep.outputs['Y'], sub.inputs[1])
+    vis = N.new('ShaderNodeMath'); vis.operation = 'GREATER_THAN'; vis.inputs[1].default_value = 0.0; L.new(sub.outputs[0], vis.inputs[0])
+    edge = N.new('ShaderNodeMapRange'); edge.inputs[1].default_value = 0.0; edge.inputs[2].default_value = 0.035; edge.inputs[3].default_value = 1.0; edge.inputs[4].default_value = 0.0
+    L.new(sub.outputs[0], edge.inputs[0])
+    em = N.new('ShaderNodeMath'); em.operation = 'MULTIPLY'; em.inputs[1].default_value = 6.0; L.new(edge.outputs[0], em.inputs[0])
+    b.inputs['Emission Color'].default_value = (0.08, 0.2, 0.9, 1); L.new(em.outputs[0], b.inputs['Emission Strength'])
+    tr_ = N.new('ShaderNodeBsdfTransparent'); mx_ = N.new('ShaderNodeMixShader')
+    L.new(vis.outputs[0], mx_.inputs[0]); L.new(tr_.outputs[0], mx_.inputs[1]); L.new(b.outputs[0], mx_.inputs[2])
+    L.new(mx_.outputs[0], N['Material Output'].inputs['Surface'])
     w = N.new('ShaderNodeTexWave'); w.wave_type = 'BANDS'; w.bands_direction = 'X'; w.inputs['Scale'].default_value = 420; w.inputs['Distortion'].default_value = 2
     nz = N.new('ShaderNodeTexNoise'); nz.inputs['Scale'].default_value = 900; nz.inputs['Detail'].default_value = 4
     L.new(uvn.outputs[0], w.inputs[0]); L.new(uvn.outputs[0], nz.inputs[0])
@@ -180,8 +229,8 @@ def seam_lines(ob, mat, radius=0.0022):
     gn = ob.modifiers.new('SeamLines', 'NODES'); g = bpy.data.node_groups.new('SeamLines', 'GeometryNodeTree'); gn.node_group = g
     N = g.nodes; L = g.links
     gi = N.new('NodeGroupInput'); go = N.new('NodeGroupOutput')
-    g.inputs.new('NodeSocketGeometry', 'Geometry'); g.outputs.new('NodeSocketGeometry', 'Geometry')
-    g.inputs.new('NodeSocketFloat', 'Show'); gn['Input_1'] = 1.0
+    g.interface.new_socket('Geometry', in_out='INPUT', socket_type='NodeSocketGeometry'); g.interface.new_socket('Geometry', in_out='OUTPUT', socket_type='NodeSocketGeometry')
+    s_ = g.interface.new_socket('Show', in_out='INPUT', socket_type='NodeSocketFloat'); gn[s_.identifier] = 1.0
     en = N.new('GeometryNodeInputMeshEdgeNeighbors')
     cmp = N.new('FunctionNodeCompare'); cmp.data_type = 'INT'; cmp.operation = 'EQUAL'
     L.new(en.outputs['Face Count'], cmp.inputs[2]); cmp.inputs[3].default_value = 0
@@ -202,7 +251,14 @@ def cloth_setup(tee, body, frames=(1, 120), gravity_on=44, sew_force=0.0, tensio
     if 'Collision' not in body.modifiers:
         body.modifiers.new('Collision', 'COLLISION')
         body.collision.thickness_outer = 0.006; body.collision.cloth_friction = friction; body.collision.damping = 0.4
+    me = tee.data
+    if not me.shape_keys: tee.shape_key_add(name='Basis')
+    if 'Rest' not in me.shape_keys.key_blocks:   # rest lengths from the flat pattern = true garment size, no memory of the start pose
+        rk = tee.shape_key_add(name='Rest', from_mix=False); rk.value = 0.0
+        pp = dict(P, **{k: v for k, v in tee['pat'].items()})
+        for i, v in enumerate(flat_positions(tee, pp, origin=(0.0, 6.0, 0.0), scale=1.0)): rk.data[i].co = v
     cl = tee.modifiers.new('Cloth', 'CLOTH'); st = cl.settings
+    st.rest_shape_key = me.shape_keys.key_blocks['Rest']
     st.quality = 12; st.mass = mass; st.air_damping = 2.0
     st.tension_stiffness = st.compression_stiffness = tension; st.shear_stiffness = shear; st.bending_stiffness = bend
     st.use_sewing_springs = True; st.sewing_force_max = sew_force
