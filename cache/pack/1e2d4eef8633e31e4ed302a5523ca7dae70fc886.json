@@ -1,0 +1,20 @@
+{
+ "input": {
+  "v": 1,
+  "model": "gemini-4-argon",
+  "lang": "tr",
+  "strings": [
+   "Weight"
+  ],
+  "steps": []
+ },
+ "value": {
+  "strings": [
+   "Ağırlık"
+  ],
+  "steps": [],
+  "complete": true
+ },
+ "ms": 3752,
+ "savedAt": "2026-11-29T01:59:23.001Z"
+}

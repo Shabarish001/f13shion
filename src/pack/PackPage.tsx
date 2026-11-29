@@ -10,7 +10,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useStore } from "../store";
 import { chartRequest, flowRequest, packModel, UI, type PackModel, type UIKey } from "./build";
 import { CareSymbols } from "./CareSymbols";
-import { CuttingSheet, Finishing, PaperPicker, PatternSheets, toleranceOf, usePatternWords } from "./PatternPages";
+import { announceReady, ConstructionSpec, CuttingSheet, Finishing, PaperPicker, PomSheet, PatternSheets, toleranceOf, usePatternWords } from "./PatternPages";
 import { svgUrl } from "./pieceSvg";
 import { CostSheet, FactoryMap, ScheduleSheet, useProduction } from "./ProductionPages";
 import { loadSnapshot, snapshotOf, SIZES, type PackInput } from "./snapshot";
@@ -106,6 +106,7 @@ export function PackPage() {
       const ms = Math.round(performance.now() - t0.current);
       setTotal(ms);
       document.documentElement.dataset.packReady = String(ms);   // read by src/pack/check.ts
+      announceReady({ lang, ms, savedAt: input.savedAt });
     }
   }, [allDone, total]);
   useEffect(() => { document.title = `${t("packTitle")} · ${input.spec.brief || model.garment} · ${lang}`; }, [t, input, model, lang]);
@@ -255,6 +256,7 @@ export function PackPage() {
           )}
 
           {/* ---------- cutting table and marker (PatternPages.tsx) ---------- */}
+          {model.hasPattern && <PomSheet input={input} t={t} baseSize={model.baseSize} />}
           {model.hasPattern && <CuttingSheet input={input} t={t} baseSize={model.baseSize} />}
 
           {/* ---------- sewing order ---------- */}
@@ -268,6 +270,8 @@ export function PackPage() {
           )}
 
           <ScheduleSheet production={production} />
+
+          {model.hasPattern && <ConstructionSpec input={input} t={t} bomItems={model.bom.map((b) => b.itemKey)} />}
 
           {/* ---------- construction, care, QC ---------- */}
           <section className="sheet">

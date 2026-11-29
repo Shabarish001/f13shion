@@ -1,0 +1,38 @@
+{
+ "input": {
+  "v": 1,
+  "model": "gemini-4-argon",
+  "lang": "tr",
+  "strings": [
+   "½ bicep",
+   "Flat, at the underarm, square to the sleeve fold",
+   "½ sleeve opening",
+   "Flat, at the cuff or sleeve hem, cuff closed",
+   "Collar length",
+   "Along the neck edge, end to end",
+   "½ waist",
+   "Flat, along the waist seam or waistband, closed",
+   "½ hip",
+   "Flat, 20 cm below the waist"
+  ],
+  "steps": []
+ },
+ "value": {
+  "strings": [
+   "½ pazı",
+   "Düz, koltuk altında, kol katına dik",
+   "½ kol ağzı",
+   "Düz, manşette veya kol ucunda, manşet kapalı",
+   "Yaka boyu",
+   "Yaka kenarı boyunca, uçtan uca",
+   "½ bel",
+   "Düz, bel dikişi veya bel kemeri boyunca, kapalı",
+   "½ basen",
+   "Düz, belden 20 cm aşağıda"
+  ],
+  "steps": [],
+  "complete": true
+ },
+ "ms": 9132,
+ "savedAt": "2026-11-29T01:58:46.007Z"
+}

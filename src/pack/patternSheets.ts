@@ -6,7 +6,7 @@
 //   mapSvg     the small assembly map of the tiles
 //   markerSvg  the cutting marker on the fabric, pieces numbered (legend in the page)
 // Every number is in cm, y down, like the contract.
-import { cutLine } from "../pattern/allowance";
+import { cutLine, maxSa, notchSlit } from "../pattern/allowance";
 import type { Piece, Seam, Spec } from "../contract";
 import { computeLayout, copiesOf, type Marker } from "../pattern/engine/layout";
 import { marksSvg, pieceMarks } from "../pattern/marks";
@@ -20,23 +20,6 @@ const pathOf = (p: Piece, dx = 0, dy = 0) => "M" + p.outline.map(([x, y]) => `${
 export const TILE = { w: 17, h: 23 };
 
 export interface PieceLabels { name: string; cut: string; size: string; sa: string; grain: string; note?: string }
-
-/** Unit outward normal at the outline point nearest to (x, y) (outline has positive shoelace area). */
-function outwardNormal(p: Piece, x: number, y: number): [number, number] {
-  const o = p.outline;
-  let best = Infinity, nx = 0, ny = -1;
-  for (let i = 0; i < o.length; i++) {
-    const [ax, ay] = o[i], [bx, by] = o[(i + 1) % o.length];
-    const dx = bx - ax, dy = by - ay, L2 = dx * dx + dy * dy;
-    if (!L2) continue;
-    const t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / L2));
-    const d = Math.hypot(ax + t * dx - x, ay + t * dy - y);
-    if (d < best) { best = d; const L = Math.sqrt(L2); nx = dy / L; ny = -dx / L; }
-  }
-  // check the side: a step outward must leave the polygon
-  if (inside(o, x + nx * 0.3, y + ny * 0.3)) { nx = -nx; ny = -ny; }
-  return [nx, ny];
-}
 
 function inside(o: [number, number][], x: number, y: number) {
   let c = false;
@@ -63,7 +46,6 @@ export function labelAt(p: Piece): [number, number] {
 /** One piece at true scale, offset by (dx, dy). */
 export function pieceArt(p: Piece, marks: ReturnType<typeof marksOf>, l: PieceLabels, dx = 0, dy = 0): string {
   const d = pathOf(p, dx, dy);
-  const sa = p.seamAllowanceCm;
   const [x0, y0, x1, y1] = p.bbox;
   const w = x1 - x0, h = y1 - y0;
   const cx = (x0 + x1) / 2 + dx, cy = (y0 + y1) / 2 + dy;
@@ -74,10 +56,11 @@ export function pieceArt(p: Piece, marks: ReturnType<typeof marksOf>, l: PieceLa
     marksSvg(marks.get(p.id) ?? [], dx, dy),
   ];
   // notches: a 1 cm cut across the cut line, square to the edge
-  for (const [nx0, ny0] of p.notches) {
-    const [nx, ny] = outwardNormal(p, nx0, ny0);
-    const a = sa - 0.6, b = sa + 0.4;
-    out.push(`<line x1="${f(nx0 + dx + nx * a)}" y1="${f(ny0 + dy + ny * a)}" x2="${f(nx0 + dx + nx * b)}" y2="${f(ny0 + dy + ny * b)}" stroke="#111" stroke-width="0.14"/>`);
+  // the slit is B's (notchSlit: from the cut line in, at that edge's own allowance); drawn 0.4 cm past the cut line
+  for (const n of p.notches) {
+    const [[cx0, cy0], [ix, iy]] = notchSlit(p, n);
+    const L = Math.hypot(cx0 - ix, cy0 - iy) || 1, ux = (cx0 - ix) / L, uy = (cy0 - iy) / L;
+    out.push(`<line x1="${f(ix + dx)}" y1="${f(iy + dy)}" x2="${f(cx0 + dx + ux * 0.4)}" y2="${f(cy0 + dy + uy * 0.4)}" stroke="#111" stroke-width="0.14"/>`);
   }
   // grain line: long double arrow, labelled
   const vertical = p.grain === "vertical";
@@ -120,7 +103,7 @@ export const tileName = (c: number, r: number) => `${colName(c)}${r + 1}`;
 /** Packs one copy of each piece on a canvas some tiles wide and keeps the tiles that hold paper. */
 export function tilePlan(pieces: Piece[]): TilePlan {
   const one = pieces.map((p) => ({ ...p, pattern: `one:${p.id}`, cutInFabric: 1 }));
-  const widest = Math.max(...pieces.map((p) => p.bbox[2] - p.bbox[0] + 2 * p.seamAllowanceCm + 2));
+  const widest = Math.max(...pieces.map((p) => p.bbox[2] - p.bbox[0] + 2 * maxSa(p) + 2));
   let best: TilePlan | null = null;
   for (let cols = Math.max(1, Math.ceil(widest / TILE.w)); cols <= Math.max(6, Math.ceil(widest / TILE.w)); cols++) {
     const mk = computeLayout(one, cols * TILE.w - 1);
@@ -133,7 +116,7 @@ export function tilePlan(pieces: Piece[]): TilePlan {
       const tx0 = c * TILE.w, ty0 = r * TILE.h;
       const ids = pieces.filter((p) => {
         const [dx, dy] = at.get(p.id) ?? [0, 0];
-        const sa = p.seamAllowanceCm + 0.5;
+        const sa = maxSa(p) + 0.5;
         return p.bbox[0] - sa + dx < tx0 + TILE.w && p.bbox[2] + sa + dx > tx0 && p.bbox[1] - sa + dy < ty0 + TILE.h && p.bbox[3] + sa + dy > ty0;
       }).map((p) => p.id);
       if (ids.length) tiles.push({ c, r, ids });
@@ -255,7 +238,8 @@ export function markerSvg(mk: Marker, pieces: Piece[], number: Map<string, numbe
     const [x0, y0, x1, y1] = p.bbox;
     const cx = (y0 + y1) / 2 + pl.dy, cy = (x0 + x1) / 2 + pl.dx;
     const fs = Math.max(3, Math.min(7, Math.min(x1 - x0, y1 - y0) / 3));
-    body.push(`<path d="M${pts}Z" fill="#fff" stroke="#111" stroke-width="${f(2 * p.seamAllowanceCm)}" stroke-opacity="0.18" stroke-linejoin="round"/>` +
+    const cut = cutLine(p).map(([x, y]) => `${f(y + pl.dy)},${f(x + pl.dx)}`).join("L");
+    body.push(`<path d="M${cut}Z" fill="#e6e6e6" stroke="#999" stroke-width="0.15"/>` +
       `<path d="M${pts}Z" fill="#fbf7e6" stroke="#111" stroke-width="0.3"/>` +
       `<text x="${f(cx)}" y="${f(cy + fs * 0.35)}" font-size="${f(fs)}" font-weight="700" text-anchor="middle">${number.get(p.id) ?? "?"}</text>`);
   }

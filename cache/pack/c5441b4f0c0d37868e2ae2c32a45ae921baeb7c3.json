@@ -1,0 +1,20 @@
+{
+ "input": {
+  "v": 1,
+  "model": "gemini-4-argon",
+  "lang": "tr",
+  "strings": [
+   "Cuttable width"
+  ],
+  "steps": []
+ },
+ "value": {
+  "strings": [
+   "Kesilebilir en"
+  ],
+  "steps": [],
+  "complete": true
+ },
+ "ms": 5860,
+ "savedAt": "2026-11-29T01:59:25.395Z"
+}

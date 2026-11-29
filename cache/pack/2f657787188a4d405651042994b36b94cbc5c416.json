@@ -1,0 +1,79 @@
+{
+ "input": {
+  "v": 2,
+  "model": "gemini-4-argon",
+  "lang": "tr",
+  "design": {
+   "brief": "Grauer Hoodie mit Kängurutasche und Kordelzug",
+   "garment": "hoodie",
+   "fit": "regular",
+   "fabric": "cotton fleece",
+   "collar": "none",
+   "cuff": "none",
+   "sleeve": "long",
+   "pocket": "none",
+   "colors": {
+    "body": "#8a8d91",
+    "sleeve": "#8a8d91",
+    "cuff": "#8a8d91",
+    "pocket": "#8a8d91",
+    "hood": "#8a8d91",
+    "hem": "#8a8d91"
+   },
+   "prints": {},
+   "features": {
+    "hood": "drawstring",
+    "pocket_style": "kangaroo",
+    "hem": "ribbed",
+    "cuff_style": "ribbed"
+   }
+  },
+  "pattern": {
+   "seamAllowanceCm": [
+    1
+   ],
+   "seamNotes": [
+    "Ease the sleeve cap into the armhole.",
+    "Rib cuff: fold it in half lengthwise and stretch it slightly as you sew.",
+    "Hood centre seam, from the neck over the crown to the face edge."
+   ],
+   "fabricWidthCm": 150
+  }
+ },
+ "value": {
+  "construction": [
+   "Tüm ana birleştirme dikişlerinde 1 cm dikiş payı kullanın. 4 iplikli overlok (ISO 514) ile 3 cm'de 12-14 vuruş (SPI) ayarlayın.",
+   "Kanguru cep giriş kenarlarını 2 iğneli reçme (ISO 406) ile 1.5 cm katlayarak dikin. Cebi ön bedene yerleştirin, üst ve yan kenarları tek iğne düz dikiş (ISO 301) ile 0.2 cm'den (çima) bedene tutturun ve cep ağzı köşelerine punteriz (bartack) vurun.",
+   "Kapüşon orta dikişini ense ucundan başlayıp tepe üzerinden yüz kenarına kadar 4 iplikli overlok (ISO 514) ile birleştirin. Kordon kuşgözü yerlerine tela yapıştırıp kuşgözlerini çakın, yüz kenarını kordon tüneli için 2.5 cm içe kıvırıp reçme (ISO 406) çekin.",
+   "Ön ve arka omuz dikişlerini şeffaf ekstrafor (mobilon) besleyerek 4 iplikli overlok (ISO 514) ile birleştirin.",
+   "Kol tepe hattını kol evine (armhole) hafif yedirme (mola) vererek 4 iplikli overlok (ISO 514) ile takın.",
+   "Kol altı ve yan dikişleri bilekten etek ucuna kadar tek seferde 4 iplikli overlok (ISO 514) ile kapatın.",
+   "Ribana manşetleri ve etek ucu ribanasını boyuna ikiye katlayın, dikiş sırasında ribanayı hafifçe esneterek 4 iplikli overlok (ISO 514) ile kol ağzına ve etek ucuna takın; dikiş payını bedene yatırıp üzerinden 0.5 cm reçme (ISO 406) çekin.",
+   "Kapüşonu yaka oyuntusuna 4 iplikli overlok (ISO 514) ile takın. Arka yaka dikiş payını balıksırtı ekstrafor (biye) ile kapatarak iki iğne düz dikiş (ISO 301) ile temizleyin ve kapüşon kordonunu geçirin."
+  ],
+  "care": [
+   "30°C'de makinede benzer renklerle ters çevirerek yıkayınız.",
+   "Ağartıcı (çamaşır suyu) kullanmayınız.",
+   "Tamburlu kurutma yapmayınız.",
+   "Orta sıcaklıkta (maks. 150°C) tersten ütüleyiniz.",
+   "Kuru temizleme yapmayınız."
+  ],
+  "quality": [
+   "Tüm dikiş paylarının 1 cm standardına uygunluğunu, overlok ve reçme dikişlerinde atlama veya iplik kopması olmadığını kontrol edin.",
+   "Kanguru cep simetrisini, cep köşelerindeki punteriz sağlamlığını ve dikey/yatay ölçü toleranslarını (±0.5 cm) doğrulayın.",
+   "Kol evi yedirmesinde (mola) büzgü veya potluk olmadığını, sağ ve sol kol uzunluklarının eşitliğini kontrol edin.",
+   "Ribana manşet ve etek ucu birleştirmelerinde esneme dengesini ve dalgalanma (marullanma) olup olmadığını denetleyin.",
+   "Kapüşon kordon kuşgözlerinin sağlamlığını, kordon uçlarının simetrisini ve leke/iplik temizliğini kontrol edin."
+  ],
+  "careSymbols": [
+   "wash-30",
+   "no-bleach",
+   "no-tumble",
+   "iron-medium",
+   "no-dry-clean"
+  ],
+  "fibre": "%100 Pamuk"
+ },
+ "ms": 15636,
+ "savedAt": "2026-11-29T02:01:13.873Z"
+}

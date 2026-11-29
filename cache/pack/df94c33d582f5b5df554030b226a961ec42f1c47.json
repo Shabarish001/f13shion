@@ -1,0 +1,20 @@
+{
+ "input": {
+  "v": 1,
+  "model": "gemini-4-argon",
+  "lang": "tr",
+  "strings": [
+   "100% cotton, oxford weave"
+  ],
+  "steps": []
+ },
+ "value": {
+  "strings": [
+   "%100 pamuk, oxford dokuma"
+  ],
+  "steps": [],
+  "complete": true
+ },
+ "ms": 3478,
+ "savedAt": "2026-11-29T01:59:29.289Z"
+}

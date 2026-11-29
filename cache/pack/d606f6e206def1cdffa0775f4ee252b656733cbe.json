@@ -1,0 +1,20 @@
+{
+ "input": {
+  "v": 1,
+  "model": "gemini-4-argon",
+  "lang": "tr",
+  "strings": [
+   "≤ 5 % length, ≤ 5 % width after 3 home washes (ISO 6330 / ISO 5077)"
+  ],
+  "steps": []
+ },
+ "value": {
+  "strings": [
+   "3 ev yıkaması sonrası ≤ %5 boy, ≤ %5 en (ISO 6330 / ISO 5077)"
+  ],
+  "steps": [],
+  "complete": true
+ },
+ "ms": 3765,
+ "savedAt": "2026-11-29T01:59:24.242Z"
+}

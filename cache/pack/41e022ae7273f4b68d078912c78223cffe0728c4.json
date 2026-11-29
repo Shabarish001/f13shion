@@ -1,0 +1,38 @@
+{
+ "input": {
+  "v": 1,
+  "model": "gemini-4-argon",
+  "lang": "tr",
+  "strings": [
+   "Cost of one garment",
+   "Production schedule",
+   "Factory location",
+   "Item",
+   "Basis",
+   "Cost",
+   "Total",
+   "Fabric",
+   "Trims (buttons)",
+   "Labour"
+  ],
+  "steps": []
+ },
+ "value": {
+  "strings": [
+   "Adet maliyeti",
+   "Üretim planı",
+   "Fabrika konumu",
+   "Kalem",
+   "Birim",
+   "Maliyet",
+   "Toplam",
+   "Kumaş",
+   "Aksesuar (düğmeler) ",
+   "İşçilik"
+  ],
+  "steps": [],
+  "complete": true
+ },
+ "ms": 4151,
+ "savedAt": "2026-11-29T01:59:03.986Z"
+}

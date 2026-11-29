@@ -1,0 +1,38 @@
+{
+ "input": {
+  "v": 1,
+  "model": "gemini-4-argon",
+  "lang": "tr",
+  "strings": [
+   "Printed satin, 3 × 7 cm, care symbols and composition in the market's language",
+   "Left side seam, 10 cm above the hem (inside)",
+   "8 mm metal eyelets, 2-part",
+   "Hood front, 1.5 cm in from the face edge, either side of centre",
+   "Flat cotton drawcord, 1 cm wide, tipped ends",
+   "Through the hood channel",
+   "Packing",
+   "Trim threads, press, fold to 30 × 40 cm with tissue (collar stand insert for shirts), single polybag with a suffocation warning, 10 per carton, size-sorted",
+   "Fabric card",
+   "Composition"
+  ],
+  "steps": []
+ },
+ "value": {
+  "strings": [
+   "Baskılı saten, 3 × 7 cm, pazar dilinde yıkama sembolleri ve içerik",
+   "Sol yan dikiş, etek ucunun 10 cm üstü (içte) ",
+   "8 mm metal kuşgözü, 2 parçalı",
+   "Kapüşon önü, yüz kenarından 1.5 cm içeride, ortanın her iki yanında",
+   "Yassı pamuk kordon, 1 cm eninde, uçlu",
+   "Kapüşon tünelinden",
+   "Paketleme",
+   "İplik temizle, ütüle, pelür kağıtla 30 × 40 cm katla (gömlekler için yaka ayağı desteği), boğulma uyarılı tekli jelatin poşet, kolide 10 adet, beden asortili",
+   "Kumaş kartelası",
+   "İçerik"
+  ],
+  "steps": [],
+  "complete": true
+ },
+ "ms": 5775,
+ "savedAt": "2026-11-29T01:58:59.807Z"
+}

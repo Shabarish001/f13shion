@@ -1,0 +1,38 @@
+{
+ "input": {
+  "v": 1,
+  "model": "gemini-4-argon",
+  "lang": "tr",
+  "strings": [
+   "Fusible interfacing: cut list",
+   "Fusible layers per garment",
+   "Cut from the same paper pieces on the same grain. Block-fuse before the final cut (press per the interfacing's data sheet), then cut the fused pieces on the cut line.",
+   "Pocket bags",
+   "Closure (zip / button / hook)",
+   "In the design but not in the pattern yet: to confirm before cutting",
+   "The designer's sketch (the labelled drawing could not be made)",
+   "Finishing",
+   "Hem the body: double-fold hem, topstitch close to the fold",
+   "Hem the legs: double-fold hem, topstitch or blind-stitch"
+  ],
+  "steps": []
+ },
+ "value": {
+  "strings": [
+   "Yapışkan tela: kesim listesi",
+   "Ürün başına tela katı",
+   "Aynı kalıp parçalarından aynı boy ipliği yönünde kesin. Hassas kesimden önce blok telalama yapın (telanın teknik föyüne göre presleyin), ardından telalanmış parçaları kesim çizgisinden kesin.",
+   "Cep torbaları",
+   "Kapama (fermuar / düğme / kopça-agraf) ",
+   "Tasarımda var ancak henüz kalıpta yok: kesim öncesi teyit edilecek",
+   "Tasarımcı çizimi (etiketli teknik çizim oluşturulamadı) ",
+   "Bitiş işlemleri",
+   "Etek ucu kıvırma: çift kat kıvırın, kat kenarından çima çekin",
+   "Paça kıvırma: çift kat kıvırın, üst dikiş veya gizli dikiş (baskı) yapın"
+  ],
+  "steps": [],
+  "complete": true
+ },
+ "ms": 8232,
+ "savedAt": "2026-11-29T02:04:01.192Z"
+}

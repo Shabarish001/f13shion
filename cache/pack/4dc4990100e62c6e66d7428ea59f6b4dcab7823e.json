@@ -1,0 +1,20 @@
+{
+ "input": {
+  "v": 1,
+  "model": "gemini-4-argon",
+  "lang": "tr",
+  "strings": [
+   "Lab dip against the colours below, ΔE ≤ 1.0 under D65; approve before bulk"
+  ],
+  "steps": []
+ },
+ "value": {
+  "strings": [
+   "Aşağıdaki renklere göre lab-dip çalışması, D65 altında ΔE ≤ 1.0; imalattan önce onay alın"
+  ],
+  "steps": [],
+  "complete": true
+ },
+ "ms": 5699,
+ "savedAt": "2026-11-29T01:59:29.959Z"
+}

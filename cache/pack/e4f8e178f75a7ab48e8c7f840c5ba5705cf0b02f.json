@@ -1,0 +1,80 @@
+{
+ "input": {
+  "v": 2,
+  "model": "gemini-4-argon",
+  "lang": "en",
+  "design": {
+   "brief": "Grauer Hoodie mit Kängurutasche und Kordelzug",
+   "garment": "hoodie",
+   "fit": "regular",
+   "fabric": "cotton fleece",
+   "collar": "none",
+   "cuff": "none",
+   "sleeve": "long",
+   "pocket": "none",
+   "colors": {
+    "body": "#8a8d91",
+    "sleeve": "#8a8d91",
+    "cuff": "#8a8d91",
+    "pocket": "#8a8d91",
+    "hood": "#8a8d91",
+    "hem": "#8a8d91"
+   },
+   "prints": {},
+   "features": {
+    "hood": "drawstring",
+    "pocket_style": "kangaroo",
+    "hem": "ribbed",
+    "cuff_style": "ribbed"
+   }
+  },
+  "pattern": {
+   "seamAllowanceCm": [
+    1
+   ],
+   "seamNotes": [
+    "Ease the sleeve cap into the armhole.",
+    "Rib cuff: fold it in half lengthwise and stretch it slightly as you sew.",
+    "Hood centre seam, from the neck over the crown to the face edge."
+   ],
+   "fabricWidthCm": 150
+  }
+ },
+ "value": {
+  "construction": [
+   "All general seams are constructed with a 1.0 cm seam allowance using a 4-thread overlock (ISO 514), stitch density 12-14 stitches per 3 cm.",
+   "Fold kangaroo pocket openings by 1.5 cm and finish with a 2-needle bottom coverstitch (ISO 406). Position the pocket on the front body panel, topstitch top and side edges with a 2-needle coverstitch, and reinforce pocket corner stress points with bartacks.",
+   "Join the hood panels along the hood centre seam, from the neck over the crown to the face edge, using a 4-thread overlock (ISO 514) with 1.0 cm seam allowance. Fuse a 2.5 cm square of woven interfacing to the wrong side at the drawstring exit points, insert 8 mm metal eyelets (or embroidered buttonhole eyelets), turn the face edge 2.5 cm to form the drawstring channel, coverstitch (ISO 406), and thread the drawstring.",
+   "Assemble front and back shoulder seams with a 4-thread overlock (ISO 514), feeding a 6 mm clear polyurethane (PU) stay tape into the seam to prevent stretching.",
+   "Ease the sleeve cap into the armhole and join with a 4-thread overlock (ISO 514) at 1.0 cm seam allowance. Close the underarm sleeve seam and body side seam in one continuous operation using a 4-thread overlock (ISO 514).",
+   "Attach the assembled hood to the neckline using a 4-thread overlock (ISO 514) with 1.0 cm seam allowance. Apply a 1.0 cm cotton herringbone twill tape over the back neck seam from shoulder to shoulder and secure the edges with a single-needle lockstitch (ISO 301) to conceal the raw seam.",
+   "Close the rib cuffs and rib hem band into rings with a 1.0 cm seam allowance (ISO 514). For the rib cuff: fold it in half lengthwise and stretch it slightly as you sew it to the sleeve opening with a 4-thread overlock. Repeat the same folding and slight stretching method to attach the rib hem band to the bottom body and kangaroo pocket base. Straddle-stitch or coverstitch (ISO 406) the body side of the cuff and hem joins.",
+   "Steam press the finished garment on a vacuum buck using medium steam, taking care not to flatten or glaze the rib knit texture or the inner fleece pile."
+  ],
+  "care": [
+   "Machine wash cold at 30°C on a gentle cycle",
+   "Wash inside out with similar colours",
+   "Do not bleach",
+   "Do not tumble dry; reshape whilst damp and dry flat",
+   "Cool iron on reverse side only (max 110°C)",
+   "Do not dry clean"
+  ],
+  "quality": [
+   "Verify stitch density is consistently 12-14 stitches per 3 cm across all overlock and coverstitch seams with no skipped stitches or broken threads.",
+   "Check kangaroo pocket placement for horizontal symmetry and confirm upper and lower corner bartacks are secure.",
+   "Inspect hood drawstring eyelets for secure fastening and pull test the drawstring to ensure smooth movement without caught stitching in the casing.",
+   "Verify rib cuffs and rib hem recovery after stretching, ensuring seam elasticity matches the rib stretch without thread cracking.",
+   "Check color shading continuity across main cotton fleece panels, pocket, hood, and matching 2x2 rib trims under D65 standard lighting."
+  ],
+  "careSymbols": [
+   "wash-30",
+   "no-bleach",
+   "no-tumble",
+   "iron-low",
+   "no-dry-clean"
+  ],
+  "fibre": "Main Fabric: 100% Cotton Brushed Fleece | Rib Trim: 95% Cotton, 5% Elastane"
+ },
+ "ms": 13973,
+ "savedAt": "2026-11-29T02:01:06.400Z"
+}

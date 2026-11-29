@@ -1,0 +1,38 @@
+{
+ "input": {
+  "v": 1,
+  "model": "gemini-4-argon",
+  "lang": "tr",
+  "strings": [
+   "135 g/m²",
+   "100% linen, plain weave",
+   "160 g/m²",
+   "100% cotton, poplin",
+   "115 g/m²",
+   "100% cotton, 3/1 twill",
+   "340 g/m² (12 oz)",
+   "100% silk, crêpe de chine",
+   "85 g/m² (19 momme)",
+   "100% wool, melton / twill"
+  ],
+  "steps": []
+ },
+ "value": {
+  "strings": [
+   "135 g/m²",
+   "%100 keten, bezayağı",
+   "160 g/m²",
+   "%100 pamuk, poplin",
+   "115 g/m²",
+   "%100 pamuk, 3/1 dimi",
+   "340 g/m² (12 oz) ",
+   "%100 ipek, krepdöşin",
+   "85 g/m² (19 momme) ",
+   "%100 yün, melton / dimi"
+  ],
+  "steps": [],
+  "complete": true
+ },
+ "ms": 4440,
+ "savedAt": "2026-11-29T01:58:59.554Z"
+}

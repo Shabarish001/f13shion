@@ -5,6 +5,7 @@ import {
   costParts, costRequest, ganttRequest, isExample, loadTyped, mapRequest, PHASES, plural, saveTyped, schedule, totalOf,
   valueOf, WORD_KEYS, WORDS, type Field, type Typed, type Word,
 } from "./production";
+import { translateChunked } from "./PatternPages";
 import type { PackInput } from "./snapshot";
 import { postJson, SvgBox, useTask, type SvgOut, type Task, type TextOut } from "./tasks";
 
@@ -37,7 +38,7 @@ export function useProduction(input: PackInput, lang: string, en: boolean): Prod
     [input],
   );
   const [text, retryText] = useTask<TextOut>(
-    en ? null : () => postJson("/api/pack/text", { language: lang, strings: source, steps: [] }), [lang]);
+    en ? null : () => translateChunked(lang, source), [lang]);   // chunked: one long list fell back to English (tr)
   const said = (i: number) => (!en && text?.data?.strings[i]) || source[i];
   const w = (key: Word) => said(WORD_KEYS.indexOf(key));
   const garment = said(WORD_KEYS.length);

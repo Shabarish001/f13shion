@@ -1,0 +1,38 @@
+{
+ "input": {
+  "v": 1,
+  "model": "gemini-4-argon",
+  "lang": "tr",
+  "strings": [
+   "406 two-needle coverstitch, 6 mm gauge",
+   "Blind-stitch (103) hem, invisible on the face",
+   "Buttonholes",
+   "Lockstitch straight buttonhole, 3 mm longer than the button",
+   "Keyhole buttonhole with gimp, 3 mm longer than the button",
+   "Button sewing",
+   "101 chainstitch button sewing, 8 stitches per hole pair, thread shank on coats",
+   "Bartacks",
+   "Bartack 28 stitches, 1 cm, at pocket corners, fly end and stress points",
+   "Zip setting"
+  ],
+  "steps": []
+ },
+ "value": {
+  "strings": [
+   "406 çift iğne reçme dikiş, 6 mm iğne aralığı",
+   "Baskı dikişi (103) etek ucu, ön yüzde görünmez",
+   "İlikler",
+   "Kilit dikiş düz ilik, düğmeden 3 mm daha uzun",
+   "Kordonlu gözlü ilik, düğmeden 3 mm daha uzun",
+   "Düğme dikimi",
+   "101 zincir dikiş düğme dikimi, her delik çifti için 8 vuruş, kabanlarda iplik saplı",
+   "Ponterizler",
+   "Ponteriz 28 vuruş, 1 cm, cep köşelerinde, patlet ucunda ve yük binen noktalarda",
+   "Fermuar dikimi"
+  ],
+  "steps": [],
+  "complete": true
+ },
+ "ms": 4637,
+ "savedAt": "2026-11-29T01:58:51.182Z"
+}

@@ -1,0 +1,20 @@
+{
+ "input": {
+  "v": 1,
+  "model": "gemini-4-argon",
+  "lang": "tr",
+  "strings": [
+   "Shrinkage"
+  ],
+  "steps": []
+ },
+ "value": {
+  "strings": [
+   "Çekmezlik"
+  ],
+  "steps": [],
+  "complete": true
+ },
+ "ms": 4625,
+ "savedAt": "2026-11-29T01:59:24.387Z"
+}

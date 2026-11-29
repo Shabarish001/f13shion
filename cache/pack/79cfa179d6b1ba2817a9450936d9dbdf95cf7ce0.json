@@ -1,0 +1,38 @@
+{
+ "input": {
+  "v": 1,
+  "model": "gemini-4-argon",
+  "lang": "tr",
+  "strings": [
+   "24L (15 mm), 4-hole",
+   "As marked on the pattern pieces (button and buttonhole marks)",
+   "No. 3 metal or nylon coil, closed end",
+   "No. 3 invisible coil, closed end",
+   "No. 5 coil or moulded, open end",
+   "On the seam the sewing order names",
+   "Woven label, 5 × 2 cm, folded ends",
+   "Centre back, 2 cm below the neck seam (on the waistband for trousers and skirts)",
+   "Woven, 1.5 × 1.5 cm",
+   "Folded under the main label's right edge"
+  ],
+  "steps": []
+ },
+ "value": {
+  "strings": [
+   "24L (15 mm), 4 delikli",
+   "Kalıp parçalarında işaretlendiği gibi (düğme ve ilik işaretleri) ",
+   "Tip 3 metal veya naylon dişli, dipten kapalı",
+   "Tip 3 gizli fermuar, dipten kapalı",
+   "Tip 5 naylon veya kemik dişli, dipten ayrılır",
+   "Dikim talimatında belirtilen dikişte",
+   "Dokuma etiket, 5 × 2 cm, kenarları katlı",
+   "Arka orta, yaka dikişinin 2 cm altında (pantolon ve eteklerde kemerde) ",
+   "Dokuma, 1.5 × 1.5 cm",
+   "Ana etiketin sağ kenarının altına katlanmış"
+  ],
+  "steps": [],
+  "complete": true
+ },
+ "ms": 3884,
+ "savedAt": "2026-11-29T01:58:55.090Z"
+}

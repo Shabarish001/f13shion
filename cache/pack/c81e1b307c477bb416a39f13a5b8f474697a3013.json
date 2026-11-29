@@ -1,0 +1,38 @@
+{
+ "input": {
+  "v": 1,
+  "model": "gemini-4-argon",
+  "lang": "tr",
+  "strings": [
+   "Fusible layers per garment",
+   "Cut from the same paper pieces on the same grain. Block-fuse before the final cut (press per the interfacing's data sheet), then cut the fused pieces on the cut line.",
+   "Pocket bags",
+   "Closure (zip / button / hook)",
+   "In the design but not in the pattern yet: to confirm before cutting",
+   "The designer's sketch (the labelled drawing could not be made)",
+   "Finishing",
+   "Hem the body: double-fold hem, topstitch close to the fold",
+   "Hem the legs: double-fold hem, topstitch or blind-stitch",
+   "Hem the skirt: narrow double-fold hem"
+  ],
+  "steps": []
+ },
+ "value": {
+  "strings": [
+   "Ürün başına yapışkan tela katmanı",
+   "Aynı kalıp parçalarından aynı düz boy ipliğinde kesin. Hassas kesimden önce blok tela yapıştırın (tela teknik föyüne göre presleyin), ardından telalanmış parçaları kesim hattından kesin.",
+   "Cep torbaları",
+   "Kapama (fermuar / düğme / kopça or kanca-göz → kopça/agraf → kopça is standard for hook in garment industry. Let's use: Kapama (fermuar / düğme / kopça))",
+   "Tasarımda var ancak henüz kalıpta yok: kesim öncesi teyit edilecek",
+   "Tasarımcı çizimi (etiketli teknik çizim oluşturulamadı)*wait, clean string*",
+   "Bitim işlemleri",
+   "Etek ucu baskısı (beden): çift katlama baskı, kat kenarından çima dikişi",
+   "Paça baskısı: çift katlama baskı, üstten dikiş veya gizli dikiş",
+   "Etek ucu baskısı: dar çift katlama baskı"
+  ],
+  "steps": [],
+  "complete": true
+ },
+ "ms": 9645,
+ "savedAt": "2026-11-29T01:59:09.314Z"
+}

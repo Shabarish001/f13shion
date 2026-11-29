@@ -1,0 +1,20 @@
+{
+ "input": {
+  "v": 1,
+  "model": "gemini-4-argon",
+  "lang": "tr",
+  "strings": [
+   "Thread"
+  ],
+  "steps": []
+ },
+ "value": {
+  "strings": [
+   "İplik"
+  ],
+  "steps": [],
+  "complete": true
+ },
+ "ms": 6419,
+ "savedAt": "2026-11-29T01:59:14.965Z"
+}

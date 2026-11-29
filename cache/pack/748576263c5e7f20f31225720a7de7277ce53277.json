@@ -1,0 +1,20 @@
+{
+ "input": {
+  "v": 1,
+  "model": "gemini-4-argon",
+  "lang": "tr",
+  "strings": [
+   "Colour standard"
+  ],
+  "steps": []
+ },
+ "value": {
+  "strings": [
+   "Renk standardı"
+  ],
+  "steps": [],
+  "complete": true
+ },
+ "ms": 6515,
+ "savedAt": "2026-11-29T01:59:29.544Z"
+}

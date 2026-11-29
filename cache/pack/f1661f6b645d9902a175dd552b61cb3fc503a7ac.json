@@ -1,0 +1,38 @@
+{
+ "input": {
+  "v": 1,
+  "model": "gemini-4-argon",
+  "lang": "tr",
+  "strings": [
+   "Packaging",
+   "Shipping",
+   "per metre",
+   "per button",
+   "example",
+   "Phase",
+   "Week",
+   "Quantity",
+   "Start week",
+   "Sampling"
+  ],
+  "steps": []
+ },
+ "value": {
+  "strings": [
+   "Paketleme",
+   "Sevkiyat",
+   "metre başına",
+   "düğme başına",
+   "örnek",
+   "Aşama",
+   "Hafta",
+   "Miktar",
+   "Başlangıç haftası",
+   "Numune"
+  ],
+  "steps": [],
+  "complete": true
+ },
+ "ms": 3839,
+ "savedAt": "2026-11-29T01:59:06.702Z"
+}

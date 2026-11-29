@@ -1,0 +1,38 @@
+{
+ "input": {
+  "v": 1,
+  "model": "gemini-4-argon",
+  "lang": "tr",
+  "strings": [
+   "Grade steps",
+   "Measured on the pattern's sewing lines at each size. QC measures the sewn garment against these, within the tolerance.",
+   "½ chest",
+   "Flat, 2.5 cm below the armhole, side seam to side seam",
+   "Body length",
+   "From the high point of the shoulder at the neck to the hem, front",
+   "½ hem width",
+   "Flat, along the hem at the side seams",
+   "Sleeve length",
+   "From the top of the sleeve cap to the end of the cuff"
+  ],
+  "steps": []
+ },
+ "value": {
+  "strings": [
+   "Seri farkları",
+   "Her bedende kalıbın dikiş hatlarından ölçülmüştür. Kalite kontrol, dikilmiş ürünü tolerans dahilinde bu ölçülere göre kontrol eder.",
+   "½ göğüs",
+   "Düz, kol evinin 2.5 cm altından, yan dikişten yan dikişe",
+   "Boy",
+   "Önden, omuzun yaka ile birleştiği en yüksek noktadan (HPS) etek ucuna",
+   "½ etek ucu genişliği",
+   "Düz, yan dikişlerde etek ucu boyunca",
+   "Kol boyu",
+   "Kol tepesinden manşet ucuna"
+  ],
+  "steps": [],
+  "complete": true
+ },
+ "ms": 9649,
+ "savedAt": "2026-11-29T01:58:46.523Z"
+}

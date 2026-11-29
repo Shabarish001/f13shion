@@ -1,0 +1,38 @@
+{
+ "input": {
+  "v": 1,
+  "model": "gemini-4-argon",
+  "lang": "tr",
+  "strings": [
+   "Specification",
+   "Joining seams",
+   "301 lockstitch, 12 stitches per inch (4.7/cm); allowances finished with 504 3-thread overlock",
+   "Side, underarm and armhole: flat-felled seam (LSc), 301 two-needle, 12 SPI",
+   "301 lockstitch, 10 SPI, plain seam pressed open; raw edges overlocked or bound",
+   "514 4-thread overlock, 12 SPI, differential feed set so the seam does not wave",
+   "Topstitching",
+   "301 lockstitch, edgestitch 1.5 mm from the edge, 12 SPI; second row 6 mm where shown",
+   "Hems",
+   "301 lockstitch, double-fold hem, 12 SPI"
+  ],
+  "steps": []
+ },
+ "value": {
+  "strings": [
+   "Teknik Özellikler",
+   "Birleştirme dikişleri",
+   "301 düz dikiş, inç başına 12 dikiş (4.7/cm); dikiş payları 504 3 iplik overlok ile temizlenmiş",
+   "Yan, kol altı ve kol evi: kapatma dikişi (LSc), 301 çift iğne, 12 SPI",
+   "301 düz dikiş, 10 SPI, dikiş payı ikiye açılarak ütülenmiş düz dikiş; ham kenarlar overloklu veya biyeli",
+   "514 4 iplik overlok, 12 SPI, dikişin dalgalanmaması için diferansiyel besleme ayarlı",
+   "Çima ve Gaz Dikişi",
+   "301 düz dikiş, kenardan 1.5 mm çima dikişi, 12 SPI; gösterilen yerlerde ikinci sıra 6 mm",
+   "Etek ve Kol Ucu",
+   "301 düz dikiş, çift katlamalı etek ucu, 12 SPI"
+  ],
+  "steps": [],
+  "complete": true
+ },
+ "ms": 13624,
+ "savedAt": "2026-11-29T01:58:59.653Z"
+}

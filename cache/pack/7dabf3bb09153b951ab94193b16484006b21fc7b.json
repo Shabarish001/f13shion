@@ -1,0 +1,20 @@
+{
+ "input": {
+  "v": 1,
+  "model": "gemini-4-argon",
+  "lang": "tr",
+  "strings": [
+   "100% spun polyester, Tex 27 (ticket 120), colour matched to the main fabric; topstitching Tex 40"
+  ],
+  "steps": []
+ },
+ "value": {
+  "strings": [
+   "%100 eğrilmiş polyester, Tex 27 (no 120), ana kumaşla ton sür ton; üst dikiş Tex 40"
+  ],
+  "steps": [],
+  "complete": true
+ },
+ "ms": 3896,
+ "savedAt": "2026-11-29T01:59:13.231Z"
+}

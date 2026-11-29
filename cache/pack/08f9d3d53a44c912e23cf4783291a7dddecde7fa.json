@@ -1,0 +1,20 @@
+{
+ "input": {
+  "v": 1,
+  "model": "gemini-4-argon",
+  "lang": "tr",
+  "strings": [
+   "Trims and labels"
+  ],
+  "steps": []
+ },
+ "value": {
+  "strings": [
+   "Aksesuarlar ve etiketler"
+  ],
+  "steps": [],
+  "complete": true
+ },
+ "ms": 7289,
+ "savedAt": "2026-11-29T01:59:19.226Z"
+}

@@ -1,0 +1,22 @@
+{
+ "input": {
+  "v": 1,
+  "model": "gemini-4-argon",
+  "lang": "tr",
+  "strings": [
+   "Full-size file for a plotter (SVG)",
+   "Check the printer scale"
+  ],
+  "steps": []
+ },
+ "value": {
+  "strings": [
+   "Full-size file for a plotter (SVG)",
+   "Check the printer scale"
+  ],
+  "steps": [],
+  "complete": false
+ },
+ "ms": 12151,
+ "savedAt": "2026-11-29T02:04:05.123Z"
+}

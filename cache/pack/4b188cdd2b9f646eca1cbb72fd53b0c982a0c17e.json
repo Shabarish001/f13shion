@@ -1,0 +1,20 @@
+{
+ "input": {
+  "v": 1,
+  "model": "gemini-4-argon",
+  "lang": "tr",
+  "strings": [
+   "Placement"
+  ],
+  "steps": []
+ },
+ "value": {
+  "strings": [
+   "Yerleşim"
+  ],
+  "steps": [],
+  "complete": true
+ },
+ "ms": 4525,
+ "savedAt": "2026-11-29T01:59:19.512Z"
+}

@@ -1,0 +1,20 @@
+{
+ "input": {
+  "v": 1,
+  "model": "gemini-4-argon",
+  "lang": "tr",
+  "strings": [
+   "Washing grade 4 (ISO 105-C06), rubbing dry 4 / wet 3 (ISO 105-X12)"
+  ],
+  "steps": []
+ },
+ "value": {
+  "strings": [
+   "Yıkama haslığı derece 4 (ISO 105-C06), sürtme haslığı kuru 4 / yaş 3 (ISO 105-X12)"
+  ],
+  "steps": [],
+  "complete": true
+ },
+ "ms": 4264,
+ "savedAt": "2026-11-29T01:59:29.680Z"
+}

@@ -1,0 +1,20 @@
+{
+ "input": {
+  "v": 1,
+  "model": "gemini-4-argon",
+  "lang": "tr",
+  "strings": [
+   "Colour fastness"
+  ],
+  "steps": []
+ },
+ "value": {
+  "strings": [
+   "Renk haslığı"
+  ],
+  "steps": [],
+  "complete": true
+ },
+ "ms": 2297,
+ "savedAt": "2026-11-29T01:59:26.704Z"
+}

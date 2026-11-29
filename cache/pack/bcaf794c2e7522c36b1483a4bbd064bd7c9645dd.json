@@ -1,0 +1,38 @@
+{
+ "input": {
+  "v": 1,
+  "model": "gemini-4-argon",
+  "lang": "tr",
+  "strings": [
+   "½ thigh",
+   "Flat, one leg, 2.5 cm below the crotch",
+   "½ leg opening",
+   "Flat, at the hem",
+   "Inseam",
+   "Crotch point to hem along the inside leg seam",
+   "Outseam",
+   "Waist to hem along the side seam",
+   "Front rise",
+   "Crotch point to the waist seam at centre front, waistband excluded"
+  ],
+  "steps": []
+ },
+ "value": {
+  "strings": [
+   "½ baldır",
+   "Düz, tek bacak, ağın 2.5 cm altında",
+   "½ paça genişliği",
+   "Düz, paça ucunda",
+   "İç boy",
+   "İç bacak dikişi boyunca ağ noktasından paça ucuna",
+   "Dış boy",
+   "Yan dikiş boyunca belden paça ucuna",
+   "Ön ağ",
+   "Ön ortada ağ noktasından bel dikişine, kemer hariç"
+  ],
+  "steps": [],
+  "complete": true
+ },
+ "ms": 4605,
+ "savedAt": "2026-11-29T01:58:45.579Z"
+}

@@ -7,11 +7,12 @@
 // Gemini answers are cached in cache/pack/<sha1>.json (same idea as F13's cache), so a demo pack renders
 // from disk; CACHE_ONLY=1 serves only from that cache.
 import { createHash } from "node:crypto";
-import { appendFile, mkdir, readFile, writeFile } from "node:fs/promises";
+import { appendFile, mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { Router, type Response } from "express";
 import { draw, F13Error, CACHE_DIR } from "../f13.ts";
 import { ai, geminiFetch } from "../ai.ts";
+import { backRequest } from "./draw.ts";
 
 const router = Router();
 
@@ -92,13 +93,22 @@ const dictFile = (lang: string) => path.join(AI_CACHE, "dict", `${lang}.json`);
 async function readDict(lang: string): Promise<Record<string, string>> {
   try { return JSON.parse(await readFile(dictFile(lang), "utf8")); } catch { return {}; }
 }
-async function learn(lang: string, src: string[], out: string[]) {
-  const d = await readDict(lang);
-  let changed = false;
-  src.forEach((s, i) => { if (s && out[i] && d[s] !== out[i]) { d[s] = out[i]; changed = true; } });
-  if (!changed) return;
-  await mkdir(path.dirname(dictFile(lang)), { recursive: true });
-  await writeFile(dictFile(lang), JSON.stringify(Object.fromEntries(Object.entries(d).sort()), null, 1));
+// One write at a time per language, to a temp file renamed over the old one: parallel /pack/text requests (the
+// chunked label translations) used to interleave read-modify-write and leave the JSON truncated or doubled.
+const learning = new Map<string, Promise<void>>();
+function learn(lang: string, src: string[], out: string[]): Promise<void> {
+  const next = (learning.get(lang) ?? Promise.resolve()).then(async () => {
+    const d = await readDict(lang);
+    let changed = false;
+    src.forEach((s, i) => { if (s && out[i] && d[s] !== out[i]) { d[s] = out[i]; changed = true; } });
+    if (!changed) return;
+    await mkdir(path.dirname(dictFile(lang)), { recursive: true });
+    const tmp = `${dictFile(lang)}.${process.pid}.tmp`;
+    await writeFile(tmp, JSON.stringify(Object.fromEntries(Object.entries(d).sort()), null, 1));
+    await rename(tmp, dictFile(lang));
+  }).catch((e) => console.warn(`[pack] dictionary ${lang}: ${(e as Error).message}`));
+  learning.set(lang, next);
+  return next;
 }
 
 class HttpError extends Error {
@@ -159,7 +169,21 @@ router.post("/pack/sketch", async (req, res) => {
   }
   const lang = languageOf(language);
   try {
-    const r = await draw({ request: viewRequest(request, view), labels: true, language: lang && lang !== "en" ? lang : undefined });
+    // The back describes only what shows from behind (draw.ts backRequest), so no chest pocket drawn on the back.
+    // If that rewrite isn't available (demo cache, Gemini down), the old view swap keeps the saved backs.
+    const old = viewRequest(request, view);
+    const language = lang && lang !== "en" ? lang : undefined;
+    let wanted = old;
+    if (view === "back") {
+      const b = await backRequest(viewRequest(request, "front"));
+      if (b.model !== "fallback") wanted = b.request;
+    }
+    // a new back that F13 can't draw yet (down, or not in the demo cache): the back as drawn before
+    const r = await draw({ request: wanted, labels: true, language }).catch((e) => {
+      if (wanted === old) throw e;
+      console.warn(`[pack] back from its own request failed (${(e as Error).message}); using the view swap`);
+      return draw({ request: old, labels: true, language });
+    });
     trace(r.key);
     res.json({ svg: r.svg, cached: r.cached, ms: r.ms });
   } catch (e) { fail(res, e, `${view} sketch`); }
@@ -219,7 +243,9 @@ router.post("/pack/text", async (req, res) => {
     res.status(400).json({ error: "Send { language, strings: string[], steps: string[] }." });
     return;
   }
-  const input = { v: 1, model: PACK_TEXT_MODEL, lang, strings, steps };
+  // v2: steps are translated, never rewritten (v1 let Gemini "rewrite" them and it added a fly zip the pattern lacks).
+  // Labels-only requests keep v1, so their saved translations still hit.
+  const input = { v: steps.length ? 2 : 1, model: PACK_TEXT_MODEL, lang, strings, steps };
   try {
     const out = await cachedJson(input, async () => {
       const system =
@@ -229,8 +255,9 @@ router.post("/pack/text", async (req, res) => {
       const user =
         `Target language: ${lang}.\n` +
         `1) Translate every item of "strings" (UI labels and design values), same order, same count.\n` +
-        `2) Rewrite every item of "steps" (sewing-order steps from the pattern's seam data) as one short imperative ` +
-        `factory instruction (at most 9 words) in the target language, same order, same count. Don't add or merge steps.\n\n` +
+        `2) Translate every item of "steps" (sewing-order steps from the pattern's seam data) faithfully into the target ` +
+        `language, same order, same count. Translate only: never add, drop or change an operation, a part, a trim (zip, ` +
+        `button, interfacing), a stitch or a measurement that the English step does not state.\n\n` +
         JSON.stringify({ strings, steps });
       const schema = {
         type: "object", additionalProperties: false, required: ["strings", "steps"],

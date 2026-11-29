@@ -303,6 +303,16 @@ function patternBom(input: PackInput, w: Words, size: Size): PackModel["bom"] {
     rows.push({ itemKey: "drawcord", quantity: `1 × ${Math.round((2 * h + 30) / 5) * 5} cm`, noteKeys: ["pw:drawcordNote"], estimate: true });
     rows.push({ itemKey: "pw:eyelets", quantity: "2", noteKeys: ["pw:eyeletsNote"] });
   }
+  // What the spec asks for but the pattern doesn't draw: the factory must not guess, so the pack says so.
+  const f = spec.features ?? {};
+  const pocketWords = `${f.pocket_style ?? ""} ${f.pockets ?? ""} ${f.pocket ?? ""}`.toLowerCase();
+  if (/side|slant|welt|seam|kangaroo|patch|flap|jet/.test(pocketWords) && !pieces.some((p) => /pocket|bag/.test(p.id))) {
+    rows.push({ itemKey: "pw:pocketBags", quantity: "—", noteKeys: ["pw:notInPattern"], estimate: true });
+  }
+  const lower = ["trousers", "shorts", "skirt"].includes(spec.garment);
+  if (lower && !rows.some((r) => r.itemKey === "zip" || r.itemKey === "buttons")) {
+    rows.push({ itemKey: "pw:closure", quantity: "—", noteKeys: ["pw:notInPattern"], estimate: true });
+  }
   // Thread: a seam sewn and topstitched / chainstitched ≈ 8× its length; single topstitching ≈ 2.5×.
   let seamCm = 0, topCm = 0;
   for (const s of seams) {

@@ -1,0 +1,78 @@
+{
+ "input": {
+  "v": 2,
+  "model": "gemini-4-argon",
+  "lang": "en",
+  "design": {
+   "brief": "Light blue oxford shirt, button-down collar, chest pocket",
+   "garment": "shirt",
+   "fit": "regular",
+   "fabric": "oxford",
+   "collar": "button-down",
+   "cuff": "barrel-2",
+   "sleeve": "long",
+   "pocket": "chest",
+   "colors": {
+    "body": "#9dbdeb",
+    "collar": "#9dbdeb",
+    "sleeve": "#9dbdeb",
+    "cuff": "#9dbdeb",
+    "pocket": "#9dbdeb",
+    "placket": "#9dbdeb",
+    "yoke": "#9dbdeb"
+   },
+   "prints": {},
+   "features": {}
+  },
+  "pattern": {
+   "seamAllowanceCm": [
+    1
+   ],
+   "seamNotes": [
+    "Pocket is topstitched on all sides except the top, at this point (its top-left corner) on the front.",
+    "Back is 6 cm longer here: a 3 cm box pleat at centre back.",
+    "Sleeve cap is about 1 cm longer than the armhole (0.5 cm back, 0.5 cm front): ease it in.",
+    "Sleeve hem is wider than the cuff: two 2.5 cm pleats near the placket.",
+    "Buttoned, not sewn: lay left over right with the centre-front lines (3.5 cm in from these edges) on top of each other."
+   ],
+   "fabricWidthCm": 150
+  }
+ },
+ "value": {
+  "construction": [
+   "Fuse woven interlining to outer collar, outer collar stand, outer cuffs and front placket using a flatbed fusing press at 165°C for 12 seconds.",
+   "Fold and press the front plackets so the centre-front line sits 3.5 cm in from the finished folded edge; edgestitch at 0.2 cm and topstitch at 0.6 cm using ISO 301 lockstitch at 15 stitches per 3 cm.",
+   "Hem the top edge of the chest pocket with a 1 cm + 2 cm double turn; press the remaining 1 cm seam allowances under and attach to the left front panel at the marked top-left corner point, topstitching 0.15 cm from the edge on all sides except the top with triangle reinforcement tacks at the upper corners.",
+   "Form a 3 cm box pleat at the centre back (consuming the 6 cm excess width) and baste in place; attach the double yoke to the back panel with a 1 cm seam allowance using the enclosed burrito method and 0.15 cm edgestitching (ISO 301, 15 stitches per 3 cm), then join the front shoulders inside the yoke.",
+   "Assemble the two-piece button-down collar and collar stand with 1 cm seam allowances, trim corners to 0.3 cm, turn, press, and set onto the neckline enclosing raw edges with 0.15 cm edgestitching; work buttonholes at the collar points.",
+   "Set the sleeves into the open armholes with a 1 cm seam allowance, easing the 1 cm sleeve cap excess evenly (0.5 cm front, 0.5 cm back) without puckering; finish with a 0.5 cm twin-needle felled seam (ISO 401/301, Seam class 2.04.03) and press towards the body.",
+   "Bind the sleeve vents, then close the underarm and side seams in one continuous operation using a 0.5 cm twin-needle flat-felled seam from a 1 cm total seam allowance at 15 stitches per 3 cm.",
+   "Fold two 2.5 cm pleats at the sleeve bottom near the placket to match the cuff length; attach the pre-assembled two-button barrel cuffs with a 1 cm seam allowance and topstitch 0.15 cm around the cuff perimeter.",
+   "Turn a 0.5 cm + 0.5 cm double narrow roll hem at the shirt bottom (ISO 301). Work 301 lockstitch buttonholes (vertical on front placket and collar points, horizontal on collar stand and barrel cuffs) at 36 stitches per cm; attach buttons using ISO 101/304 lockstitch positioning left front over right front so the 3.5 cm centre-front lines align."
+  ],
+  "care": [
+   "Machine wash warm at 40°C on normal cycle with similar colours",
+   "Do not bleach",
+   "Tumble dry on low heat and remove promptly",
+   "Warm iron up to 150°C (steam permitted)",
+   "Professional dry clean in tetrachloroethene and hydrocarbons, normal process"
+  ],
+  "quality": [
+   "Verify stitch density is consistently 14 to 16 stitches per 3 cm on all ISO 301 and 401 seams with no skipped stitches or broken threads.",
+   "Confirm centre-front lines (3.5 cm in from the placket edges) align accurately when left front is buttoned over right front, and check that the horizontal hem is even at the bottom.",
+   "Inspect sleeve caps to ensure the 1 cm ease (0.5 cm front, 0.5 cm back) is distributed smoothly without pleats or puckers, and verify that the two 2.5 cm cuff pleats and the 3 cm centre-back box pleat lie flat.",
+   "Check chest pocket placement against pattern markers, ensuring square corners, level top edge, and secure corner bar-tacks or triangle stitches.",
+   "Examine fused components (collar, stand, cuffs, placket) for bubbling, delamination, or strike-through, and confirm button-down collar points sit symmetrically when fastened."
+  ],
+  "careSymbols": [
+   "wash-40",
+   "no-bleach",
+   "tumble-low",
+   "iron-medium",
+   "dry-clean-p"
+  ],
+  "fibre": "100% Cotton"
+ },
+ "ms": 15983,
+ "savedAt": "2026-11-29T01:58:44.741Z"
+}

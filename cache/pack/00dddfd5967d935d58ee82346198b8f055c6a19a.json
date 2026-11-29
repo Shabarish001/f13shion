@@ -1,0 +1,38 @@
+{
+ "input": {
+  "v": 1,
+  "model": "gemini-4-argon",
+  "lang": "tr",
+  "strings": [
+   "Back rise",
+   "Crotch point to the waist seam at centre back, waistband excluded",
+   "Skirt length",
+   "Waist seam to hem at centre front",
+   "½ sweep",
+   "Flat, along the hem",
+   "hem",
+   "Construction spec (standard values, to confirm with the factory)",
+   "Stitches and seams",
+   "Operation"
+  ],
+  "steps": []
+ },
+ "value": {
+  "strings": [
+   "Arka ağ",
+   "Çatal noktasından arka ortadaki bel dikişine, kemer hariç",
+   "Etek boyu",
+   "Ön ortada bel dikişinden etek ucuna",
+   "½ etek ucu genişliği",
+   "Düz, etek ucu boyunca",
+   "etek ucu",
+   "Dikim talimatı (standart değerler, fabrika ile teyit edilecek) ",
+   "Dikişler ve dikiş tipleri",
+   "Operasyon"
+  ],
+  "steps": [],
+  "complete": true
+ },
+ "ms": 5369,
+ "savedAt": "2026-11-29T01:58:50.974Z"
+}

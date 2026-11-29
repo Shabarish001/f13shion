@@ -1,0 +1,20 @@
+{
+ "input": {
+  "v": 1,
+  "model": "gemini-4-argon",
+  "lang": "tr",
+  "strings": [
+   "≤ 3 % warp and weft after 3 home washes (ISO 6330 / ISO 5077)"
+  ],
+  "steps": []
+ },
+ "value": {
+  "strings": [
+   "3 ev yıkaması sonrası çözgü ve atkıda ≤ %3 (ISO 6330 / ISO 5077)"
+  ],
+  "steps": [],
+  "complete": true
+ },
+ "ms": 5499,
+ "savedAt": "2026-11-29T01:59:25.788Z"
+}

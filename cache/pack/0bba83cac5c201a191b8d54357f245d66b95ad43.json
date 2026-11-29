@@ -1,0 +1,36 @@
+{
+ "input": {
+  "v": 2,
+  "model": "gemini-4-argon",
+  "lang": "en",
+  "strings": [],
+  "steps": [
+   "Topstitch Pocket onto Front. Note: Pocket is topstitched on all sides except the top, at this point (its top-left corner) on the front.",
+   "Sew Yoke to Back. Note: Back is 6 cm longer here: a 3 cm box pleat at centre back.",
+   "Sew Yoke to Front (both sides)",
+   "Sew Collar to Collar stand",
+   "Sew Collar stand to Front; Sew Collar stand to Yoke (both sides)",
+   "Sew Yoke to Sleeve; Sew Back to Sleeve; Sew Front to Sleeve (both sides). Note: Sleeve cap is about 1 cm longer than the armhole (0.5 cm back, 0.5 cm front): ease it in.",
+   "Sew Front to Back; Close Sleeve (underarm) (both sides)",
+   "Sew Sleeve to Cuff (both sides). Note: Sleeve hem is wider than the cuff: two 2.5 cm pleats near the placket.",
+   "Buttonholes and buttons: Front over Front. Note: Buttoned, not sewn: lay left over right with the centre-front lines (3.5 cm in from these edges) on top of each other."
+  ]
+ },
+ "value": {
+  "strings": [],
+  "steps": [
+   "Topstitch Pocket onto Front. Note: Pocket is topstitched on all sides except the top, at this point (its top-left corner) on the front.",
+   "Sew Yoke to Back. Note: Back is 6 cm longer here: a 3 cm box pleat at centre back.",
+   "Sew Yoke to Front (both sides)",
+   "Sew Collar to Collar stand",
+   "Sew Collar stand to Front; Sew Collar stand to Yoke (both sides)",
+   "Sew Yoke to Sleeve; Sew Back to Sleeve; Sew Front to Sleeve (both sides). Note: Sleeve cap is about 1 cm longer than the armhole (0.5 cm back, 0.5 cm front): ease it in.",
+   "Sew Front to Back; Close Sleeve (underarm) (both sides)",
+   "Sew Sleeve to Cuff (both sides). Note: Sleeve hem is wider than the cuff: two 2.5 cm pleats near the placket.",
+   "Buttonholes and buttons: Front over Front. Note: Buttoned, not sewn: lay left over right with the centre-front lines (3.5 cm in from these edges) on top of each other."
+  ],
+  "complete": true
+ },
+ "ms": 5957,
+ "savedAt": "2026-11-29T01:58:34.710Z"
+}

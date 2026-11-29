@@ -1,0 +1,20 @@
+{
+ "input": {
+  "v": 1,
+  "model": "gemini-4-argon",
+  "lang": "tr",
+  "strings": [
+   "Needles: spun polyester Tex 27; loopers: textured polyester Tex 18, colour matched"
+  ],
+  "steps": []
+ },
+ "value": {
+  "strings": [
+   "İğneler: kesik elyaf polyester Tex 27; lüperler: tekstüre polyester Tex 18, kendi renginde"
+  ],
+  "steps": [],
+  "complete": true
+ },
+ "ms": 5032,
+ "savedAt": "2026-11-29T01:59:14.369Z"
+}

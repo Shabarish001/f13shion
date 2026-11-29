@@ -1,0 +1,20 @@
+{
+ "input": {
+  "v": 1,
+  "model": "gemini-4-argon",
+  "lang": "tr",
+  "strings": [
+   "32L (20 mm) front, 24L (15 mm) inside and sleeve, 4-hole or shank"
+  ],
+  "steps": []
+ },
+ "value": {
+  "strings": [
+   "Önde 32L (20 mm), içte ve kolda 24L (15 mm), 4 delikli veya ayaklı"
+  ],
+  "steps": [],
+  "complete": true
+ },
+ "ms": 3932,
+ "savedAt": "2026-11-29T01:59:20.267Z"
+}

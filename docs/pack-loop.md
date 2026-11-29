@@ -139,3 +139,33 @@ and usage per size, sewing order plus finishing, construction, care, QC, and eve
 Letter (test square checked at 10.0 cm). The remaining gaps are pattern content (B): trouser pocket bags, wrap
 dress tie, hoodie kangaroo pocket and rib hem, coat lining and under collar, trouser marker usage. See
 `docs/handoffs/pack-patterns.md`.
+
+## Round 6 (reviewer's audit, docs/critique/agent-pack.md part 2)
+
+- **P1 contradictions:** `/api/pack/text` now only *translates* sewing steps (prompt + cache key v2 for step requests;
+  label-only requests keep v1). The trousers' fly zip, button and interfacing are real (B's seam notes) and in the BOM
+  since round 3. Anything the spec names but the pattern lacks gets a BOM row "In the design but not in the pattern
+  yet: to confirm before cutting" (pocket bags for side-seam / kangaroo pockets, a closure on lower garments).
+- **P2 finished-garment measurements:** new sheet measured on B's pieces and seams at every size (`src/pack/pom.ts`):
+  ½ chest 2.5 cm below the armhole, body length HPS, ½ hem, sleeve length, ½ bicep, ½ sleeve opening, collar; ½ waist,
+  ½ hip, ½ thigh, ½ leg opening, inseam, outseam, front/back rise, skirt length, ½ sweep. Tolerance, grade steps and
+  how to measure per row. Shirt M ½ chest 61 cm on a 104 cm body (18 cm ease); trousers M ½ waist 44.5 cm.
+- **P11 ready:** the pack tab announces `{ type: "pack-ready", lang, ms, savedAt }` on BroadcastChannel
+  `f13shion-pack`, to `window.opener` and in localStorage `f13shion.packReady`, when every section is done
+  (`announceReady` in `PatternPages.tsx`). The agent / voice side can wait for it instead of saying "ready" on open.
+- **P9 flats:** front falls back to the designer's sketch (round 5). The back now uses the Sketch loop's
+  `backRequest` (only what shows from behind), falling back to the old view swap if F13 can't draw it.
+- **P10:** cost and schedule labels use the same chunked translation (`translateChunked`).
+- **P3 per-edge allowance** landed from the Pattern-pro chat; the pack follows it: notches are B's `notchSlit`,
+  tiles and markers use `maxSa` / `cutLine`, cutting table and labels say "1 cm · hem 3 cm".
+- **P5 fusing:** "Fusible interfacing: cut list" under the cutting table (one layer of each self-lined collar,
+  stand, cuff, waistband; all fronts and facings of a tailored coat), block-fuse note; each paper piece says
+  "fusible × n".
+- **P6–P8:** "Construction spec" sheet: stitch classes and SPI per operation (woven, shirt flat-felled, tailored,
+  knit), thread tickets; trims with size and placement (button ligne, zip type, labels, eyelets, drawcord), packing;
+  fabric card (composition, weight, cuttable width, shrinkage, colour standard with the spec's colours, fastness).
+  Standard values, labelled "to confirm with the factory".
+
+check:demo online 19/19; offline 18/19: the factory pack (tr) passes in 15.1 s, step 14 (router chip on the dress)
+fails as before, outside the pack.
+Proofs: `r6-shirt-trousers-tr-pom-cutting-fusing.jpg`, `r6-hoodie-trousers-tr-construction-spec.jpg`.

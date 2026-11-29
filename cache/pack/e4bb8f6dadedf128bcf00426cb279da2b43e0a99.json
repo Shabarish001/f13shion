@@ -1,0 +1,32 @@
+{
+ "input": {
+  "v": 1,
+  "model": "gemini-4-argon",
+  "lang": "tr",
+  "strings": [
+   "Fabric order",
+   "Cutting",
+   "Sewing",
+   "Quality check",
+   "No prices entered, so there is no cost chart.",
+   "Hoodie",
+   "hoodies"
+  ],
+  "steps": []
+ },
+ "value": {
+  "strings": [
+   "Kumaş siparişi",
+   "Kesim",
+   "Dikim",
+   "Kalite kontrol",
+   "Fiyat girilmediği için maliyet tablosu yok.",
+   "Kapüşonlu sweatshirt",
+   "kapüşonlu sweatshirtler"
+  ],
+  "steps": [],
+  "complete": true
+ },
+ "ms": 6764,
+ "savedAt": "2026-11-29T02:01:05.111Z"
+}

@@ -1,0 +1,38 @@
+{
+ "input": {
+  "v": 1,
+  "model": "gemini-4-argon",
+  "lang": "tr",
+  "strings": [
+   "380 g/m²",
+   "280 g/m²",
+   "100% cotton, single jersey",
+   "180 g/m²",
+   "80% cotton 20% polyester, brushed back fleece",
+   "300 g/m²",
+   "100% cotton",
+   "150 g/m²",
+   "100% cotton, 2/1 twill",
+   "240 g/m²"
+  ],
+  "steps": []
+ },
+ "value": {
+  "strings": [
+   "380 g/m²",
+   "280 g/m²",
+   "%100 pamuk, süprem",
+   "180 g/m²",
+   "%80 pamuk %20 polyester, şardonlu üç iplik",
+   "300 g/m²",
+   "%100 pamuk",
+   "150 g/m²",
+   "%100 pamuk, 2/1 dimi",
+   "240 g/m²"
+  ],
+  "steps": [],
+  "complete": true
+ },
+ "ms": 4209,
+ "savedAt": "2026-11-29T02:03:57.169Z"
+}

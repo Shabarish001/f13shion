@@ -29,3 +29,10 @@ only through exports (`computeLayout`, `copiesOf`, `pieceMarks`, `marksSvg`, `bo
   "Week 1–2"). The dress pack in Turkish was translated. Possibly the same count-mismatch fallback: `/api/pack/text`
   returns the English source when Gemini's count differs and caches that. Splitting the request into chunks of ~10
   strings fixed it for the pattern pages (see `usePatternWords` in `src/pack/PatternPages.tsx`).
+
+## For the Pattern-pro chat (marker engine, reviewer's P4)
+`computeLayout` is a skyline pack of one garment, single ply, no rotation: wide-leg trousers M 2.29 m at 39 % while
+XS is 1.17 m at 70 % (usage not monotone with size). For a production marker: allow 180° turns within the grain on
+fabric without nap, nest small pieces into gaps, try several piece orders, and offer a ratio marker (e.g. S1 M2 L2
+XL1) with ply count and spreading mode (face-to-face pairs). The pack draws whatever it returns (`markerOf` in
+`src/pack/patternSheets.ts`) and would show ratio and plies if the Marker type carried them.
