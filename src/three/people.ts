@@ -5,7 +5,7 @@
 // pulled back just inside them: the garment never shows skin poking through.
 import * as THREE from "three";
 import { type GLTF, GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
-import { toCreasedNormals } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { mergeGeometries, toCreasedNormals } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { type Avatar, type Body, type Capsule, sectionAt, type V3 } from "./avatar";
 import manUrl from "./models/man.glb?url";
 import womanUrl from "./models/woman.glb?url";
@@ -252,8 +252,11 @@ export function personGroup(gltf: GLTF, av: Avatar, pose: Pose = {}, opts: Outfi
       // trousers: a charcoal shell 0.6 cm off the skin, the legs falling straight from the knee (as wide as the knee
       // plus ease), so they read as cloth with its own volume, not as paint
       const straight = (i: number, q: THREE.Vector3) => {
-        if (zone[i] !== LEG_L && zone[i] !== LEG_R) return;
-        const leg = legLines[zone[i] === LEG_L ? 0 : 1];
+        // a clean hem: the last row of the leg (cut from the skin in a jagged line) drops to one level over the shoe
+        const hem = q.y < ankleY + 6.5;
+        if (hem) q.y = 6.8;
+        if (zone[i] !== LEG_L && zone[i] !== LEG_R && !hem) return;
+        const leg = legLines[q.x > 0 ? 0 : 1];
         if (!leg || q.y > leg.knee.y + 22) return;
         const t = Math.min(1, (leg.knee.y + 22 - q.y) / 22) ** 1.5;   // fades in from mid-thigh to the knee
         const c = leg.at(q.y), dx = q.x - c.x, dz2 = q.z - c.z, d = Math.hypot(dx, dz2) || 1;
@@ -270,44 +273,17 @@ export function personGroup(gltf: GLTF, av: Avatar, pose: Pose = {}, opts: Outfi
         const P = trousers.getAttribute("position");
         for (let i = 0; i < P.count; i += 2) shellCloud.push({ x: P.getX(i), y: P.getY(i), z: P.getZ(i), zone: P.getY(i) > hipY + 2 ? TORSO : P.getX(i) > 0 ? LEG_L : LEG_R, shell: true });
       }
-      // shoes: a dark leather shell over the foot, a little thicker above the sole
-      // the toes are filled out to a smooth last: below the instep every point is pushed out to a rounded outline
-      // round the foot (a superellipse at the sole, narrowing as it rises)
-      const lasts = ([1, -1] as const).map((side) => {
-        let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
-        for (let i = 0; i < kind.length; i++) {
-          if (kind[i] !== 2 || pos[3 * i + 1] > 5 || Math.sign(pos[3 * i]) !== side) continue;
-          x0 = Math.min(x0, pos[3 * i]); x1 = Math.max(x1, pos[3 * i]); z0 = Math.min(z0, pos[3 * i + 2]); z1 = Math.max(z1, pos[3 * i + 2]);
-        }
-        return { side, cx: (x0 + x1) / 2, cz: (z0 + z1) / 2, hx: (x1 - x0) / 2 + 0.9, hz: (z1 - z0) / 2 + 0.9 };
-      });
-      const last = (q: THREE.Vector3) => {
-        q.y = Math.max(q.y, 0.05);
-        const L = lasts.find((l) => l.side === Math.sign(q.x));
-        if (!L || !Number.isFinite(L.cx) || q.y > 7) return;
-        const dx = q.x - L.cx, dz2 = q.z - L.cz;
-        if (dz2 < 0 && q.y > 4) return;   // the heel and the ankle keep their own shape
-        const th = Math.atan2(dz2 / L.hz, dx / L.hx), e = 2 / 2.6;
-        const rx = L.hx * Math.sign(Math.cos(th)) * Math.abs(Math.cos(th)) ** e, rz = L.hz * Math.sign(Math.sin(th)) * Math.abs(Math.sin(th)) ** e;
-        const shrink = q.y < 2.5 ? 1 : Math.max(0.55, 1 - ((q.y - 2.5) / 4.5) ** 1.6 * 0.45);
-        const want = Math.hypot(rx, rz) * shrink, d = Math.hypot(dx, dz2);
-        if (d < want && d > 1e-3) { q.x = L.cx + (dx / d) * want; q.z = L.cz + (dz2 / d) * want; }
-      };
-      const shoes = shell(pos, I, (i) => kind[i] === 2, (i) => (pos[3 * i + 1] < 2.5 ? 0.5 : 0.8), (_, q) => last(q));
+      // shoes: a real shoe built round each foot (a last: rounded toe, heel, flat sole, instep), not the foot's skin
+      const feet: V3[][] = [[], []];
+      for (let i = 0; i < kind.length; i++) {
+        if (kind[i] !== 2 || pos[3 * i + 1] > 9) continue;
+        feet[pos[3 * i] > 0 ? 0 : 1].push([pos[3 * i], pos[3 * i + 1], pos[3 * i + 2]]);
+      }
+      const parts = feet.map((f) => shoeGeometry(f)).filter((g): g is THREE.BufferGeometry => !!g);
+      const shoes = parts.length ? mergeGeometries(parts) : null;
+      parts.forEach((g) => g.dispose());
       if (shoes) {
-        // matte dark leather uppers on a slightly wider rubber sole (the lowest 1.4 cm, a little lighter and flat)
-        const P = shoes.getAttribute("position"), col = new Float32Array(P.count * 3);
-        for (let i = 0; i < P.count; i++) {
-          const y = P.getY(i), sole = y < 1.4;
-          if (sole) {
-            const L = lasts.find((l) => l.side === Math.sign(P.getX(i)));
-            if (L && Number.isFinite(L.cx)) { P.setX(i, L.cx + (P.getX(i) - L.cx) * 1.04); P.setZ(i, L.cz + (P.getZ(i) - L.cz) * 1.03); }
-            if (y < 0.6) P.setY(i, 0.05);
-          }
-          col.set(sole ? [0.035, 0.03, 0.027] : [0.012, 0.009, 0.008], 3 * i);   // linear: near-black leather, a dark brown sole
-        }
-        shoes.setAttribute("color", new THREE.BufferAttribute(col, 3));
-        shoes.computeVertexNormals();
+        // matte near-black leather on a dark brown sole (vertex colours, linear)
         const m = new THREE.Mesh(shoes, new THREE.MeshPhysicalMaterial({
           name: "base_shoes", vertexColors: true, roughness: 0.72, sheen: 0.25, sheenColor: new THREE.Color(0x3a3029), sheenRoughness: 0.8, side: THREE.DoubleSide,
         }));
@@ -354,7 +330,7 @@ function radiusAround(cloud: { x: number; y: number; z: number; zone: number; sh
   const ab = sub3(b, a), L2 = ab[0] ** 2 + ab[1] ** 2 + ab[2] ** 2;
   const head: number[] = [], tail: number[] = [];
   for (const p of cloud) {
-    if (!zones.includes(p.zone) || p.shell) continue;   // the limbs themselves, not the base trousers over them
+    if (!zones.includes(p.zone)) continue;   // (the base trousers count: a shirt tail falls over them)
     const t = ((p.x - a[0]) * ab[0] + (p.y - a[1]) * ab[1] + (p.z - a[2]) * ab[2]) / L2;
     if (t < from || t > 0.9) continue;
     const d = Math.hypot(p.x - a[0] - ab[0] * t, p.y - a[1] - ab[1] * t, p.z - a[2] - ab[2] * t);
@@ -420,7 +396,7 @@ export function fitAvatarToPerson(av: Avatar, cloud: { x: number; y: number; z: 
     const j = joints[leg.side];
     if (!j) return leg;
     const side = leg.side > 0 ? "left" : "right", zones = [leg.side > 0 ? LEG_L : LEG_R];
-    const th = radiusAround(cloud, zones, j.hip, j.knee, 5, 0.25),   // below the seat (the torso holds the hips)
+    const th = radiusAround(cloud, zones, j.hip, j.knee, 5, 0.25, 0.98),   // below the seat (the torso holds the hips)
       sh = radiusAround(cloud, zones, j.knee, j.ankle, 3.5);
     set(`thigh_${side}`, j.hip, j.knee, th);
     set(`shin_${side}`, j.knee, j.ankle, sh);
@@ -695,6 +671,72 @@ function sculptTorso(body: { pos: Float32Array; zone: Uint8Array }[], sh: number
   return { chestY: chest.y, waistY: waist.y, hipY: hip.y, neckY, scale: { chest: fc, waist: fw, hip: fh, neck: fn } };
 }
 
+/**
+ * A plain derby round one foot's skin points (cm): along the foot's own axis (heel to toe), each cross-section a
+ * rounded box as wide as the foot there plus the leather, its height following a shoe's profile (the heel counter
+ * and collar at the back, the instep, a low toe box), the toe and heel rounded off, the sole flat on the floor.
+ */
+function shoeGeometry(pts: V3[]): THREE.BufferGeometry | null {
+  if (pts.length < 20) return null;
+  // the foot's axis in the floor plane: from its centre along the direction of greatest spread
+  let mx = 0, mz = 0;
+  for (const p of pts) { mx += p[0]; mz += p[2]; }
+  mx /= pts.length; mz /= pts.length;
+  let sxx = 0, szz = 0, sxz = 0;
+  for (const p of pts) { const dx = p[0] - mx, dz = p[2] - mz; sxx += dx * dx; szz += dz * dz; sxz += dx * dz; }
+  const ang = 0.5 * Math.atan2(2 * sxz, sxx - szz);
+  let ax = Math.cos(ang), az = Math.sin(ang);
+  if (az < 0) { ax = -ax; az = -az; }   // pointing forwards (+z)
+  const px = az, pz = -ax;              // across the foot
+  const t = pts.map((p) => (p[0] - mx) * ax + (p[2] - mz) * az);
+  const t0 = Math.min(...t) - 1.2, t1 = Math.max(...t) + 1.6, L = t1 - t0;
+  // half-width and centre offset along the foot, from the skin (with the leather), over 3 cm windows
+  const NU = 28, NV = 28;
+  const half = new Float32Array(NU + 1), mid = new Float32Array(NU + 1);
+  for (let u = 0; u <= NU; u++) {
+    const tc = t0 + (L * u) / NU;
+    let lo = Infinity, hi = -Infinity;
+    pts.forEach((p, i) => {
+      if (Math.abs(t[i] - tc) > 1.5 || p[1] > 6) return;
+      const c = (p[0] - mx) * px + (p[2] - mz) * pz;
+      lo = Math.min(lo, c); hi = Math.max(hi, c);
+    });
+    half[u] = Number.isFinite(lo) ? (hi - lo) / 2 + 0.9 : 0;
+    mid[u] = Number.isFinite(lo) ? (hi + lo) / 2 : 0;
+  }
+  const wMax = Math.max(...half);
+  for (let u = 0; u <= NU; u++) if (!half[u]) { half[u] = wMax * 0.6; mid[u] = 0; }
+  // height profile (cm): collar 7.5 at the heel, instep 6.5, a low toe box
+  const height = (f: number) => f < 0.3 ? 7.5 - f * 2 : f < 0.62 ? 6.9 - (f - 0.3) * 9.5 : Math.max(2.2, 3.85 - (f - 0.62) * 2.6);
+  const pos: number[] = [], col: number[] = [], idx: number[] = [];
+  for (let u = 0; u <= NU; u++) {
+    const f = u / NU, tc = t0 + L * f;
+    // rounded ends: the toe in plan view (a half-ellipse over the last 22 %), the heel over the first 14 %
+    const env = f > 0.78 ? Math.sqrt(Math.max(0, 1 - ((f - 0.78) / 0.22) ** 2)) : f < 0.14 ? Math.sqrt(Math.max(0, 1 - ((0.14 - f) / 0.14) ** 2)) : 1;
+    const w = half[u] * (0.05 + 0.95 * env), h = height(f) * (f > 0.9 ? 0.6 + 0.4 * env : f < 0.05 ? 0.6 + 0.4 * env : 1);
+    const cx = mx + ax * tc + px * mid[u], cz = mz + az * tc + pz * mid[u];
+    for (let v = 0; v < NV; v++) {
+      const th = (2 * Math.PI * v) / NV, c = Math.cos(th), sn = Math.sin(th);
+      const ex = Math.sign(c) * Math.abs(c) ** 0.55, ey = Math.sign(sn) * Math.abs(sn) ** 0.7;   // a rounded box
+      const y = Math.max(0.05, h / 2 + (h / 2) * ey);
+      const sole = y < 1.3, ww = w * (sole ? 1.04 : 1);
+      pos.push(cx + px * ex * ww, y, cz + pz * ex * ww);
+      col.push(...(sole ? [0.035, 0.03, 0.027] : [0.012, 0.009, 0.008]));
+    }
+  }
+  for (let u = 0; u < NU; u++)
+    for (let v = 0; v < NV; v++) {
+      const a = u * NV + v, b = u * NV + ((v + 1) % NV), c = a + NV, d = b + NV;
+      idx.push(a, c, b, b, c, d);
+    }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.BufferAttribute(new Float32Array(pos), 3));
+  g.setAttribute("color", new THREE.BufferAttribute(new Float32Array(col), 3));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  return g;
+}
+
 /** Turns a bone by a rotation given in world space (its children follow). */
 function turnWorld(b: THREE.Bone, q: THREE.Quaternion) {
   const bw = b.getWorldQuaternion(new THREE.Quaternion()), pw = b.parent!.getWorldQuaternion(new THREE.Quaternion());
@@ -712,7 +754,16 @@ function relaxHands(bones: Map<string, THREE.Bone>, W: (n: string) => THREE.Vect
   for (const arm of av.arms) {
     const s = sideName(arm.side), hand = bones.get(`hand${s}`), rest = palmRest.get(s);
     if (!hand || !rest) continue;
-    const palm = () => rest.clone().applyQuaternion(hand.getWorldQuaternion(new THREE.Quaternion())).normalize();
+    // the palm's normal from the hand itself: across the knuckles × along the hand, on the side the thumb folds to
+    const palm = () => {
+      if (!bones.get(`index_01${s}`) || !bones.get(`pinky_01${s}`) || !bones.get(`middle_01${s}`)) {
+        return rest.clone().applyQuaternion(hand.getWorldQuaternion(new THREE.Quaternion())).normalize();
+      }
+      const across = W(`index_01${s}`).sub(W(`pinky_01${s}`)), along = W(`middle_01${s}`).sub(W(`hand${s}`));
+      const n = across.cross(along).normalize();
+      const thumb = bones.get(`thumb_03${s}`) ? W(`thumb_03${s}`).sub(W(`middle_01${s}`)) : null;
+      return thumb && n.dot(thumb) < 0 ? n.negate() : n;
+    };
     // twist about the forearm so the palm faces the body's centre line
     const axis = W(`hand${s}`).sub(W(`lowerarm${s}`)).normalize();
     const flat = (v: THREE.Vector3) => v.clone().addScaledVector(axis, -v.dot(axis)).normalize();
@@ -727,10 +778,10 @@ function relaxHands(bones: Map<string, THREE.Bone>, W: (n: string) => THREE.Vect
       if (!b || !midDir || !bones.get(`${f}_02${s}`)) continue;
       const d = W(`${f}_02${s}`).sub(W(`${f}_01${s}`)).normalize();
       const a = Math.atan2(d.clone().cross(midDir).dot(P), d.dot(midDir));
-      turnWorld(b, new THREE.Quaternion().setFromAxisAngle(P, a * 0.6));
+      turnWorld(b, new THREE.Quaternion().setFromAxisAngle(P, a * 0.9));
     }
     // curl: each joint bends its finger towards the palm
-    const CURL: Record<string, number[]> = { index: [10, 18, 12], middle: [14, 22, 14], ring: [17, 24, 15], pinky: [20, 26, 16], thumb: [0, 8, 10] };
+    const CURL: Record<string, number[]> = { index: [16, 30, 20], middle: [20, 34, 22], ring: [24, 36, 22], pinky: [28, 38, 24], thumb: [6, 14, 16] };
     for (const [f, angles] of Object.entries(CURL)) {
       for (let j = 0; j < 3; j++) {
         const name = `${f}_0${j + 1}${s}`, child = j < 2 ? `${f}_0${j + 2}${s}` : null, b = bones.get(name);

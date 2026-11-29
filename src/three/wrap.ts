@@ -390,6 +390,11 @@ function neckRing(av: Avatar, piece: Piece, kind: "stand" | "collar", standHeigh
         const beta = ((10 + 12 * front) * Math.PI) / 180;    // leaf angle from vertical: it falls down the chest
         r = R + 0.75 + e * Math.sin(beta);
         Y = ynl + standHeight + sf - e * Math.cos(beta);
+        // the points: past the seam's ends they carry on down the chest (a collar point lies on the shirt front,
+        // not out on the shoulder), and towards the centre front
+        // (and the whole leaf at the front falls steeper, so the points read from the front)
+        const f2 = front * front;
+        Y -= (over * 0.9 + e * 0.55) * f2; r -= over * 0.35 * f2;
         // the folded leaf lies on a wider circle (covers less angle), and at the front the points open sideways
         const a2 = alpha * (1 - 0.35 * (1 - (R + 0.75) / r)) - Math.sign(alpha) * front * e * 0.06;
         // the leaf lies over the fronts: away from the body by the fronts' own gap and more, growing from the fold
