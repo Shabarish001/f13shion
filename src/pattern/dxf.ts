@@ -38,13 +38,11 @@ export function dxfAama(sets: { size: string; pieces: Piece[]; seams: Seam[]; ma
 
   g(0, "SECTION"); g(2, "HEADER");
   g(9, "$ACADVER"); g(1, "AC1009");
-  g(9, "$INSUNITS"); g(70, 4);   // millimetres
-  g(9, "$MEASUREMENT"); g(70, 1);
-  g(0, "ENDSEC");
+  g(0, "ENDSEC");   // R12 has no units variable ($INSUNITS is R14+): AAMA states them as "UNITS: METRIC" text (ENTITIES)
 
   // Tables: the line type, the AAMA layers and the text style the entities use, declared up front (R12 layout), so a
   // strict importer (CLO, Gerber, AutoCAD) finds every layer it reads instead of inventing defaults.
-  const LAYERS: [string, number][] = [["0", 7], ["1", 7], ["4", 1], ["7", 3], ["8", 5], ["13", 6], ["14", 4]];
+  const LAYERS: [string, number][] = [["0", 7], ["1", 7], ["2", 2], ["4", 1], ["7", 3], ["8", 5], ["13", 6], ["14", 4]];
   g(0, "SECTION"); g(2, "TABLES");
   g(0, "TABLE"); g(2, "LTYPE"); g(70, 1);
   g(0, "LTYPE"); g(2, "CONTINUOUS"); g(70, 0); g(3, "Solid line"); g(72, 65); g(73, 0); g(40, "0.0");
@@ -67,11 +65,23 @@ export function dxfAama(sets: { size: string; pieces: Piece[]; seams: Seam[]; ma
       const cut = cutLine(p);
       const xs = cut.map((q) => q[0]), ys = cut.map((q) => q[1]);
       const x0 = Math.min(...xs), y0 = Math.min(...ys), x1 = Math.max(...xs), y1 = Math.max(...ys);
-      const flipY = y1, ox = x0;   // block origin at the cut line's lower-left corner (DXF y up)
+      // Block origin = grade reference: the sewing line's centroid, so a multi-size file nests every size around the
+      // middle of the piece (as a real nest does) instead of growing up and right from a corner.
+      const [rx, ry] = centroid(p.outline as Pt[]);
+      const flipY = ry, ox = rx;
       g(0, "BLOCK"); g(8, "1"); g(2, name); g(70, 0); g(10, "0.0"); g(20, "0.0"); g(30, "0.0"); g(3, name);
-      poly("1", cut, true, flipY, ox);
-      poly("14", p.outline as Pt[], true, flipY, ox);
-      for (const n of p.notches) { const [a, b] = notchSlit(p, n as Pt); line("4", a, b, flipY, ox); }
+      // Curves as few points as the shape needs (0.3 mm), corners marked as AAMA turn points (layer 2) so CLO keeps
+      // them sharp and treats the rest as curve points.
+      const cutS = simplify(cut, 0.03), sewS = simplify(p.outline as Pt[], 0.03);
+      poly("1", cutS, true, flipY, ox);
+      for (const t of turnPoints(cutS)) { g(0, "POINT"); g(8, "2"); g(10, mm(t[0] - ox)); g(20, mm(flipY - t[1])); }
+      poly("14", sewS, true, flipY, ox);
+      // Notches: a slit from the cut line (snapped onto it, AAMA readers expect the notch to start on the boundary)
+      // all the way to the sewing line, so it reads as a clear tick in CLO / Gerber.
+      for (const n of p.notches) {
+        const [a] = notchSlit(p, n as Pt);
+        line("4", nearestOn(cut, a), n as Pt, flipY, ox);
+      }
       const [shaft] = grainArrow(p);
       line("7", shaft[0], shaft[1], flipY, ox);
       for (const m of set.marks?.get(p.id) ?? []) {
@@ -95,7 +105,7 @@ export function dxfAama(sets: { size: string; pieces: Piece[]; seams: Seam[]; ma
         ...(o.style ? [`Style Name: ${o.style}`] : []), `Grain: ${p.grain}`, `Seam allowance: ${p.seamAllowanceCm} cm`];
       lines.forEach((t, k) => text("1", [cx - (p.bbox[2] - p.bbox[0]) * 0.3, cy + (k - lines.length / 2) * h * 1.6], h, t, flipY, ox));
       g(0, "ENDBLK"); g(8, "1");
-      inserts.push({ name, x: cursorX, y: -rowY });
+      inserts.push({ name, x: cursorX + (rx - x0), y: -rowY - (y1 - ry) });
       cursorX += x1 - x0 + 5;
       rowH = Math.max(rowH, y1 - y0);
     }
@@ -104,10 +114,75 @@ export function dxfAama(sets: { size: string; pieces: Piece[]; seams: Seam[]; ma
   g(0, "ENDSEC");
 
   g(0, "SECTION"); g(2, "ENTITIES");
+  g(0, "TEXT"); g(8, "1"); g(10, "0.0"); g(20, mm(20)); g(40, mm(1)); g(1, "UNITS: METRIC");
   for (const ins of inserts) { g(0, "INSERT"); g(8, "1"); g(2, ins.name); g(10, mm(ins.x)); g(20, mm(ins.y)); g(30, "0.0"); }
   g(0, "ENDSEC");
   g(0, "EOF");
   return out.join("\r\n") + "\r\n";
+}
+
+/** Area centroid of a closed polygon. */
+function centroid(o: Pt[]): Pt {
+  let a = 0, cx = 0, cy = 0;
+  for (let i = 0; i < o.length; i++) {
+    const [x0, y0] = o[i], [x1, y1] = o[(i + 1) % o.length], c = x0 * y1 - x1 * y0;
+    a += c; cx += (x0 + x1) * c; cy += (y0 + y1) * c;
+  }
+  if (Math.abs(a) < 1e-9) return [o[0][0], o[0][1]];
+  return [cx / (3 * a), cy / (3 * a)];
+}
+
+/** Ramer–Douglas–Peucker on a closed polyline (tolerance in cm); corners always survive. */
+function simplify(o: Pt[], tol: number): Pt[] {
+  if (o.length < 8) return o;
+  const keep = new Uint8Array(o.length);
+  const turns = new Set(turnIndices(o));
+  turns.forEach((i) => (keep[i] = 1));
+  const anchors = [...turns].sort((a, b) => a - b);
+  if (anchors.length < 2) { anchors.splice(0, anchors.length, 0, Math.floor(o.length / 2)); anchors.forEach((i) => (keep[i] = 1)); }
+  const seg = (i: number, j: number) => {   // i..j along the ring
+    const idx: number[] = []; for (let k = i; k !== j; k = (k + 1) % o.length) idx.push(k); idx.push(j);
+    const rdp = (s: number, e: number) => {
+      const [ax, ay] = o[idx[s]], [bx, by] = o[idx[e]], L = Math.hypot(bx - ax, by - ay) || 1e-9;
+      let best = -1, bd = tol;
+      for (let k = s + 1; k < e; k++) {
+        const [px, py] = o[idx[k]];
+        const d = Math.abs((bx - ax) * (ay - py) - (ax - px) * (by - ay)) / L;
+        if (d > bd) { bd = d; best = k; }
+      }
+      if (best >= 0) { keep[idx[best]] = 1; rdp(s, best); rdp(best, e); }
+    };
+    rdp(0, idx.length - 1);
+  };
+  anchors.forEach((a, k) => seg(a, anchors[(k + 1) % anchors.length]));
+  return o.filter((_, i) => keep[i]);
+}
+
+/** Indices where the outline turns sharply (> 25°): pattern corners. */
+function turnIndices(o: Pt[]): number[] {
+  const out: number[] = [];
+  for (let i = 0; i < o.length; i++) {
+    const a = o[(i - 1 + o.length) % o.length], b = o[i], c = o[(i + 1) % o.length];
+    const u = [b[0] - a[0], b[1] - a[1]], v = [c[0] - b[0], c[1] - b[1]];
+    const lu = Math.hypot(u[0], u[1]), lv = Math.hypot(v[0], v[1]);
+    if (lu < 1e-6 || lv < 1e-6) continue;
+    const cos = (u[0] * v[0] + u[1] * v[1]) / (lu * lv);
+    if (cos < Math.cos((25 * Math.PI) / 180)) out.push(i);
+  }
+  return out;
+}
+const turnPoints = (o: Pt[]) => turnIndices(o).map((i) => o[i]);
+
+/** The closest point on a closed polyline. */
+function nearestOn(o: Pt[], q: Pt): Pt {
+  let best: Pt = o[0], bd = Infinity;
+  for (let i = 0; i < o.length; i++) {
+    const a = o[i], b = o[(i + 1) % o.length], dx = b[0] - a[0], dy = b[1] - a[1], L2 = dx * dx + dy * dy || 1e-12;
+    const t = Math.max(0, Math.min(1, ((q[0] - a[0]) * dx + (q[1] - a[1]) * dy) / L2));
+    const p: Pt = [a[0] + dx * t, a[1] + dy * t], d = (p[0] - q[0]) ** 2 + (p[1] - q[1]) ** 2;
+    if (d < bd) { bd = d; best = p; }
+  }
+  return best;
 }
 
 /** A small reader for checks: blocks with the entities on each layer. */
@@ -122,6 +197,7 @@ export function readDxf(text: string): { blocks: Map<string, { layer: string; ty
   for (let i = 0; i < pairs.length; i++) {
     const [c, v] = pairs[i];
     if (c === 9 && v === "$INSUNITS") units = Number(pairs[i + 1][1]);
+    if (c === 1 && /^UNITS:\s*METRIC/i.test(v)) units = 4;   // AAMA's own units statement (mm)
     if (c === 2 && pairs[i - 1]?.[1] === "SECTION") section = v;
     if (c !== 0) {
       if (!ent) continue;

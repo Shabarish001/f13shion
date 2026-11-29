@@ -107,5 +107,13 @@ export function exportDxf(sizes: Size[] = [store().measurements.size]): string {
   return dxfAama(sizes.map((size) => {
     const { pieces, seams } = patternAt(size);
     return { size, pieces, seams, marks: pieceMarks(pieces, seams, spec.collar, spec.features?.closure, spec.cuff) };
-  }), { style: spec.brief?.slice(0, 60) });
+  }), { style: styleName(spec) });
+}
+
+/** A short style name that fits on the smallest piece: "Oxford shirt", "Silk dress", "Wool trousers". */
+export function styleName(spec: { garment?: string; fabric?: string }): string {
+  const fabric = (spec.fabric ?? "").trim().split(/\s+/)[0] ?? "";
+  const garment = (spec.garment ?? "garment").replace(/-/g, " ");
+  const name = fabric && !garment.includes(fabric.toLowerCase()) ? `${fabric} ${garment}` : garment;
+  return (name.charAt(0).toUpperCase() + name.slice(1).toLowerCase()).slice(0, 24);
 }

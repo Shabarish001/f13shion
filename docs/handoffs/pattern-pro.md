@@ -195,3 +195,12 @@ Answers items 1 and 3 of `docs/handoffs/pack-patterns.md` "For B" (closure, sewi
 - Centre-piece bend across CB doubles (mirrorDeltas).
 - Engine darts default off until the 3D closes darts (`src/three/layout.ts`, request passed to the 3D subchat).
 - DXF: test an import in Gerber/Lectra/CLO.
+
+## DXF fixes after the CLO 3D 2026.1 import test (A, 29 Nov)
+Tester: opens cleanly, 1:1 mm (front perimeter 1998.3 mm), 13 pieces, cut + sew lines, notches, grain, pocket, graded nest all import. Fixed in src/pattern/dxf.ts:
+1. Notches now run from the cut line all the way to the sewing line (8–12 mm), not a 6 mm slit stopping short.
+2. Notches start exactly on the cut line (snapped onto it; worst case was 2.75 mm off at mitred corners, now ≤ 0.24 mm = output rounding).
+3. Curves simplified (Ramer–Douglas–Peucker, 0.3 mm; perimeters unchanged to 0.1 mm) and corners written as AAMA turn points (layer 2), so CLO keeps corners sharp and the rest as curve points.
+4. Block origin = grade reference at the sewing line's centroid, so the size nest grows evenly around the piece (XS→XL front: x −138..157 → −164..191 mm) instead of up-right from a corner.
+5. "Style Name" is a short name ("Oxford shirt", from fabric + garment; export.ts styleName), max 24 chars.
+6. Removed $INSUNITS/$MEASUREMENT from the R12 (AC1009) header; units are stated the AAMA way as a "UNITS: METRIC" text entity. Worth re-testing CLO's Auto Scale.

@@ -217,9 +217,10 @@ console.log("DXF (AAMA):");
   check(d.units === 4 && d.blocks.size === pat.pieces.length && d.inserts.length === pat.pieces.length, `one block per piece (${d.blocks.size}), all inserted, units mm`);
   const fl = pat.pieces.find((p) => p.id === "front_left")!, blk = d.blocks.get("front_left_M")!;
   const sew = blk.find((e) => e.type === "POLYLINE" && e.layer === "14")!, cut = blk.find((e) => e.type === "POLYLINE" && e.layer === "1")!;
+  const perim = (pts: [number, number][]) => pts.reduce((t, q, i) => t + Math.hypot(pts[(i + 1) % pts.length][0] - q[0], pts[(i + 1) % pts.length][1] - q[1]), 0);   // simplified curves keep the length
   const w = (pts: [number, number][]) => Math.max(...pts.map((q) => q[0])) - Math.min(...pts.map((q) => q[0]));
-  check(!!sew && sew.closed === true && sew.points.length === fl.outline.length && Math.abs(w(sew.points) - (fl.bbox[2] - fl.bbox[0]) * 10) < 0.2,
-    `sew line on layer 14: closed, ${sew?.points.length} points, ${w(sew?.points ?? []).toFixed(1)} mm wide (piece ${((fl.bbox[2] - fl.bbox[0]) * 10).toFixed(1)} mm)`);
+  check(!!sew && sew.closed === true && sew.points.length >= 4 && sew.points.length <= fl.outline.length && Math.abs(perim(sew.points) - perim(fl.outline.map(([x, y]) => [x * 10, y * 10] as [number, number]))) < 0.5 && Math.abs(w(sew.points) - (fl.bbox[2] - fl.bbox[0]) * 10) < 0.2,
+    `sew line on layer 14: closed, ${sew?.points.length} points (simplified, same perimeter), ${w(sew?.points ?? []).toFixed(1)} mm wide (piece ${((fl.bbox[2] - fl.bbox[0]) * 10).toFixed(1)} mm)`);
   // on the cuff (a rectangle: no mitred corner reaching further out) the cut line is exactly 10 mm outside the sew line
   const cb = d.blocks.get("cuff_left_M")!, cs = cb.find((e) => e.type === "POLYLINE" && e.layer === "14")!, cc = cb.find((e) => e.type === "POLYLINE" && e.layer === "1")!;
   check(!!cut && cut.closed === true && Math.abs(w(cc.points) - w(cs.points) - 20) < 0.5, `cut line on layer 1, closed: 10 mm outside the sew line each side (cuff ${w(cs.points).toFixed(0)} -> ${w(cc.points).toFixed(0)} mm)`);
