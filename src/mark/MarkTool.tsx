@@ -31,6 +31,13 @@ export function MarkToggle() {
 
 const TRIES = ["Longer", "Shorter", "Wider here", "Make it red", "Remove the pocket"];
 
+/** The selection box on the 3D: a thin dashed outline, nothing over the cloth. */
+function SelBox() {
+  const r = useMark((s) => (s.mark?.from === "3d" && (s.painting || s.asking) ? s.mark.rect : undefined));
+  if (!r || (r.x1 - r.x0 < 3 && r.y1 - r.y0 < 3)) return null;
+  return <div className="mk-box" aria-hidden style={{ left: r.x0, top: r.y0, width: r.x1 - r.x0, height: r.y1 - r.y0 }} />;
+}
+
 function AskBox() {
   const mark = useMark((s) => s.mark);
   const asking = useMark((s) => s.asking);
@@ -58,12 +65,22 @@ function AskBox() {
       if (t) setText(t); else setErr("Didn't catch that. Try again or type it.");
     } catch (e) { setErr(e instanceof Error ? e.message : String(e)); } finally { setMic("idle"); }
   };
-  const left = Math.min(Math.max(8, mark.cx + 18), innerWidth - 328), top = Math.min(Math.max(8, mark.cy - 24), innerHeight - 200);
+  // beside the selection box, never over the garment it selected: right, else left, else below, else above
+  const W = 328, H = 230, R = mark.rect;
+  let left = Math.min(Math.max(8, mark.cx + 18), innerWidth - W), top = Math.min(Math.max(8, mark.cy - 24), innerHeight - H);
+  if (R) {
+    const clampTop = (t: number) => Math.min(Math.max(8, t), innerHeight - H);
+    const clampLeft = (l: number) => Math.min(Math.max(8, l), innerWidth - W);
+    if (R.x1 + 12 + W <= innerWidth) { left = R.x1 + 12; top = clampTop(R.y0); }
+    else if (R.x0 - 12 - W >= 0) { left = R.x0 - 12 - W; top = clampTop(R.y0); }
+    else if (R.y1 + 12 + H <= innerHeight) { left = clampLeft(R.x0); top = R.y1 + 12; }
+    else { left = clampLeft(R.x0); top = Math.max(8, R.y0 - 12 - H); }
+  }
   return (
     <form className="c3-pop mk-pop" style={{ left, top }} role="dialog" aria-label={`Change the ${d.where}`}
       onSubmit={(e) => { e.preventDefault(); if (text.trim()) void applyMark(text); }}
       onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); clearMark(); } }}>
-      <div className="c3-pop-h"><span className="c3-kicker">Marked · {mark.from === "3d" ? "3D" : "pattern"}</span>
+      <div className="c3-pop-h"><span className="c3-kicker">Selected · {mark.from === "3d" ? "3D" : "pattern"}</span>
         <span className="mk-where">{d.where}</span></div>
       <div className="mk-pieces gl-mono">{d.pieces.map((p) => p.name).join(" · ")}</div>
       <div className="mk-row">
@@ -280,6 +297,7 @@ export function MarkLayer() {
       ))}
       {card && at.current.get(card.n) && <RecCard r={card} at={at.current.get(card.n)!} />}
       <RecList recs={shown} />
+      <SelBox />
       <AskBox />
       <Status />
     </div>,

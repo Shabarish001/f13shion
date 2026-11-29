@@ -68,14 +68,19 @@ try {
     return { id: o.piece.id, pts };
   });
   if (!ok(!!stroke, `a sleeve on the 3D (${stroke?.id})`)) throw new Error("no sleeve");
-  await page.mouse.move(stroke.pts[0].x, stroke.pts[0].y);
+  // a selection box around the sleeve's middle: right-drag from one corner to the other
+  const xs = stroke.pts.map((p) => p.x), ys = stroke.pts.map((p) => p.y);
+  const bx0 = Math.min(...xs) - 14, by0 = Math.min(...ys), bx1 = Math.max(...xs) + 14, by1 = Math.max(...ys);
+  await page.mouse.move(bx0, by0);
   await page.mouse.down({ button: "right" });
-  for (const p of stroke.pts.slice(1)) { await page.mouse.move(p.x, p.y, { steps: 4 }); await page.waitForTimeout(40); }
+  await page.mouse.move((bx0 + bx1) / 2, (by0 + by1) / 2, { steps: 6 });
+  await page.mouse.move(bx1, by1, { steps: 6 });
+  await shot("0-box-dragging");
   await page.mouse.up({ button: "right" });
   await page.waitForSelector("#mk-text", { timeout: 4000 });
   const m = await page.evaluate(() => ({ dabs: window.__mark.state().mark?.dabs.length ?? 0, pieces: [...new Set(window.__mark.state().mark?.dabs.map((d) => d.pieceId))],
     lit: window.__store.getState().selectedPieceIds, zone: document.querySelectorAll(".pe-mat .mk-zone--mark circle").length }));
-  ok(m.dabs > 3 && m.pieces.length > 0, `right-drag mark: ${m.dabs} dabs on ${m.pieces.join(", ")}`);
+  ok(m.dabs > 3 && m.pieces.length > 0, `right-drag box: ${m.dabs} dabs on ${m.pieces.join(", ")}`);
   ok(m.zone > 0 && m.lit.some((id) => /sleeve/.test(id)), `pattern shows the zone (${m.zone} dabs) and lights ${m.lit.join(", ")}`);
   await shot("1-mark-sleeve-3d-and-pattern");
 
@@ -99,10 +104,9 @@ try {
   // a recommendation on the cuff/body: kept as a pin, nothing changes until approved
   const s2 = await page.evaluate(() => window.__c3.pointOn("pocket")) ?? await page.evaluate(() => window.__c3.pointOn("^front"));
   const at = s2 ?? stroke.pts[2];
-  await page.mouse.move(at.x, at.y);
+  await page.mouse.move(at.x - 14, at.y - 14);
   await page.mouse.down({ button: "right" });
-  await page.mouse.move(at.x + 8, at.y + 6, { steps: 4 });
-  await page.mouse.move(at.x + 4, at.y + 12, { steps: 4 });
+  await page.mouse.move(at.x + 14, at.y + 14, { steps: 4 });
   await page.mouse.up({ button: "right" });
   await page.waitForSelector("#mk-text", { timeout: 4000 });
   const colorBefore = await page.evaluate(() => JSON.stringify(window.__store.getState().spec.pocket));

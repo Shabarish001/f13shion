@@ -25,6 +25,8 @@ export interface Mark {
   cy: number;
   /** "3d" or "pattern": where it was drawn. */
   from: "3d" | "pattern";
+  /** The selection box on screen (client px), when the mark was drawn as a box. */
+  rect?: { x0: number; y0: number; x1: number; y1: number };
 }
 
 export interface Recommendation {
@@ -93,11 +95,18 @@ export function addDab(pieceId: string, x: number, y: number) {
   useMark.setState({ mark: { ...s.mark, dabs: [...dabs, { pieceId, x, y, r }] } });
 }
 
+/** A dab with its own radius (a box selection: one per ray hit, sized to the ray spacing). */
+export function addDabR(pieceId: string, x: number, y: number, r: number) {
+  const s = markUi();
+  if (!s.mark) return;
+  s.mark.dabs.push({ pieceId, x, y, r });   // filled in one go before endMark publishes the mark
+}
+
 /** The drag ended at (cx, cy): light the marked pieces in both views and open the box (nothing marked: drop it). */
 export function endMark(cx: number, cy: number) {
   const s = markUi();
   if (!s.mark || !s.mark.dabs.length) { useMark.setState({ mark: null, painting: false, asking: false }); return; }
-  useMark.setState({ mark: { ...s.mark, cx, cy }, painting: false, asking: true });
+  useMark.setState({ mark: { ...s.mark, dabs: [...s.mark.dabs], cx, cy }, painting: false, asking: true });
   lightPieces(s.mark.dabs);
 }
 

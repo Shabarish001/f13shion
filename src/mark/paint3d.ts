@@ -8,7 +8,7 @@
 import * as THREE from "three";
 import type { ShirtView, PieceObject } from "../three/scene";
 import { pickPoint } from "../agent/comments3dState";
-import { addDab, beginMark, endMark, markUi, useMark, zonesNow, FLASH_MS, type Dab } from "./markState";
+import { addDab, addDabR, beginMark, endMark, markUi, useMark, zonesNow, FLASH_MS, type Dab } from "./markState";
 
 const HOLD_MS = 450;
 export const MARK_COLOR = new THREE.Color(0xe0218a);
@@ -18,7 +18,7 @@ const FLASH_COLOR = new THREE.Color(0x22c55e);
 export function attachPaint(view: ShirtView): () => void {
   const canvas = view.renderer.domElement;
   const host = canvas.parentElement ?? canvas;
-  let painting: { pointer: number; lx: number; ly: number } | null = null;
+  let painting: { pointer: number; lx: number; ly: number; x0: number; y0: number } | null = null;
   let hold: { pointer: number; x: number; y: number; timer: number } | null = null;
 
   const dabAt = (x: number, y: number) => {
@@ -28,8 +28,9 @@ export function attachPaint(view: ShirtView): () => void {
   };
   const start = (e: { pointerId: number; clientX: number; clientY: number }) => {
     beginMark("3d");
-    if (!dabAt(e.clientX, e.clientY)) { useMark.setState({ mark: null, painting: false }); return false; }
-    painting = { pointer: e.pointerId, lx: e.clientX, ly: e.clientY };
+    const x = e.clientX, y = e.clientY;
+    useMark.setState((st) => ({ mark: st.mark && { ...st.mark, rect: { x0: x, y0: y, x1: x, y1: y } } }));
+    painting = { pointer: e.pointerId, lx: x, ly: y, x0: x, y0: y };
     view.controls.enabled = false;
     view.holdStill();
     window.addEventListener("pointermove", onMove, true);
@@ -38,11 +39,26 @@ export function attachPaint(view: ShirtView): () => void {
     return true;
   };
 
+  /** Everything of the garment the box covers: rays on a grid over it, each hit a dab (visible cloth only). */
+  const fillBox = (x0: number, y0: number, x1: number, y1: number) => {
+    const w = x1 - x0, h = y1 - y0;
+    if (w < 6 && h < 6) { dabAt((x0 + x1) / 2, (y0 + y1) / 2); return; }
+    const step = Math.max(5, Math.sqrt((w * h) / 450));
+    // cm per screen px at the garment, so neighbouring dabs overlap
+    const r = view.renderer.domElement.getBoundingClientRect();
+    const dist = view.camera.position.distanceTo(view.controls.target);
+    const cmPerPx = (2 * dist * Math.tan((view.camera.fov * Math.PI) / 360)) / r.height;
+    const rad = Math.max(1.6, step * cmPerPx * 0.8);
+    for (let y = y0 + step / 2; y <= y1; y += step) for (let x = x0 + step / 2; x <= x1; x += step) {
+      const p = pickPoint(view, x, y);
+      if (p) addDabR(p.pieceId, p.x, p.y, rad);
+    }
+  };
   const onDown = (e: PointerEvent) => {
     if (painting) return;
     const paintsNow = e.button === 2 || (markUi().mode && e.button === 0 && e.pointerType !== "touch");
     if (paintsNow) {
-      if (!pickPoint(view, e.clientX, e.clientY)) return;   // empty space: orbit / pan as usual
+      if (e.button !== 2 && !pickPoint(view, e.clientX, e.clientY)) return;   // MARK + drag on empty space: orbit as usual
       e.stopPropagation(); e.preventDefault();
       start(e);
       return;
@@ -76,21 +92,22 @@ export function attachPaint(view: ShirtView): () => void {
   const onMove = (e: PointerEvent) => {
     if (!painting || e.pointerId !== painting.pointer) return;
     e.stopPropagation(); e.preventDefault();
-    // dabs along the segment since the last event, so a fast stroke leaves no gaps
-    const dx = e.clientX - painting.lx, dy = e.clientY - painting.ly, n = Math.max(1, Math.ceil(Math.hypot(dx, dy) / 7));
-    for (let i = 1; i <= n; i++) dabAt(painting.lx + (dx * i) / n, painting.ly + (dy * i) / n);
     painting.lx = e.clientX; painting.ly = e.clientY;
+    const { x0, y0 } = painting, x = e.clientX, y = e.clientY;
+    useMark.setState((st) => ({ mark: st.mark && { ...st.mark, rect: { x0: Math.min(x0, x), y0: Math.min(y0, y), x1: Math.max(x0, x), y1: Math.max(y0, y) } } }));
   };
   const onUp = (e: PointerEvent) => {
     if (!painting || e.pointerId !== painting.pointer) return;
-    const at = [e.clientX, e.clientY] as const;
+    const { x0: sx, y0: sy } = painting, x = e.clientX, y = e.clientY;
     painting = null;
     window.removeEventListener("pointermove", onMove, true);
     window.removeEventListener("pointerup", onUp, true);
     window.removeEventListener("pointercancel", onUp, true);
     view.controls.enabled = true;
-    // after the 3D's own click handler (a short stroke would select one piece): the mark lights all of its pieces
-    setTimeout(() => endMark(at[0], at[1]), 0);
+    const box = { x0: Math.min(sx, x), y0: Math.min(sy, y), x1: Math.max(sx, x), y1: Math.max(sy, y) };
+    fillBox(box.x0, box.y0, box.x1, box.y1);
+    // after the 3D's own click handler (a short drag would select one piece): the mark lights all of its pieces
+    setTimeout(() => endMark(box.x1, box.y0), 0);
   };
   const onTouchUp = (e: PointerEvent) => { if (hold && e.pointerId === hold.pointer) cancelHold(); };
   const onContext = (e: Event) => { if (painting || e.target === canvas) e.preventDefault(); };
@@ -102,7 +119,7 @@ export function attachPaint(view: ShirtView): () => void {
 
   // ---------- the marks on the cloth ----------
   const overlays = new Map<string, { mesh: THREE.Mesh; key: unknown[] }>();
-  const mats = { mark: mat(MARK_COLOR, 0.6), rec: mat(REC_COLOR, 0.45), flash: mat(FLASH_COLOR, 0.6) };
+  const mats = { mark: mat(MARK_COLOR, 0.38), rec: mat(REC_COLOR, 0.45), flash: mat(FLASH_COLOR, 0.6) };
   let raf = 0;
   const tick = () => {
     raf = requestAnimationFrame(tick);

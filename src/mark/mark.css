@@ -3,6 +3,7 @@
 body.mk-on .gl-3d-body canvas { cursor: crosshair; }
 body.mk-on .pe-piece[data-piece] { cursor: crosshair; }
 
+.mk-box { position: fixed; pointer-events: none; z-index: 60; border: 1.5px dashed #e0218a; background: color-mix(in srgb, #e0218a 6%, transparent); box-sizing: border-box; }
 .mk-pop { width: 320px; animation: mk-in var(--mo-d2, 200ms) var(--mo-ease, ease-out) both; }
 .mk-where { font-weight: 600; }
 .mk-pieces { font-size: 10.5px; color: var(--mu); margin: -2px 0 6px; overflow-wrap: anywhere; }
