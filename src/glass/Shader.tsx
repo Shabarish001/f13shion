@@ -20,11 +20,14 @@ export function ShaderBg({ paused = false }: { paused?: boolean }) {
   useEffect(() => {
     const canvas = ref.current;
     const gl = canvas?.getContext("webgl", { antialias: false, alpha: false, premultipliedAlpha: false, powerPreference: "low-power" });
-    if (!canvas || !gl) { if (canvas) canvas.style.display = "none"; return; }
+    // No GPU: the motion CSS also drops the panels' backdrop blur (composited on the CPU every animated frame, it
+    // held every animation to ~15 fps; over the still gradient it looks the same). docs/design/motion.md
+    const soft = () => { document.documentElement.dataset.softGl = "1"; };
+    if (!canvas || !gl) { if (canvas) canvas.style.display = "none"; soft(); return; }
     // Software WebGL (no GPU: CI, remote desktops) would pay for every pixel on the CPU and the grainy waves read as
     // noise there: hide the canvas and let the calm CSS gradient under it show.
     const dbg = gl.getExtension("WEBGL_debug_renderer_info");
-    if (/swiftshader|llvmpipe|software/i.test(dbg ? String(gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL)) : "")) { canvas.style.display = "none"; return; }
+    if (/swiftshader|llvmpipe|software/i.test(dbg ? String(gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL)) : "")) { canvas.style.display = "none"; soft(); return; }
     const sh = (type: number, src: string) => {
       const s = gl.createShader(type);
       if (!s) return null;

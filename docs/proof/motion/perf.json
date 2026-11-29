@@ -1,0 +1,117 @@
+{
+  "at": "2026-11-29T05:28:39.178Z",
+  "url": "http://localhost:5211",
+  "note": "headless Chromium, software GL (the Waves shader is replaced by its static gradient); 2.5 s added to drawing requests",
+  "normal": {
+    "drawing": {
+      "ms": 2218,
+      "longTasks": 0,
+      "longestTask": 0,
+      "frames": 131,
+      "frameP50": 16.7,
+      "frameP95": 16.8,
+      "over50": 0
+    },
+    "drawIn": {
+      "ms": 1616,
+      "longTasks": 0,
+      "longestTask": 0,
+      "frames": 95,
+      "frameP50": 16.7,
+      "frameP95": 16.7,
+      "over50": 0
+    },
+    "toPattern": {
+      "ms": 991,
+      "longTasks": 1,
+      "longestTask": 99,
+      "frames": 54,
+      "frameP50": 16.7,
+      "frameP95": 33.3,
+      "over50": 1
+    },
+    "patternMorph": {
+      "ms": 1321,
+      "longTasks": 1,
+      "longestTask": 56,
+      "frames": 75,
+      "frameP50": 16.7,
+      "frameP95": 16.8,
+      "over50": 1
+    },
+    "toSketch": {
+      "ms": 995,
+      "longTasks": 0,
+      "longestTask": 0,
+      "frames": 58,
+      "frameP50": 16.7,
+      "frameP95": 16.8,
+      "over50": 0
+    },
+    "studio": {
+      "ms": 6123,
+      "longTasks": 33,
+      "longestTask": 228,
+      "frames": 33,
+      "frameP50": 183.4,
+      "frameP95": 200.1,
+      "over50": 33
+    }
+  },
+  "reduced": {
+    "drawing": {
+      "ms": 2234,
+      "longTasks": 1,
+      "longestTask": 74,
+      "frames": 131,
+      "frameP50": 16.7,
+      "frameP95": 16.8,
+      "over50": 1
+    },
+    "drawIn": {
+      "ms": 1609,
+      "longTasks": 0,
+      "longestTask": 0,
+      "frames": 95,
+      "frameP50": 16.7,
+      "frameP95": 16.8,
+      "over50": 0
+    },
+    "toPattern": {
+      "ms": 1018,
+      "longTasks": 1,
+      "longestTask": 115,
+      "frames": 55,
+      "frameP50": 16.7,
+      "frameP95": 16.8,
+      "over50": 1
+    },
+    "patternMorph": {
+      "ms": 1325,
+      "longTasks": 1,
+      "longestTask": 69,
+      "frames": 77,
+      "frameP50": 16.7,
+      "frameP95": 16.8,
+      "over50": 0
+    },
+    "toSketch": {
+      "ms": 986,
+      "longTasks": 0,
+      "longestTask": 0,
+      "frames": 59,
+      "frameP50": 16.7,
+      "frameP95": 16.7,
+      "over50": 0
+    },
+    "studio": {
+      "ms": 6155,
+      "longTasks": 34,
+      "longestTask": 268,
+      "frames": 34,
+      "frameP50": 183.3,
+      "frameP95": 233.3,
+      "over50": 34
+    }
+  }
+}
