@@ -1,0 +1,26 @@
+[
+  { "title": "Screens · panels slide in from the dot's side, 40 ms apart; the dot thumb slides", "frames": [
+    ["after-nav.webm", 7.74, "sketch · → pressed", null], ["after-nav.webm", 7.82, "80 ms · panels at .35, 18 px right", null],
+    ["after-nav.webm", 7.9, "160 ms · settling", null], ["after-nav.webm", 8.3, "pattern", null] ] },
+  { "title": "F13 is drawing · the pen draws the asked-for garment; the SVG arrives part by part (ink, then fill)", "frames": [
+    ["after-draw.webm", 3.0, "pen: drawing", [480, 330, 240, 60]], ["after-draw.webm", 4.3, "pen: lifting · chip with seconds", [480, 330, 240, 60]],
+    ["after-draw.webm", 5.25, "arrives: ink traced", [480, 330, 240, 60]], ["after-draw.webm", 5.55, "fills come up", [480, 330, 240, 60]],
+    ["after-draw.webm", 6.6, "done", [480, 330, 240, 60]] ] },
+  { "title": "A new version · the pen retraces, the old drawing wipes off behind an ink line, what changed pings", "frames": [
+    ["after-redraw.webm", 14.1, "redrawing: retrace", [480, 330, 240, 60]], ["after-redraw.webm", 14.6, "wipe", [480, 330, 240, 60]],
+    ["after-redraw.webm", 14.85, "wipe line", [480, 330, 240, 60]], ["after-redraw.webm", 15.3, "BODICE · SKIRT ping", [480, 330, 240, 60]],
+    ["after-redraw.webm", 16.4, "maxi length", [480, 330, 240, 60]] ] },
+  { "title": "Pattern rebuild · pieces travel and morph, the view glides, seams flash in ink as they land", "frames": [
+    ["after-pattern.webm", 7.05, "before", [300, 300, 200, 60]], ["after-pattern.webm", 7.25, "in flight (marks aside)", [300, 300, 200, 60]],
+    ["after-pattern.webm", 7.42, "landing", [300, 300, 200, 60]], ["after-pattern.webm", 7.72, "seams flash", [300, 300, 200, 60]],
+    ["after-pattern.webm", 8.4, "after", [300, 300, 200, 60]] ] },
+  { "title": "3D · a plum line under the toolbar follows the arrange intro and the cloth to settled", "frames": [
+    ["after-studio.webm", 8.6, "arranging · line at a third", [300, 300, 6, 40]], ["after-studio.webm", 10.3, "sewing", [300, 300, 6, 40]],
+    ["after-studio.webm", 11.0, "cloth settling", [300, 300, 6, 40]], ["after-studio.webm", 13.5, "settled · line gone", [300, 300, 6, 40]] ] },
+  { "title": "Factory pack tab · skeleton sheets shimmer, sheets rise in, tasks tick", "frames": [
+    ["after-pack-tab.webm", 0.8, "writing: skeleton", null], ["after-pack-tab.webm", 1.6, "shimmer", null],
+    ["after-pack-tab.webm", 3.2, "sheets rise", null], ["after-pack-tab.webm", 6.2, "ready · ticks", null] ] },
+  { "title": "Voice, co-pilot, reduced motion", "frames": [
+    ["after-voice.webm", 5.6, "listening: halo + wave from the mic (bottom bar)", null], ["after-copilot.webm", 6.6, "plan card, spotlight", null],
+    ["after-copilot.webm", 7.6, "ghost cursor to the dots", null], ["after-draw-reduced.webm", 3.6, "reduced: still outline, seconds", [480, 330, 240, 60]] ] }
+]

@@ -157,3 +157,37 @@ check:demo offline 19/19.
 Michroma, Instrument Sans (variable) and JetBrains Mono are self-hosted with Fontsource (`@fontsource/*`, imported
 in `Glass.tsx`); the Google Fonts `@import` is gone from `glass.css`. The offline check (browser limited to localhost)
 now renders the brand type: `r7-after-offline-fonts.jpg`. check:demo offline 19/19.
+
+## Round 8: motion (Luc: "UI animations… really nice loading animations, on brand, for every part")
+
+A motion system first (`docs/design/motion.md`: tokens 80/120/200/320/480 ms, a crisp ease-out, a soft settle, one
+allowed overshoot, in-out for loops; rules: motion says what changed or where it went, transform/opacity, nothing
+blocks input, reduced motion fades instead), then every part: `src/glass/motion/` (`motion.css`, `pack.css`,
+`motion.tsx`), tokens on `:root` in `glass.css`, markup touched only where a hook or a class was needed (Glass.tsx,
+the sketch ghost's pen path, the shader's no-GPU flag).
+
+- Screens slide 18 px from the side of the dot you went to (from the start page they rise), panels 40 ms apart; the
+  dot pill's thumb slides and stretches; while busy a light travels across the pill.
+- F13 drawing: a pen draws the asked-for garment (draw, hold, lift) on the cream grid (the first-drawing stage used to
+  collapse to a 1 px column, seen as a stray vertical line), a redraw retraces the current drawing; a mono chip with the
+  thinking orb says "DRAWING YOUR DRESS · 12 S". The SVG arrives part by part (ink, then fill). A new version (redraw,
+  undo, restore) wipes the old drawing off behind an ink line; the parts that changed ping once; a recolour pings its
+  part; the compare view's outline settles onto V2.
+- Pattern rebuild: pieces travel, outlines and their textures morph, the auto-fit view glides, grain/notches/labels step
+  aside in flight, seams flash in ink as the pieces land; the user's own drags stay direct.
+- 3D: a plum line under the toolbar follows the arrange intro and the cloth's own time to settled; the canvas fades in.
+- Pack tab: A4 skeleton sheets shimmer while it is written, sheets rise in, task dots become ticks, drawings shimmer
+  in their frames.
+- Voice: halo + five-bar wave from the real mic level, the orb's spin eases between states (playback rate), press dips.
+- Co-pilot: card rises, steps appear 40 ms apart (hollow square → turning square → landing tick), spotlight contracts
+  and breathes, ghost cursor glides; toasts slide in and out; chat bubbles, chips, pins, the version chip, region
+  handles, centimetre and percent readouts all move once, briefly.
+- Performance: the panels' backdrop blur, composited on the CPU, held any animation to ~15 fps without a GPU (it did
+  before this round too, for the orb's idle spin). No GPU (the shader's software-GL check) now drops the blur — same
+  look over the still gradient — and every measured animation holds 16.7 ms frames; the only long tasks are screen
+  mounts and the rebuild itself, identical with reduced motion (`docs/proof/motion/perf.json`).
+
+**Proof**: `docs/proof/motion/` — `before-*.webm`, `after-*.webm` (demo cache with 1.5–3.5 s added to requests so the
+loaders show), `after-*-reduced.webm`, `contact-sheet.jpg`, `perf.json`; `record.mjs` / `perf.mjs` / `contact.mjs` remake them.
+check:demo offline: 36/37 — step 22 (comment on the 3D sleeve: "no sleeve to click") fails the same way on the
+commit before this round in this container; not a motion regression.
