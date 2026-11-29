@@ -45,6 +45,8 @@ export const initialState: StoreState = {
   version: 0,
   changedPieceIds: [],
   selectedPieceId: null,
+  selectedPieceIds: [],
+  selectedPart: null,
   grading: mockGrading.sizes as StoreState["grading"],
   layout: { fabricWidthCm: mockLayout.fabricWidthCm, ...mockLayout.sizes.M },
   renderImage: null,

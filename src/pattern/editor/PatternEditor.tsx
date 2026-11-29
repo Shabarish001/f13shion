@@ -53,6 +53,7 @@ export function PatternEditor() {
   const measurements = useStore((s) => s.measurements);
   const size = measurements.size;
   const selectedId = useStore((s) => s.selectedPieceId);
+  const litIds = useStore((s) => s.selectedPieceIds);   // a drawing part lights all its pieces
   const fabricW = useStore((s) => s.layout?.fabricWidthCm ?? 150);
   const { selectPiece, set_size, remove_piece, updateGraphic, removeGraphic, makePattern } = useStore.getState();
   const ed = usePatternEdits();
@@ -464,7 +465,7 @@ export function PatternEditor() {
           const moving = mDrag && mDrag.key === pl.key;
           const dx = gather ? centre.x - (x0 + x1) / 2 : moving ? mDrag.dx0 + mDrag.dx : pl.dx;
           const dy = gather ? centre.y - (y0 + y1) / 2 : moving ? mDrag.dy0 + mDrag.dy : pl.dy;
-          const cls = ["pe-piece", p.id === selectedId && "is-selected", !first && "is-copy", moving && "is-moving",
+          const cls = ["pe-piece", (p.id === selectedId || litIds.includes(p.id)) && "is-selected", !first && "is-copy", moving && "is-moving",
             mode === "fabric" && problems.has(pl.key) && "is-problem"].filter(Boolean).join(" ");
           return (
             <g key={first ? p.id : pl.key} className={cls} style={{ transform: `translate(${dx}px, ${dy}px)` }}

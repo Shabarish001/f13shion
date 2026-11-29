@@ -3,7 +3,7 @@
 // source (A's change_design and recolor, a voice command, the dev page), so nobody has to call B directly.
 // Hand edits from the 2D editor (src/pattern/edits.ts) are applied on top of every run.
 import type { StoreApi, UseBoundStore } from "zustand";
-import { type Commands, type Graphic, type Measurements, type Piece, type Size, type Spec, type StoreState } from "../contract";
+import { type Commands, type Graphic, type Measurements, type PartName, type Piece, type Size, type Spec, type StoreState } from "../contract";
 import type { Setters, Store } from "../store";
 import { DRAFTED, draftOptions, garmentOptions, generatePattern, type Extras, type Pattern } from "./engine";
 import { applyEdits, edits, editsKey, NO_EDITS, usePatternEdits, type EditsData } from "./edits";
@@ -13,8 +13,11 @@ import { computeLayout } from "./engine/layout";
 export interface PatternActions {
   updateGraphic(pieceId: string, graphicId: string, patch: Partial<Omit<Graphic, "id" | "svg">>): void;
   removeGraphic(pieceId: string, graphicId: string): void;
-  /** Shared with C: a click in 2D or 3D selects a piece (null clears). */
+  /** Shared with C: a click in 2D or 3D selects a piece (null clears). Lights just that piece. */
   selectPiece(id: string | null): void;
+  /** A click on a part of the drawing: lights all `pieceIds` (the part's pieces), `primaryId` first (the side
+   *  clicked; it becomes selectedPieceId). An empty list clears the selection. */
+  selectPart(part: PartName, pieceIds: string[], primaryId?: string | null): void;
   /** Rebuilds the pattern now from the current spec and measurements (the demo's "Make pattern"). */
   makePattern(): void;
 }
@@ -76,7 +79,7 @@ function regenerate(s: Store): Partial<StoreState> {
   const { pieces, seams } = generateEdited(s.spec, s.measurements);
   if (!pieces.length) {   // a garment without a pattern yet: clear the shirt so nobody shows it for a dress
     if (!s.pieces.length && !s.seams.length) return { layout: null };
-    return { pieces, seams, layout: null, version: s.version + 1, changedPieceIds: s.pieces.map((p) => p.id), selectedPieceId: null };
+    return { pieces, seams, layout: null, version: s.version + 1, changedPieceIds: s.pieces.map((p) => p.id), selectedPieceId: null, selectedPieceIds: [], selectedPart: null };
   }
   const old = new Map(s.pieces.map((p) => [p.id, p]));
   const changed: string[] = [];
@@ -96,8 +99,16 @@ function regenerate(s: Store): Partial<StoreState> {
   if (!changed.length && !seamsChanged) return { layout };
   return {
     pieces, seams, layout, version: s.version + 1, changedPieceIds: changed,
-    selectedPieceId: s.selectedPieceId && pieces.some((p) => p.id === s.selectedPieceId) ? s.selectedPieceId : null,
+    ...keptSelection(s, pieces),
   };
+}
+
+/** The selection after a rebuild: pieces that still exist; the part only while some of its pieces do. */
+function keptSelection(s: Store, pieces: Piece[]): Pick<StoreState, "selectedPieceId" | "selectedPieceIds" | "selectedPart"> {
+  const have = new Set(pieces.map((p) => p.id));
+  const ids = (s.selectedPieceIds ?? []).filter((id) => have.has(id));
+  const first = s.selectedPieceId && have.has(s.selectedPieceId) ? s.selectedPieceId : ids[0] ?? null;
+  return { selectedPieceId: first, selectedPieceIds: first ? [first, ...ids.filter((x) => x !== first)] : [], selectedPart: first ? s.selectedPart ?? null : null };
 }
 
 function sync(set: Set, get: Get, force = false) {
@@ -204,7 +215,13 @@ export function patternActions(set: Set, get: Get): B {
     removeGraphic: (pieceId, graphicId) =>
       updatePiece(set, get, pieceId, (pc) => ({ ...pc, graphics: pc.graphics.filter((g) => g.id !== graphicId) })),
 
-    selectPiece: (id) => set({ selectedPieceId: id }),
+    selectPiece: (id) => set({ selectedPieceId: id, selectedPieceIds: id ? [id] : [], selectedPart: null }),
+    selectPart: (part, pieceIds, primaryId) => {
+      const ids = [...new Set(pieceIds)];
+      const first = primaryId && ids.includes(primaryId) ? primaryId : ids[0] ?? null;
+      set(first ? { selectedPieceId: first, selectedPieceIds: [first, ...ids.filter((x) => x !== first)], selectedPart: part }
+        : { selectedPieceId: null, selectedPieceIds: [], selectedPart: null });
+    },
 
     makePattern: () => sync(set, get, true),
   };
@@ -268,6 +285,11 @@ export function installPatternSync(useStore: UseBoundStore<StoreApi<Store>>) {
   installed = { set, get };
   sync(set, get, true);
   useStore.subscribe((s, prev) => {
+    // Someone set selectedPieceId directly (the 3D's click): that piece alone is the selection.
+    if (s.selectedPieceId !== prev.selectedPieceId && (s.selectedPieceId ? s.selectedPieceIds[0] !== s.selectedPieceId : s.selectedPieceIds.length > 0)) {
+      set({ selectedPieceIds: s.selectedPieceId ? [s.selectedPieceId] : [], selectedPart: null });
+      return;
+    }
     if (s.spec !== prev.spec) {
       const back = stash.get(s.spec);
       if (back) {   // undo (or redo) to a spec whose edits were stashed: bring them back

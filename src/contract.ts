@@ -7,6 +7,8 @@
 // v2.1: Spec.assumed (optional): which values the spec inferred rather than read from the brief.
 // v2.2: PATTERN_GARMENTS = every garment (B drafts all 11); optional Measurements waist/hip/hipDepth/rise/inseam.
 //       The 3D's exact-drape list moved to src/three/drapeGarments.ts (C owns it).
+// v2.3: StoreState.selectedPieceIds and selectedPart: a part clicked in the drawing lights all its pieces
+//       (collar = collar + collar stand, sleeve = both sleeves). selectedPieceId stays (the first of them).
 
 export type Size = "XS" | "S" | "M" | "L" | "XL";
 export type Garment =
@@ -120,6 +122,11 @@ export interface StoreState {
   version: number;           // +1 on every pattern change
   changedPieceIds: string[];
   selectedPieceId: string | null;
+  /** v2.3: every piece lit by the current selection. A drawing part: all its pieces; a piece clicked in 2D or 3D:
+   *  just that piece. [] when nothing is selected. Always contains selectedPieceId when that is set. */
+  selectedPieceIds: string[];
+  /** v2.3: the drawing part picked, when the selection came from a click in the drawing; null otherwise. */
+  selectedPart: PartName | null;
   grading: Record<Size, Omit<Measurements, "size">>;
   layout: Layout | null;
   renderImage: string | null;   // PNG data URL

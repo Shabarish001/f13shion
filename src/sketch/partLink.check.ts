@@ -7,7 +7,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import type { Garment, PartName, Spec } from "../contract.ts";
 import { generatePattern } from "../pattern/engine/index.ts";
 import { indexParts } from "./indexParts.ts";
-import { groupsForPiece, partForPiece, pieceForPart, sideAt } from "./partLink.ts";
+import { groupsForPiece, partForPiece, pieceForPart, piecesForPart, sideAt } from "./partLink.ts";
 import { detectGarment } from "./request.ts";
 
 let failures = 0, checks = 0;
@@ -64,6 +64,17 @@ for (const g of GARMENTS) {
       ok(pieceForPart("cuff", pieces, { side: "right" }) === "cuff_right", `${g}: right cuff`);
       ok(partForPiece(pieces.find((p) => p.id === "cuff_left")!, ["cuff", "sleeve", "body"]) === "cuff", `${g}: cuff_left -> cuff`);
     }
+    // a click on a part lights all of its pieces: both sleeves, both cuffs, collar + collar stand
+    const same = (a: string[], b: string[]) => a.length === b.length && a.every((x) => b.includes(x));
+    const of = (...pats: string[]) => pieces.filter((p) => pats.includes(p.pattern)).map((p) => p.id);
+    if (of("sleeve").length) ok(same(piecesForPart("sleeve", pieces), of("sleeve")), `${g}: sleeve part -> ${of("sleeve").join(" + ")}`);
+    if (of("cuff").length) ok(same(piecesForPart("cuff", pieces), of("cuff")), `${g}: cuff part -> ${of("cuff").join(" + ")}`);
+    const neck = of("collar", "collar_stand", "neckband", "neck_binding");
+    if (neck.length) ok(same(piecesForPart("collar", pieces), neck), `${g}: collar part -> ${neck.join(" + ")}`);
+    for (const part of ["body", "collar", "sleeve", "cuff", "pocket", "skirt", "leg", "waistband", "hood"] as const) {
+      const ids = piecesForPart(part, pieces);
+      ok(ids.every((id) => pieces.some((p) => p.id === id)), `${g}: ${part} part names real pieces`);
+    }
     for (const c of ["collar", "collar_stand", "neckband"]) {
       const p = pieces.find((x) => x.id === c);
       if (p) ok(partForPiece(p, ["collar", "body"]) === "collar", `${g}: ${c} -> collar`);
@@ -74,6 +85,7 @@ const shirt = generatePattern(specFor("shirt"), M).pieces;
 ok(pieceForPart("collar", shirt) === "collar", "shirt collar -> collar");
 ok(pieceForPart("body", shirt, { side: "left" }) === "front_left", "shirt body, left -> front_left");
 ok(pieceForPart("body", shirt, { view: "back" }) === "back", "shirt body, back view -> back");
+ok(piecesForPart("collar", shirt).join(",") === "collar_stand,collar" || piecesForPart("collar", shirt).sort().join(",") === "collar,collar_stand", `shirt collar part -> collar + collar stand (${piecesForPart("collar", shirt).join(", ")})`);
 const dress = generatePattern(specFor("dress"), M).pieces;
 ok(pieceForPart("bodice", dress) === "bodice_front", "dress bodice -> bodice_front");
 ok(pieceForPart("skirt", dress) === "skirt_front", "dress skirt -> skirt_front");

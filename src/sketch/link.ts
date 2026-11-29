@@ -1,12 +1,13 @@
 // The sketch side of "click a part and see it everywhere" (mapping in partLink.ts):
-//  - selectPartAt: a click on a part of the drawing selects the matching pattern piece (store.selectPiece), on
-//    the side of the drawing the user clicked, so the pattern editor and the 3D highlight it too;
+//  - selectPartAt: a click on a part of the drawing selects all of that part's pieces (store.selectPart: collar =
+//    collar + collar stand, sleeve = both sleeves), the side clicked first, so the pattern editor and the 3D
+//    highlight them too;
 //  - useSelectionHighlight: whenever store.selectedPieceId changes (from here, the pattern or the 3D), outline
 //    that piece's part in the drawing (class "sel"), and clear it when nothing is selected.
 import { useLayoutEffect, type RefObject } from "react";
 import type { PartName, Sketch } from "../contract";
 import { store, useStore } from "../store";
-import { groupsForPiece, partForPiece, pieceForPart, sideAt } from "./partLink";
+import { groupsForPiece, partForPiece, pieceForPart, piecesForPart, sideAt } from "./partLink";
 import type { View } from "./request";
 
 /** The drawing's horizontal extent on screen: the union of its visible component groups. */
@@ -28,12 +29,14 @@ export function selectPartAt(part: PartName, host: Element | null, at: { x?: num
   const x = at.x ?? (r && r.width ? r.left + r.width / 2 : undefined);
   const side = ext && x != null ? sideAt(x, ext.centre, ext.width, view) : "center";
   const id = pieceForPart(part, store().pieces, { side, view });
-  if (id) store().selectPiece(id);
+  const all = piecesForPart(part, store().pieces, { view });
+  store().selectPart(part, id && !all.includes(id) ? [id, ...all] : all, id);
   return id;
 }
 
 export function useSelectionHighlight(host: RefObject<HTMLElement | null>, sketch: Sketch | null, view: View, deps: unknown) {
   const selected = useStore((s) => s.selectedPieceId);
+  const selectedPart = useStore((s) => s.selectedPart);
   const pieces = useStore((s) => s.pieces);
   useLayoutEffect(() => {
     const svg = host.current?.querySelector("svg");
@@ -41,6 +44,11 @@ export function useSelectionHighlight(host: RefObject<HTMLElement | null>, sketc
     svg.querySelectorAll("g.sel").forEach((g) => g.classList.remove("sel"));
     const piece = selected ? pieces.find((p) => p.id === selected) : null;
     if (!piece || !sketch) return;
+    // picked in the drawing: the whole part (both sleeves)
+    if (selectedPart && sketch.parts[selectedPart]) {
+      for (const id of sketch.parts[selectedPart] ?? []) svg.querySelector(`#${CSS.escape(id)}`)?.classList.add("sel");
+      return;
+    }
     const part = partForPiece(piece, Object.keys(sketch.parts) as PartName[]);
     const ids = part ? sketch.parts[part] ?? [] : [];
     const ext = extent(svg);
@@ -50,7 +58,7 @@ export function useSelectionHighlight(host: RefObject<HTMLElement | null>, sketc
     };
     const show = ext ? groupsForPiece(piece, ids, centreOf, ext.centre, ext.width, view) : ids;
     for (const id of show) svg.querySelector(`#${CSS.escape(id)}`)?.classList.add("sel");
-  }, [host, sketch, view, selected, pieces, deps]);
+  }, [host, sketch, view, selected, selectedPart, pieces, deps]);
 }
 
 export const SELECTION_CSS = `

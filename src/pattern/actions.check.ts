@@ -18,7 +18,7 @@ const errors: string[] = [];
 const initial: StoreState = {
   brief: "", busy: { sketch: false, spec: false, transcribe: false }, error: null, sketch: null,
   spec: json("mocks/spec.json") as Spec, measurements: mock.measurements as Measurements,
-  pieces: mock.pieces, seams: mock.seams, version: 0, changedPieceIds: [], selectedPieceId: null,
+  pieces: mock.pieces, seams: mock.seams, version: 0, changedPieceIds: [], selectedPieceId: null, selectedPieceIds: [], selectedPart: null,
   grading: json("mocks/grading.json").sizes, layout: { fabricWidthCm: 150, lengthCm: 150, usage: 0.58 }, renderImage: null,
 };
 const noop = async () => {};
@@ -345,6 +345,26 @@ edits().setFollowSeams(true);
   edits().setFollowSeams(true);
   check(seamIssues(s().seams).length === 0, "'Undo hand edits' brings every seam back");
 }
+
+console.log("selection lights whole parts (v2.3: selectedPieceIds, selectedPart):");
+s().setSpec(json("mocks/spec.json"));
+s().selectPart("collar", ["collar", "collar_stand"], "collar");
+check(s().selectedPieceId === "collar" && s().selectedPieceIds.join(",") === "collar,collar_stand" && s().selectedPart === "collar", "drawing collar: collar + collar stand lit, collar first");
+s().selectPart("sleeve", ["sleeve_left", "sleeve_right"], "sleeve_right");
+check(s().selectedPieceId === "sleeve_right" && s().selectedPieceIds.join(",") === "sleeve_right,sleeve_left", "drawing sleeve: both sleeves, the side clicked first");
+s().selectPiece("cuff_left");
+check(s().selectedPieceIds.join(",") === "cuff_left" && s().selectedPart === null, "a piece clicked in 2D: only that piece");
+s().selectPart("sleeve", ["sleeve_left", "sleeve_right"], "sleeve_left");
+useStore.setState({ selectedPieceId: "back" });   // the 3D sets the id directly
+check(s().selectedPieceIds.join(",") === "back" && s().selectedPart === null, "a piece clicked in 3D (selectedPieceId set directly): only that piece");
+useStore.setState({ selectedPieceId: null });
+check(s().selectedPieceIds.length === 0 && s().selectedPart === null, "clearing selectedPieceId clears the whole selection");
+s().selectPart("cuff", ["cuff_left", "cuff_right"], "cuff_left");
+s().setSpec({ ...json("mocks/spec.json"), cuff: "none" });
+check(s().selectedPieceId === null && s().selectedPieceIds.length === 0 && s().selectedPart === null, "pieces gone after a design change: selection cleared");
+s().setSpec(json("mocks/spec.json"));
+s().selectPart("collar", [], null);
+check(s().selectedPieceId === null && s().selectedPieceIds.length === 0, "a part with no pieces selects nothing");
 
 console.log("lapels for the 3D:");
 for (const garment of ["jacket", "coat"] as const) for (const closure of [undefined, "double-breasted"]) {

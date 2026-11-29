@@ -82,6 +82,18 @@ export function pieceForPart(part: PartName, pieces: Piece[], opts: { side?: Sid
   return null;
 }
 
+/** Every piece a click on `part` lights (B, 29 Nov): the pieces whose own part this is (collar = collar + collar
+ *  stand, sleeve = both sleeves, cuff = both cuffs), on both sides. When the garment has none of those, the pieces
+ *  of the first pattern pieceForPart would pick (a coat's "skirt" is its fronts). */
+export function piecesForPart(part: PartName, pieces: Piece[], opts: { view?: "front" | "back" } = {}): string[] {
+  const own = (PART_PATTERNS[part] ?? [part]).filter((pat) => (PATTERN_PARTS[pat] ?? [])[0] === part);
+  const ids = pieces.filter((p) => own.includes(p.pattern)).map((p) => p.id);
+  if (ids.length) return ids;
+  const first = pieceForPart(part, pieces, { view: opts.view });
+  const pat = first ? pieces.find((p) => p.id === first)?.pattern : undefined;
+  return pat ? pieces.filter((p) => p.pattern === pat).map((p) => p.id) : [];
+}
+
 /** The drawing's part for a piece: the first candidate the drawing has (`available`), else the best guess. */
 export function partForPiece(piece: Pick<Piece, "pattern">, available?: Iterable<PartName>): PartName | null {
   const have = available ? new Set(available) : null;
