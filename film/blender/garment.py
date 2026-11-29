@@ -4,8 +4,10 @@
 import bpy, bmesh, math, os
 from mathutils import Vector
 
-P = dict(HALF_W=31.0, LEN=70.0, ARM=23.0, NECK_W=10.0, NECK_DROP_F=9.0, NECK_DROP_B=2.0, RISE=3.0,
-         SLV_LEN=25.0, CUFF=0.92)
+# oversized boxy tee (Luc's notes 2026-11-29: reads as a tee, not a poncho): 54 cm flat chest, hem at the hips, sleeve to
+# the elbow; EA/EBF/EBB = body-tube section (m) under the chest so the side seams sit close under the arms
+P = dict(HALF_W=27.0, LEN=66.0, ARM=21.0, NECK_W=10.0, NECK_DROP_F=9.0, NECK_DROP_B=2.0, RISE=3.0,
+         SLV_LEN=22.0, CUFF=0.92, EA=0.24, EBF=0.175, EBB=0.15)
 NX, N_LOW, N_ARM, N_SLV = 39, 30, 15, 16
 HEM_Z = 0.80
 TEX = os.path.join(os.path.dirname(__file__), '..', 'assets', 'tex')
@@ -80,8 +82,11 @@ def build_tee(p=None, cy=-0.02, name='Tee'):
             # lower body: vertical tube (ellipse section). Top: folded over the shoulder along a quarter arc whose radius
             # is the column's depth from the centre plane, so the shoulder seam starts closed and arc length is kept.
             v = y / p['LEN']
-            a = 0.30 - 0.03 * max(0, v - 0.75) / 0.25
-            b = (0.215 if front else 0.185) - 0.07 * max(0, v - 0.80) / 0.20
+            # tube section (m): EA/EBF/EBB below the chest, blending back to the wide armhole section near the armpit
+            va = (p['LEN'] - p['ARM']) / p['LEN']; tt = min(1.0, max(0.0, (v - (va - 0.18)) / 0.18)); tt = tt * tt * (3 - 2 * tt)
+            a0 = p.get('EA', 0.30); bf0 = p.get('EBF', 0.215); bb0 = p.get('EBB', 0.185)
+            a = a0 + (0.30 - a0) * tt - 0.03 * max(0, v - 0.75) / 0.25
+            b = ((bf0 + (0.215 - bf0) * tt) if front else (bb0 + (0.185 - bb0) * tt)) - 0.07 * max(0, v - 0.80) / 0.20
             px, py = ellipse_point(x / 100.0, a, b, cy, front)
             d = abs(py - cy); sgn = -1 if front else 1
             ax_ = abs(px)
@@ -188,7 +193,7 @@ def jersey(name, color, print_img=None, mono=False):
         L.new(base, mix.inputs[1]); L.new(t.outputs[0], mix.inputs[2]); base = mix.outputs[0]
     if print_img:  # 9 cm chest print on the wearer's left chest (pattern x = +10 cm, y = 57.5 cm)
         mp = N.new('ShaderNodeMapping'); mp.vector_type = 'TEXTURE'
-        cx, cy_, size = 0.5 + 0.10, 0.575, 0.09
+        cx, cy_, size = 0.5 + 0.10, 0.46, 0.09   # left chest, ~23 cm below the shoulder line
         mp.inputs['Location'].default_value = (cx - size / 2, cy_ - size / 2, 0); mp.inputs['Scale'].default_value = (size, size, 1)
         L.new(uvn.outputs[0], mp.inputs[0])
         t = N.new('ShaderNodeTexImage'); t.image = bpy.data.images.load(os.path.join(TEX, print_img)); t.extension = 'CLIP'; t.interpolation = 'Cubic'
@@ -238,7 +243,13 @@ def seam_lines(ob, mat, radius=0.0022):
     L.new(en.outputs['Face Count'], cmp.inputs[2]); cmp.inputs[3].default_value = 0
     ix = N.new('GeometryNodeInputIndex'); md = N.new('ShaderNodeMath'); md.operation = 'FLOORED_MODULO'; md.inputs[1].default_value = 5
     L.new(ix.outputs[0], md.inputs[0]); ev = N.new('ShaderNodeMath'); ev.operation = 'LESS_THAN'; ev.inputs[1].default_value = 0.5; L.new(md.outputs[0], ev.inputs[0])
-    an = N.new('FunctionNodeBooleanMath'); an.operation = 'AND'; L.new(cmp.outputs[0], an.inputs[0]); L.new(ev.outputs[0], an.inputs[1])
+    an0 = N.new('FunctionNodeBooleanMath'); an0.operation = 'AND'; L.new(cmp.outputs[0], an0.inputs[0]); L.new(ev.outputs[0], an0.inputs[1])
+    # only short pull lines (< 22 cm): long ones (seams that wrap round the body) appear as the pieces close in
+    evx = N.new('GeometryNodeInputMeshEdgeVertices'); dist = N.new('ShaderNodeVectorMath'); dist.operation = 'DISTANCE'
+    L.new(evx.outputs['Position 1'], dist.inputs[0]); L.new(evx.outputs['Position 2'], dist.inputs[1])
+    sh = N.new('FunctionNodeCompare'); sh.data_type = 'FLOAT'; sh.operation = 'LESS_THAN'; sh.inputs[1].default_value = 0.22
+    L.new(dist.outputs['Value'], sh.inputs[0])
+    an = N.new('FunctionNodeBooleanMath'); an.operation = 'AND'; L.new(an0.outputs[0], an.inputs[0]); L.new(sh.outputs[0], an.inputs[1])
     m2c = N.new('GeometryNodeMeshToCurve'); L.new(gi.outputs[0], m2c.inputs['Mesh']); L.new(an.outputs[0], m2c.inputs['Selection'])   # every 5th seam pair
     circ = N.new('GeometryNodeCurvePrimitiveCircle'); circ.inputs['Resolution'].default_value = 6
     mul = N.new('ShaderNodeMath'); mul.operation = 'MULTIPLY'; mul.inputs[1].default_value = radius
@@ -334,14 +345,15 @@ def pin_group(ob, co_ref, neck_r=0.13, z_from=1.42):
         c = v.co; ax = (c.x ** 2 + (c.y + 0.02) ** 2) ** 0.5
         if c.z > z_from and abs(c.x) < 0.24:
             w = max(0.0, min(1.0, (c.z - z_from) / 0.10)) * (1.0 if abs(c.x) < neck_r else 0.6)
-            if w > 0: vg.add([v.index], w, 'REPLACE')
+            if w > 0: vg.add([v.index], w, 'REPLACE'); continue
+        vg.add([v.index], 0.0, 'REPLACE')             # explicit 0 = free (unassigned vertices otherwise ended up held)
     return vg
 
 def drape_setup(ob, body, frames, tension=None, shear=None, bend=None, mass=None, friction=None, pin_stiff=None):
     import os as _o
     E = lambda k, d: float(_o.environ.get(k, d))
-    tension = tension or E('CL_T', 40); shear = shear or E('CL_S', 30); bend = bend or E('CL_B', 1.0)
-    mass = mass or E('CL_M', 0.3); friction = friction or E('CL_F', 10); pin_stiff = pin_stiff or E('CL_P', 1.0)
+    tension = tension or E('CL_T', 30); shear = shear or E('CL_S', 25); bend = bend or E('CL_B', 0.5)
+    mass = mass or E('CL_M', 0.4); friction = friction or E('CL_F', 5); pin_stiff = pin_stiff or E('CL_P', 1.0)
     if 'Collision' not in body.modifiers:
         body.modifiers.new('Collision', 'COLLISION')
         body.collision.thickness_outer = 0.006; body.collision.cloth_friction = friction; body.collision.damping = 0.4

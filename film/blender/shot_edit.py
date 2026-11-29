@@ -38,7 +38,7 @@ OR, SCL, YAW = (1.02, -0.02, 0.98), 0.62, math.radians(-24)
 W = 2 * P['HALF_W'] / 100.0; C = 2 * P['ARM'] / 100.0
 grid = {'back': (-W / 2 - 0.05, 0.0), 'front': (W / 2 + 0.05, 0.0), 'sleeveR': (-C / 2 - 0.12, -0.42), 'sleeveL': (C / 2 + 0.12, -0.42)}
 flats = []
-for prm in ({}, {'LEN': 62}, {'LEN': 62, 'SLV_LEN': 20}):
+for prm in ({}, {'LEN': P['LEN'] - 8}, {'LEN': P['LEN'] - 8, 'SLV_LEN': P['SLV_LEN'] - 5}):
     t_, _, p_ = build_tee(prm, name='Tmp')
     flats.append([tuple(v) for v in flat_positions(t_, p_, origin=OR, scale=SCL, place=grid, yaw=YAW)])
     bpy.data.objects.remove(t_, do_unlink=True)
@@ -69,7 +69,7 @@ def edit_jersey(name, with_print):
     base = c2.outputs[0]
     if with_print:
         pm = N.new('ShaderNodeMapping'); pm.vector_type = 'TEXTURE'; size = 0.09
-        pm.inputs['Location'].default_value = (0.6 - size / 2, 0.575 - size / 2, 0); pm.inputs['Scale'].default_value = (size, size, 1)
+        pm.inputs['Location'].default_value = (0.6 - size / 2, 0.46 - size / 2, 0); pm.inputs['Scale'].default_value = (size, size, 1)
         L.new(uvn.outputs[0], pm.inputs[0])
         pt = N.new('ShaderNodeTexImage'); pt.image = bpy.data.images.load(os.path.join(TEX, 'print_f13.png'), check_existing=True); pt.extension = 'CLIP'
         L.new(pm.outputs[0], pt.inputs[0])
