@@ -1,0 +1,20 @@
+{
+ "input": {
+  "v": 1,
+  "model": "gemini-4-argon",
+  "lang": "pt",
+  "strings": [
+   "24L (15 mm), 4-hole"
+  ],
+  "steps": []
+ },
+ "value": {
+  "strings": [
+   "24L (15 mm), 4 furos"
+  ],
+  "steps": [],
+  "complete": true
+ },
+ "ms": 4951,
+ "savedAt": "2026-11-29T04:15:10.259Z"
+}

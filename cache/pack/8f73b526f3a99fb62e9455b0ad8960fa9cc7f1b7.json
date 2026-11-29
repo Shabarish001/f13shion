@@ -1,0 +1,20 @@
+{
+ "input": {
+  "v": 1,
+  "model": "gemini-4-argon",
+  "lang": "pt",
+  "strings": [
+   "Fusible layers per garment"
+  ],
+  "steps": []
+ },
+ "value": {
+  "strings": [
+   "Camadas de entretela por peça"
+  ],
+  "steps": [],
+  "complete": true
+ },
+ "ms": 5778,
+ "savedAt": "2026-11-29T04:15:22.753Z"
+}

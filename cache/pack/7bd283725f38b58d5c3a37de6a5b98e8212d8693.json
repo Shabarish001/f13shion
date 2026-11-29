@@ -1,0 +1,38 @@
+{
+ "input": {
+  "v": 1,
+  "model": "gemini-4-argon",
+  "lang": "pt",
+  "strings": [
+   "Grade steps",
+   "Measured on the pattern's sewing lines at each size. QC measures the sewn garment against these, within the tolerance.",
+   "½ chest",
+   "Flat, 2.5 cm below the armhole, side seam to side seam",
+   "Body length",
+   "From the high point of the shoulder at the neck to the hem, front",
+   "½ hem width",
+   "Flat, along the hem at the side seams",
+   "Sleeve length",
+   "From the top of the sleeve cap to the end of the cuff"
+  ],
+  "steps": []
+ },
+ "value": {
+  "strings": [
+   "Variação da gradação",
+   "Medido nas linhas de costura do molde em cada tamanho. O CQ mede a peça costurada em relação a estas medidas, dentro da tolerância.",
+   "½ peito",
+   "Em plano, 2.5 cm abaixo da cava, de costura lateral a costura lateral",
+   "Comprimento do corpo",
+   "Do ponto mais alto do ombro junto ao decote até à bainha, pela frente",
+   "½ largura da bainha",
+   "Em plano, ao longo da bainha entre as costuras laterais",
+   "Comprimento da manga",
+   "Do topo da copa da manga até à extremidade do punho"
+  ],
+  "steps": [],
+  "complete": true
+ },
+ "ms": 7372,
+ "savedAt": "2026-11-29T04:14:20.134Z"
+}

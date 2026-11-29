@@ -1,0 +1,20 @@
+{
+ "input": {
+  "v": 1,
+  "model": "gemini-4-argon",
+  "lang": "pt",
+  "strings": [
+   "No. 5 coil or moulded, open end"
+  ],
+  "steps": []
+ },
+ "value": {
+  "strings": [
+   "N.º 5 espiral ou injetado, destacável"
+  ],
+  "steps": [],
+  "complete": true
+ },
+ "ms": 3673,
+ "savedAt": "2026-11-29T04:15:10.717Z"
+}

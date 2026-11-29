@@ -1,0 +1,20 @@
+{
+ "input": {
+  "v": 1,
+  "model": "gemini-4-argon",
+  "lang": "pt",
+  "strings": [
+   "Zipper foot, 301 lockstitch, 6 mm from the teeth; invisible zip with the invisible-zip foot"
+  ],
+  "steps": []
+ },
+ "value": {
+  "strings": [
+   "Calcador de fecho, ponto corrido 301, 6 mm dos dentes; fecho invisível com o calcador de fecho invisível"
+  ],
+  "steps": [],
+  "complete": true
+ },
+ "ms": 2493,
+ "savedAt": "2026-11-29T04:14:59.039Z"
+}

@@ -1,0 +1,38 @@
+{
+ "input": {
+  "v": 1,
+  "model": "gemini-4-argon",
+  "lang": "pt",
+  "strings": [
+   "Back rise",
+   "Crotch point to the waist seam at centre back, waistband excluded",
+   "Skirt length",
+   "Waist seam to hem at centre front",
+   "½ sweep",
+   "Flat, along the hem",
+   "hem",
+   "Construction spec (standard values, to confirm with the factory)",
+   "Stitches and seams",
+   "Operation"
+  ],
+  "steps": []
+ },
+ "value": {
+  "strings": [
+   "Back rise",
+   "Crotch point to the waist seam at centre back, waistband excluded",
+   "Skirt length",
+   "Waist seam to hem at centre front",
+   "½ sweep",
+   "Flat, along the hem",
+   "hem",
+   "Construction spec (standard values, to confirm with the factory)",
+   "Stitches and seams",
+   "Operation"
+  ],
+  "steps": [],
+  "complete": false
+ },
+ "ms": 13516,
+ "savedAt": "2026-11-29T04:14:33.807Z"
+}

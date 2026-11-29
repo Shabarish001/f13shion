@@ -1,0 +1,38 @@
+{
+ "input": {
+  "v": 1,
+  "model": "gemini-4-argon",
+  "lang": "pt",
+  "strings": [
+   "Fusible interfacing: cut list",
+   "Fusible layers per garment",
+   "Cut from the same paper pieces on the same grain. Block-fuse before the final cut (press per the interfacing's data sheet), then cut the fused pieces on the cut line.",
+   "Pocket bags",
+   "Closure (zip / button / hook)",
+   "In the design but not in the pattern yet: to confirm before cutting",
+   "The designer's sketch (the labelled drawing could not be made)",
+   "Finishing",
+   "Hem the body: double-fold hem, topstitch close to the fold",
+   "Hem the legs: double-fold hem, topstitch or blind-stitch"
+  ],
+  "steps": []
+ },
+ "value": {
+  "strings": [
+   "Fusible interfacing: cut list",
+   "Fusible layers per garment",
+   "Cut from the same paper pieces on the same grain. Block-fuse before the final cut (press per the interfacing's data sheet), then cut the fused pieces on the cut line.",
+   "Pocket bags",
+   "Closure (zip / button / hook)",
+   "In the design but not in the pattern yet: to confirm before cutting",
+   "The designer's sketch (the labelled drawing could not be made)",
+   "Finishing",
+   "Hem the body: double-fold hem, topstitch close to the fold",
+   "Hem the legs: double-fold hem, topstitch or blind-stitch"
+  ],
+  "steps": [],
+  "complete": false
+ },
+ "ms": 8326,
+ "savedAt": "2026-11-29T04:14:45.720Z"
+}

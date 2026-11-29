@@ -1,0 +1,20 @@
+{
+ "input": {
+  "v": 1,
+  "model": "gemini-4-argon",
+  "lang": "pt",
+  "strings": [
+   "Hem the legs: double-fold hem, topstitch or blind-stitch"
+  ],
+  "steps": []
+ },
+ "value": {
+  "strings": [
+   "Fazer a bainha das pernas: bainha com dupla dobra, pesponto ou ponto invisível"
+  ],
+  "steps": [],
+  "complete": true
+ },
+ "ms": 3505,
+ "savedAt": "2026-11-29T04:15:28.111Z"
+}

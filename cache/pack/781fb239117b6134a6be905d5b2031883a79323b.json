@@ -1,0 +1,20 @@
+{
+ "input": {
+  "v": 1,
+  "model": "gemini-4-argon",
+  "lang": "pt",
+  "strings": [
+   "Fusible interfacing: cut list"
+  ],
+  "steps": []
+ },
+ "value": {
+  "strings": [
+   "Entretela termocolante: lista de corte"
+  ],
+  "steps": [],
+  "complete": true
+ },
+ "ms": 3543,
+ "savedAt": "2026-11-29T04:15:19.907Z"
+}

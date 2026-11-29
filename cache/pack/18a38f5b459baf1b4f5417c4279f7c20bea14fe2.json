@@ -1,0 +1,20 @@
+{
+ "input": {
+  "v": 1,
+  "model": "gemini-4-argon",
+  "lang": "pt",
+  "strings": [
+   "18L (11.5 mm), 4-hole, 2 mm thick; collar points 14L (9 mm)"
+  ],
+  "steps": []
+ },
+ "value": {
+  "strings": [
+   "18L (11.5 mm), 4 furos, 2 mm de espessura; pontas da gola 14L (9 mm)"
+  ],
+  "steps": [],
+  "complete": true
+ },
+ "ms": 4870,
+ "savedAt": "2026-11-29T04:15:06.914Z"
+}

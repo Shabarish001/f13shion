@@ -1,0 +1,20 @@
+{
+ "input": {
+  "v": 1,
+  "model": "gemini-4-argon",
+  "lang": "tr",
+  "strings": [
+   "Size"
+  ],
+  "steps": []
+ },
+ "value": {
+  "strings": [
+   "Beden"
+  ],
+  "steps": [],
+  "complete": true
+ },
+ "ms": 6762,
+ "savedAt": "2026-11-29T04:08:37.507Z"
+}

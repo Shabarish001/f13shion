@@ -1,0 +1,20 @@
+{
+ "input": {
+  "v": 1,
+  "model": "gemini-4-argon",
+  "lang": "tr",
+  "strings": [
+   "Stretch (%)"
+  ],
+  "steps": []
+ },
+ "value": {
+  "strings": [
+   "Esneklik (%)"
+  ],
+  "steps": [],
+  "complete": true
+ },
+ "ms": 4880,
+ "savedAt": "2026-11-29T04:08:35.624Z"
+}

@@ -1,0 +1,38 @@
+{
+ "input": {
+  "v": 1,
+  "model": "gemini-4-argon",
+  "lang": "tr",
+  "strings": [
+   "Stretch (%)",
+   "Size",
+   "Body model (cm)",
+   "Body height",
+   "Measured on the 3D drape.",
+   "Room: average distance between cloth and body around each line. Stretch: across the body, where the cloth pulls most. A dash: the garment does not cover that line.",
+   "Approved by",
+   "Date",
+   "Comments",
+   "No fit report for this design and size yet. Open the 3D studio and press Fit report."
+  ],
+  "steps": []
+ },
+ "value": {
+  "strings": [
+   "Esnekli̇k (%)",
+   "Beden",
+   "Manken ölçüleri (cm)",
+   "",
+   "3D giydirme üzerinde ölçülmüştür.",
+   "Bolluk: her hat boyunca kumaş ile vücut arasındaki ortalama mesafe. Esneme: vücut enine, kumaşın en çok gerildiği yer. Tire (-): giysi o hattı kapsamıyor.",
+   "Onaylayan",
+   "Tarih",
+   "Yorumlar",
+   "Bu model ve beden için henüz kalıp uyum raporu yok. 3D stüdyoyu açıp Kalıp uyum raporu'na basın."
+  ],
+  "steps": [],
+  "complete": true
+ },
+ "ms": 4889,
+ "savedAt": "2026-11-29T03:56:58.356Z"
+}

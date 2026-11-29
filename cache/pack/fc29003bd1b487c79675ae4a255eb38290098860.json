@@ -1,0 +1,20 @@
+{
+ "input": {
+  "v": 1,
+  "model": "gemini-4-argon",
+  "lang": "pt",
+  "strings": [
+   "Total"
+  ],
+  "steps": []
+ },
+ "value": {
+  "strings": [
+   "Total"
+  ],
+  "steps": [],
+  "complete": true
+ },
+ "ms": 8999,
+ "savedAt": "2026-11-29T04:15:39.800Z"
+}

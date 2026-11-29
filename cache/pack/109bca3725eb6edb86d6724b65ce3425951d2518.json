@@ -1,0 +1,20 @@
+{
+ "input": {
+  "v": 1,
+  "model": "gemini-4-argon",
+  "lang": "pt",
+  "strings": [
+   "Construction spec (standard values, to confirm with the factory)"
+  ],
+  "steps": []
+ },
+ "value": {
+  "strings": [
+   "Especificação de confeção (valores padrão, a confirmar com a fábrica)"
+  ],
+  "steps": [],
+  "complete": true
+ },
+ "ms": 3758,
+ "savedAt": "2026-11-29T04:14:58.798Z"
+}

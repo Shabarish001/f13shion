@@ -1,0 +1,20 @@
+{
+ "input": {
+  "v": 1,
+  "model": "gemini-4-argon",
+  "lang": "pt",
+  "strings": [
+   "Body model (cm)"
+  ],
+  "steps": []
+ },
+ "value": {
+  "strings": [
+   "Mannequim (cm)"
+  ],
+  "steps": [],
+  "complete": true
+ },
+ "ms": 5171,
+ "savedAt": "2026-11-29T04:08:14.837Z"
+}

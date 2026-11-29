@@ -1,0 +1,32 @@
+{
+ "input": {
+  "v": 1,
+  "model": "gemini-4-argon",
+  "lang": "pt",
+  "strings": [
+   "Fabric order",
+   "Cutting",
+   "Sewing",
+   "Quality check",
+   "No prices entered, so there is no cost chart.",
+   "Shirt",
+   "shirts"
+  ],
+  "steps": []
+ },
+ "value": {
+  "strings": [
+   "Encomenda de tecido",
+   "Corte",
+   "Costura",
+   "Controlo de qualidade",
+   "Sem preços introduzidos, não há gráfico de custos.",
+   "Camisa",
+   "camisas"
+  ],
+  "steps": [],
+  "complete": true
+ },
+ "ms": 3908,
+ "savedAt": "2026-11-29T04:14:46.413Z"
+}

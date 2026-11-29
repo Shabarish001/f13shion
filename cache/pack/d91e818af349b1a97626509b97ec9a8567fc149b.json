@@ -1,0 +1,36 @@
+{
+ "input": {
+  "v": 1,
+  "model": "gemini-4-argon",
+  "lang": "pt",
+  "strings": [
+   "Stretch (%)",
+   "Size",
+   "Body model (cm)",
+   "Measured on the 3D drape.",
+   "Room: average distance between cloth and body around each line. Stretch: across the body, where the cloth pulls most. A dash: the garment does not cover that line.",
+   "Approved by",
+   "Date",
+   "Comments",
+   "Shirt"
+  ],
+  "steps": []
+ },
+ "value": {
+  "strings": [
+   "Stretch (%)",
+   "Size",
+   "Body model (cm)",
+   "Measured on the 3D drape.",
+   "Room: average distance between cloth and body around each line. Stretch: across the body, where the cloth pulls most. A dash: the garment does not cover that line.",
+   "Approved by",
+   "Date",
+   "Comments",
+   "Shirt"
+  ],
+  "steps": [],
+  "complete": false
+ },
+ "ms": 32333,
+ "savedAt": "2026-11-29T04:08:09.465Z"
+}

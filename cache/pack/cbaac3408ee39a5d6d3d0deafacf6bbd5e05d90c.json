@@ -1,0 +1,20 @@
+{
+ "input": {
+  "v": 1,
+  "model": "gemini-4-argon",
+  "lang": "pt",
+  "strings": [
+   "In the design but not in the pattern yet: to confirm before cutting"
+  ],
+  "steps": []
+ },
+ "value": {
+  "strings": [
+   "No desenho, mas ainda não no molde: a confirmar antes do corte"
+  ],
+  "steps": [],
+  "complete": true
+ },
+ "ms": 5977,
+ "savedAt": "2026-11-29T04:15:26.101Z"
+}

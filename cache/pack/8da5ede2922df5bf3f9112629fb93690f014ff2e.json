@@ -1,0 +1,38 @@
+{
+ "input": {
+  "v": 1,
+  "model": "gemini-4-argon",
+  "lang": "pt",
+  "strings": [
+   "Specification",
+   "Joining seams",
+   "301 lockstitch, 12 stitches per inch (4.7/cm); allowances finished with 504 3-thread overlock",
+   "Side, underarm and armhole: flat-felled seam (LSc), 301 two-needle, 12 SPI",
+   "301 lockstitch, 10 SPI, plain seam pressed open; raw edges overlocked or bound",
+   "514 4-thread overlock, 12 SPI, differential feed set so the seam does not wave",
+   "Topstitching",
+   "301 lockstitch, edgestitch 1.5 mm from the edge, 12 SPI; second row 6 mm where shown",
+   "Hems",
+   "301 lockstitch, double-fold hem, 12 SPI"
+  ],
+  "steps": []
+ },
+ "value": {
+  "strings": [
+   "Especificação",
+   "Costuras de união",
+   "Ponto fixo 301, 12 pontos por polegada (4.7/cm); margens chuleadas com overlock 504 de 3 fios",
+   "Lateral, abaixo da cava e cava: costura inglesa (LSc), 301 duas agulhas, 12 SPI",
+   "Ponto fixo 301, 10 SPI, costura simples aberta a ferro; bordas chuleadas ou com viés",
+   "Overlock 514 de 4 fios, 12 SPI, diferencial ajustado para a costura não ondular",
+   "Pesponto",
+   "Ponto fixo 301, pesponto a 1.5 mm da borda, 12 SPI; segunda carreira a 6 mm onde indicado",
+   "Bainhas",
+   "Ponto fixo 301, bainha de dupla dobra, 12 SPI"
+  ],
+  "steps": [],
+  "complete": true
+ },
+ "ms": 6053,
+ "savedAt": "2026-11-29T04:14:28.592Z"
+}

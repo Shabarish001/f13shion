@@ -1,0 +1,20 @@
+{
+ "input": {
+  "v": 1,
+  "model": "gemini-4-argon",
+  "lang": "pt",
+  "strings": [
+   "On the seam the sewing order names"
+  ],
+  "steps": []
+ },
+ "value": {
+  "strings": [
+   "Na costura indicada na sequência operacional"
+  ],
+  "steps": [],
+  "complete": true
+ },
+ "ms": 9517,
+ "savedAt": "2026-11-29T04:15:16.748Z"
+}

@@ -1,0 +1,20 @@
+{
+ "input": {
+  "v": 1,
+  "model": "gemini-4-argon",
+  "lang": "pt",
+  "strings": [
+   "Production schedule"
+  ],
+  "steps": []
+ },
+ "value": {
+  "strings": [
+   "Cronograma de produção"
+  ],
+  "steps": [],
+  "complete": true
+ },
+ "ms": 6022,
+ "savedAt": "2026-11-29T04:15:34.482Z"
+}

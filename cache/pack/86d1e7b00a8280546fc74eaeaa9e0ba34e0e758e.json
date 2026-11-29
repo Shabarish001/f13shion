@@ -1,0 +1,38 @@
+{
+ "input": {
+  "v": 1,
+  "model": "gemini-4-argon",
+  "lang": "pt",
+  "strings": [
+   "Cost of one garment",
+   "Production schedule",
+   "Factory location",
+   "Item",
+   "Basis",
+   "Cost",
+   "Total",
+   "Fabric",
+   "Trims (buttons)",
+   "Labour"
+  ],
+  "steps": []
+ },
+ "value": {
+  "strings": [
+   "Cost of one garment",
+   "Production schedule",
+   "Factory location",
+   "Item",
+   "Basis",
+   "Cost",
+   "Total",
+   "Fabric",
+   "Trims (buttons)",
+   "Labour"
+  ],
+  "steps": [],
+  "complete": false
+ },
+ "ms": 13403,
+ "savedAt": "2026-11-29T04:14:55.041Z"
+}

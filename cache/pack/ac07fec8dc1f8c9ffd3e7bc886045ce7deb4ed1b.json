@@ -1,0 +1,20 @@
+{
+ "input": {
+  "v": 1,
+  "model": "gemini-4-argon",
+  "lang": "tr",
+  "strings": [
+   "Approved by"
+  ],
+  "steps": []
+ },
+ "value": {
+  "strings": [
+   "Onaylayan"
+  ],
+  "steps": [],
+  "complete": true
+ },
+ "ms": 5462,
+ "savedAt": "2026-11-29T04:08:36.209Z"
+}

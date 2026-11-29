@@ -1,0 +1,38 @@
+{
+ "input": {
+  "v": 1,
+  "model": "gemini-4-argon",
+  "lang": "pt",
+  "strings": [
+   "Weight",
+   "Cuttable width",
+   "Shrinkage",
+   "≤ 3 % warp and weft after 3 home washes (ISO 6330 / ISO 5077)",
+   "≤ 5 % length, ≤ 5 % width after 3 home washes (ISO 6330 / ISO 5077)",
+   "Colour standard",
+   "Lab dip against the colours below, ΔE ≤ 1.0 under D65; approve before bulk",
+   "Colour fastness",
+   "Washing grade 4 (ISO 105-C06), rubbing dry 4 / wet 3 (ISO 105-X12)",
+   "100% cotton, oxford weave"
+  ],
+  "steps": []
+ },
+ "value": {
+  "strings": [
+   "Gramatura",
+   "Largura útil",
+   "Encolhimento",
+   "≤ 3 % urdume e trama após 3 lavagens domésticas (ISO 6330 / ISO 5077)",
+   "≤ 5 % comprimento, ≤ 5 % largura após 3 lavagens domésticas (ISO 6330 / ISO 5077)",
+   "Padrão de cor",
+   "Lab dip conforme as cores abaixo, ΔE ≤ 1.0 sob D65; aprovar antes da produção",
+   "Solidez da cor",
+   "Lavagem grau 4 (ISO 105-C06), fricção a seco 4 / úmido 3 (ISO 105-X12)",
+   "100% algodão, tecido oxford"
+  ],
+  "steps": [],
+  "complete": true
+ },
+ "ms": 5072,
+ "savedAt": "2026-11-29T04:14:38.577Z"
+}

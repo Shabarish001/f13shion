@@ -1,0 +1,20 @@
+{
+ "input": {
+  "v": 1,
+  "model": "gemini-4-argon",
+  "lang": "pt",
+  "strings": [
+   "Crotch point to the waist seam at centre back, waistband excluded"
+  ],
+  "steps": []
+ },
+ "value": {
+  "strings": [
+   "Do gancho até à costura da cintura no centro das costas, sem cós"
+  ],
+  "steps": [],
+  "complete": true
+ },
+ "ms": 4381,
+ "savedAt": "2026-11-29T04:14:52.380Z"
+}

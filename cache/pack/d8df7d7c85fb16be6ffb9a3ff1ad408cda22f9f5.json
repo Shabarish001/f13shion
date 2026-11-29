@@ -1,0 +1,20 @@
+{
+ "input": {
+  "v": 1,
+  "model": "gemini-4-argon",
+  "lang": "pt",
+  "strings": [
+   "Flat, along the hem"
+  ],
+  "steps": []
+ },
+ "value": {
+  "strings": [
+   "Esticado, ao longo da bainha"
+  ],
+  "steps": [],
+  "complete": true
+ },
+ "ms": 4967,
+ "savedAt": "2026-11-29T04:14:58.149Z"
+}

@@ -1,0 +1,20 @@
+{
+ "input": {
+  "v": 1,
+  "model": "gemini-4-argon",
+  "lang": "pt",
+  "strings": [
+   "Pocket bags"
+  ],
+  "steps": []
+ },
+ "value": {
+  "strings": [
+   "Sacos de bolso"
+  ],
+  "steps": [],
+  "complete": true
+ },
+ "ms": 7100,
+ "savedAt": "2026-11-29T04:15:24.450Z"
+}

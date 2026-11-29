@@ -1,0 +1,20 @@
+{
+ "input": {
+  "v": 1,
+  "model": "gemini-4-argon",
+  "lang": "pt",
+  "strings": [
+   "Woven label, 5 × 2 cm, folded ends"
+  ],
+  "steps": []
+ },
+ "value": {
+  "strings": [
+   "Etiqueta tecida, 5 × 2 cm, dobras nas pontas"
+  ],
+  "steps": [],
+  "complete": true
+ },
+ "ms": 4695,
+ "savedAt": "2026-11-29T04:15:12.877Z"
+}

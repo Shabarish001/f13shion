@@ -1,0 +1,38 @@
+{
+ "input": {
+  "v": 1,
+  "model": "gemini-4-argon",
+  "lang": "pt",
+  "strings": [
+   "Hem the skirt: narrow double-fold hem",
+   "Hem the sleeves: double-fold hem, topstitch close to the fold",
+   "Labels: main label at centre back neck (waistband for trousers and skirts), size and care label in the left side seam",
+   "Trim all threads, press, measure against the size chart within tolerance, fold and bag",
+   "Rib knit (1×1)",
+   "Cuffs and bands, cut across the rib, +15% waste, 100 cm tubular width",
+   "Hood drawcord: twice the hood height + 30 cm, tipped ends",
+   "Metal eyelets",
+   "Hood front, one each side of centre, 1.5 cm in from the edge, interfacing patch behind each",
+   "Tolerance"
+  ],
+  "steps": []
+ },
+ "value": {
+  "strings": [
+   "Fazer a bainha da saia: bainha estreita de dupla dobra",
+   "Fazer a bainha das mangas: bainha de dupla dobra, pespontar rente à dobra",
+   "Etiquetas: etiqueta principal no centro do decote costas (cós para calças e saias), etiqueta de tamanho e composição na costura lateral esquerda",
+   "Limpar todas as linhas, passar a ferro, conferir medidas com a tabela dentro da tolerância, dobrar e embalar",
+   "Malha canelada (1×1) / Ribana",
+   "Punhos e faixas, cortados na largura do canelado, +15% de desperdício, 100 cm de largura tubular",
+   "Cordão do capuz: duas vezes a altura do capuz + 30 cm, pontas com ponteira",
+   "Ilhoses metálicos",
+   "Frente do capuz, um de cada lado do centro, a 1.5 cm da borda, reforço de entretela atrás de cada um",
+   "Tolerância"
+  ],
+  "steps": [],
+  "complete": true
+ },
+ "ms": 12756,
+ "savedAt": "2026-11-29T04:14:51.481Z"
+}

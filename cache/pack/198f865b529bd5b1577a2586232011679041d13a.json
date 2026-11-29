@@ -1,0 +1,38 @@
+{
+ "input": {
+  "v": 1,
+  "model": "gemini-4-argon",
+  "lang": "tr",
+  "strings": [
+   "Stretch (%)",
+   "Size",
+   "Body model (cm)",
+   "Measured on the 3D drape.",
+   "Room: average distance between cloth and body around each line. Stretch: across the body, where the cloth pulls most. A dash: the garment does not cover that line.",
+   "Approved by",
+   "Date",
+   "Comments",
+   "",
+   "Shirt"
+  ],
+  "steps": []
+ },
+ "value": {
+  "strings": [
+   "Esneme (%)",
+   "Beden",
+   "Vücut modeli (cm)",
+   "",
+   "",
+   "",
+   "",
+   "",
+   "",
+   ""
+  ],
+  "steps": [],
+  "complete": true
+ },
+ "ms": 4328,
+ "savedAt": "2026-11-29T04:05:45.465Z"
+}

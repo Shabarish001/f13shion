@@ -1,0 +1,38 @@
+{
+ "input": {
+  "v": 1,
+  "model": "gemini-4-argon",
+  "lang": "pt",
+  "strings": [
+   "Zipper foot, 301 lockstitch, 6 mm from the teeth; invisible zip with the invisible-zip foot",
+   "Thread",
+   "100% spun polyester, Tex 27 (ticket 120), colour matched to the main fabric; topstitching Tex 40",
+   "Needles: spun polyester Tex 27; loopers: textured polyester Tex 18, colour matched",
+   "Trims and labels",
+   "Trim",
+   "Size and type",
+   "Placement",
+   "18L (11.5 mm), 4-hole, 2 mm thick; collar points 14L (9 mm)",
+   "32L (20 mm) front, 24L (15 mm) inside and sleeve, 4-hole or shank"
+  ],
+  "steps": []
+ },
+ "value": {
+  "strings": [
+   "Zipper foot, 301 lockstitch, 6 mm from the teeth; invisible zip with the invisible-zip foot",
+   "Thread",
+   "100% spun polyester, Tex 27 (ticket 120), colour matched to the main fabric; topstitching Tex 40",
+   "Needles: spun polyester Tex 27; loopers: textured polyester Tex 18, colour matched",
+   "Trims and labels",
+   "Trim",
+   "Size and type",
+   "Placement",
+   "18L (11.5 mm), 4-hole, 2 mm thick; collar points 14L (9 mm)",
+   "32L (20 mm) front, 24L (15 mm) inside and sleeve, 4-hole or shank"
+  ],
+  "steps": [],
+  "complete": false
+ },
+ "ms": 12494,
+ "savedAt": "2026-11-29T04:14:36.346Z"
+}

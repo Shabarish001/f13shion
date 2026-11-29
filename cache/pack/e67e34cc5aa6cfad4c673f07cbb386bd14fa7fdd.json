@@ -1,0 +1,20 @@
+{
+ "input": {
+  "v": 1,
+  "model": "gemini-4-argon",
+  "lang": "tr",
+  "strings": [
+   "Measured on the 3D drape."
+  ],
+  "steps": []
+ },
+ "value": {
+  "strings": [
+   "3B drapaj üzerinde ölçülmüştür."
+  ],
+  "steps": [],
+  "complete": true
+ },
+ "ms": 5306,
+ "savedAt": "2026-11-29T04:08:36.052Z"
+}

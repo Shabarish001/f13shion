@@ -1,0 +1,77 @@
+{
+ "input": {
+  "v": 2,
+  "model": "gemini-4-argon",
+  "lang": "pt",
+  "design": {
+   "brief": "Light blue oxford shirt, button-down collar, chest pocket",
+   "garment": "shirt",
+   "fit": "regular",
+   "fabric": "oxford",
+   "collar": "button-down",
+   "cuff": "barrel-2",
+   "sleeve": "long",
+   "pocket": "chest",
+   "colors": {
+    "body": "#9dbdeb",
+    "collar": "#9dbdeb",
+    "sleeve": "#9dbdeb",
+    "cuff": "#9dbdeb",
+    "pocket": "#9dbdeb",
+    "placket": "#9dbdeb",
+    "yoke": "#9dbdeb"
+   },
+   "prints": {},
+   "features": {}
+  },
+  "pattern": {
+   "seamAllowanceCm": [
+    1
+   ],
+   "seamNotes": [
+    "Pocket is topstitched on all sides except the top, at this point (its top-left corner) on the front.",
+    "Back is 6 cm longer here: a 3 cm box pleat at centre back.",
+    "Sleeve cap is about 1 cm longer than the armhole (0.5 cm back, 0.5 cm front): ease it in.",
+    "Sleeve hem is wider than the cuff: two 2.5 cm pleats near the placket.",
+    "Buttoned, not sewn: lay left over right with the centre-front lines (3.5 cm in from these edges) on top of each other."
+   ],
+   "fabricWidthCm": 150
+  }
+ },
+ "value": {
+  "construction": [
+   "Termocolar entretela tecida (75-90 g/m²) no colarinho, pé de colarinho, punhos e carcelas da frente. Regulagem geral da máquina: ponto corrido ISO 301 com 14-16 pontos por 3 cm e margem de costura padrão de 1 cm.",
+   "Formar e pespontar as carcelas da frente (linha de centro da frente a 3,5 cm da orla; para abotoar sobrepondo o lado esquerdo sobre o direito). Fazer bainha dupla na boca do bolso e aplicar na frente esquerda posicionado pelo canto superior esquerdo, pespontando a 1,5 mm nos três lados (exceto topo) com remates triangulares nos cantos superiores.",
+   "Formar um macho (prega) de 3 cm no centro das costas (absorvendo os 6 cm de excesso das costas). Unir as costas e as frentes ao escapulário (pala dupla) pelo método de embutir (costura limpa ISO 301).",
+   "Montar o colarinho button-down com entretela macia, fazer duas casas pequenas nas pontas do colarinho, montar no pé de colarinho e assentar no decote embutindo a margem de 1 cm com pesponto a 1,5 mm ao redor.",
+   "Aplicar a carcela na abertura da manga. Montar a cabeça da manga na cava distribuindo 1 cm de embebimento (0,5 cm na frente e 0,5 cm nas costas), sem formar pregas. Costurar a cava e fechar as laterais e o interior da manga em costura inglesa (ISO 401/301 de 5-6 mm).",
+   "Formar duas pregas de 2,5 cm na base da manga junto à carcela. Assentar os punhos de 2 botões (barrel-2) embutindo a margem de 1 cm e pespontar a 1,5 mm em toda a volta.",
+   "Fazer bainha da fralda com dupla dobra estreita de 5 mm (ISO 301). Casear (ISO 304) na carcela da frente, no pé de colarinho (horizontal), nos punhos (2 casas por punho) e nas pontas do colarinho; pregar todos os botões correspondentes (incluindo os de fixação das pontas do colarinho na frente) e passar a ferro final."
+  ],
+  "care": [
+   "Lavar à máquina a 40 °C no ciclo normal com cores semelhantes",
+   "Não utilizar lixívia nem alvejantes",
+   "Secar em tambor a baixa temperatura",
+   "Passar a ferro a temperatura alta (máx. 200 °C), de preferência a vapor",
+   "Limpeza a seco profissional com percloroetileno (ciclo normal)"
+  ],
+  "quality": [
+   "Verificar a densidade de ponto constante (14-16 pontos por 3 cm) e ausência de pontos saltados ou fios soltos nas costuras inglesas e pespontos.",
+   "Conferir o alinhamento das linhas de centro da frente (a 3,5 cm da borda) com a frente esquerda abotoada sobre a direita, e a simetria das pontas do colarinho button-down abotoadas.",
+   "Verificar se o macho central das costas mede exatamente 3 cm de largura e está bem centrado sob a pala.",
+   "Inspecionar a cabeça da manga garantindo que o embebimento de 1 cm (0,5 cm frente / 0,5 cm costas) está liso e sem pregas acidentais.",
+   "Confirmar o posicionamento e esquadria do bolso no peito, com reforço nos dois cantos superiores, e as duas pregas de 2,5 cm em cada punho junto à carcela.",
+   "Testar a resistência de todos os botões (colarinho, frente e punhos de 2 botões) e verificar a limpeza das casas."
+  ],
+  "careSymbols": [
+   "wash-40",
+   "no-bleach",
+   "tumble-low",
+   "iron-high",
+   "dry-clean-p"
+  ],
+  "fibre": "100% Algodão"
+ },
+ "ms": 14580,
+ "savedAt": "2026-11-29T04:14:19.083Z"
+}

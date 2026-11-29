@@ -1,0 +1,20 @@
+{
+ "input": {
+  "v": 1,
+  "model": "gemini-4-argon",
+  "lang": "tr",
+  "strings": [
+   "Room: average distance between cloth and body around each line. Stretch: across the body, where the cloth pulls most. A dash: the garment does not cover that line."
+  ],
+  "steps": []
+ },
+ "value": {
+  "strings": [
+   "Bolluk: her hat çevresinde kumaş ile vücut arasındaki ortalama mesafe. Esneme: vücut enine, kumaşın en çok gerildiği yer. Tire (-): giysi o hattı örtmüyor."
+  ],
+  "steps": [],
+  "complete": true
+ },
+ "ms": 4985,
+ "savedAt": "2026-11-29T04:08:35.731Z"
+}

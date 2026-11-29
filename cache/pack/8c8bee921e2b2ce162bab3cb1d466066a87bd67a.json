@@ -1,0 +1,20 @@
+{
+ "input": {
+  "v": 1,
+  "model": "gemini-4-argon",
+  "lang": "pt",
+  "strings": [
+   "Measured on the 3D drape."
+  ],
+  "steps": []
+ },
+ "value": {
+  "strings": [
+   "Medido no caimento 3D."
+  ],
+  "steps": [],
+  "complete": true
+ },
+ "ms": 4170,
+ "savedAt": "2026-11-29T04:08:13.836Z"
+}

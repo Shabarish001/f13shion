@@ -1,0 +1,20 @@
+{
+ "input": {
+  "v": 1,
+  "model": "gemini-4-argon",
+  "lang": "tr",
+  "strings": [
+   "Shirt"
+  ],
+  "steps": []
+ },
+ "value": {
+  "strings": [
+   "Gömlek"
+  ],
+  "steps": [],
+  "complete": true
+ },
+ "ms": 4955,
+ "savedAt": "2026-11-29T03:54:12.831Z"
+}

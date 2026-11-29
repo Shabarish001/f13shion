@@ -1,0 +1,20 @@
+{
+ "input": {
+  "v": 1,
+  "model": "gemini-4-argon",
+  "lang": "pt",
+  "strings": [
+   "Back rise"
+  ],
+  "steps": []
+ },
+ "value": {
+  "strings": [
+   "Gancho traseiro"
+  ],
+  "steps": [],
+  "complete": true
+ },
+ "ms": 4980,
+ "savedAt": "2026-11-29T04:14:52.978Z"
+}

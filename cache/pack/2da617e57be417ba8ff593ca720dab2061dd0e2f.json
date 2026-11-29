@@ -1,0 +1,20 @@
+{
+ "input": {
+  "v": 1,
+  "model": "gemini-4-argon",
+  "lang": "tr",
+  "strings": [
+   "Body model (cm)"
+  ],
+  "steps": []
+ },
+ "value": {
+  "strings": [
+   "Vücut ölçüsü (cm)"
+  ],
+  "steps": [],
+  "complete": true
+ },
+ "ms": 3014,
+ "savedAt": "2026-11-29T04:08:33.759Z"
+}

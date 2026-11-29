@@ -1,0 +1,20 @@
+{
+ "input": {
+  "v": 1,
+  "model": "gemini-4-argon",
+  "lang": "pt",
+  "strings": [
+   "No. 3 invisible coil, closed end"
+  ],
+  "steps": []
+ },
+ "value": {
+  "strings": [
+   "Fecho invisível espiral n.º 3, fundo fechado"
+  ],
+  "steps": [],
+  "complete": true
+ },
+ "ms": 4824,
+ "savedAt": "2026-11-29T04:15:11.111Z"
+}

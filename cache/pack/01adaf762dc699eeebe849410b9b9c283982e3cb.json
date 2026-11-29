@@ -1,0 +1,20 @@
+{
+ "input": {
+  "v": 1,
+  "model": "gemini-4-argon",
+  "lang": "pt",
+  "strings": [
+   "Waist seam to hem at centre front"
+  ],
+  "steps": []
+ },
+ "value": {
+  "strings": [
+   "Costura da cintura à bainha no centro frente"
+  ],
+  "steps": [],
+  "complete": true
+ },
+ "ms": 3230,
+ "savedAt": "2026-11-29T04:14:54.891Z"
+}

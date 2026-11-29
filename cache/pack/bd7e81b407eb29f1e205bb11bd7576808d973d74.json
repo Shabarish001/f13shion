@@ -1,0 +1,20 @@
+{
+ "input": {
+  "v": 1,
+  "model": "gemini-4-argon",
+  "lang": "pt",
+  "strings": [
+   "The designer's sketch (the labelled drawing could not be made)"
+  ],
+  "steps": []
+ },
+ "value": {
+  "strings": [
+   "Croqui do designer (não foi possível gerar o desenho técnico legendado)"
+  ],
+  "steps": [],
+  "complete": true
+ },
+ "ms": 4434,
+ "savedAt": "2026-11-29T04:15:26.073Z"
+}

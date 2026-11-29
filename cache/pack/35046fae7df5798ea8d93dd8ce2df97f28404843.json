@@ -1,0 +1,38 @@
+{
+ "input": {
+  "v": 1,
+  "model": "gemini-4-argon",
+  "lang": "pt",
+  "strings": [
+   "406 two-needle coverstitch, 6 mm gauge",
+   "Blind-stitch (103) hem, invisible on the face",
+   "Buttonholes",
+   "Lockstitch straight buttonhole, 3 mm longer than the button",
+   "Keyhole buttonhole with gimp, 3 mm longer than the button",
+   "Button sewing",
+   "101 chainstitch button sewing, 8 stitches per hole pair, thread shank on coats",
+   "Bartacks",
+   "Bartack 28 stitches, 1 cm, at pocket corners, fly end and stress points",
+   "Zip setting"
+  ],
+  "steps": []
+ },
+ "value": {
+  "strings": [
+   "406 ponto de cobertura duas agulhas, bitola 6 mm",
+   "Bainha ponto invisível (103), invisível no direito",
+   "Caseados",
+   "Caseado reto ponto fixo, 3 mm maior que o botão",
+   "Caseado de olho com cordonê, 3 mm maior que o botão",
+   "Pregação de botões",
+   "101 pregação de botão ponto corrente, 8 pontos por par de furos, pé de linha em casacos",
+   "Travetes",
+   "Travete 28 pontos, 1 cm, nos cantos do bolso, final da braguilha e pontos de tensão",
+   "Aplicação de zíper"
+  ],
+  "steps": [],
+  "complete": true
+ },
+ "ms": 8082,
+ "savedAt": "2026-11-29T04:14:30.981Z"
+}

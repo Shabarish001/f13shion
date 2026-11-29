@@ -1,0 +1,38 @@
+{
+ "input": {
+  "v": 1,
+  "model": "gemini-4-argon",
+  "lang": "pt",
+  "strings": [
+   "½ thigh",
+   "Flat, one leg, 2.5 cm below the crotch",
+   "½ leg opening",
+   "Flat, at the hem",
+   "Inseam",
+   "Crotch point to hem along the inside leg seam",
+   "Outseam",
+   "Waist to hem along the side seam",
+   "Front rise",
+   "Crotch point to the waist seam at centre front, waistband excluded"
+  ],
+  "steps": []
+ },
+ "value": {
+  "strings": [
+   "½ coxa",
+   "Plano, uma perna, 2.5 cm abaixo do gancho",
+   "½ boca da perna",
+   "Plano, na bainha",
+   "Entrepernas",
+   "Do ponto do gancho à bainha ao longo da costura interna da perna",
+   "Comprimento lateral",
+   "Da cintura à bainha ao longo da costura lateral",
+   "Gancho dianteiro",
+   "Do ponto do gancho à costura da cintura no centro da frente, sem cós"
+  ],
+  "steps": [],
+  "complete": true
+ },
+ "ms": 4276,
+ "savedAt": "2026-11-29T04:14:23.588Z"
+}

@@ -1,0 +1,20 @@
+{
+ "input": {
+  "v": 1,
+  "model": "gemini-4-argon",
+  "lang": "pt",
+  "strings": [
+   "Centre back, 2 cm below the neck seam (on the waistband for trousers and skirts)"
+  ],
+  "steps": []
+ },
+ "value": {
+  "strings": [
+   "Centro das costas, 2 cm abaixo da costura do decote (no cós para calças e saias)"
+  ],
+  "steps": [],
+  "complete": true
+ },
+ "ms": 4995,
+ "savedAt": "2026-11-29T04:15:13.752Z"
+}

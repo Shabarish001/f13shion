@@ -1,0 +1,38 @@
+{
+ "input": {
+  "v": 1,
+  "model": "gemini-4-argon",
+  "lang": "tr",
+  "strings": [
+   "Fit approval",
+   "Room between garment and body",
+   "Fabric stretch",
+   "Zone",
+   "Chest",
+   "Bust",
+   "Waist",
+   "Hip",
+   "Hem",
+   "Room (cm)"
+  ],
+  "steps": []
+ },
+ "value": {
+  "strings": [
+   "Kalıp onayı",
+   "Giysi ile vücut arasındaki bolluk",
+   "Kumaş esnemesi",
+   "Bölge",
+   "Göğüs",
+   "Göğüs çevresi",
+   "Bel",
+   "Basen",
+   "Etek ucu",
+   "Bolluk (cm)"
+  ],
+  "steps": [],
+  "complete": true
+ },
+ "ms": 6834,
+ "savedAt": "2026-11-29T03:54:14.697Z"
+}

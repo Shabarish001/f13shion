@@ -1,0 +1,20 @@
+{
+ "input": {
+  "v": 1,
+  "model": "gemini-4-argon",
+  "lang": "pt",
+  "strings": [
+   "Woven, 1.5 × 1.5 cm"
+  ],
+  "steps": []
+ },
+ "value": {
+  "strings": [
+   "Tecida, 1.5 × 1.5 cm"
+  ],
+  "steps": [],
+  "complete": true
+ },
+ "ms": 5798,
+ "savedAt": "2026-11-29T04:15:16.210Z"
+}

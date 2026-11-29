@@ -1,0 +1,20 @@
+{
+ "input": {
+  "v": 1,
+  "model": "gemini-4-argon",
+  "lang": "pt",
+  "strings": [
+   "Closure (zip / button / hook)"
+  ],
+  "steps": []
+ },
+ "value": {
+  "strings": [
+   "Fecho (zíper / botão / colchete)"
+  ],
+  "steps": [],
+  "complete": true
+ },
+ "ms": 5626,
+ "savedAt": "2026-11-29T04:15:22.976Z"
+}

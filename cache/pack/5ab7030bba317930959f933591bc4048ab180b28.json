@@ -1,0 +1,38 @@
+{
+ "input": {
+  "v": 1,
+  "model": "gemini-4-argon",
+  "lang": "pt",
+  "strings": [
+   "135 g/m²",
+   "100% linen, plain weave",
+   "160 g/m²",
+   "100% cotton, poplin",
+   "115 g/m²",
+   "100% cotton, 3/1 twill",
+   "340 g/m² (12 oz)",
+   "100% silk, crêpe de chine",
+   "85 g/m² (19 momme)",
+   "100% wool, melton / twill"
+  ],
+  "steps": []
+ },
+ "value": {
+  "strings": [
+   "135 g/m²",
+   "100% linho, tafetá",
+   "160 g/m²",
+   "100% algodão, popelina",
+   "115 g/m²",
+   "100% algodão, sarja 3/1",
+   "340 g/m² (12 oz) ",
+   "100% seda, crepe da China",
+   "85 g/m² (19 momme) ",
+   "100% lã, melton / sarja"
+  ],
+  "steps": [],
+  "complete": true
+ },
+ "ms": 7751,
+ "savedAt": "2026-11-29T04:14:41.688Z"
+}

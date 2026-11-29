@@ -1,0 +1,38 @@
+{
+ "input": {
+  "v": 1,
+  "model": "gemini-4-argon",
+  "lang": "pt",
+  "strings": [
+   "Printed satin, 3 × 7 cm, care symbols and composition in the market's language",
+   "Left side seam, 10 cm above the hem (inside)",
+   "8 mm metal eyelets, 2-part",
+   "Hood front, 1.5 cm in from the face edge, either side of centre",
+   "Flat cotton drawcord, 1 cm wide, tipped ends",
+   "Through the hood channel",
+   "Packing",
+   "Trim threads, press, fold to 30 × 40 cm with tissue (collar stand insert for shirts), single polybag with a suffocation warning, 10 per carton, size-sorted",
+   "Fabric card",
+   "Composition"
+  ],
+  "steps": []
+ },
+ "value": {
+  "strings": [
+   "Cetim estampado, 3 × 7 cm, símbolos de lavagem e composição no idioma do mercado",
+   "Costura lateral esquerda, 10 cm acima da bainha (interior)",
+   "Ilhós metálicos de 8 mm, 2 partes",
+   "Frente do capuz, a 1.5 cm da orla da abertura, em ambos os lados do centro",
+   "Cordão chato de algodão, 1 cm de largura, com ponteiras",
+   "Através do túnel do capuz",
+   "Embalamento",
+   "Limpar linhas, engomar, dobrar a 30 × 40 cm com papel de seda (suporte de pé de gola para camisas), saco plástico individual com aviso de sufocação, 10 por caixa, sortido por tamanho",
+   "Cartela de tecido",
+   "Composição"
+  ],
+  "steps": [],
+  "complete": true
+ },
+ "ms": 6085,
+ "savedAt": "2026-11-29T04:14:37.265Z"
+}

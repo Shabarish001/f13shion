@@ -1,0 +1,20 @@
+{
+ "input": {
+  "v": 1,
+  "model": "gemini-4-argon",
+  "lang": "pt",
+  "strings": [
+   "Hem the body: double-fold hem, topstitch close to the fold"
+  ],
+  "steps": []
+ },
+ "value": {
+  "strings": [
+   "Fazer a bainha do corpo: bainha de dupla dobra, pespontar rente à dobra"
+  ],
+  "steps": [],
+  "complete": true
+ },
+ "ms": 7358,
+ "savedAt": "2026-11-29T04:15:30.581Z"
+}

@@ -1,0 +1,38 @@
+{
+ "input": {
+  "v": 1,
+  "model": "gemini-4-argon",
+  "lang": "pt",
+  "strings": [
+   "Main fabric",
+   "fusible",
+   "Fly zip, from the pattern's crotch seam",
+   "Invisible zip, the open part of the pattern's centre-back seam",
+   "Waistband button, 1 spare",
+   "Waistband, one layer, +20% waste, 90 cm wide",
+   "Fronts, facings and collar, one layer each, +20% waste, 90 cm wide",
+   "Garment measurements (finished garment, laid flat)",
+   "Point of measure",
+   "How to measure"
+  ],
+  "steps": []
+ },
+ "value": {
+  "strings": [
+   "Tecido principal",
+   "entretela termocolante",
+   "Zíper da braguilha, a partir da costura do gancho do molde",
+   "Zíper invisível, na parte aberta da costura centro costas do molde",
+   "Botão do cós, 1 reserva",
+   "Cós, uma camada, +20% de quebra, 90 cm de largura",
+   "Frentes, revéis e gola, uma camada cada, +20% de quebra, 90 cm de largura",
+   "Tabela de medidas (peça pronta, esticada na mesa",
+   "Ponto de medida",
+   "Como medir"
+  ],
+  "steps": [],
+  "complete": true
+ },
+ "ms": 12831,
+ "savedAt": "2026-11-29T04:14:22.733Z"
+}

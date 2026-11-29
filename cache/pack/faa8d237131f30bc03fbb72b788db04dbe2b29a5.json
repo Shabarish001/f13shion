@@ -1,0 +1,20 @@
+{
+ "input": {
+  "v": 1,
+  "model": "gemini-4-argon",
+  "lang": "pt",
+  "strings": [
+   "32L (20 mm) front, 24L (15 mm) inside and sleeve, 4-hole or shank"
+  ],
+  "steps": []
+ },
+ "value": {
+  "strings": [
+   "32L (20 mm) frente, 24L (15 mm) interior e manga, 4 furos ou de pé"
+  ],
+  "steps": [],
+  "complete": true
+ },
+ "ms": 4229,
+ "savedAt": "2026-11-29T04:15:07.065Z"
+}

@@ -1,0 +1,38 @@
+{
+ "input": {
+  "v": 1,
+  "model": "gemini-4-argon",
+  "lang": "pt",
+  "strings": [
+   "380 g/m²",
+   "280 g/m²",
+   "100% cotton, single jersey",
+   "180 g/m²",
+   "80% cotton 20% polyester, brushed back fleece",
+   "300 g/m²",
+   "100% cotton",
+   "150 g/m²",
+   "100% cotton, 2/1 twill",
+   "240 g/m²"
+  ],
+  "steps": []
+ },
+ "value": {
+  "strings": [
+   "380 g/m²",
+   "280 g/m²",
+   "100% algodão, meia malha",
+   "180 g/m²",
+   "80% algodão 20% poliéster, moletom flanelado",
+   "300 g/m²",
+   "100% algodão",
+   "150 g/m²",
+   "100% algodão, sarja 2/1",
+   "240 g/m²"
+  ],
+  "steps": [],
+  "complete": true
+ },
+ "ms": 5898,
+ "savedAt": "2026-11-29T04:14:42.379Z"
+}

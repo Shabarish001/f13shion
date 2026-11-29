@@ -1,0 +1,20 @@
+{
+ "input": {
+  "v": 1,
+  "model": "gemini-4-argon",
+  "lang": "pt",
+  "strings": [
+   "No. 3 metal or nylon coil, closed end"
+  ],
+  "steps": []
+ },
+ "value": {
+  "strings": [
+   "Fecho nº 3 metal ou espiral de nylon, fundo fechado"
+  ],
+  "steps": [],
+  "complete": true
+ },
+ "ms": 2102,
+ "savedAt": "2026-11-29T04:15:07.907Z"
+}

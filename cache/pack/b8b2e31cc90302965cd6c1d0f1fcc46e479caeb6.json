@@ -1,0 +1,20 @@
+{
+ "input": {
+  "v": 1,
+  "model": "gemini-4-argon",
+  "lang": "pt",
+  "strings": [
+   "Cut from the same paper pieces on the same grain. Block-fuse before the final cut (press per the interfacing's data sheet), then cut the fused pieces on the cut line."
+  ],
+  "steps": []
+ },
+ "value": {
+  "strings": [
+   "Cortar a partir dos mesmos moldes de papel, no mesmo fio. Termocolar em bloco antes do corte final (prensar conforme a ficha técnica da entretela) e depois cortar as peças entreteladas pela linha de corte."
+  ],
+  "steps": [],
+  "complete": true
+ },
+ "ms": 4457,
+ "savedAt": "2026-11-29T04:15:21.433Z"
+}

@@ -1,0 +1,38 @@
+{
+ "input": {
+  "v": 1,
+  "model": "gemini-4-argon",
+  "lang": "pt",
+  "strings": [
+   "½ bicep",
+   "Flat, at the underarm, square to the sleeve fold",
+   "½ sleeve opening",
+   "Flat, at the cuff or sleeve hem, cuff closed",
+   "Collar length",
+   "Along the neck edge, end to end",
+   "½ waist",
+   "Flat, along the waist seam or waistband, closed",
+   "½ hip",
+   "Flat, 20 cm below the waist"
+  ],
+  "steps": []
+ },
+ "value": {
+  "strings": [
+   "½ bíceps",
+   "Esticado, na cava inferior, em ângulo reto com a dobra da manga",
+   "½ abertura da manga",
+   "Esticado, no punho ou bainha da manga, punho fechado",
+   "Comprimento da gola",
+   "Ao longo do decote, de ponta a ponta",
+   "½ cintura",
+   "Esticado, ao longo da costura da cintura ou cós, fechado",
+   "½ anca",
+   "Esticado, 20 cm abaixo da cintura"
+  ],
+  "steps": [],
+  "complete": true
+ },
+ "ms": 6898,
+ "savedAt": "2026-11-29T04:14:22.358Z"
+}
