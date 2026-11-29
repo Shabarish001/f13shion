@@ -15,6 +15,7 @@
     "check:chain": "tsx src/integration/chain.check.ts",
     "check:demo": "node src/integration/demo.check.mjs",
     "check:region": "tsx src/region/check.ts",
+    "check:context": "NODE_USE_ENV_PROXY=1 NODE_NO_WARNINGS=1 tsx --env-file-if-exists=.env src/voice/context.check.ts",
     "check:all": "node scripts/qa/check-all.mjs",
     "demo:video": "node scripts/qa/demo-video.mjs",
     "check:fidelity": "NODE_USE_ENV_PROXY=1 NODE_NO_WARNINGS=1 tsx --env-file-if-exists=.env src/integration/fidelity.check.ts"

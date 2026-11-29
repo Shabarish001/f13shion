@@ -1,0 +1,25 @@
+{
+ "kind": "route",
+ "key": {
+  "v": "4a595087911af91533ad3957093f31dcbe32a0dd",
+  "model": "gemini-3.5-flash-lite@low",
+  "text": "stripes on the sleeves",
+  "garment": "hoodie",
+  "screen": "sketch"
+ },
+ "value": {
+  "calls": [
+   {
+    "name": "set_print",
+    "args": {
+     "part": "sleeve",
+     "type": "stripes"
+    }
+   }
+  ],
+  "dropped": [],
+  "model": "gemini-3.5-flash-lite@low",
+  "ms": 1066
+ },
+ "savedAt": "2026-11-29T08:26:19.231Z"
+}
