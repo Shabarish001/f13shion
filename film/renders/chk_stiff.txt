@@ -1,0 +1,14 @@
+CHK f086 neck 1.201 hem 0.813 top 1.530 span 0.548 t 3
+CHK f106 neck 1.204 hem 0.773 top 1.441 span 0.541 t 20
+CHK f126 neck 1.203 hem 0.730 top 1.368 span 0.553 t 44
+CHK f146 neck 1.201 hem 0.733 top 1.354 span 0.561 t 64
+CHK f166 neck 1.200 hem 0.717 top 1.343 span 0.542 t 89
+CHK f186 neck 1.202 hem 0.707 top 1.337 span 0.541 t 111
+CHK f206 neck 1.202 hem 0.695 top 1.323 span 0.539 t 134
+CHK f226 neck 1.202 hem 0.697 top 1.330 span 0.536 t 157
+CHK f246 neck 1.201 hem 0.702 top 1.327 span 0.544 t 179
+CHK f266 neck 1.203 hem 0.702 top 1.323 span 0.545 t 201
+CHK f286 neck 1.203 hem 0.699 top 1.335 span 0.552 t 223
+CHK f306 neck 1.202 hem 0.706 top 1.349 span 0.578 t 245
+CHK f326 neck 1.204 hem 0.709 top 1.352 span 0.552 t 266
+CHK f346 neck -1.000 hem 0.699 top 1.348 span 0.523 t 289

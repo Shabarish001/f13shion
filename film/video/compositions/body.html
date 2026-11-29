@@ -1,0 +1,67 @@
+<template>
+  <style>
+    @font-face { font-family: "Michroma"; src: url("assets/fonts/michroma-latin-400-normal.woff2") format("woff2"); }
+    @font-face { font-family: "Instrument Sans"; src: url("assets/fonts/instrument-sans-latin-wght-normal.woff2") format("woff2"); font-weight: 400 700; }
+    @font-face { font-family: "JetBrains Mono"; src: url("assets/fonts/jetbrains-mono-latin-500-normal.woff2") format("woff2"); font-weight: 500; }
+    #root { position: absolute; inset: 0; overflow: hidden; background: #e6e7f3; font-family: "Instrument Sans"; color: #1a1423; }
+    #bd-v { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; object-fit: cover; }
+    #bd-voice { position: absolute; left: 96px; top: 760px; width: 700px; }
+    #bd-voice-in { background: #1a1423; color: #fff8f1; padding: 26px 30px 30px; }
+    #bd-head { display: flex; align-items: center; gap: 16px; }
+    #bd-mic { width: 44px; height: 44px; background: #2a4a8f; display: flex; align-items: center; justify-content: center; }
+    #bd-wave { display: flex; align-items: center; gap: 6px; height: 44px; }
+    .bd-bar { width: 6px; height: 40px; background: #5d84e2; }
+    #bd-said { margin-top: 16px; font-size: 34px; line-height: 1.25; font-weight: 500; }
+    .bd-w { display: inline-block; opacity: 0; }
+    #bd-tag { position: absolute; left: 96px; top: 96px; }
+    #bd-tag-in { display: flex; align-items: center; gap: 14px; font-family: "Michroma"; font-size: 30px; letter-spacing: -0.5px; }
+    #bd-tag-in i { width: 16px; height: 16px; background: #2a4a8f; display: block; }
+    #bd-list { position: absolute; left: 1430px; top: 640px; width: 400px; }
+    .bd-row { display: flex; align-items: center; gap: 14px; height: 64px; padding: 0 18px; background: #fff; border: 1px solid rgba(26,20,35,.16); margin-bottom: 10px; font-size: 28px; font-weight: 600; }
+    .bd-row i { width: 26px; height: 26px; display: block; }
+    .bd-row span { margin-left: auto; font-family: "JetBrains Mono"; font-weight: 500; font-size: 26px; color: #2a4a8f; }
+  </style>
+  <div id="root" data-composition-id="body" data-width="1920" data-height="1080">
+    <video id="bd-v" class="clip" data-start="0" data-duration="7" src="assets/video/body.mp4" muted playsinline></video>
+    <div id="bd-tag" class="clip" data-start="0" data-duration="7"><div id="bd-tag-in"><i></i><span id="bd-tag-t">SAY IT. F13 DRAWS IT.</span></div></div>
+    <div id="bd-voice" class="clip" data-start="0" data-duration="7">
+      <div id="bd-voice-in">
+        <div id="bd-head">
+          <div id="bd-mic"><svg width="20" height="28" viewBox="0 0 30 40"><rect x="8" y="2" width="14" height="24" rx="7" fill="#fff8f1"/><path d="M3 18 Q3 32 15 32 Q27 32 27 18 M15 32 L15 38" stroke="#fff8f1" stroke-width="3" fill="none"/></svg></div>
+          <div id="bd-wave"></div>
+        </div>
+        <div id="bd-said"></div>
+      </div>
+    </div>
+    <div id="bd-list" class="clip" data-start="0" data-duration="7">
+      <div class="bd-row" id="bd-r0"><i style="background:#5d84e2"></i>Front<span>70 cm</span></div>
+      <div class="bd-row" id="bd-r1"><i style="background:#3e7d5a"></i>Sleeves ×2<span>25 cm</span></div>
+      <div class="bd-row" id="bd-r2"><i style="background:#c8553d"></i>Back<span>62 cm</span></div>
+    </div>
+  </div>
+  <script>
+    (function () {
+      const tl = gsap.timeline({ paused: true });
+      const root = document.querySelector('[data-composition-id="body"]');
+      const wave = root.querySelector("#bd-wave");
+      for (let i = 0; i < 40; i++) { const b = document.createElement("div"); b.className = "bd-bar"; b.id = "bd-b" + i; wave.appendChild(b); }
+      const words = "Oversized boxy tee, heavyweight cream jersey, F13 circle print on the chest.".split(" ");
+      const said = root.querySelector("#bd-said");
+      words.forEach((w, i) => { const s = document.createElement("span"); s.className = "bd-w"; s.id = "bd-w" + i; s.textContent = w; said.appendChild(s); said.appendChild(document.createTextNode(" ")); });
+      // voice comes in while the camera is close on the chest
+      tl.fromTo("#bd-tag-in", { opacity: 0, x: -24 }, { opacity: 1, x: 0, duration: 0.5, ease: "power3.out" }, 0.2);
+      tl.fromTo("#bd-voice-in", { opacity: 0, y: 30 }, { opacity: 1, y: 0, duration: 0.5, ease: "power3.out" }, 0.1);
+      for (let i = 0; i < 40; i++) {
+        const amp = 0.2 + 0.8 * Math.abs(Math.sin(i * 0.83) * Math.cos(i * 0.29 + 0.7));
+        tl.fromTo("#bd-b" + i, { scaleY: 0.1 }, { scaleY: amp, duration: 0.2, ease: "sine.inOut", yoyo: true, repeat: 7 }, 0.25 + (i % 5) * 0.03);
+      }
+      words.forEach((w, i) => tl.fromTo("#bd-w" + i, { opacity: 0, y: 8 }, { opacity: 1, y: 0, duration: 0.22, ease: "power2.out" }, 0.4 + i * 0.16));
+      // the lines finish; each piece fills and is listed (fills at 4.6 / 4.9 / 5.3 s of the render)
+      tl.fromTo("#bd-voice-in", { opacity: 1, y: 0 }, { immediateRender: false, opacity: 0, y: 30, duration: 0.35, ease: "power2.in" }, 4.0);
+      ["#bd-r0", "#bd-r1", "#bd-r2"].forEach((r, i) => tl.fromTo(r, { opacity: 0, x: 40 }, { opacity: 1, x: 0, duration: 0.4, ease: "power3.out" }, 4.6 + i * 0.35));
+      tl.set("#bd-tag-t", { textContent: "F13 · 4 PIECES FOUND" }, 4.6);
+      tl.fromTo("#bd-list, #bd-tag-in", { opacity: 1 }, { immediateRender: false, opacity: 0, duration: 0.3, ease: "power2.in" }, 6.6);
+      window.__timelines["body"] = tl;
+    })();
+  </script>
+</template>

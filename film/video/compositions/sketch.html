@@ -1,0 +1,76 @@
+<template>
+  <style>
+    @font-face { font-family: "Michroma"; src: url("assets/fonts/michroma-latin-400-normal.woff2") format("woff2"); }
+    @font-face { font-family: "Instrument Sans"; src: url("assets/fonts/instrument-sans-latin-wght-normal.woff2") format("woff2"); font-weight: 400 700; }
+    @font-face { font-family: "JetBrains Mono"; src: url("assets/fonts/jetbrains-mono-latin-500-normal.woff2") format("woff2"); font-weight: 500; }
+    #root { position: absolute; inset: 0; overflow: hidden; background: linear-gradient(180deg, #eef0fa 0%, #c3cff4 40%, #5d84e2 78%, #2a4a8f 100%); font-family: "Instrument Sans"; color: #1a1423; }
+    #sk-title { position: absolute; left: 120px; top: 96px; font-family: "Michroma"; font-size: 104px; letter-spacing: -3px; line-height: 1; }
+    #sk-photo { position: absolute; left: 120px; top: 290px; width: 800px; height: 600px; background: #fff; border: 1px solid rgba(26,20,35,.16); box-shadow: 0 24px 60px rgba(26,20,35,.18); overflow: hidden; }
+    #sk-photo img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+    #sk-scan { position: absolute; left: 0; right: 0; top: 0; height: 6px; background: #2a4a8f; }
+    #sk-scanfill { position: absolute; left: 0; right: 0; top: 0; height: 0; background: rgba(42,74,143,.10); }
+    #sk-flat { position: absolute; left: 1000px; top: 290px; width: 800px; height: 600px; background: #fff; border: 1px solid rgba(26,20,35,.16); box-shadow: 0 24px 60px rgba(26,20,35,.18); }
+    #sk-flat svg { position: absolute; left: 20px; top: 40px; width: 760px; height: 540px; }
+    .sk-lbl { font-family: "JetBrains Mono"; font-weight: 500; font-size: 22px; fill: #2a4a8f; }
+    #sk-cap { position: absolute; left: 1000px; top: 236px; font-size: 30px; font-weight: 600; }
+    #sk-cap2 { position: absolute; left: 120px; top: 236px; font-size: 30px; font-weight: 600; }
+  </style>
+  <div id="root" data-composition-id="sketch" data-width="1920" data-height="1080">
+    <div id="sk-title" class="clip" data-start="0" data-duration="4.7"><div id="sk-title-in">OR SKETCH IT.</div></div>
+    <div id="sk-cap2" class="clip" data-start="0" data-duration="4.7"><div id="sk-cap2-in">Your paper sketch</div></div>
+    <div id="sk-cap" class="clip" data-start="0" data-duration="4.7"><div id="sk-cap-in">F13 reads it as a clean flat</div></div>
+    <div id="sk-photo" class="clip" data-start="0" data-duration="4.7">
+      <div id="sk-photo-in" style="position:absolute;inset:0">
+        <img src="assets/img/sketch-tee.png" alt="">
+        <div id="sk-scanfill"></div>
+        <div id="sk-scan"></div>
+      </div>
+    </div>
+    <div id="sk-flat" class="clip" data-start="0" data-duration="4.7">
+      <div id="sk-flat-in" style="position:absolute;inset:0">
+        <svg viewBox="0 0 760 540" data-layout-allow-overflow>
+          <path id="sk-fill" d="M320 50 L194 68 L64 143 L128 253 L194 206 L194 488 L566 488 L566 206 L632 253 L696 143 L566 68 L440 50 Q380 104 320 50 Z" fill="#efe7da" opacity="0"/>
+          <path id="sk-outline" d="M320 50 L194 68 L64 143 L128 253 L194 206 L194 488 L566 488 L566 206 L632 253 L696 143 L566 68 L440 50 Q380 104 320 50 Z" fill="none" stroke="#1a1423" stroke-width="4" stroke-linejoin="round" stroke-dasharray="2600" stroke-dashoffset="2600"/>
+          <path id="sk-rib" d="M330 52 Q380 92 430 52" fill="none" stroke="#1a1423" stroke-width="3" stroke-dasharray="200" stroke-dashoffset="200"/>
+          <path id="sk-seams" d="M194 68 L194 206 M566 68 L566 206 M200 476 L560 476 M76 160 L134 243 M684 160 L626 243" fill="none" stroke="#1a1423" stroke-width="2" stroke-dasharray="8 7" opacity="0"/>
+          <g id="sk-print" opacity="0"><circle cx="440" cy="143" r="27" fill="none" stroke="#1a1423" stroke-width="4"/><text x="440" y="150" text-anchor="middle" font-family="Michroma" font-size="17" fill="#1a1423">F13</text></g>
+          <g id="sk-dims" opacity="0">
+            <path d="M194 516 L566 516 M194 508 L194 524 M566 508 L566 524" stroke="#2a4a8f" stroke-width="2"/>
+            <text class="sk-lbl" x="380" y="540" text-anchor="middle">62 cm</text>
+            <path d="M600 50 L600 488 M592 50 L608 50 M592 488 L608 488" stroke="#2a4a8f" stroke-width="2" transform="translate(110 0)"/>
+            <text class="sk-lbl" x="722" y="300" text-anchor="start">70</text>
+            <text class="sk-lbl" x="722" y="326" text-anchor="start">cm</text>
+            <text class="sk-lbl" x="30" y="128" text-anchor="start">25 cm</text>
+          </g>
+        </svg>
+      </div>
+    </div>
+  </div>
+  <script>
+    (function () {
+      const tl = gsap.timeline({ paused: true });
+      tl.fromTo("#sk-title-in", { opacity: 0, y: 30 }, { opacity: 1, y: 0, duration: 0.6, ease: "power3.out" }, 0.05);
+      tl.fromTo("#sk-photo-in", { opacity: 0, y: 40 }, { opacity: 1, y: 0, duration: 0.6, ease: "power3.out" }, 0.1);
+      tl.fromTo("#sk-cap2-in", { opacity: 0 }, { opacity: 1, duration: 0.4 }, 0.3);
+      tl.fromTo("#sk-flat-in", { opacity: 0, y: 40 }, { opacity: 1, y: 0, duration: 0.6, ease: "power3.out" }, 0.25);
+      tl.fromTo("#sk-cap-in", { opacity: 0 }, { opacity: 1, duration: 0.4 }, 0.6);
+      // scan bar passes top to bottom; the vector draws on the same beat
+      tl.fromTo("#sk-scan", { y: 0 }, { y: 594, duration: 1.6, ease: "sine.inOut" }, 0.6);
+      tl.fromTo("#sk-scanfill", { height: 0 }, { height: 600, duration: 1.6, ease: "sine.inOut" }, 0.6);
+      tl.fromTo("#sk-scan", { opacity: 1 }, { immediateRender: false, opacity: 0, duration: 0.2 }, 2.2);
+      tl.fromTo("#sk-outline", { attr: { "stroke-dashoffset": 2600 } }, { attr: { "stroke-dashoffset": 0 }, duration: 1.6, ease: "sine.inOut" }, 0.7);
+      tl.fromTo("#sk-rib", { attr: { "stroke-dashoffset": 200 } }, { attr: { "stroke-dashoffset": 0 }, duration: 0.5, ease: "power2.out" }, 1.9);
+      tl.fromTo("#sk-fill", { opacity: 0 }, { opacity: 1, duration: 0.5, ease: "power2.out" }, 2.2);
+      tl.fromTo("#sk-seams", { opacity: 0 }, { opacity: 1, duration: 0.4 }, 2.4);
+      tl.fromTo("#sk-print", { opacity: 0, scale: 1.6, transformOrigin: "440px 143px" }, { opacity: 1, scale: 1, duration: 0.45, ease: "power3.out" }, 2.6);
+      tl.fromTo("#sk-dims", { opacity: 0 }, { opacity: 1, duration: 0.4 }, 2.9);
+      // the paper falls away; the flat slides to centre for the pattern cut
+      tl.fromTo("#sk-photo-in", { y: 0, rotation: 0, opacity: 1 }, { immediateRender: false, y: 760, rotation: -7, opacity: 1, duration: 0.7, ease: "power2.in" }, 3.6);
+      tl.fromTo("#sk-cap2-in, #sk-cap-in", { opacity: 1 }, { immediateRender: false, opacity: 0, duration: 0.3, ease: "power2.in" }, 3.6);
+      tl.fromTo("#sk-flat-in", { x: 0 }, { x: -440, duration: 0.7, ease: "power2.inOut" }, 3.85);
+      tl.fromTo("#sk-title-in", { opacity: 1 }, { immediateRender: false, opacity: 0, duration: 0.3, ease: "power2.in" }, 4.25);
+      tl.fromTo("#sk-dims", { opacity: 1 }, { immediateRender: false, opacity: 0, duration: 0.2 }, 4.3);
+      window.__timelines["sketch"] = tl;
+    })();
+  </script>
+</template>

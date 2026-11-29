@@ -1,0 +1,6 @@
+Use your built-in image generation tool to create exactly ONE image.
+
+REQUEST:
+Photoreal premium e-commerce studio photo for a product page. A young man with short dark hair, calm neutral expression, stands facing the camera, arms relaxed. He wears an oversized heavyweight cotton t-shirt in warm cream (#EFE7DA): drop shoulders, wide sleeves ending just above the elbow, ribbed crew neck, boxy body ending at the hip, visible soft folds of thick jersey. On the left chest a small screen print in deep plum (#1A1423): the letters 'F13' inside a thin circle. Relaxed charcoal wide-leg trousers. Seamless light grey-lilac paper backdrop (#E9E8F2), large soft key light from the left, gentle shadow. Framed from mid-thigh up, centred. 4:5 portrait. No other text, no watermark, no logo other than the chest print.
+
+After generating, copy the PNG into /Users/jean-luc1515/f13shion/film/assets/images as model-cream-front.png (overwrite if present). Do not create any other files. Print the final path.

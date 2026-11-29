@@ -1,0 +1,148 @@
+<template>
+  <style>
+    @font-face { font-family: "Michroma"; src: url("assets/fonts/michroma-latin-400-normal.woff2") format("woff2"); }
+    @font-face { font-family: "Instrument Sans"; src: url("assets/fonts/instrument-sans-latin-wght-normal.woff2") format("woff2"); font-weight: 400 700; }
+    @font-face { font-family: "JetBrains Mono"; src: url("assets/fonts/jetbrains-mono-latin-500-normal.woff2") format("woff2"); font-weight: 500; }
+    #root { position: absolute; inset: 0; overflow: hidden; background: linear-gradient(180deg, #eef0fa 0%, #c3cff4 40%, #5d84e2 78%, #2a4a8f 100%); font-family: "Instrument Sans"; color: #1a1423; }
+    #pt-mat { position: absolute; left: 80px; top: 250px; width: 1760px; height: 770px; }
+    #pt-mat-in { position: absolute; inset: 0; background-color: #e4e2f3; background-image: linear-gradient(rgba(26,20,35,.07) 1px, transparent 1px), linear-gradient(90deg, rgba(26,20,35,.07) 1px, transparent 1px), linear-gradient(rgba(26,20,35,.13) 1px, transparent 1px), linear-gradient(90deg, rgba(26,20,35,.13) 1px, transparent 1px); background-size: 23px 23px, 23px 23px, 115px 115px, 115px 115px; border: 1px solid rgba(26,20,35,.16); box-shadow: 0 24px 60px rgba(26,20,35,.18); }
+    #pt-title { position: absolute; left: 120px; top: 66px; font-family: "Michroma"; font-size: 84px; letter-spacing: -3px; line-height: 1; white-space: nowrap; }
+    #pt-title2 { position: absolute; left: 120px; top: 160px; font-family: "Michroma"; font-size: 56px; letter-spacing: -3px; line-height: 1; color: #2a4a8f; white-space: nowrap; }
+    #pt-svg { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; }
+    .pt-mono { font-family: "JetBrains Mono"; font-weight: 500; font-size: 24px; fill: #2a4a8f; }
+    .pt-name { font-family: "Michroma"; font-size: 18px; fill: rgba(26,20,35,.62); letter-spacing: 1px; }
+    #pt-sizes { position: absolute; left: 1290px; top: 268px; display: flex; gap: 10px; }
+    .pt-chip { width: 92px; height: 52px; display: flex; align-items: center; justify-content: center; font-family: "JetBrains Mono"; font-weight: 500; font-size: 24px; background: #fff; border: 1px solid rgba(26,20,35,.2); color: #1a1423; }
+    #pt-flatp { position: absolute; left: 560px; top: 290px; width: 800px; height: 600px; background: #fff; border: 1px solid rgba(26,20,35,.16); box-shadow: 0 24px 60px rgba(26,20,35,.18); }
+    #pt-flatp svg { position: absolute; left: 20px; top: 40px; width: 760px; height: 540px; }
+  </style>
+  <div id="root" data-composition-id="pattern" data-width="1920" data-height="1080">
+    <div id="pt-mat" class="clip" data-start="0" data-duration="8"><div id="pt-mat-in"></div></div>
+    <div id="pt-title" class="clip" data-start="0" data-duration="8"><div id="pt-title-in">EXACT PATTERN.</div></div>
+    <div id="pt-title2" class="clip" data-start="0" data-duration="8"><div id="pt-title2-in">EVERY SIZE.</div></div>
+    <div id="pt-flatp" class="clip" data-start="0" data-duration="1.2">
+      <div id="pt-flatp-in" style="position:absolute;inset:0;background:#fff">
+        <svg viewBox="0 0 760 540"><path d="M320 50 L194 68 L64 143 L128 253 L194 206 L194 488 L566 488 L566 206 L632 253 L696 143 L566 68 L440 50 Q380 104 320 50 Z" fill="#efe7da" stroke="#1a1423" stroke-width="4" stroke-linejoin="round"/><path d="M330 52 Q380 92 430 52" fill="none" stroke="#1a1423" stroke-width="3"/><path d="M194 68 L194 206 M566 68 L566 206 M200 476 L560 476 M76 160 L134 243 M684 160 L626 243" fill="none" stroke="#1a1423" stroke-width="2" stroke-dasharray="8 7"/><circle cx="440" cy="143" r="27" fill="none" stroke="#1a1423" stroke-width="4"/><text x="440" y="150" text-anchor="middle" font-family="Michroma" font-size="17" fill="#1a1423">F13</text></svg>
+      </div>
+    </div>
+    <div id="pt-sizes" class="clip" data-start="0" data-duration="8">
+      <div class="pt-chip" id="pt-c0">XS</div><div class="pt-chip" id="pt-c1">S</div><div class="pt-chip" id="pt-c2">M</div><div class="pt-chip" id="pt-c3">L</div><div class="pt-chip" id="pt-c4">XL</div>
+    </div>
+    <svg id="pt-svg" class="clip" data-start="0" data-duration="8" viewBox="0 0 1920 1080" data-layout-allow-overflow>
+      <g id="pt-grade" fill="none" stroke-width="1.6"></g>
+      <g id="pt-pieces"></g>
+      <g id="pt-seams" fill="none" stroke-linecap="round"></g>
+      <g id="pt-arcs" fill="none" stroke-width="2.5" stroke-dasharray="9 7"></g>
+      <g id="pt-dims"></g>
+    </svg>
+  </div>
+  <script>
+    (function () {
+      const tl = gsap.timeline({ paused: true });
+      const root = document.querySelector('[data-composition-id="pattern"]');
+      const NS = "http://www.w3.org/2000/svg";
+      const P = F13.P, A = P.A, p = A.p, S = 4.6, HEM = 880;
+      const W = p.HALF_W, C = 2 * p.ARM;
+      // the 3D sheet order: sleeve L, back, front, sleeve R (sleeves raised 38 cm)
+      const gap = 40;
+      const bx = 960 - gap / 2 - W * S, fx = 960 + gap / 2 + W * S;
+      const slx = bx - W * S - gap - (C / 2) * S, srx = fx + W * S + gap + (C / 2) * S, sly = HEM - 38 * S;
+      const pieces = [
+        { id: "back", pts: A.back, ox: bx, oy: HEM, name: "BACK", from: [960 - bx, 0] },
+        { id: "front", pts: A.front, ox: fx, oy: HEM, name: "FRONT", from: [960 - fx, 0] },
+        { id: "slvL", pts: A.sleeve, ox: slx, oy: sly, name: "SLEEVE", from: [bx - slx, -40] },
+        { id: "slvR", pts: A.sleeve, ox: srx, oy: sly, name: "SLEEVE", from: [fx - srx, -40] },
+      ];
+      const el = (tag, attrs, parent) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; };
+      const gP = root.querySelector("#pt-pieces"), gS = root.querySelector("#pt-seams"), gA = root.querySelector("#pt-arcs"), gD = root.querySelector("#pt-dims"), gG = root.querySelector("#pt-grade");
+      pieces.forEach((pc) => {
+        const g = el("g", { id: "pt-" + pc.id }, gP);
+        el("path", { d: F13.path(pc.pts, S, pc.ox, pc.oy), fill: "#f6efe4", stroke: "#1a1423", "stroke-width": 2.5, "stroke-linejoin": "round" }, g);
+        // seam allowance (1 cm) dashed inside
+        const top = pc.id.startsWith("slv") ? p.SLV_LEN : p.LEN;
+        const cy = pc.oy - (top * 0.42) * S;
+        el("path", { d: "M" + pc.ox + " " + (cy - 70) + " L" + pc.ox + " " + (cy + 70) + " M" + (pc.ox - 8) + " " + (cy - 58) + " L" + pc.ox + " " + (cy - 70) + " L" + (pc.ox + 8) + " " + (cy - 58) + " M" + (pc.ox - 8) + " " + (cy + 58) + " L" + pc.ox + " " + (cy + 70) + " L" + (pc.ox + 8) + " " + (cy + 58), stroke: "rgba(26,20,35,.45)", "stroke-width": 2, fill: "none" }, g);
+        const t = el("text", { x: pc.ox, y: pc.oy - 18, "text-anchor": "middle", class: "pt-name" }, g); t.textContent = pc.name + (pc.id.startsWith("slv") ? "" : " · M");
+        // F13 ticket stamp on every piece
+        const st = el("g", { id: "pt-st-" + pc.id, opacity: 0 }, g);
+        const sx = pc.ox + (pc.id.startsWith("slv") ? 52 : -70), sy = cy + (pc.id.startsWith("slv") ? 6 : 40);
+        el("circle", { cx: sx, cy: sy, r: 22, fill: "none", stroke: "#1a1423", "stroke-width": 2.5 }, st);
+        const ft = el("text", { x: sx, y: sy + 6, "text-anchor": "middle", "font-family": "Michroma", "font-size": 14, fill: "#1a1423" }, st); ft.textContent = "F13";
+      });
+      // the chest print lands on the front piece: 9 cm circle at x +10, y 57.5 cm
+      const pg = el("g", { id: "pt-print", opacity: 0 }, root.querySelector("#pt-front"));
+      const pcx = fx + 10 * S, pcy = HEM - 57.5 * S;
+      el("circle", { cx: pcx, cy: pcy, r: 4.5 * S, fill: "none", stroke: "#1a1423", "stroke-width": 3.5 }, pg);
+      const pt = el("text", { x: pcx, y: pcy + 6, "text-anchor": "middle", "font-family": "Michroma", "font-size": 15, fill: "#1a1423" }, pg); pt.textContent = "F13";
+      // seams: one colour per pair
+      const E = (pc) => F13.bodyEdges(pc.pts, p);
+      const eb = E(pieces[0]), ef = E(pieces[1]);
+      const slvEdges = { capL: [[-C / 2, p.SLV_LEN], [-C / 4, p.SLV_LEN + 1.9]], capR: [[C / 4, p.SLV_LEN + 1.9], [C / 2, p.SLV_LEN]], sideL: [[-C / 2, p.SLV_LEN], [-C * p.CUFF / 2, 0]], sideR: [[C * p.CUFF / 2, 0], [C / 2, p.SLV_LEN]] };
+      const capPath = (pc) => F13.path(pc.pts.slice(2), S, pc.ox, pc.oy).replace(" Z", "");
+      const seams = [
+        { col: "#1a1423", segs: [[eb.shoulderR, pieces[0]], [eb.shoulderL, pieces[0]], [ef.shoulderR, pieces[1]], [ef.shoulderL, pieces[1]]] },
+        { col: "#2a4a8f", segs: [[eb.sideR, pieces[0]], [eb.sideL, pieces[0]], [ef.sideR, pieces[1]], [ef.sideL, pieces[1]]] },
+        { col: "#c8553d", segs: [[eb.armR, pieces[0]], [eb.armL, pieces[0]], [ef.armR, pieces[1]], [ef.armL, pieces[1]]], caps: true },
+        { col: "#3e7d5a", segs: [[slvEdges.sideL, pieces[2]], [slvEdges.sideR, pieces[2]], [slvEdges.sideL, pieces[3]], [slvEdges.sideR, pieces[3]]] },
+      ];
+      seams.forEach((sm, k) => {
+        const g = el("g", { id: "pt-seam" + k, stroke: sm.col, "stroke-width": 6 }, gS);
+        sm.segs.forEach(([e, pc]) => el("path", { d: F13.seg(e, S, pc.ox, pc.oy), "stroke-dasharray": 400, "stroke-dashoffset": 400, class: "pt-sd" + k }, g));
+        if (sm.caps) [pieces[2], pieces[3]].forEach((pc) => el("path", { d: capPath(pc), "stroke-dasharray": 400, "stroke-dashoffset": 400, class: "pt-sd" + k }, g));
+      });
+      // dashed arcs joining the pairs
+      const mid = (e, pc) => [pc.ox + (e[0][0] + e[1][0]) / 2 * S, pc.oy - (e[0][1] + e[1][1]) / 2 * S];
+      const arc = (a, b, lift, col, id) => { const mx = (a[0] + b[0]) / 2, my = Math.min(a[1], b[1]) - lift; el("path", { id, d: "M" + a[0].toFixed(1) + " " + a[1].toFixed(1) + " Q" + mx.toFixed(1) + " " + my.toFixed(1) + " " + b[0].toFixed(1) + " " + b[1].toFixed(1), stroke: col, opacity: 0 }, gA); };
+      arc(mid(eb.shoulderR, pieces[0]), mid(ef.shoulderL, pieces[1]), 90, "#1a1423", "pt-a0");
+      arc(mid(eb.sideR, pieces[0]), mid(ef.sideL, pieces[1]), 60, "#2a4a8f", "pt-a1");
+      arc(mid(eb.armL, pieces[0]), [slx, sly - p.SLV_LEN * S - 8], 70, "#c8553d", "pt-a2");
+      arc(mid(ef.armR, pieces[1]), [srx, sly - p.SLV_LEN * S - 8], 70, "#c8553d", "pt-a3");
+      arc(mid(slvEdges.sideL, pieces[2]), mid(slvEdges.sideR, pieces[2]), -60, "#3e7d5a", "pt-a4");
+      // measurements (cm, from the pattern numbers)
+      const dim = (id, x1, y1, x2, y2, label, lx, ly, anchor) => { const g = el("g", { id, opacity: 0 }, gD); el("path", { d: "M" + x1 + " " + y1 + " L" + x2 + " " + y2, stroke: "#2a4a8f", "stroke-width": 2 }, g); const t = el("text", { x: lx, y: ly, "text-anchor": anchor || "middle", class: "pt-mono" }, g); t.textContent = label; };
+      dim("pt-d0", fx - W * S, HEM + 26, fx + W * S, HEM + 26, (2 * W) + " cm", fx, HEM + 58);
+      dim("pt-d1", fx + W * S + 16, HEM, fx + W * S + 16, HEM - p.LEN * S, p.LEN + "", fx + W * S + 24, HEM - p.LEN * S / 2, "start");
+      dim("pt-d2", srx - C / 2 * S, sly + 26, srx + C / 2 * S, sly + 26, C + " cm", srx, sly + 58);
+      dim("pt-d3", bx - W * S, HEM + 26, bx + W * S, HEM + 26, (2 * W) + " cm", bx, HEM + 58);
+      dim("pt-d4", slx - C / 2 * S, sly + 26, slx + C / 2 * S, sly + 26, p.SLV_LEN + " cm long", slx, sly + 58);
+      // grading XS..XL nested on every piece (hem-aligned)
+      const tints = ["#9fb4e6", "#6f8fd6", "#1a1423", "#4b6bc0", "#2a4a8f"];
+      ["XS", "S", "M", "L", "XL"].forEach((s, i) => {
+        if (s === "M") return;
+        const G = P.grade[s];
+        const g = el("g", { id: "pt-g" + i, stroke: tints[i], opacity: 0 }, gG);
+        el("path", { d: F13.path(G.back, S, bx, HEM) }, g); el("path", { d: F13.path(G.front, S, fx, HEM) }, g);
+        el("path", { d: F13.path(G.sleeve, S, slx, sly) }, g); el("path", { d: F13.path(G.sleeve, S, srx, sly) }, g);
+      });
+
+      // ---- timeline ----
+      tl.fromTo("#pt-mat-in", { opacity: 0 }, { opacity: 1, duration: 0.5, ease: "power2.out" }, 0.0);
+      tl.fromTo("#pt-flatp-in", { opacity: 1 }, { opacity: 0, duration: 0.35, ease: "power2.in" }, 0.35);
+      tl.fromTo("#pt-title-in", { opacity: 0, y: 30 }, { opacity: 1, y: 0, duration: 0.6, ease: "power3.out" }, 0.15);
+      // the flat splits: back and front start stacked at centre and slide apart, sleeves come off the body
+      pieces.forEach((pc, i) => tl.fromTo("#pt-" + pc.id, { x: pc.from[0], y: pc.from[1], opacity: 0 }, { x: 0, y: 0, opacity: 1, duration: 0.8, ease: "power3.out" }, 0.4 + i * 0.13));
+      ["#pt-d3", "#pt-d0", "#pt-d1", "#pt-d4", "#pt-d2"].forEach((d, i) => tl.fromTo(d, { opacity: 0 }, { opacity: 1, duration: 0.3 }, 1.4 + i * 0.13));
+      for (let k = 0; k < 4; k++) {
+        tl.fromTo(".pt-sd" + k, { attr: { "stroke-dashoffset": 400 } }, { attr: { "stroke-dashoffset": 0 }, duration: 0.5, ease: "power2.out" }, 2.2 + k * 0.32);
+      }
+      [0, 1, 2, 3, 4].forEach((k) => tl.fromTo("#pt-a" + k, { opacity: 0 }, { opacity: 1, duration: 0.3 }, 2.45 + [0, 0.32, 0.64, 0.64, 0.96][k]));
+      tl.fromTo("#pt-print", { opacity: 0, scale: 1.7, transformOrigin: pcx + "px " + pcy + "px" }, { opacity: 1, scale: 1, duration: 0.45, ease: "power3.out" }, 3.7);
+      pieces.forEach((pc, i) => tl.fromTo("#pt-st-" + pc.id, { opacity: 0, scale: 1.5, transformOrigin: "50% 50%" }, { opacity: 1, scale: 1, duration: 0.35, ease: "power3.out" }, 3.95 + i * 0.13));
+      // grading
+      tl.fromTo("#pt-title2-in", { opacity: 0, y: 30 }, { opacity: 1, y: 0, duration: 0.6, ease: "power3.out" }, 4.6);
+      for (let i = 0; i < 5; i++) tl.fromTo("#pt-c" + i, { opacity: 0, y: 16 }, { opacity: 1, y: 0, duration: 0.35, ease: "power3.out" }, 4.75 + i * 0.13);
+      [2, 1, 3, 0, 4].forEach((i, k) => {
+        if (i === 2) { tl.fromTo("#pt-c2", { backgroundColor: "#ffffff", color: "#1a1423" }, { backgroundColor: "#1a1423", color: "#fff8f1", duration: 0.2 }, 4.95); return; }
+        tl.fromTo("#pt-g" + i, { opacity: 0 }, { opacity: 0.9, duration: 0.35, ease: "power2.out" }, 5.0 + k * 0.17);
+        tl.fromTo("#pt-c" + i, { backgroundColor: "#ffffff" }, { immediateRender: false, backgroundColor: "#d7def4", duration: 0.2 }, 5.0 + k * 0.17);
+      });
+      // clear the bench: only the pieces stay, ready to be lifted onto the form
+      tl.fromTo("#pt-grade, #pt-arcs, #pt-dims", { opacity: 1 }, { immediateRender: false, opacity: 0, duration: 0.35, ease: "power2.in" }, 6.75);
+      tl.fromTo("#pt-c0, #pt-c1, #pt-c2, #pt-c3, #pt-c4", { opacity: 1 }, { immediateRender: false, opacity: 0, duration: 0.3, ease: "power2.in" }, 6.75);
+      tl.fromTo("#pt-title-in, #pt-title2-in", { opacity: 1 }, { immediateRender: false, opacity: 0, duration: 0.3, ease: "power2.in" }, 6.85);
+      tl.fromTo("#pt-pieces, #pt-seams", { y: 0, scale: 1, transformOrigin: "960px 700px" }, { y: -40, scale: 0.92, duration: 0.8, ease: "power2.inOut" }, 7.05);
+      tl.fromTo("#pt-mat-in", { opacity: 1 }, { immediateRender: false, opacity: 0, duration: 0.6, ease: "power2.in" }, 7.2);
+      window.__timelines["pattern"] = tl;
+    })();
+  </script>
+</template>

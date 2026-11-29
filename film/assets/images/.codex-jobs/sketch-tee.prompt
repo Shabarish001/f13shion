@@ -1,0 +1,6 @@
+Use your built-in image generation tool to create exactly ONE image.
+
+REQUEST:
+A designer's hand-drawn fashion flat sketch of an oversized boxy t-shirt, front view, drawn with a black fine-liner and soft grey marker shading on off-white sketchbook paper. Drop shoulders, wide short sleeves ending above the elbow, crew neck with a ribbed neckband, straight hem, boxy cropped-at-hip length. A few loose construction lines, a dashed line showing the drop-shoulder seam, two small hand-written notes with arrows: 'drop shoulder' and 'boxy fit'. Small chest logo drawn as a simple outlined circle with the letters 'F13' inside. Top-down photo of the paper on a pale grey desk, soft daylight, slight paper texture, a grey pencil lying at the edge. 4:3 landscape. No other text, no watermark.
+
+After generating, copy the PNG into /Users/jean-luc1515/f13shion/film/assets/images as sketch-tee.png (overwrite if present). Do not create any other files. Print the final path.

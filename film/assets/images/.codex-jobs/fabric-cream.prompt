@@ -1,0 +1,6 @@
+Use your built-in image generation tool to create exactly ONE image.
+
+REQUEST:
+Macro photograph of heavyweight cream (#EFE7DA) cotton jersey fabric: visible knit loops, a ribbed crew neckband meeting the body with a neat double-needle cover stitch in matching thread, soft raking light from the left. Shallow depth of field. 16:9 landscape. No text.
+
+After generating, copy the PNG into /Users/jean-luc1515/f13shion/film/assets/images as fabric-cream.png (overwrite if present). Do not create any other files. Print the final path.

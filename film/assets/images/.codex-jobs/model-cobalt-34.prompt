@@ -1,0 +1,9 @@
+Use your built-in image generation tool to create exactly ONE image.
+Attached images, in order:
+Image 1: a reference. Match what the request asks you to take from it (e.g. the person's face and hair, or the style).
+Image 2: a reference. Match what the request asks you to take from it (e.g. the person's face and hair, or the style).
+
+REQUEST:
+Photoreal premium e-commerce studio photo. The same man as Image 1 (same face, hair, skin tone, build), now turned three-quarters to his left, one hand in trouser pocket, looking slightly off camera. He wears the t-shirt from Image 2: cobalt blue cotton jersey with the subtle all-over tonal 'F13' monogram print, cropped boxy fit ending at the waistband, drop shoulders, wide short sleeves. Charcoal wide-leg trousers. Same light grey-lilac seamless backdrop and soft key light from the left. Framed from knee up. 4:5 portrait. No other text, no watermark.
+
+After generating, copy the PNG into /Users/jean-luc1515/f13shion/film/assets/images as model-cobalt-34.png (overwrite if present). Do not create any other files. Print the final path.

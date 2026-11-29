@@ -1,0 +1,9 @@
+Use your built-in image generation tool to create exactly ONE image.
+Attached images, in order:
+Image 1: the image to EDIT. Change only what the request says; keep everything else (identity, composition, text, colours) identical.
+Image 2: a reference. Match what the request asks you to take from it (e.g. the person's face and hair, or the style).
+
+REQUEST:
+Edit the t-shirt photo: make the same t-shirt cobalt blue (#2A4A8F) cotton jersey with an all-over tonal print copied from the reference tile (Image 2): small lighter-blue 'F13' monograms and small circles in a repeating grid, printed subtly into the fabric at about 10 cm per tile. Make the body about 8 cm shorter (cropped boxy) and the sleeves slightly shorter. Remove the chest circle print. Keep the exact same top-down flat-lay composition, lighting, background, shadow and framing; keep the ribbed crew neck and drop shoulders. No other text.
+
+After generating, copy the PNG into /Users/jean-luc1515/f13shion/film/assets/images as flatlay-cobalt.png (overwrite if present). Do not create any other files. Print the final path.

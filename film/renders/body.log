@@ -1,0 +1,530 @@
+Blender 3.6.2 (hash e53e55951e7a built 2023-08-16 23:43:53)
+Device with name Apple M2 Pro supports metal minimum requirements
+Device with name Apple M2 Pro supports metal minimum requirements
+OBJ import of 'f13_body.obj' took 18.4 ms
+METAL API - DETECTED GPU: Apple M2 Pro
+Fra:1 Mem:85.73M (Peak 86.50M) | Time:00:01.46 | Syncing Cyc
+Fra:1 Mem:85.92M (Peak 86.50M) | Time:00:01.48 | Syncing Key
+Fra:1 Mem:85.92M (Peak 86.50M) | Time:00:01.48 | Syncing Fill
+Fra:1 Mem:85.92M (Peak 86.50M) | Time:00:01.48 | Syncing RimR
+Fra:1 Mem:85.92M (Peak 86.50M) | Time:00:01.48 | Syncing RimL
+Fra:1 Mem:85.92M (Peak 86.50M) | Time:00:01.48 | Syncing Top
+Fra:1 Mem:85.93M (Peak 86.50M) | Time:00:01.48 | Syncing Body
+Fra:1 Mem:113.85M (Peak 115.48M) | Time:00:01.50 | Syncing Cam
+Fra:1 Mem:113.85M (Peak 115.48M) | Time:00:01.50 | Rendering 1 / 97 samples
+Fra:1 Mem:92.75M (Peak 115.48M) | Time:00:02.86 | Rendering 26 / 96 samples
+Fra:1 Mem:92.81M (Peak 115.48M) | Time:00:03.51 | Rendering 51 / 96 samples
+Fra:1 Mem:92.75M (Peak 115.48M) | Time:00:04.04 | Rendering 76 / 96 samples
+Fra:1 Mem:92.81M (Peak 115.48M) | Time:00:04.51 | Rendering 96 / 96 samples
+Saved: '../renders/body/f_0001.png'
+ Time: 00:05.26 (Saving: 00:00.62)
+
+Fra:2 Mem:92.74M (Peak 142.76M) | Time:00:00.00 | Syncing Cyc
+Fra:2 Mem:92.74M (Peak 142.76M) | Time:00:00.00 | Syncing Key
+Fra:2 Mem:92.74M (Peak 142.76M) | Time:00:00.00 | Syncing Fill
+Fra:2 Mem:92.74M (Peak 142.76M) | Time:00:00.00 | Syncing RimR
+Fra:2 Mem:92.74M (Peak 142.76M) | Time:00:00.00 | Syncing RimL
+Fra:2 Mem:92.74M (Peak 142.76M) | Time:00:00.00 | Syncing Top
+Fra:2 Mem:92.74M (Peak 142.76M) | Time:00:00.00 | Syncing Body
+Fra:2 Mem:92.74M (Peak 142.76M) | Time:00:00.00 | Syncing Cam
+Fra:2 Mem:92.75M (Peak 142.76M) | Time:00:00.01 | Rendering 1 / 97 samples
+Fra:2 Mem:92.81M (Peak 142.76M) | Time:00:01.23 | Rendering 26 / 96 samples
+Fra:2 Mem:92.75M (Peak 142.76M) | Time:00:02.32 | Rendering 51 / 96 samples
+Fra:2 Mem:92.75M (Peak 142.76M) | Time:00:03.18 | Rendering 76 / 96 samples
+Fra:2 Mem:92.75M (Peak 142.76M) | Time:00:03.58 | Rendering 96 / 96 samples
+Saved: '../renders/body/f_0002.png'
+ Time: 00:04.08 (Saving: 00:00.43)
+
+Fra:3 Mem:92.74M (Peak 146.51M) | Time:00:00.00 | Syncing Cyc
+Fra:3 Mem:92.74M (Peak 146.51M) | Time:00:00.00 | Syncing Key
+Fra:3 Mem:92.74M (Peak 146.51M) | Time:00:00.00 | Syncing Fill
+Fra:3 Mem:92.74M (Peak 146.51M) | Time:00:00.00 | Syncing RimR
+Fra:3 Mem:92.74M (Peak 146.51M) | Time:00:00.00 | Syncing RimL
+Fra:3 Mem:92.74M (Peak 146.51M) | Time:00:00.00 | Syncing Top
+Fra:3 Mem:92.74M (Peak 146.51M) | Time:00:00.00 | Syncing Body
+Fra:3 Mem:92.74M (Peak 146.51M) | Time:00:00.00 | Syncing Cam
+Fra:3 Mem:92.75M (Peak 146.51M) | Time:00:00.00 | Rendering 1 / 97 samples
+Fra:3 Mem:92.81M (Peak 146.51M) | Time:00:00.88 | Rendering 26 / 96 samples
+Fra:3 Mem:92.75M (Peak 146.51M) | Time:00:02.11 | Rendering 51 / 96 samples
+Fra:3 Mem:92.75M (Peak 146.51M) | Time:00:03.36 | Rendering 76 / 96 samples
+Fra:3 Mem:92.75M (Peak 146.51M) | Time:00:04.37 | Rendering 96 / 96 samples
+Saved: '../renders/body/f_0003.png'
+ Time: 00:04.68 (Saving: 00:00.21)
+
+Fra:4 Mem:92.74M (Peak 153.77M) | Time:00:00.02 | Syncing Cyc
+Fra:4 Mem:92.74M (Peak 153.77M) | Time:00:00.02 | Syncing Key
+Fra:4 Mem:92.74M (Peak 153.77M) | Time:00:00.02 | Syncing Fill
+Fra:4 Mem:92.74M (Peak 153.77M) | Time:00:00.02 | Syncing RimR
+Fra:4 Mem:92.74M (Peak 153.77M) | Time:00:00.02 | Syncing RimL
+Fra:4 Mem:92.74M (Peak 153.77M) | Time:00:00.02 | Syncing Top
+Fra:4 Mem:92.74M (Peak 153.77M) | Time:00:00.02 | Syncing Body
+Fra:4 Mem:92.74M (Peak 153.77M) | Time:00:00.02 | Syncing Cam
+Fra:4 Mem:92.75M (Peak 153.77M) | Time:00:00.02 | Rendering 1 / 97 samples
+Fra:4 Mem:92.81M (Peak 153.77M) | Time:00:00.57 | Rendering 26 / 96 samples
+Fra:4 Mem:92.75M (Peak 153.77M) | Time:00:01.44 | Rendering 51 / 96 samples
+Fra:4 Mem:92.75M (Peak 153.77M) | Time:00:02.64 | Rendering 76 / 96 samples
+Fra:4 Mem:92.75M (Peak 153.77M) | Time:00:03.53 | Rendering 96 / 96 samples
+Saved: '../renders/body/f_0004.png'
+ Time: 00:03.81 (Saving: 00:00.18)
+
+Fra:5 Mem:92.74M (Peak 153.77M) | Time:00:00.00 | Syncing Cyc
+Fra:5 Mem:92.74M (Peak 153.77M) | Time:00:00.00 | Syncing Key
+Fra:5 Mem:92.74M (Peak 153.77M) | Time:00:00.00 | Syncing Fill
+Fra:5 Mem:92.74M (Peak 153.77M) | Time:00:00.00 | Syncing RimR
+Fra:5 Mem:92.74M (Peak 153.77M) | Time:00:00.00 | Syncing RimL
+Fra:5 Mem:92.74M (Peak 153.77M) | Time:00:00.00 | Syncing Top
+Fra:5 Mem:92.74M (Peak 153.77M) | Time:00:00.00 | Syncing Body
+Fra:5 Mem:92.74M (Peak 153.77M) | Time:00:00.00 | Syncing Cam
+Fra:5 Mem:92.75M (Peak 153.77M) | Time:00:00.00 | Rendering 1 / 97 samples
+Fra:5 Mem:92.81M (Peak 153.77M) | Time:00:01.02 | Rendering 26 / 96 samples
+Fra:5 Mem:92.75M (Peak 153.77M) | Time:00:01.61 | Rendering 51 / 96 samples
+Fra:5 Mem:92.75M (Peak 153.77M) | Time:00:02.57 | Rendering 76 / 96 samples
+Fra:5 Mem:92.75M (Peak 153.77M) | Time:00:03.43 | Rendering 96 / 96 samples
+Saved: '../renders/body/f_0005.png'
+ Time: 00:03.69 (Saving: 00:00.18)
+
+Fra:6 Mem:92.74M (Peak 153.77M) | Time:00:00.00 | Syncing Cyc
+Fra:6 Mem:92.74M (Peak 153.77M) | Time:00:00.00 | Syncing Key
+Fra:6 Mem:92.74M (Peak 153.77M) | Time:00:00.00 | Syncing Fill
+Fra:6 Mem:92.74M (Peak 153.77M) | Time:00:00.00 | Syncing RimR
+Fra:6 Mem:92.74M (Peak 153.77M) | Time:00:00.00 | Syncing RimL
+Fra:6 Mem:92.74M (Peak 153.77M) | Time:00:00.00 | Syncing Top
+Fra:6 Mem:92.74M (Peak 153.77M) | Time:00:00.00 | Syncing Body
+Fra:6 Mem:92.74M (Peak 153.77M) | Time:00:00.00 | Syncing Cam
+Fra:6 Mem:92.75M (Peak 153.77M) | Time:00:00.00 | Rendering 1 / 97 samples
+Fra:6 Mem:92.81M (Peak 153.77M) | Time:00:01.19 | Rendering 26 / 96 samples
+Fra:6 Mem:92.75M (Peak 153.77M) | Time:00:02.40 | Rendering 51 / 96 samples
+Fra:6 Mem:92.75M (Peak 153.77M) | Time:00:03.12 | Rendering 76 / 96 samples
+Fra:6 Mem:92.75M (Peak 153.77M) | Time:00:04.27 | Rendering 96 / 96 samples
+Saved: '../renders/body/f_0006.png'
+ Time: 00:04.56 (Saving: 00:00.18)
+
+Fra:7 Mem:92.74M (Peak 153.77M) | Time:00:00.00 | Syncing Cyc
+Fra:7 Mem:92.74M (Peak 153.77M) | Time:00:00.00 | Syncing Key
+Fra:7 Mem:92.74M (Peak 153.77M) | Time:00:00.00 | Syncing Fill
+Fra:7 Mem:92.74M (Peak 153.77M) | Time:00:00.00 | Syncing RimR
+Fra:7 Mem:92.74M (Peak 153.77M) | Time:00:00.00 | Syncing RimL
+Fra:7 Mem:92.74M (Peak 153.77M) | Time:00:00.00 | Syncing Top
+Fra:7 Mem:92.74M (Peak 153.77M) | Time:00:00.00 | Syncing Body
+Fra:7 Mem:92.74M (Peak 153.77M) | Time:00:00.00 | Syncing Cam
+Fra:7 Mem:92.75M (Peak 153.77M) | Time:00:00.00 | Rendering 1 / 97 samples
+Fra:7 Mem:92.81M (Peak 153.77M) | Time:00:01.59 | Rendering 26 / 96 samples
+Fra:7 Mem:92.75M (Peak 153.77M) | Time:00:03.18 | Rendering 51 / 96 samples
+Fra:7 Mem:92.75M (Peak 153.77M) | Time:00:04.45 | Rendering 76 / 96 samples
+Fra:7 Mem:92.75M (Peak 153.77M) | Time:00:05.07 | Rendering 96 / 96 samples
+Saved: '../renders/body/f_0007.png'
+ Time: 00:05.51 (Saving: 00:00.38)
+
+Fra:8 Mem:92.74M (Peak 154.01M) | Time:00:00.01 | Syncing Cyc
+Fra:8 Mem:92.74M (Peak 154.01M) | Time:00:00.01 | Syncing Key
+Fra:8 Mem:92.74M (Peak 154.01M) | Time:00:00.01 | Syncing Fill
+Fra:8 Mem:92.74M (Peak 154.01M) | Time:00:00.01 | Syncing RimR
+Fra:8 Mem:92.74M (Peak 154.01M) | Time:00:00.01 | Syncing RimL
+Fra:8 Mem:92.74M (Peak 154.01M) | Time:00:00.01 | Syncing Top
+Fra:8 Mem:92.74M (Peak 154.01M) | Time:00:00.01 | Syncing Body
+Fra:8 Mem:92.74M (Peak 154.01M) | Time:00:00.01 | Syncing Cam
+Fra:8 Mem:92.75M (Peak 154.01M) | Time:00:00.01 | Rendering 1 / 97 samples
+Fra:8 Mem:92.81M (Peak 154.01M) | Time:00:00.75 | Rendering 26 / 96 samples
+Fra:8 Mem:92.75M (Peak 154.01M) | Time:00:01.98 | Rendering 51 / 96 samples
+Fra:8 Mem:92.75M (Peak 154.01M) | Time:00:03.18 | Rendering 76 / 96 samples
+Fra:8 Mem:92.75M (Peak 154.01M) | Time:00:04.14 | Rendering 96 / 96 samples
+Saved: '../renders/body/f_0008.png'
+ Time: 00:04.48 (Saving: 00:00.25)
+
+Fra:9 Mem:92.74M (Peak 154.01M) | Time:00:00.00 | Syncing Cyc
+Fra:9 Mem:92.74M (Peak 154.01M) | Time:00:00.01 | Syncing Key
+Fra:9 Mem:92.74M (Peak 154.01M) | Time:00:00.01 | Syncing Fill
+Fra:9 Mem:92.74M (Peak 154.01M) | Time:00:00.01 | Syncing RimR
+Fra:9 Mem:92.74M (Peak 154.01M) | Time:00:00.01 | Syncing RimL
+Fra:9 Mem:92.74M (Peak 154.01M) | Time:00:00.01 | Syncing Top
+Fra:9 Mem:92.74M (Peak 154.01M) | Time:00:00.01 | Syncing Body
+Fra:9 Mem:92.74M (Peak 154.01M) | Time:00:00.01 | Syncing Cam
+Fra:9 Mem:92.75M (Peak 154.01M) | Time:00:00.01 | Rendering 1 / 97 samples
+Fra:9 Mem:92.81M (Peak 154.01M) | Time:00:00.87 | Rendering 26 / 96 samples
+Fra:9 Mem:92.75M (Peak 154.01M) | Time:00:01.44 | Rendering 51 / 96 samples
+Fra:9 Mem:92.75M (Peak 154.01M) | Time:00:02.48 | Rendering 76 / 96 samples
+Fra:9 Mem:92.75M (Peak 154.01M) | Time:00:03.47 | Rendering 96 / 96 samples
+Saved: '../renders/body/f_0009.png'
+ Time: 00:03.82 (Saving: 00:00.25)
+
+Fra:10 Mem:92.74M (Peak 154.01M) | Time:00:00.00 | Syncing Cyc
+Fra:10 Mem:92.74M (Peak 154.01M) | Time:00:00.00 | Syncing Key
+Fra:10 Mem:92.74M (Peak 154.01M) | Time:00:00.00 | Syncing Fill
+Fra:10 Mem:92.74M (Peak 154.01M) | Time:00:00.00 | Syncing RimR
+Fra:10 Mem:92.74M (Peak 154.01M) | Time:00:00.00 | Syncing RimL
+Fra:10 Mem:92.74M (Peak 154.01M) | Time:00:00.00 | Syncing Top
+Fra:10 Mem:92.74M (Peak 154.01M) | Time:00:00.00 | Syncing Body
+Fra:10 Mem:92.74M (Peak 154.01M) | Time:00:00.00 | Syncing Cam
+Fra:10 Mem:92.75M (Peak 154.01M) | Time:00:00.00 | Rendering 1 / 97 samples
+Fra:10 Mem:92.81M (Peak 154.01M) | Time:00:01.22 | Rendering 26 / 96 samples
+Fra:10 Mem:92.75M (Peak 154.01M) | Time:00:02.35 | Rendering 51 / 96 samples
+Fra:10 Mem:92.75M (Peak 154.01M) | Time:00:02.92 | Rendering 76 / 96 samples
+Fra:10 Mem:92.75M (Peak 154.01M) | Time:00:03.37 | Rendering 96 / 96 samples
+Saved: '../renders/body/f_0010.png'
+ Time: 00:03.75 (Saving: 00:00.33)
+
+Fra:11 Mem:92.74M (Peak 154.01M) | Time:00:00.00 | Syncing Cyc
+Fra:11 Mem:92.74M (Peak 154.01M) | Time:00:00.00 | Syncing Key
+Fra:11 Mem:92.74M (Peak 154.01M) | Time:00:00.00 | Syncing Fill
+Fra:11 Mem:92.74M (Peak 154.01M) | Time:00:00.00 | Syncing RimR
+Fra:11 Mem:92.74M (Peak 154.01M) | Time:00:00.00 | Syncing RimL
+Fra:11 Mem:92.74M (Peak 154.01M) | Time:00:00.00 | Syncing Top
+Fra:11 Mem:92.74M (Peak 154.01M) | Time:00:00.00 | Syncing Body
+Fra:11 Mem:92.74M (Peak 154.01M) | Time:00:00.00 | Syncing Cam
+Fra:11 Mem:92.75M (Peak 154.01M) | Time:00:00.00 | Rendering 1 / 97 samples
+Fra:11 Mem:92.81M (Peak 154.01M) | Time:00:00.64 | Rendering 26 / 96 samples
+Fra:11 Mem:92.75M (Peak 154.01M) | Time:00:01.81 | Rendering 51 / 96 samples
+Fra:11 Mem:92.75M (Peak 154.01M) | Time:00:03.14 | Rendering 76 / 96 samples
+Fra:11 Mem:92.75M (Peak 154.01M) | Time:00:04.20 | Rendering 96 / 96 samples
+Saved: '../renders/body/f_0011.png'
+ Time: 00:04.58 (Saving: 00:00.27)
+
+Fra:12 Mem:92.74M (Peak 154.01M) | Time:00:00.00 | Syncing Cyc
+Fra:12 Mem:92.74M (Peak 154.01M) | Time:00:00.00 | Syncing Key
+Fra:12 Mem:92.74M (Peak 154.01M) | Time:00:00.00 | Syncing Fill
+Fra:12 Mem:92.74M (Peak 154.01M) | Time:00:00.00 | Syncing RimR
+Fra:12 Mem:92.74M (Peak 154.01M) | Time:00:00.00 | Syncing RimL
+Fra:12 Mem:92.74M (Peak 154.01M) | Time:00:00.00 | Syncing Top
+Fra:12 Mem:92.74M (Peak 154.01M) | Time:00:00.00 | Syncing Body
+Fra:12 Mem:92.74M (Peak 154.01M) | Time:00:00.00 | Syncing Cam
+Fra:12 Mem:92.75M (Peak 154.01M) | Time:00:00.00 | Rendering 1 / 97 samples
+Fra:12 Mem:92.81M (Peak 154.01M) | Time:00:00.89 | Rendering 26 / 96 samples
+Fra:12 Mem:92.75M (Peak 154.01M) | Time:00:01.42 | Rendering 51 / 96 samples
+Fra:12 Mem:92.75M (Peak 154.01M) | Time:00:02.20 | Rendering 76 / 96 samples
+Fra:12 Mem:92.75M (Peak 154.01M) | Time:00:03.09 | Rendering 96 / 96 samples
+Saved: '../renders/body/f_0012.png'
+ Time: 00:03.54 (Saving: 00:00.35)
+
+Fra:13 Mem:92.74M (Peak 154.01M) | Time:00:00.00 | Syncing Cyc
+Fra:13 Mem:92.74M (Peak 154.01M) | Time:00:00.00 | Syncing Key
+Fra:13 Mem:92.74M (Peak 154.01M) | Time:00:00.00 | Syncing Fill
+Fra:13 Mem:92.74M (Peak 154.01M) | Time:00:00.00 | Syncing RimR
+Fra:13 Mem:92.74M (Peak 154.01M) | Time:00:00.00 | Syncing RimL
+Fra:13 Mem:92.74M (Peak 154.01M) | Time:00:00.00 | Syncing Top
+Fra:13 Mem:92.74M (Peak 154.01M) | Time:00:00.00 | Syncing Body
+Fra:13 Mem:92.74M (Peak 154.01M) | Time:00:00.00 | Syncing Cam
+Fra:13 Mem:92.75M (Peak 154.01M) | Time:00:00.00 | Rendering 1 / 97 samples
+Fra:13 Mem:92.81M (Peak 154.01M) | Time:00:01.23 | Rendering 26 / 96 samples
+Fra:13 Mem:92.75M (Peak 154.01M) | Time:00:02.46 | Rendering 51 / 96 samples
+Fra:13 Mem:92.75M (Peak 154.01M) | Time:00:03.01 | Rendering 76 / 96 samples
+Fra:13 Mem:92.75M (Peak 154.01M) | Time:00:03.51 | Rendering 96 / 96 samples
+Saved: '../renders/body/f_0013.png'
+ Time: 00:03.88 (Saving: 00:00.26)
+
+Fra:14 Mem:93.01M (Peak 154.01M) | Time:00:00.00 | Syncing Cyc
+Fra:14 Mem:93.01M (Peak 154.01M) | Time:00:00.00 | Syncing Key
+Fra:14 Mem:93.01M (Peak 154.01M) | Time:00:00.00 | Syncing Fill
+Fra:14 Mem:93.01M (Peak 154.01M) | Time:00:00.00 | Syncing RimR
+Fra:14 Mem:93.01M (Peak 154.01M) | Time:00:00.00 | Syncing RimL
+Fra:14 Mem:93.01M (Peak 154.01M) | Time:00:00.00 | Syncing Top
+Fra:14 Mem:93.01M (Peak 154.01M) | Time:00:00.00 | Syncing Body
+Fra:14 Mem:93.02M (Peak 154.01M) | Time:00:00.00 | Syncing Line_front
+Fra:14 Mem:93.18M (Peak 154.01M) | Time:00:00.03 | Syncing Cam
+Fra:14 Mem:93.40M (Peak 154.01M) | Time:00:00.03 | Rendering 1 / 97 samples
+Fra:14 Mem:93.30M (Peak 154.01M) | Time:00:01.31 | Rendering 26 / 96 samples
+Fra:14 Mem:93.24M (Peak 154.01M) | Time:00:02.56 | Rendering 51 / 96 samples
+Fra:14 Mem:93.24M (Peak 154.01M) | Time:00:03.83 | Rendering 76 / 96 samples
+Fra:14 Mem:93.24M (Peak 154.01M) | Time:00:04.43 | Rendering 96 / 96 samples
+Saved: '../renders/body/f_0014.png'
+ Time: 00:04.76 (Saving: 00:00.27)
+
+Fra:15 Mem:93.03M (Peak 154.26M) | Time:00:00.00 | Syncing Cyc
+Fra:15 Mem:93.03M (Peak 154.26M) | Time:00:00.00 | Syncing Key
+Fra:15 Mem:93.03M (Peak 154.26M) | Time:00:00.00 | Syncing Fill
+Fra:15 Mem:93.03M (Peak 154.26M) | Time:00:00.00 | Syncing RimR
+Fra:15 Mem:93.03M (Peak 154.26M) | Time:00:00.00 | Syncing RimL
+Fra:15 Mem:93.03M (Peak 154.26M) | Time:00:00.00 | Syncing Top
+Fra:15 Mem:93.03M (Peak 154.26M) | Time:00:00.00 | Syncing Body
+Fra:15 Mem:93.03M (Peak 154.26M) | Time:00:00.00 | Syncing Line_front
+Fra:15 Mem:93.19M (Peak 154.26M) | Time:00:00.00 | Syncing Cam
+Fra:15 Mem:93.40M (Peak 154.26M) | Time:00:00.00 | Rendering 1 / 97 samples
+Fra:15 Mem:93.30M (Peak 154.26M) | Time:00:00.92 | Rendering 26 / 96 samples
+Fra:15 Mem:93.24M (Peak 154.26M) | Time:00:02.01 | Rendering 51 / 96 samples
+Fra:15 Mem:93.24M (Peak 154.26M) | Time:00:03.16 | Rendering 76 / 96 samples
+Fra:15 Mem:93.24M (Peak 154.26M) | Time:00:04.08 | Rendering 96 / 96 samples
+Saved: '../renders/body/f_0015.png'
+ Time: 00:04.81 (Saving: 00:00.63)
+
+Fra:16 Mem:93.03M (Peak 154.26M) | Time:00:00.00 | Syncing Cyc
+Fra:16 Mem:93.03M (Peak 154.26M) | Time:00:00.00 | Syncing Key
+Fra:16 Mem:93.03M (Peak 154.26M) | Time:00:00.00 | Syncing Fill
+Fra:16 Mem:93.03M (Peak 154.26M) | Time:00:00.00 | Syncing RimR
+Fra:16 Mem:93.03M (Peak 154.26M) | Time:00:00.00 | Syncing RimL
+Fra:16 Mem:93.03M (Peak 154.26M) | Time:00:00.00 | Syncing Top
+Fra:16 Mem:93.03M (Peak 154.26M) | Time:00:00.00 | Syncing Body
+Fra:16 Mem:93.03M (Peak 154.26M) | Time:00:00.00 | Syncing Line_front
+Fra:16 Mem:93.19M (Peak 154.26M) | Time:00:00.00 | Syncing Cam
+Fra:16 Mem:93.41M (Peak 154.26M) | Time:00:00.00 | Rendering 1 / 97 samples
+Fra:16 Mem:93.30M (Peak 154.26M) | Time:00:00.59 | Rendering 26 / 96 samples
+Fra:16 Mem:93.24M (Peak 154.26M) | Time:00:01.20 | Rendering 51 / 96 samples
+Fra:16 Mem:93.24M (Peak 154.26M) | Time:00:02.42 | Rendering 76 / 96 samples
+Fra:16 Mem:93.24M (Peak 154.26M) | Time:00:03.37 | Rendering 96 / 96 samples
+Saved: '../renders/body/f_0016.png'
+ Time: 00:03.76 (Saving: 00:00.30)
+
+Fra:17 Mem:93.03M (Peak 154.26M) | Time:00:00.00 | Syncing Cyc
+Fra:17 Mem:93.03M (Peak 154.26M) | Time:00:00.00 | Syncing Key
+Fra:17 Mem:93.03M (Peak 154.26M) | Time:00:00.00 | Syncing Fill
+Fra:17 Mem:93.03M (Peak 154.26M) | Time:00:00.00 | Syncing RimR
+Fra:17 Mem:93.03M (Peak 154.26M) | Time:00:00.00 | Syncing RimL
+Fra:17 Mem:93.03M (Peak 154.26M) | Time:00:00.00 | Syncing Top
+Fra:17 Mem:93.03M (Peak 154.26M) | Time:00:00.00 | Syncing Body
+Fra:17 Mem:93.03M (Peak 154.26M) | Time:00:00.00 | Syncing Line_front
+Fra:17 Mem:93.19M (Peak 154.26M) | Time:00:00.00 | Syncing Cam
+Fra:17 Mem:93.41M (Peak 154.26M) | Time:00:00.00 | Rendering 1 / 97 samples
+Fra:17 Mem:93.30M (Peak 154.26M) | Time:00:01.20 | Rendering 26 / 96 samples
+Fra:17 Mem:93.24M (Peak 154.26M) | Time:00:01.95 | Rendering 51 / 96 samples
+Fra:17 Mem:93.24M (Peak 154.26M) | Time:00:02.56 | Rendering 76 / 96 samples
+Fra:17 Mem:93.24M (Peak 154.26M) | Time:00:03.06 | Rendering 96 / 96 samples
+Saved: '../renders/body/f_0017.png'
+ Time: 00:03.54 (Saving: 00:00.41)
+
+Fra:18 Mem:93.03M (Peak 154.50M) | Time:00:00.00 | Syncing Cyc
+Fra:18 Mem:93.03M (Peak 154.50M) | Time:00:00.00 | Syncing Key
+Fra:18 Mem:93.03M (Peak 154.50M) | Time:00:00.00 | Syncing Fill
+Fra:18 Mem:93.03M (Peak 154.50M) | Time:00:00.00 | Syncing RimR
+Fra:18 Mem:93.03M (Peak 154.50M) | Time:00:00.00 | Syncing RimL
+Fra:18 Mem:93.03M (Peak 154.50M) | Time:00:00.00 | Syncing Top
+Fra:18 Mem:93.03M (Peak 154.50M) | Time:00:00.00 | Syncing Body
+Fra:18 Mem:93.03M (Peak 154.50M) | Time:00:00.00 | Syncing Line_front
+Fra:18 Mem:93.19M (Peak 154.50M) | Time:00:00.00 | Syncing Cam
+Fra:18 Mem:93.41M (Peak 154.50M) | Time:00:00.00 | Rendering 1 / 97 samples
+Fra:18 Mem:93.30M (Peak 154.50M) | Time:00:00.59 | Rendering 26 / 96 samples
+Fra:18 Mem:93.24M (Peak 154.50M) | Time:00:01.65 | Rendering 51 / 96 samples
+Fra:18 Mem:93.24M (Peak 154.50M) | Time:00:02.89 | Rendering 76 / 96 samples
+Fra:18 Mem:93.24M (Peak 154.50M) | Time:00:03.88 | Rendering 96 / 96 samples
+Saved: '../renders/body/f_0018.png'
+ Time: 00:04.30 (Saving: 00:00.29)
+
+Fra:19 Mem:93.03M (Peak 154.50M) | Time:00:00.00 | Syncing Cyc
+Fra:19 Mem:93.03M (Peak 154.50M) | Time:00:00.00 | Syncing Key
+Fra:19 Mem:93.03M (Peak 154.50M) | Time:00:00.00 | Syncing Fill
+Fra:19 Mem:93.03M (Peak 154.50M) | Time:00:00.00 | Syncing RimR
+Fra:19 Mem:93.03M (Peak 154.50M) | Time:00:00.00 | Syncing RimL
+Fra:19 Mem:93.03M (Peak 154.50M) | Time:00:00.00 | Syncing Top
+Fra:19 Mem:93.03M (Peak 154.50M) | Time:00:00.00 | Syncing Body
+Fra:19 Mem:93.03M (Peak 154.50M) | Time:00:00.00 | Syncing Line_front
+Fra:19 Mem:93.19M (Peak 154.50M) | Time:00:00.00 | Syncing Cam
+Fra:19 Mem:93.41M (Peak 154.50M) | Time:00:00.01 | Rendering 1 / 97 samples
+Fra:19 Mem:93.30M (Peak 154.50M) | Time:00:01.04 | Rendering 26 / 96 samples
+Fra:19 Mem:93.24M (Peak 154.50M) | Time:00:01.65 | Rendering 51 / 96 samples
+Fra:19 Mem:93.24M (Peak 154.50M) | Time:00:02.74 | Rendering 76 / 96 samples
+Fra:19 Mem:93.24M (Peak 154.50M) | Time:00:03.70 | Rendering 96 / 96 samples
+Saved: '../renders/body/f_0019.png'
+ Time: 00:04.15 (Saving: 00:00.31)
+
+Fra:20 Mem:93.03M (Peak 154.50M) | Time:00:00.00 | Syncing Cyc
+Fra:20 Mem:93.03M (Peak 154.50M) | Time:00:00.00 | Syncing Key
+Fra:20 Mem:93.03M (Peak 154.50M) | Time:00:00.00 | Syncing Fill
+Fra:20 Mem:93.03M (Peak 154.50M) | Time:00:00.00 | Syncing RimR
+Fra:20 Mem:93.03M (Peak 154.50M) | Time:00:00.00 | Syncing RimL
+Fra:20 Mem:93.03M (Peak 154.50M) | Time:00:00.00 | Syncing Top
+Fra:20 Mem:93.03M (Peak 154.50M) | Time:00:00.00 | Syncing Body
+Fra:20 Mem:93.03M (Peak 154.50M) | Time:00:00.00 | Syncing Line_front
+Fra:20 Mem:93.19M (Peak 154.50M) | Time:00:00.00 | Syncing Cam
+Fra:20 Mem:93.41M (Peak 154.50M) | Time:00:00.00 | Rendering 1 / 97 samples
+Fra:20 Mem:93.30M (Peak 154.50M) | Time:00:01.19 | Rendering 26 / 96 samples
+Fra:20 Mem:93.24M (Peak 154.50M) | Time:00:02.01 | Rendering 51 / 96 samples
+Fra:20 Mem:93.24M (Peak 154.50M) | Time:00:02.61 | Rendering 76 / 96 samples
+Fra:20 Mem:93.24M (Peak 154.50M) | Time:00:03.16 | Rendering 96 / 96 samples
+Saved: '../renders/body/f_0020.png'
+ Time: 00:03.93 (Saving: 00:00.65)
+
+Fra:21 Mem:93.03M (Peak 154.50M) | Time:00:00.00 | Syncing Cyc
+Fra:21 Mem:93.03M (Peak 154.50M) | Time:00:00.00 | Syncing Key
+Fra:21 Mem:93.03M (Peak 154.50M) | Time:00:00.00 | Syncing Fill
+Fra:21 Mem:93.03M (Peak 154.50M) | Time:00:00.00 | Syncing RimR
+Fra:21 Mem:93.03M (Peak 154.50M) | Time:00:00.00 | Syncing RimL
+Fra:21 Mem:93.03M (Peak 154.50M) | Time:00:00.00 | Syncing Top
+Fra:21 Mem:93.03M (Peak 154.50M) | Time:00:00.00 | Syncing Body
+Fra:21 Mem:93.03M (Peak 154.50M) | Time:00:00.00 | Syncing Line_front
+Fra:21 Mem:93.19M (Peak 154.50M) | Time:00:00.00 | Syncing Cam
+Fra:21 Mem:93.41M (Peak 154.50M) | Time:00:00.01 | Rendering 1 / 97 samples
+Fra:21 Mem:93.30M (Peak 154.50M) | Time:00:01.21 | Rendering 26 / 96 samples
+Fra:21 Mem:93.24M (Peak 154.50M) | Time:00:02.32 | Rendering 51 / 96 samples
+Fra:21 Mem:93.24M (Peak 154.50M) | Time:00:03.29 | Rendering 76 / 96 samples
+Fra:21 Mem:93.24M (Peak 154.50M) | Time:00:03.69 | Rendering 96 / 96 samples
+Saved: '../renders/body/f_0021.png'
+ Time: 00:04.03 (Saving: 00:00.28)
+
+Fra:22 Mem:93.03M (Peak 154.50M) | Time:00:00.01 | Syncing Cyc
+Fra:22 Mem:93.03M (Peak 154.50M) | Time:00:00.01 | Syncing Key
+Fra:22 Mem:93.03M (Peak 154.50M) | Time:00:00.01 | Syncing Fill
+Fra:22 Mem:93.03M (Peak 154.50M) | Time:00:00.01 | Syncing RimR
+Fra:22 Mem:93.03M (Peak 154.50M) | Time:00:00.01 | Syncing RimL
+Fra:22 Mem:93.03M (Peak 154.50M) | Time:00:00.01 | Syncing Top
+Fra:22 Mem:93.03M (Peak 154.50M) | Time:00:00.01 | Syncing Body
+Fra:22 Mem:93.03M (Peak 154.50M) | Time:00:00.01 | Syncing Line_front
+Fra:22 Mem:93.19M (Peak 154.50M) | Time:00:00.01 | Syncing Cam
+Fra:22 Mem:93.41M (Peak 154.50M) | Time:00:00.01 | Rendering 1 / 97 samples
+Fra:22 Mem:93.30M (Peak 154.50M) | Time:00:00.80 | Rendering 26 / 96 samples
+Fra:22 Mem:93.24M (Peak 154.50M) | Time:00:02.06 | Rendering 51 / 96 samples
+Fra:22 Mem:93.24M (Peak 154.50M) | Time:00:03.28 | Rendering 76 / 96 samples
+Fra:22 Mem:93.24M (Peak 154.50M) | Time:00:04.19 | Rendering 96 / 96 samples
+Saved: '../renders/body/f_0022.png'
+ Time: 00:04.60 (Saving: 00:00.31)
+
+Fra:23 Mem:93.03M (Peak 154.50M) | Time:00:00.01 | Syncing Cyc
+Fra:23 Mem:93.03M (Peak 154.50M) | Time:00:00.01 | Syncing Key
+Fra:23 Mem:93.03M (Peak 154.50M) | Time:00:00.01 | Syncing Fill
+Fra:23 Mem:93.03M (Peak 154.50M) | Time:00:00.01 | Syncing RimR
+Fra:23 Mem:93.03M (Peak 154.50M) | Time:00:00.01 | Syncing RimL
+Fra:23 Mem:93.03M (Peak 154.50M) | Time:00:00.01 | Syncing Top
+Fra:23 Mem:93.03M (Peak 154.50M) | Time:00:00.01 | Syncing Body
+Fra:23 Mem:93.03M (Peak 154.50M) | Time:00:00.01 | Syncing Line_front
+Fra:23 Mem:93.19M (Peak 154.50M) | Time:00:00.01 | Syncing Cam
+Fra:23 Mem:93.41M (Peak 154.50M) | Time:00:00.01 | Rendering 1 / 97 samples
+Fra:23 Mem:93.30M (Peak 154.50M) | Time:00:00.66 | Rendering 26 / 96 samples
+Fra:23 Mem:93.24M (Peak 154.50M) | Time:00:01.15 | Rendering 51 / 96 samples
+Fra:23 Mem:93.24M (Peak 154.50M) | Time:00:01.67 | Rendering 76 / 96 samples
+Fra:23 Mem:93.24M (Peak 154.50M) | Time:00:02.46 | Rendering 96 / 96 samples
+Saved: '../renders/body/f_0023.png'
+ Time: 00:02.77 (Saving: 00:00.23)
+
+Fra:24 Mem:93.03M (Peak 154.50M) | Time:00:00.00 | Syncing Cyc
+Fra:24 Mem:93.03M (Peak 154.50M) | Time:00:00.00 | Syncing Key
+Fra:24 Mem:93.03M (Peak 154.50M) | Time:00:00.00 | Syncing Fill
+Fra:24 Mem:93.03M (Peak 154.50M) | Time:00:00.00 | Syncing RimR
+Fra:24 Mem:93.03M (Peak 154.50M) | Time:00:00.00 | Syncing RimL
+Fra:24 Mem:93.03M (Peak 154.50M) | Time:00:00.00 | Syncing Top
+Fra:24 Mem:93.03M (Peak 154.50M) | Time:00:00.00 | Syncing Body
+Fra:24 Mem:93.03M (Peak 154.50M) | Time:00:00.00 | Syncing Line_front
+Fra:24 Mem:93.19M (Peak 154.50M) | Time:00:00.00 | Syncing Cam
+Fra:24 Mem:93.41M (Peak 154.50M) | Time:00:00.00 | Rendering 1 / 97 samples
+Fra:24 Mem:93.30M (Peak 154.50M) | Time:00:01.17 | Rendering 26 / 96 samples
+Fra:24 Mem:93.24M (Peak 154.50M) | Time:00:02.19 | Rendering 51 / 96 samples
+Fra:24 Mem:93.24M (Peak 154.50M) | Time:00:03.07 | Rendering 76 / 96 samples
+Fra:24 Mem:93.24M (Peak 154.50M) | Time:00:03.45 | Rendering 96 / 96 samples
+Saved: '../renders/body/f_0024.png'
+ Time: 00:03.73 (Saving: 00:00.21)
+
+Fra:25 Mem:93.03M (Peak 154.50M) | Time:00:00.00 | Syncing Cyc
+Fra:25 Mem:93.03M (Peak 154.50M) | Time:00:00.00 | Syncing Key
+Fra:25 Mem:93.03M (Peak 154.50M) | Time:00:00.00 | Syncing Fill
+Fra:25 Mem:93.03M (Peak 154.50M) | Time:00:00.00 | Syncing RimR
+Fra:25 Mem:93.03M (Peak 154.50M) | Time:00:00.00 | Syncing RimL
+Fra:25 Mem:93.03M (Peak 154.50M) | Time:00:00.00 | Syncing Top
+Fra:25 Mem:93.03M (Peak 154.50M) | Time:00:00.00 | Syncing Body
+Fra:25 Mem:93.03M (Peak 154.50M) | Time:00:00.00 | Syncing Line_front
+Fra:25 Mem:93.19M (Peak 154.50M) | Time:00:00.00 | Syncing Cam
+Fra:25 Mem:93.41M (Peak 154.50M) | Time:00:00.00 | Rendering 1 / 97 samples
+Fra:25 Mem:93.30M (Peak 154.50M) | Time:00:01.07 | Rendering 26 / 96 samples
+Fra:25 Mem:93.24M (Peak 154.50M) | Time:00:02.12 | Rendering 51 / 96 samples
+Fra:25 Mem:93.24M (Peak 154.50M) | Time:00:03.29 | Rendering 76 / 96 samples
+Fra:25 Mem:93.24M (Peak 154.50M) | Time:00:03.86 | Rendering 96 / 96 samples
+Saved: '../renders/body/f_0025.png'
+ Time: 00:04.15 (Saving: 00:00.24)
+
+Fra:26 Mem:93.03M (Peak 154.50M) | Time:00:00.01 | Syncing Cyc
+Fra:26 Mem:93.03M (Peak 154.50M) | Time:00:00.01 | Syncing Key
+Fra:26 Mem:93.03M (Peak 154.50M) | Time:00:00.01 | Syncing Fill
+Fra:26 Mem:93.03M (Peak 154.50M) | Time:00:00.01 | Syncing RimR
+Fra:26 Mem:93.03M (Peak 154.50M) | Time:00:00.01 | Syncing RimL
+Fra:26 Mem:93.03M (Peak 154.50M) | Time:00:00.01 | Syncing Top
+Fra:26 Mem:93.03M (Peak 154.50M) | Time:00:00.01 | Syncing Body
+Fra:26 Mem:93.03M (Peak 154.50M) | Time:00:00.01 | Syncing Line_front
+Fra:26 Mem:93.19M (Peak 154.50M) | Time:00:00.01 | Syncing Cam
+Fra:26 Mem:93.41M (Peak 154.50M) | Time:00:00.01 | Rendering 1 / 97 samples
+Fra:26 Mem:93.30M (Peak 154.50M) | Time:00:00.97 | Rendering 26 / 96 samples
+Fra:26 Mem:93.24M (Peak 154.50M) | Time:00:02.05 | Rendering 51 / 96 samples
+Fra:26 Mem:93.24M (Peak 154.50M) | Time:00:03.11 | Rendering 76 / 96 samples
+Fra:26 Mem:93.24M (Peak 154.50M) | Time:00:03.86 | Rendering 96 / 96 samples
+Saved: '../renders/body/f_0026.png'
+ Time: 00:04.15 (Saving: 00:00.20)
+
+Fra:27 Mem:93.03M (Peak 154.50M) | Time:00:00.00 | Syncing Cyc
+Fra:27 Mem:93.03M (Peak 154.50M) | Time:00:00.00 | Syncing Key
+Fra:27 Mem:93.03M (Peak 154.50M) | Time:00:00.00 | Syncing Fill
+Fra:27 Mem:93.03M (Peak 154.50M) | Time:00:00.00 | Syncing RimR
+Fra:27 Mem:93.03M (Peak 154.50M) | Time:00:00.00 | Syncing RimL
+Fra:27 Mem:93.03M (Peak 154.50M) | Time:00:00.00 | Syncing Top
+Fra:27 Mem:93.03M (Peak 154.50M) | Time:00:00.00 | Syncing Body
+Fra:27 Mem:93.03M (Peak 154.50M) | Time:00:00.00 | Syncing Line_front
+Fra:27 Mem:93.19M (Peak 154.50M) | Time:00:00.00 | Syncing Cam
+Fra:27 Mem:93.41M (Peak 154.50M) | Time:00:00.00 | Rendering 1 / 97 samples
+Fra:27 Mem:93.30M (Peak 154.50M) | Time:00:00.51 | Rendering 26 / 96 samples
+Fra:27 Mem:93.24M (Peak 154.50M) | Time:00:01.51 | Rendering 51 / 96 samples
+Fra:27 Mem:93.24M (Peak 154.50M) | Time:00:02.74 | Rendering 76 / 96 samples
+Fra:27 Mem:93.24M (Peak 154.50M) | Time:00:03.53 | Rendering 96 / 96 samples
+Saved: '../renders/body/f_0027.png'
+ Time: 00:03.78 (Saving: 00:00.18)
+
+Fra:28 Mem:93.03M (Peak 154.50M) | Time:00:00.00 | Syncing Cyc
+Fra:28 Mem:93.03M (Peak 154.50M) | Time:00:00.00 | Syncing Key
+Fra:28 Mem:93.03M (Peak 154.50M) | Time:00:00.00 | Syncing Fill
+Fra:28 Mem:93.03M (Peak 154.50M) | Time:00:00.00 | Syncing RimR
+Fra:28 Mem:93.03M (Peak 154.50M) | Time:00:00.00 | Syncing RimL
+Fra:28 Mem:93.03M (Peak 154.50M) | Time:00:00.00 | Syncing Top
+Fra:28 Mem:93.03M (Peak 154.50M) | Time:00:00.00 | Syncing Body
+Fra:28 Mem:93.03M (Peak 154.50M) | Time:00:00.00 | Syncing Line_front
+Fra:28 Mem:93.19M (Peak 154.50M) | Time:00:00.00 | Syncing Cam
+Fra:28 Mem:93.41M (Peak 154.50M) | Time:00:00.00 | Rendering 1 / 97 samples
+Fra:28 Mem:93.30M (Peak 154.50M) | Time:00:00.94 | Rendering 26 / 96 samples
+Fra:28 Mem:93.24M (Peak 154.50M) | Time:00:01.43 | Rendering 51 / 96 samples
+Fra:28 Mem:93.24M (Peak 154.50M) | Time:00:02.52 | Rendering 76 / 96 samples
+Fra:28 Mem:93.24M (Peak 154.50M) | Time:00:03.31 | Rendering 96 / 96 samples
+Saved: '../renders/body/f_0028.png'
+ Time: 00:03.59 (Saving: 00:00.20)
+
+Fra:29 Mem:93.03M (Peak 154.50M) | Time:00:00.00 | Syncing Cyc
+Fra:29 Mem:93.03M (Peak 154.50M) | Time:00:00.00 | Syncing Key
+Fra:29 Mem:93.03M (Peak 154.50M) | Time:00:00.00 | Syncing Fill
+Fra:29 Mem:93.03M (Peak 154.50M) | Time:00:00.00 | Syncing RimR
+Fra:29 Mem:93.03M (Peak 154.50M) | Time:00:00.00 | Syncing RimL
+Fra:29 Mem:93.03M (Peak 154.50M) | Time:00:00.00 | Syncing Top
+Fra:29 Mem:93.03M (Peak 154.50M) | Time:00:00.00 | Syncing Body
+Fra:29 Mem:93.03M (Peak 154.50M) | Time:00:00.00 | Syncing Line_front
+Fra:29 Mem:93.19M (Peak 154.50M) | Time:00:00.00 | Syncing Cam
+Fra:29 Mem:93.41M (Peak 154.50M) | Time:00:00.00 | Rendering 1 / 97 samples
+Fra:29 Mem:93.30M (Peak 154.50M) | Time:00:01.16 | Rendering 26 / 96 samples
+Fra:29 Mem:93.24M (Peak 154.50M) | Time:00:02.09 | Rendering 51 / 96 samples
+Fra:29 Mem:93.24M (Peak 154.50M) | Time:00:02.65 | Rendering 76 / 96 samples
+Fra:29 Mem:93.24M (Peak 154.50M) | Time:00:03.48 | Rendering 96 / 96 samples
+Saved: '../renders/body/f_0029.png'
+ Time: 00:03.70 (Saving: 00:00.16)
+
+Fra:30 Mem:93.03M (Peak 154.50M) | Time:00:00.00 | Syncing Cyc
+Fra:30 Mem:93.03M (Peak 154.50M) | Time:00:00.00 | Syncing Key
+Fra:30 Mem:93.03M (Peak 154.50M) | Time:00:00.00 | Syncing Fill
+Fra:30 Mem:93.03M (Peak 154.50M) | Time:00:00.00 | Syncing RimR
+Fra:30 Mem:93.03M (Peak 154.50M) | Time:00:00.00 | Syncing RimL
+Fra:30 Mem:93.03M (Peak 154.50M) | Time:00:00.00 | Syncing Top
+Fra:30 Mem:93.03M (Peak 154.50M) | Time:00:00.00 | Syncing Body
+Fra:30 Mem:93.03M (Peak 154.50M) | Time:00:00.00 | Syncing Line_front
+Fra:30 Mem:93.19M (Peak 154.50M) | Time:00:00.00 | Syncing Cam
+Fra:30 Mem:93.41M (Peak 154.50M) | Time:00:00.00 | Rendering 1 / 97 samples
+Fra:30 Mem:93.30M (Peak 154.50M) | Time:00:01.06 | Rendering 26 / 96 samples
+Fra:30 Mem:93.24M (Peak 154.50M) | Time:00:02.03 | Rendering 51 / 96 samples
+Fra:30 Mem:93.24M (Peak 154.50M) | Time:00:02.83 | Rendering 76 / 96 samples
+Fra:30 Mem:93.24M (Peak 154.50M) | Time:00:03.22 | Rendering 96 / 96 samples
+Saved: '../renders/body/f_0030.png'
+ Time: 00:03.58 (Saving: 00:00.25)
+
+Fra:31 Mem:93.03M (Peak 154.50M) | Time:00:00.00 | Syncing Cyc
+Fra:31 Mem:93.03M (Peak 154.50M) | Time:00:00.00 | Syncing Key
+Fra:31 Mem:93.03M (Peak 154.50M) | Time:00:00.00 | Syncing Fill
+Fra:31 Mem:93.03M (Peak 154.50M) | Time:00:00.00 | Syncing RimR
+Fra:31 Mem:93.03M (Peak 154.50M) | Time:00:00.00 | Syncing RimL
+Fra:31 Mem:93.03M (Peak 154.50M) | Time:00:00.00 | Syncing Top
+Fra:31 Mem:93.03M (Peak 154.50M) | Time:00:00.00 | Syncing Body
+Fra:31 Mem:93.03M (Peak 154.50M) | Time:00:00.00 | Syncing Line_front
+Fra:31 Mem:93.19M (Peak 154.50M) | Time:00:00.00 | Syncing Cam
+Fra:31 Mem:93.41M (Peak 154.50M) | Time:00:00.00 | Rendering 1 / 97 samples
+Fra:31 Mem:93.30M (Peak 154.50M) | Time:00:01.12 | Rendering 26 / 96 samples
+Fra:31 Mem:93.24M (Peak 154.50M) | Time:00:02.20 | Rendering 51 / 96 samples
+Fra:31 Mem:93.24M (Peak 154.50M) | Time:00:03.23 | Rendering 76 / 96 samples
+Fra:31 Mem:93.24M (Peak 154.50M) | Time:00:03.92 | Rendering 96 / 96 samples
+Saved: '../renders/body/f_0031.png'
+ Time: 00:04.16 (Saving: 00:00.20)
+
+Fra:32 Mem:93.03M (Peak 154.50M) | Time:00:00.00 | Syncing Cyc
+Fra:32 Mem:93.03M (Peak 154.50M) | Time:00:00.00 | Syncing Key
+Fra:32 Mem:93.03M (Peak 154.50M) | Time:00:00.00 | Syncing Fill
+Fra:32 Mem:93.03M (Peak 154.50M) | Time:00:00.00 | Syncing RimR
+Fra:32 Mem:93.03M (Peak 154.50M) | Time:00:00.00 | Syncing RimL
+Fra:32 Mem:93.03M (Peak 154.50M) | Time:00:00.00 | Syncing Top
+Fra:32 Mem:93.03M (Peak 154.50M) | Time:00:00.00 | Syncing Body
+Fra:32 Mem:93.03M (Peak 154.50M) | Time:00:00.00 | Syncing Line_front
+Fra:32 Mem:93.19M (Peak 154.50M) | Time:00:00.00 | Syncing Cam
+Fra:32 Mem:93.41M (Peak 154.50M) | Time:00:00.00 | Rendering 1 / 97 samples
+Fra:32 Mem:93.30M (Peak 154.50M) | Time:00:00.84 | Rendering 26 / 96 samples

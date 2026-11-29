@@ -1,0 +1,8 @@
+Use your built-in image generation tool to create exactly ONE image.
+Attached images, in order:
+Image 1: a reference. Match what the request asks you to take from it (e.g. the person's face and hair, or the style).
+
+REQUEST:
+Macro photograph of the cobalt blue cotton jersey from the reference: visible knit loops, the tonal lighter-blue 'F13' monogram print slightly raised on the fabric surface, a ribbed crew neckband with neat cover stitching, soft raking light from the left, shallow depth of field. 16:9 landscape. No other text.
+
+After generating, copy the PNG into /Users/jean-luc1515/f13shion/film/assets/images as fabric-cobalt.png (overwrite if present). Do not create any other files. Print the final path.

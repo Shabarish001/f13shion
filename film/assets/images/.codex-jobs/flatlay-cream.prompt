@@ -1,0 +1,6 @@
+Use your built-in image generation tool to create exactly ONE image.
+
+REQUEST:
+Photoreal top-down product flat lay of a single oversized heavyweight cotton t-shirt in warm cream (#EFE7DA) laid perfectly flat and symmetrical on a light grey-lilac surface (#E9E8F2): drop shoulders, wide short sleeves, ribbed crew neck, boxy straight hem. Small deep plum (#1A1423) chest print on the left chest: the letters 'F13' inside a thin circle. Soft even studio light, subtle fabric texture and a soft shadow. Centred with generous margin. 4:5 portrait. No other text, no props, no watermark.
+
+After generating, copy the PNG into /Users/jean-luc1515/f13shion/film/assets/images as flatlay-cream.png (overwrite if present). Do not create any other files. Print the final path.

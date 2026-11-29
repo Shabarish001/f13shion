@@ -1,0 +1,104 @@
+<template>
+  <style>
+    @font-face { font-family: "Michroma"; src: url("assets/fonts/michroma-latin-400-normal.woff2") format("woff2"); }
+    @font-face { font-family: "Instrument Sans"; src: url("assets/fonts/instrument-sans-latin-wght-normal.woff2") format("woff2"); font-weight: 400 700; }
+    #root { position: absolute; inset: 0; overflow: hidden; background: linear-gradient(180deg, #eef0fa 0%, #c3cff4 40%, #5d84e2 78%, #2a4a8f 100%); font-family: "Instrument Sans"; color: #1a1423; }
+    #ds-title { position: absolute; left: 120px; top: 96px; font-family: "Michroma"; font-size: 104px; letter-spacing: -3px; line-height: 1; }
+    #ds-voice { position: absolute; left: 820px; top: 92px; width: 980px; height: 300px; background: #fff; border: 1px solid rgba(26,20,35,.16); box-shadow: 0 24px 60px rgba(26,20,35,.18); padding: 36px 44px; }
+    #ds-mic { position: absolute; left: 44px; top: 36px; width: 64px; height: 64px; background: #1a1423; display: flex; align-items: center; justify-content: center; }
+    #ds-wave { position: absolute; left: 132px; top: 36px; height: 64px; width: 800px; display: flex; align-items: center; gap: 8px; }
+    .ds-bar { width: 9px; height: 64px; background: #2a4a8f; transform-origin: 50% 50%; }
+    #ds-text { position: absolute; left: 44px; top: 128px; width: 890px; font-size: 44px; line-height: 1.25; font-weight: 500; }
+    .ds-w { display: inline-block; opacity: 0; }
+    #ds-graph { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; }
+    .ds-node { position: absolute; top: 560px; width: 292px; height: 330px; background: #fff; border: 1px solid rgba(26,20,35,.16); box-shadow: 0 18px 44px rgba(26,20,35,.16); }
+    .ds-node-h { position: absolute; left: 0; right: 0; top: 0; height: 64px; display: flex; align-items: center; gap: 12px; padding: 0 18px; border-bottom: 1px solid rgba(26,20,35,.12); font-weight: 600; font-size: 28px; }
+    .ds-tag { font-family: "Michroma"; font-size: 15px; padding: 6px 8px; background: #1a1423; color: #fff8f1; letter-spacing: 0; }
+    .ds-tag.n8n { background: #fff; color: #1a1423; border: 1px solid #1a1423; }
+    .ds-out { position: absolute; left: 18px; right: 18px; top: 82px; bottom: 58px; background: #f3f2f8; overflow: hidden; }
+    .ds-out-in { position: absolute; inset: 0; opacity: 0; }
+    .ds-out img { width: 100%; height: 100%; object-fit: cover; }
+    .ds-state { position: absolute; left: 18px; bottom: 16px; font-size: 26px; font-weight: 500; color: rgba(26,20,35,.55); }
+    .ds-ring { position: absolute; inset: -1px; border: 3px solid #2a4a8f; opacity: 0; }
+    #ds-cap { position: absolute; left: 120px; top: 470px; font-size: 30px; font-weight: 600; letter-spacing: .02em; }
+  </style>
+  <div id="root" data-composition-id="describe" data-width="1920" data-height="1080">
+    <div id="ds-title" class="clip" data-start="0" data-duration="6"><div id="ds-title-in">SAY IT.</div></div>
+    <div id="ds-voice" class="clip" data-start="0" data-duration="6">
+      <div id="ds-voice-in" style="position:absolute;inset:0">
+        <div id="ds-mic"><svg width="30" height="40" viewBox="0 0 30 40"><rect x="8" y="2" width="14" height="24" rx="7" fill="#fff8f1"/><path d="M3 18 Q3 32 15 32 Q27 32 27 18 M15 32 L15 38" stroke="#fff8f1" stroke-width="3" fill="none"/></svg></div>
+        <div id="ds-wave"></div>
+        <div id="ds-text"></div>
+      </div>
+    </div>
+    <div id="ds-cap" class="clip" data-start="0" data-duration="6"><div id="ds-cap-in">F13 &times; n8n &mdash; one workflow from words to a product page</div></div>
+    <svg id="ds-graph" class="clip" data-start="0" data-duration="6" viewBox="0 0 1920 1080" data-layout-allow-overflow>
+      <g id="ds-links" fill="none" stroke="#1a1423" stroke-width="3"></g>
+      <g id="ds-dots"></g>
+    </svg>
+    <div id="ds-nodes" class="clip" data-start="0" data-duration="6" style="position:absolute;inset:0"></div>
+  </div>
+  <script>
+    (function () {
+      const tl = gsap.timeline({ paused: true });
+      const root = document.querySelector('[data-composition-id="describe"]');
+      // waveform: 52 bars, heights from a fixed function of index
+      const wave = root.querySelector("#ds-wave");
+      for (let i = 0; i < 52; i++) { const b = document.createElement("div"); b.className = "ds-bar"; b.id = "ds-bar-" + i; wave.appendChild(b); }
+      const words = "Oversized boxy tee, heavyweight cream jersey, F13 circle print on the chest.".split(" ");
+      const tx = root.querySelector("#ds-text");
+      words.forEach((w, i) => { const s = document.createElement("span"); s.className = "ds-w"; s.id = "ds-w" + i; s.textContent = w; tx.appendChild(s); tx.appendChild(document.createTextNode(" ")); });
+      // nodes: n8n trigger -> F13 draw -> F13 pattern -> 3D sew -> PDP
+      const nodes = [
+        { k: "n8n", t: "Voice in", out: '<svg viewBox="0 0 256 190" width="100%" height="100%"><g fill="#2a4a8f">' + Array.from({ length: 22 }, (_, i) => { const h = 20 + 70 * Math.abs(Math.sin(i * 1.7) * Math.cos(i * 0.6)); return '<rect x="' + (14 + i * 10.6) + '" y="' + (95 - h / 2) + '" width="6" height="' + h + '"/>'; }).join("") + "</g></svg>" },
+        { k: "F13", t: "Draw", out: '<svg viewBox="0 0 760 540" width="100%" height="100%"><g fill="#fff8f1" stroke="#1a1423" stroke-width="7" stroke-linejoin="round"><path d="' + F13.FLAT.outline + '"/></g><path d="' + F13.FLAT.neckRib + '" fill="none" stroke="#1a1423" stroke-width="5"/><circle cx="440" cy="143" r="27" fill="none" stroke="#1a1423" stroke-width="5"/></svg>' },
+        { k: "F13", t: "Pattern", out: (function () { const A = F13.P.A, s = 1.55; return '<svg viewBox="0 0 256 190" width="100%" height="100%"><g fill="#fff8f1" stroke="#1a1423" stroke-width="2"><path d="' + F13.path(A.back, s, 62, 165) + '"/><path d="' + F13.path(A.front, s, 166, 165) + '"/><path d="' + F13.path(A.sleeve, s * 0.8, 226, 60) + '"/></g></svg>'; })() },
+        { k: "3D", t: "Sew", out: '<img src="assets/img/sew-still.png" alt="">' },
+        { k: "n8n", t: "Publish PDP", out: '<img src="assets/img/model-cream-front.png" alt="" style="object-position:50% 20%">' },
+      ];
+      const host = root.querySelector("#ds-nodes"), links = root.querySelector("#ds-links"), dots = root.querySelector("#ds-dots");
+      const X0 = 120, GAP = 55, W = 292;
+      nodes.forEach((n, i) => {
+        const d = document.createElement("div"); d.className = "ds-node"; d.id = "ds-n" + i; d.style.left = X0 + i * (W + GAP) + "px";
+        d.innerHTML = '<div class="ds-node-h"><span class="ds-tag ' + (n.k === "n8n" ? "n8n" : "") + '">' + n.k + "</span>" + n.t + '</div><div class="ds-out"><div class="ds-out-in" id="ds-o' + i + '">' + n.out + '</div></div><div class="ds-state" id="ds-s' + i + '">waiting</div><div class="ds-ring" id="ds-r' + i + '"></div>';
+        host.appendChild(d);
+        if (i < nodes.length - 1) {
+          const x1 = X0 + i * (W + GAP) + W, x2 = x1 + GAP, y = 725;
+          const p = document.createElementNS("http://www.w3.org/2000/svg", "path");
+          p.setAttribute("d", "M" + x1 + " " + y + " C" + (x1 + 30) + " " + y + " " + (x2 - 30) + " " + y + " " + x2 + " " + y); p.id = "ds-l" + i;
+          p.setAttribute("stroke-dasharray", "60"); p.setAttribute("stroke-dashoffset", "60"); links.appendChild(p);
+          const c = document.createElementNS("http://www.w3.org/2000/svg", "circle"); c.setAttribute("r", "9"); c.setAttribute("cy", y); c.setAttribute("cx", x1); c.setAttribute("fill", "#2a4a8f"); c.id = "ds-d" + i; c.setAttribute("opacity", "0"); dots.appendChild(c);
+        }
+      });
+      tl.fromTo("#ds-title-in", { opacity: 0, y: 30 }, { opacity: 1, y: 0, duration: 0.6, ease: "power3.out" }, 0.05);
+      tl.fromTo("#ds-voice-in", { opacity: 0, y: 26 }, { opacity: 1, y: 0, duration: 0.6, ease: "power3.out" }, 0.15);
+      for (let i = 0; i < 52; i++) {
+        const amp = 0.25 + 0.75 * Math.abs(Math.sin(i * 0.9) * Math.cos(i * 0.37 + 1));
+        tl.fromTo("#ds-bar-" + i, { scaleY: 0.08 }, { scaleY: amp, duration: 0.22, ease: "sine.inOut", yoyo: true, repeat: 5 }, 0.3 + (i % 7) * 0.03);
+        tl.fromTo("#ds-bar-" + i, { opacity: 1 }, { immediateRender: false, opacity: 0.35, duration: 0.3 }, 2.2);
+      }
+      words.forEach((w, i) => tl.fromTo("#ds-w" + i, { opacity: 0, y: 10 }, { opacity: 1, y: 0, duration: 0.25, ease: "power2.out" }, 0.45 + i * 0.13));
+      tl.fromTo("#ds-cap-in", { opacity: 0, x: -20 }, { opacity: 1, x: 0, duration: 0.5, ease: "power3.out" }, 1.4);
+      nodes.forEach((n, i) => {
+        const t0 = 1.6 + i * 0.66;
+        tl.fromTo("#ds-n" + i, { opacity: 0, y: 40 }, { opacity: 1, y: 0, duration: 0.45, ease: "power3.out" }, 1.2 + i * 0.08);
+        tl.fromTo("#ds-r" + i, { opacity: 0 }, { opacity: 1, duration: 0.15 }, t0);
+        tl.set("#ds-s" + i, { textContent: "running…" }, t0);
+        tl.fromTo("#ds-o" + i, { opacity: 0, scale: 1.08 }, { opacity: 1, scale: 1, duration: 0.4, ease: "power2.out" }, t0 + 0.3);
+        tl.set("#ds-s" + i, { textContent: "done", color: "#2a4a8f" }, t0 + 0.55);
+        tl.fromTo("#ds-r" + i, { opacity: 1 }, { immediateRender: false, opacity: 0, duration: 0.25 }, t0 + 0.6);
+        if (i < nodes.length - 1) {
+          tl.fromTo("#ds-l" + i, { attr: { "stroke-dashoffset": 60 } }, { attr: { "stroke-dashoffset": 0 }, duration: 0.2, ease: "none" }, t0 + 0.45);
+          const x1 = X0 + i * (W + GAP) + W;
+          tl.fromTo("#ds-d" + i, { opacity: 1, attr: { cx: x1 } }, { opacity: 1, attr: { cx: x1 + GAP }, duration: 0.2, ease: "power1.inOut" }, t0 + 0.5);
+          tl.fromTo("#ds-d" + i, { opacity: 1 }, { immediateRender: false, opacity: 0, duration: 0.1 }, t0 + 0.7);
+        }
+      });
+      // hand-off: everything lifts away to make room for the sketch
+      tl.fromTo("#ds-nodes, #ds-graph", { opacity: 1 }, { immediateRender: false, opacity: 0, duration: 0.35, ease: "power2.in" }, 5.55);
+      tl.fromTo("#ds-voice-in, #ds-cap-in", { opacity: 1 }, { immediateRender: false, opacity: 0, duration: 0.35, ease: "power2.in" }, 5.55);
+      tl.fromTo("#ds-title-in", { opacity: 1 }, { immediateRender: false, opacity: 0, duration: 0.3, ease: "power2.in" }, 5.6);
+      window.__timelines["describe"] = tl;
+    })();
+  </script>
+</template>

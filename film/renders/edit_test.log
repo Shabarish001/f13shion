@@ -1,0 +1,115 @@
+Blender 3.6.2 (hash e53e55951e7a built 2023-08-16 23:43:53)
+Device with name Apple M2 Pro supports metal minimum requirements
+Device with name Apple M2 Pro supports metal minimum requirements
+OBJ import of 'f13_body.obj' took 9.3 ms
+METAL API - DETECTED GPU: Apple M2 Pro
+Fra:1 Mem:80.79M (Peak 81.56M) | Time:00:00.87 | Syncing Cyc
+Fra:1 Mem:80.98M (Peak 81.56M) | Time:00:00.88 | Syncing Key
+Fra:1 Mem:80.98M (Peak 81.56M) | Time:00:00.88 | Syncing Fill
+Fra:1 Mem:80.98M (Peak 81.56M) | Time:00:00.88 | Syncing RimR
+Fra:1 Mem:80.98M (Peak 81.56M) | Time:00:00.88 | Syncing RimL
+Fra:1 Mem:80.98M (Peak 81.56M) | Time:00:00.88 | Syncing Top
+Fra:1 Mem:80.99M (Peak 81.56M) | Time:00:00.88 | Syncing Body
+Fra:1 Mem:108.92M (Peak 110.54M) | Time:00:00.90 | Syncing Tee
+Fra:1 Mem:145.38M (Peak 146.51M) | Time:00:00.97 | Syncing Cam
+Fra:1 Mem:145.38M (Peak 146.51M) | Time:00:00.97 | Rendering 1 / 33 samples
+Fra:1 Mem:105.28M (Peak 146.51M) | Time:00:01.66 | Rendering 26 / 32 samples
+Fra:1 Mem:105.28M (Peak 146.51M) | Time:00:01.74 | Rendering 32 / 32 samples
+Saved: '../renders/edit_test/test_0001.png'
+ Time: 00:01.89 (Saving: 00:00.13)
+
+Fra:60 Mem:93.10M (Peak 93.10M) | Time:00:00.26 | Syncing Cyc
+Fra:60 Mem:93.25M (Peak 93.25M) | Time:00:00.26 | Syncing Key
+Fra:60 Mem:93.25M (Peak 93.25M) | Time:00:00.26 | Syncing Fill
+Fra:60 Mem:93.25M (Peak 93.25M) | Time:00:00.26 | Syncing RimR
+Fra:60 Mem:93.25M (Peak 93.25M) | Time:00:00.26 | Syncing RimL
+Fra:60 Mem:93.25M (Peak 93.25M) | Time:00:00.26 | Syncing Top
+Fra:60 Mem:93.25M (Peak 93.25M) | Time:00:00.26 | Syncing Body
+Fra:60 Mem:121.17M (Peak 122.80M) | Time:00:00.27 | Syncing Tee
+Fra:60 Mem:145.57M (Peak 146.70M) | Time:00:00.28 | Syncing Cam
+Fra:60 Mem:145.57M (Peak 146.70M) | Time:00:00.28 | Rendering 1 / 33 samples
+Fra:60 Mem:105.34M (Peak 146.70M) | Time:00:00.72 | Rendering 26 / 32 samples
+Fra:60 Mem:105.34M (Peak 146.70M) | Time:00:00.80 | Rendering 32 / 32 samples
+Saved: '../renders/edit_test/test_0060.png'
+ Time: 00:00.84 (Saving: 00:00.02)
+
+Fra:106 Mem:93.04M (Peak 93.04M) | Time:00:00.25 | Syncing Cyc
+Fra:106 Mem:93.19M (Peak 93.19M) | Time:00:00.25 | Syncing Key
+Fra:106 Mem:93.19M (Peak 93.19M) | Time:00:00.25 | Syncing Fill
+Fra:106 Mem:93.19M (Peak 93.19M) | Time:00:00.25 | Syncing RimR
+Fra:106 Mem:93.19M (Peak 93.19M) | Time:00:00.25 | Syncing RimL
+Fra:106 Mem:93.19M (Peak 93.19M) | Time:00:00.25 | Syncing Top
+Fra:106 Mem:93.19M (Peak 93.19M) | Time:00:00.25 | Syncing Body
+Fra:106 Mem:121.11M (Peak 122.74M) | Time:00:00.26 | Syncing Tee
+Fra:106 Mem:145.51M (Peak 146.64M) | Time:00:00.27 | Syncing Cam
+Fra:106 Mem:145.52M (Peak 146.64M) | Time:00:00.27 | Rendering 1 / 33 samples
+Fra:106 Mem:105.34M (Peak 146.64M) | Time:00:00.66 | Rendering 26 / 32 samples
+Fra:106 Mem:105.34M (Peak 146.64M) | Time:00:00.74 | Rendering 32 / 32 samples
+Saved: '../renders/edit_test/test_0106.png'
+ Time: 00:00.78 (Saving: 00:00.02)
+
+Fra:135 Mem:93.04M (Peak 93.04M) | Time:00:00.22 | Syncing Cyc
+Fra:135 Mem:93.19M (Peak 93.19M) | Time:00:00.22 | Syncing Key
+Fra:135 Mem:93.19M (Peak 93.19M) | Time:00:00.22 | Syncing Fill
+Fra:135 Mem:93.19M (Peak 93.19M) | Time:00:00.22 | Syncing RimR
+Fra:135 Mem:93.19M (Peak 93.19M) | Time:00:00.22 | Syncing RimL
+Fra:135 Mem:93.19M (Peak 93.19M) | Time:00:00.22 | Syncing Top
+Fra:135 Mem:93.19M (Peak 93.19M) | Time:00:00.22 | Syncing Body
+Fra:135 Mem:121.11M (Peak 122.74M) | Time:00:00.23 | Syncing Tee
+Fra:135 Mem:145.51M (Peak 146.64M) | Time:00:00.24 | Syncing Cam
+Fra:135 Mem:145.52M (Peak 146.64M) | Time:00:00.24 | Rendering 1 / 33 samples
+Fra:135 Mem:105.34M (Peak 146.64M) | Time:00:00.62 | Rendering 26 / 32 samples
+Fra:135 Mem:105.34M (Peak 146.64M) | Time:00:00.71 | Rendering 32 / 32 samples
+Saved: '../renders/edit_test/test_0135.png'
+ Time: 00:00.75 (Saving: 00:00.02)
+
+Fra:150 Mem:93.04M (Peak 93.04M) | Time:00:00.25 | Syncing Cyc
+Fra:150 Mem:93.19M (Peak 93.19M) | Time:00:00.25 | Syncing Key
+Fra:150 Mem:93.19M (Peak 93.19M) | Time:00:00.25 | Syncing Fill
+Fra:150 Mem:93.19M (Peak 93.19M) | Time:00:00.25 | Syncing RimR
+Fra:150 Mem:93.19M (Peak 93.19M) | Time:00:00.25 | Syncing RimL
+Fra:150 Mem:93.19M (Peak 93.19M) | Time:00:00.25 | Syncing Top
+Fra:150 Mem:93.19M (Peak 93.19M) | Time:00:00.25 | Syncing Body
+Fra:150 Mem:121.11M (Peak 122.74M) | Time:00:00.26 | Syncing Tee
+Fra:150 Mem:145.51M (Peak 146.64M) | Time:00:00.26 | Syncing Cam
+Fra:150 Mem:145.52M (Peak 146.64M) | Time:00:00.26 | Rendering 1 / 33 samples
+Fra:150 Mem:105.34M (Peak 146.64M) | Time:00:00.64 | Rendering 26 / 32 samples
+Fra:150 Mem:105.34M (Peak 146.64M) | Time:00:00.72 | Rendering 32 / 32 samples
+Saved: '../renders/edit_test/test_0150.png'
+ Time: 00:00.76 (Saving: 00:00.02)
+
+Fra:182 Mem:93.04M (Peak 93.04M) | Time:00:00.26 | Syncing Cyc
+Fra:182 Mem:93.19M (Peak 93.19M) | Time:00:00.26 | Syncing Key
+Fra:182 Mem:93.19M (Peak 93.19M) | Time:00:00.26 | Syncing Fill
+Fra:182 Mem:93.19M (Peak 93.19M) | Time:00:00.26 | Syncing RimR
+Fra:182 Mem:93.19M (Peak 93.19M) | Time:00:00.26 | Syncing RimL
+Fra:182 Mem:93.19M (Peak 93.19M) | Time:00:00.26 | Syncing Top
+Fra:182 Mem:93.19M (Peak 93.19M) | Time:00:00.26 | Syncing Body
+Fra:182 Mem:121.11M (Peak 122.74M) | Time:00:00.26 | Syncing Tee
+Fra:182 Mem:145.51M (Peak 146.64M) | Time:00:00.27 | Syncing Cam
+Fra:182 Mem:145.52M (Peak 146.64M) | Time:00:00.27 | Rendering 1 / 33 samples
+Fra:182 Mem:105.34M (Peak 146.64M) | Time:00:00.63 | Rendering 26 / 32 samples
+Fra:182 Mem:105.34M (Peak 146.64M) | Time:00:00.71 | Rendering 32 / 32 samples
+Saved: '../renders/edit_test/test_0182.png'
+ Time: 00:00.74 (Saving: 00:00.02)
+
+Fra:270 Mem:93.04M (Peak 93.04M) | Time:00:00.25 | Syncing Cyc
+Fra:270 Mem:93.19M (Peak 93.19M) | Time:00:00.25 | Syncing Key
+Fra:270 Mem:93.19M (Peak 93.19M) | Time:00:00.25 | Syncing Fill
+Fra:270 Mem:93.19M (Peak 93.19M) | Time:00:00.25 | Syncing RimR
+Fra:270 Mem:93.19M (Peak 93.19M) | Time:00:00.25 | Syncing RimL
+Fra:270 Mem:93.19M (Peak 93.19M) | Time:00:00.25 | Syncing Top
+Fra:270 Mem:93.19M (Peak 93.19M) | Time:00:00.25 | Syncing Body
+Fra:270 Mem:121.11M (Peak 122.74M) | Time:00:00.25 | Syncing Tee
+Fra:270 Mem:145.51M (Peak 146.64M) | Time:00:00.26 | Syncing Cam
+Fra:270 Mem:145.52M (Peak 146.64M) | Time:00:00.26 | Rendering 1 / 33 samples
+Fra:270 Mem:105.34M (Peak 146.64M) | Time:00:00.66 | Rendering 26 / 32 samples
+Fra:270 Mem:105.34M (Peak 146.64M) | Time:00:00.74 | Rendering 32 / 32 samples
+Saved: '../renders/edit_test/test_0270.png'
+ Time: 00:00.78 (Saving: 00:00.02)
+
+Info: Total files 3 | Changed 3 | Failed 0
+BODY 13380 h 1.817 w -0.592 0.592 y -0.395 0.097
+Info: Saved "shot_edit.blend"
+
+Blender quit
