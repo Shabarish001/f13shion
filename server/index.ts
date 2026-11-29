@@ -1,5 +1,6 @@
 // f13shion API server (Express, port 8787). Vite proxies /api here. All keys stay server-side.
 import express from "express";
+import helmet from "helmet";
 import { execSync } from "node:child_process";
 import { geminiConfigured, MISSING_KEY } from "./ai.ts";
 import { checkKeys, liveState, startKeyChecks } from "./liveCheck.ts";
@@ -16,6 +17,8 @@ import render from "./routes/render.ts";
 const LOCAL_ORIGIN = /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d{1,5})?$/;
 
 const app = express();
+// Security headers (HSTS, CSP, X-Frame-Options, nosniff, ...) on every response.
+app.use(helmet());
 app.use("/api", (req, res, next) => {
   const origin = req.headers.origin;
   if (origin && !LOCAL_ORIGIN.test(origin)) {

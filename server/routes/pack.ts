@@ -52,6 +52,14 @@ function cachedJson<T>(input: unknown, run: () => Promise<T>, alias?: unknown): 
   return p;
 }
 
+/** An alias file points at a cache file by its sha1 name. Stored as `cacheFile` (older files used `key`, which
+ *  secret scanners read as an API key). */
+const aliasTarget = (j: { cacheFile?: string; key?: string }): string => {
+  const k = j.cacheFile ?? j.key;
+  if (typeof k !== "string" || !/^[0-9a-f]{40}$/.test(k)) throw new Error("bad alias file");
+  return k;
+};
+
 const aliasFile = (alias: unknown) =>
   path.join(AI_CACHE, "alias", `${createHash("sha1").update(JSON.stringify(alias)).digest("hex")}.json`);
 
@@ -61,7 +69,7 @@ async function cachedJsonOnce<T>(key: string, input: unknown, run: () => Promise
   const remember = async () => {
     if (alias === undefined) return;
     await mkdir(path.join(AI_CACHE, "alias"), { recursive: true });
-    await writeFile(aliasFile(alias), JSON.stringify({ alias, key }, null, 1));
+    await writeFile(aliasFile(alias), JSON.stringify({ alias, cacheFile: key }, null, 1));
   };
   try {
     const hit = JSON.parse(await readFile(file, "utf8"));
@@ -73,7 +81,7 @@ async function cachedJsonOnce<T>(key: string, input: unknown, run: () => Promise
   if (process.env.CACHE_ONLY === "1") {
     if (alias !== undefined) {
       try {
-        const { key: near } = JSON.parse(await readFile(aliasFile(alias), "utf8"));
+        const near = aliasTarget(JSON.parse(await readFile(aliasFile(alias), "utf8")));
         const hit = JSON.parse(await readFile(path.join(AI_CACHE, `${near}.json`), "utf8"));
         if (hit?.value?.complete !== false) {
           console.warn(`[pack] CACHE_ONLY: exact miss, serving the cached answer for the same ${JSON.stringify(alias).slice(0, 80)}`);
@@ -212,8 +220,8 @@ router.post("/pack/chart", async (req, res) => {
     if (aliasOk) {
       await mkdir(path.join(AI_CACHE, "alias"), { recursive: true });
       const f = chartAliasFile(alias);
-      const prev = await readFile(f, "utf8").then((x) => JSON.parse(x).key).catch(() => null);
-      if (prev !== r.key) await writeFile(f, JSON.stringify({ alias, key: r.key }, null, 1));
+      const prev = await readFile(f, "utf8").then((x) => aliasTarget(JSON.parse(x))).catch(() => null);
+      if (prev !== r.key) await writeFile(f, JSON.stringify({ alias, cacheFile: r.key }, null, 1));
     }
     res.json({ svg: r.svg, cached: r.cached, ms: r.ms });
   } catch (e) {
@@ -221,7 +229,7 @@ router.post("/pack/chart", async (req, res) => {
     // last drawn for the same design, language and kind.
     if (e instanceof F13Error && e.code === "cache_miss" && aliasOk) {
       try {
-        const { key } = JSON.parse(await readFile(chartAliasFile(alias), "utf8"));
+        const key = aliasTarget(JSON.parse(await readFile(chartAliasFile(alias), "utf8")));
         const hit = JSON.parse(await readFile(path.join(CACHE_DIR, `${key}.json`), "utf8"));
         console.warn(`[pack] CACHE_ONLY: chart exact miss, serving the cached chart for ${JSON.stringify(alias).slice(0, 80)}`);
         trace(key);
