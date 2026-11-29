@@ -379,6 +379,7 @@ function Start({ mic, press, release }: { mic: string; press(): void; release():
 // ---------- 01 sketch + chat ----------
 function Reply({ placeholder = "Say or type what to change…" }: { placeholder?: string }) {
   const [text, setText] = useState("");
+  const draft = useChat((s) => s.draft);   // dictation: the words so far, while the mic is held
   const input = useRef<HTMLInputElement>(null);
   const brief = useStore((s) => s.brief);
   const send = () => {
@@ -391,7 +392,7 @@ function Reply({ placeholder = "Say or type what to change…" }: { placeholder?
   return (
     <form className="gl-reply" onSubmit={(e) => { e.preventDefault(); send(); }}>
       <label htmlFor="gl-reply" className="sr-only">Reply</label>
-      <input id="gl-reply" ref={input} value={text} onChange={(e) => setText(e.target.value)} placeholder={brief ? placeholder : "Describe a garment…"} />
+      <input id="gl-reply" ref={input} value={draft ?? text} readOnly={draft != null} className={draft != null ? "is-dictating" : undefined} onChange={(e) => setText(e.target.value)} placeholder={brief ? placeholder : "Describe a garment…"} />
       <button type="submit" className="gl-send" aria-label="Send" disabled={!text.trim()}><Arrow /></button>
     </form>
   );

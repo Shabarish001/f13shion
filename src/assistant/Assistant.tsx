@@ -7,6 +7,7 @@ import { toggleTalk, useTalk, type TalkPhase } from "./conversation";
 import { liveAvailable } from "./live";
 import { stop, unlockAudio, useSpeaker } from "./speaker";
 import "./assistant.css";
+import "./voiceTurn";   // window.__voiceTurn for the demo check
 
 const PHASE: Record<TalkPhase, string> = {
   off: "", starting: "Starting mic…", listening: "Listening", hearing: "Hearing you…", thinking: "Thinking…", speaking: "Speaking",
@@ -90,9 +91,10 @@ const DEV = typeof location !== "undefined" && new URLSearchParams(location.sear
 
 export function ChatLog({ max = 30 }: { max?: number }) {
   const lines = useChat((s) => s.lines).filter((l) => DEV || l.who !== "did").slice(-max);
+  const interim = useChat((s) => s.interim);
   const end = useRef<HTMLDivElement>(null);
-  useEffect(() => { end.current?.scrollIntoView({ block: "nearest" }); }, [lines.length]);
-  if (!lines.length) return <p className="as-empty">Say or type a change. The app will answer here and out loud.</p>;
+  useEffect(() => { end.current?.scrollIntoView({ block: "nearest" }); }, [lines.length, interim.you, interim.said]);
+  if (!lines.length && !interim.you && !interim.said) return <p className="as-empty">Say or type a change. The app will answer here and out loud.</p>;
   return (
     <div className="as-log" role="log" aria-live="polite" aria-label="Conversation">
       {lines.map((l) => (
@@ -102,6 +104,9 @@ export function ChatLog({ max = 30 }: { max?: number }) {
           {l.ms != null && <span className="as-ms">{l.ms < 1000 ? `${l.ms} ms` : `${(l.ms / 1000).toFixed(1)} s`}</span>}
         </div>
       ))}
+      {/* what is being said right now (Live, dictation): greyed until it is final */}
+      {interim.you && <div className="as-line as-line--you as-line--interim" data-interim="you"><span className="as-who">You</span><span className="as-text">{interim.you}</span></div>}
+      {interim.said && <div className="as-line as-line--said as-line--interim" data-interim="said"><span className="as-who">Said</span><span className="as-text">{interim.said}</span></div>}
       <div ref={end} />
     </div>
   );

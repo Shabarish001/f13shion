@@ -11,6 +11,7 @@ import { summarize } from "../voice/router";
 import { forLive, runPlan } from "../agent/runner";
 import type { Call } from "../voice/tools";
 import { useChat } from "./chat";
+import { voiceTurn } from "./voiceTurn";
 import { INSTANT, STOP_TALK } from "./confirm";
 import { currentLang, noteUserText, recordSay, setLiveSink } from "./narrator";
 import { livePlayer } from "./speaker";
@@ -61,7 +62,7 @@ export function openLive(h: LiveHandlers): Promise<LiveSession> {
     ws.binaryType = "arraybuffer";
     const player = livePlayer();
     let ready = false, closedByUs = false;
-    let heard = "", said = "";
+    const turn = voiceTurn();   // the user's and Live's words as text in every chat (src/assistant/voiceTurn.ts)
     let lastHeardAt = 0, firstAudioAt = 0, toolMs: number | undefined;
     const send = (o: unknown) => { if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(o)); };
     const timer = setTimeout(() => { if (!ready) { closedByUs = true; ws.close(); reject(new Error("Live didn't get ready within 7 s")); } }, 7000);
@@ -93,6 +94,7 @@ export function openLive(h: LiveHandlers): Promise<LiveSession> {
     ws.onopen = () => send({ type: "start", state: summarize(), lang: currentLang() });
     ws.onclose = (e) => {
       clearTimeout(timer);
+      turn.complete();   // a turn cut off by the close still shows what was said, as final lines
       setLiveSink(null);
       if (closedByUs) return;
       const reason = e.reason || `Live closed (${e.code})`;
@@ -103,7 +105,7 @@ export function openLive(h: LiveHandlers): Promise<LiveSession> {
     ws.onmessage = async (e) => {
       if (e.data instanceof ArrayBuffer) {
         if (!firstAudioAt) firstAudioAt = performance.now();
-        player.push(new Uint8Array(e.data), said);
+        player.push(new Uint8Array(e.data), turn.said);
         return;
       }
       let m: any;
@@ -118,21 +120,19 @@ export function openLive(h: LiveHandlers): Promise<LiveSession> {
           resolve(session);
           break;
         case "heard":
-          heard += m.text;
+          turn.heardPart(m.text);   // the user's words as they come, greyed in every chat
           lastHeardAt = performance.now();
           firstAudioAt = 0;
           h.onPhase("hearing");
-          if (STOP_TALK.test(heard.trim())) { const t = heard.trim(); heard = ""; h.onStop(t); }
+          if (STOP_TALK.test(turn.heard.trim())) { const t = turn.heard.trim(); turn.dropHeard(); h.onStop(t); }
           break;
-        case "said": said += m.text; break;
+        case "said": turn.saidPart(m.text); break;   // what Live says, as it says it
         case "interrupted": player.interrupt(); break;   // the user spoke over Live: stop at once
         case "turnComplete": {
-          const text = heard.trim();
-          if (text) { if (!useChat.getState().hasRecentYou(text)) useChat.getState().add({ who: "you", text }); noteUserText(text); }
-          if (said.trim()) useChat.getState().add({ who: "said", text: said.trim() });
+          const { text, spoken } = turn.complete();
+          if (text) noteUserText(text);
           h.onTurn({ text, replyMs: firstAudioAt && lastHeardAt ? Math.round(firstAudioAt - lastHeardAt) : undefined, toolMs });
-          const spoken = said.trim();
-          heard = ""; said = ""; toolMs = undefined;
+          toolMs = undefined;
           void player.finish().then((r) => { if (spoken) recordSay(spoken, r); });
           h.onPhase("listening");
           break;
@@ -140,7 +140,8 @@ export function openLive(h: LiveHandlers): Promise<LiveSession> {
         case "toolCall": {
           h.onPhase("thinking");
           const t0 = performance.now();
-          const responses = await runTools(m.calls as (Call & { id: string })[], heard.trim(), send);
+          // the user's words are final before the plan runs: a bubble in the chat and the plan's title (the edit memory)
+          const responses = await runTools(m.calls as (Call & { id: string })[], turn.finishYou(), send);
           toolMs = Math.round(performance.now() - t0);
           send({ type: "toolResponse", responses });
           break;

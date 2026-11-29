@@ -287,13 +287,14 @@ async function handleUtterance(frames: Float32Array[]) {
       const j = (await res.json().catch(() => ({}))) as { error?: string };
       throw new Error(j.error ?? `The turn failed (${res.status}).`);
     }
+    useChat.getState().setInterim("you", "…");   // a greyed line while the words are transcribed
     for await (const ev of ndjson(res.body)) {
-      if (stale()) { ctrl.abort(); return; }
+      if (stale()) { ctrl.abort(); useChat.getState().setInterim("you", null); return; }
       if (ev.t === "error") throw new Error(ev.error);
       if (ev.t === "heard") {
         text = (ev.text ?? "").trim();
         useTalk.setState({ last: { transcribeMs: since(), text }, error: null });
-        if (!text || isEcho(text)) { ctrl.abort(); back(); return; }
+        if (!text || isEcho(text)) { useChat.getState().setInterim("you", null); ctrl.abort(); back(); return; }
         const lang: Lang = detectLang(text, currentLang());
         useChat.getState().add({ who: "you", text });
         noteUserText(text);
@@ -328,8 +329,8 @@ async function handleUtterance(frames: Float32Array[]) {
         }
       } else if (ev.t === "say" && ev.text) {
         said = ev.text;
+        useChat.getState().add({ who: "said", text: said });   // the reply shows as text even with the sound off
         if (useSpeaker.getState().muted) continue;
-        useChat.getState().add({ who: "said", text: said });
         voice = startVoice(said, { t0: endedAt });
         const unsub = useSpeaker.subscribe((st, pr) => {
           if (st.speaking && !pr.speaking) { useTalk.setState((x) => ({ last: { ...x.last, replyMs: since() } })); unsub(); }
@@ -346,6 +347,8 @@ async function handleUtterance(frames: Float32Array[]) {
     return;
   } finally {
     if (turnCtrl === ctrl) turnCtrl = null;
+    // a "…" still standing (no words came, or the turn failed) goes; real words were made a final line on "heard"
+    if (useChat.getState().interim.you === "…") useChat.getState().setInterim("you", null);
   }
   if (voice) {
     const r = await voice.end();

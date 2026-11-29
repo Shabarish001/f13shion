@@ -3,6 +3,7 @@
 // Inside: what the 3D is doing (arranging and sewing, settling, rendering, with seconds), the plan the co-pilot is
 // running (the plan card's PlanView), the conversation (ChatLog), a text box (queued while busy, never dropped) and
 // hold-to-talk. It reads its stores only, so it stays usable while the 3D loads or simulates.
+import { useChat } from "../assistant/chat";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useStore } from "../store";
@@ -117,6 +118,7 @@ export function FloatingChat({ mic, screen }: { mic: FloatingMic; screen: string
   const c3 = useC3((s) => s.mode);
   const box = useRef<HTMLElement>(null);
   const [text, setText] = useState("");
+  const draft = useChat((s) => s.draft);   // dictation: the words so far, while the mic is held
   const [size, setSize] = useState({ w: W, h: 56 });
   const stored = useFloat((s) => s.pos?.[area.key || "window"]);
   const orbStored = useFloat((s) => s.pos?.[`orb-${area.key || "window"}`]);
@@ -240,7 +242,7 @@ export function FloatingChat({ mic, screen }: { mic: FloatingMic; screen: string
             <rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5 11a7 7 0 0 0 14 0M12 18v3" />
           </svg>
         </button>
-        <input id="fc-text" value={text} onChange={(e) => setText(e.target.value)} autoComplete="off"
+        <input id="fc-text" value={draft ?? text} readOnly={draft != null} className={draft != null ? "is-dictating" : undefined} onChange={(e) => setText(e.target.value)} autoComplete="off"
           placeholder={talking ? "Listening… let go when you are done" : brief ? (busy ? "Type the next change (it waits its turn)" : "Type a change, or hold the mic") : "Describe a garment to start"}
           aria-label="Message to the assistant" />
         <button type="submit" className="fc-send" disabled={!text.trim()}>Send</button>

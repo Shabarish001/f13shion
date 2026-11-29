@@ -402,6 +402,35 @@ try {
     await page.locator('[data-agent="comment-3d"]').click().catch(() => {});   // leave comment mode
   }
 
+  // 5c. Everything said shows as text (src/assistant/voiceTurn.ts): a spoken turn as Live transcribes it, in the floating
+  // chat on the studio. The user's words greyed while they come, then a final "You" line; the agent's words as a
+  // "Said" line. Dictation: the words so far stand in the text box while the mic is held.
+  {
+    if (!(await page.locator("#fc-text").count())) await page.getByRole("button", { name: "Open the chat" }).click().catch(() => {});
+    await page.waitForSelector("#fc-text", { timeout: 10_000 }).catch(() => {});
+    const box = "#fc-text";
+    const step = async (fn) => { await page.evaluate(fn); await page.waitForTimeout(150); };
+    const lines = () => page.$$eval(".as-log .as-line", (ls) => ls.map((l) => ({ cls: l.className, who: l.querySelector(".as-who")?.textContent, text: l.querySelector(".as-text")?.textContent })));
+    await step(() => { window.__vt = window.__voiceTurn(); window.__vt.heardPart("What fabric "); });
+    const interim1 = (await lines()).find((l) => /as-line--interim/.test(l.cls) && l.who === "You");
+    await step(() => window.__vt.heardPart("is it?"));
+    await step(() => window.__vt.saidPart("It's made of oxford "));
+    const mid = await lines();
+    await step(() => window.__vt.saidPart("fabric."));
+    await step(() => window.__vt.complete());
+    const done = await lines();
+    const you = done.filter((l) => l.who === "You" && !/interim/.test(l.cls)).at(-1), said = done.filter((l) => l.who === "Said" && !/interim/.test(l.cls)).at(-1);
+    const noInterim = !done.some((l) => /interim/.test(l.cls));
+    await page.evaluate(() => window.__chat?.getState().setDraft("make the sleeves"));
+    const draftShown = await page.$eval(box, (i) => i.value).catch(() => "");
+    await page.evaluate(() => window.__chat?.getState().setDraft(null));
+    const path = await page.evaluate(() => location.pathname);
+    ok(!!interim1 && interim1.text?.trim() === "What fabric" && mid.some((l) => l.who === "You" && l.text === "What fabric is it?" && !/interim/.test(l.cls)) && mid.some((l) => l.who === "Said" && /interim/.test(l.cls))
+      && you?.text === "What fabric is it?" && said?.text === "It's made of oxford fabric." && noInterim && draftShown === "make the sleeves" && path === "/studio",
+      `voice turn as text in the chat on ${path}: interim “${interim1?.text ?? "—"}” → You “${you?.text ?? "—"}” · Said “${said?.text ?? "—"}” · dictation in the box “${draftShown}”`);
+    await shot("voice-as-text");
+  }
+
   // 6. Factory pack in Turkish (the header opens it in English; the factory's language is picked on the pack)
   const [packPage] = await Promise.all([ctx.waitForEvent("page", { timeout: 90_000 }), page.getByRole("button", { name: "Factory pack" }).click()]);
   let t0 = Date.now();

@@ -3,6 +3,7 @@
 import { runDesign, runImport } from "../pipeline";
 import { store } from "../store";
 import { routeText, STOP_PLAN } from "../voice/router";
+import { useChat } from "../assistant/chat";
 import { briefUi } from "./ui";
 import { cancel, enqueue, isAgentBusy } from "../agent/runner";
 import { useAgent } from "../agent/state";
@@ -18,6 +19,10 @@ export function isBusy(): boolean {
 export async function submitText(text: string, source: "text" | "voice" = "text"): Promise<void> {
   const t = text.trim();
   if (!t) return;
+  // what was typed or said shows at once as the user's line in every chat (the router doesn't log it until the plan ends)
+  const chat = useChat.getState();
+  chat.setInterim("you", null);
+  if (store().brief && !chat.hasRecentYou(t)) chat.add({ who: "you", text: t });
   if (!store().brief) { if (!isBusy()) await runDesign(t); return; }
   if (STOP_PLAN.test(t) && isAgentBusy()) { cancel("said stop"); return; }
   if (isBusy() || isAgentBusy()) { enqueue(t); watchQueue(); return; }

@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { store } from "../store";
 import { cancelRecording, level, MicError, startRecording, stopRecording } from "./recorder";
 import { transcribe } from "./transcribe";
+import { finalWords, startLiveWords, stopLiveWords } from "./liveWords";
 
 // Opens the server's connection to the speech model while the user is still talking (throttled).
 let lastWarm = 0;
@@ -39,7 +40,7 @@ export function usePushToTalk(onText: (text: string) => void, meter: React.RefOb
     warmUp();
     try {
       const started = await startRecording();
-      if (started && held.current) setMic("recording");
+      if (started && held.current) { setMic("recording"); startLiveWords(); }   // the words show as they are spoken
       else if (!held.current) setMic("idle");
     } catch (e) {
       held.current = false;
@@ -52,9 +53,11 @@ export function usePushToTalk(onText: (text: string) => void, meter: React.RefOb
     if (!held.current) return;
     held.current = false;
     setMic("idle");
+    stopLiveWords();
     const audio = await stopRecording();
-    if (!audio) return; // a tap, or released before recording began
+    if (!audio) { stopLiveWords(true); return; } // a tap, or released before recording began
     if (!audio.speech) {
+      stopLiveWords(true);
       store().setError("Didn't hear anything. Check your mic isn't muted, then hold the button while you speak.");
       return;
     }
@@ -63,14 +66,17 @@ export function usePushToTalk(onText: (text: string) => void, meter: React.RefOb
     try {
       const text = await transcribe(audio.wav);
       if (!text) {
+        stopLiveWords(true);
         store().setError("Didn't catch that. Hold the mic and try again, or type your design.");
         return;
       }
+      finalWords(text);
       onTextRef.current(text);
       const ms = Math.round(performance.now() - releasedAt);
       console.info(`[brief] ${Math.round(audio.ms)} ms of speech transcribed ${ms} ms after release: ${text}`);
       (window as unknown as { __lastTranscribeMs?: number }).__lastTranscribeMs = ms;
     } catch (e) {
+      stopLiveWords(true);
       store().setError(e instanceof Error ? e.message : String(e));
     } finally {
       store().setBusy("transcribe", false);
@@ -81,6 +87,7 @@ export function usePushToTalk(onText: (text: string) => void, meter: React.RefOb
     if (!held.current) return;
     held.current = false;
     cancelRecording();
+    stopLiveWords(true);
     setMic("idle");
   }, []);
 
