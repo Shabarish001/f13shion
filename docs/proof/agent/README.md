@@ -18,6 +18,15 @@ session proxy, and offline with `CACHE_ONLY=1` (`npm run check:demo`).
 
 Typed commands now work on every screen (a small field in the docked orb bar; the sketch keeps its reply box).
 
+## Update: every step goes where its effect shows (Luc, after testing on his Mac)
+
+"When it's working on something it should automatically switch to the tab where it's working." Every step now first
+switches to the screen that shows its effect, then acts, then rings what changed (`✓ Size L` around the pattern):
+sketch for recolor / print / graphic / redraw / comment / versions; pattern for size, measurements, pieces and piece
+selection; 3D studio for simulate, shading, size compare, avatar, pose. A finished render brings the pattern screen
+(where the photo is) into view; a finished pack focuses its tab. Esc / stop / click still cancels after the step.
+See `offline-demo-02-edit-switches-to-pattern.png` ("make the sleeves red and size L" from the sketch chip).
+
 ## Verified in the browser (live keys)
 
 | Command | Result |

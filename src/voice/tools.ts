@@ -306,18 +306,20 @@ export function honestSay(calls: Call[], lang: string = "en"): Call[] {
   return calls.map((c) => (c.name === "say" && claimsAction(c.args.message) ? { ...c, args: { ...c.args, message: cannot } } : c));
 }
 
-/** Where each tool shows its result: the runner switches there first (when the user isn't already on one of them).
+/** Where each tool shows its result. The runner always switches there first, so the user watches every change happen
+ *  (Luc: "it should automatically switch to the tab where it's working"); a tool listing several screens (selection,
+ *  which lights up everywhere) stays when the user is already on one of them.
  *  kind: ui = instant UI change, edit = instant store edit, slow = waits on F13 (blocks the next step),
  *  bg = long job that runs in the background (render, pack), talk = no action. */
 export const TOOL_META: Record<ToolName, { shows?: readonly Screen[]; kind: "ui" | "edit" | "slow" | "bg" | "talk" }> = {
-  recolor: { shows: ["sketch", "studio", "pattern"], kind: "edit" },
-  set_print: { shows: ["sketch", "studio"], kind: "edit" },
+  recolor: { shows: ["sketch"], kind: "edit" },
+  set_print: { shows: ["sketch"], kind: "edit" },
   change_design: { shows: ["sketch"], kind: "slow" },
-  place_graphic: { shows: ["sketch", "pattern", "studio"], kind: "slow" },
-  set_size: { shows: ["pattern", "studio"], kind: "edit" },
+  place_graphic: { shows: ["sketch"], kind: "slow" },
+  set_size: { shows: ["pattern"], kind: "edit" },
   set_measurement: { shows: ["pattern"], kind: "edit" },
-  add_piece: { shows: ["pattern", "studio"], kind: "edit" },
-  remove_piece: { shows: ["pattern", "studio"], kind: "edit" },
+  add_piece: { shows: ["pattern"], kind: "edit" },
+  remove_piece: { shows: ["pattern"], kind: "edit" },
   factory_pack: { kind: "bg" },
   open_pack: { kind: "bg" },
   render: { shows: ["pattern"], kind: "bg" },
@@ -326,7 +328,7 @@ export const TOOL_META: Record<ToolName, { shows?: readonly Screen[]; kind: "ui"
   reply: { kind: "talk" },
   say: { kind: "talk" },
   navigate: { kind: "ui" },
-  select_piece: { shows: ["pattern", "studio"], kind: "ui" },
+  select_piece: { shows: ["pattern"], kind: "ui" },
   select_part: { shows: ["sketch", "pattern", "studio"], kind: "ui" },
   sketch_view: { shows: ["sketch"], kind: "ui" },
   simulate: { shows: ["studio"], kind: "ui" },

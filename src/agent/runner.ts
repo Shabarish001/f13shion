@@ -1,8 +1,8 @@
 // The co-pilot's runner: one plan of tool calls, executed visibly, the way a person would do it. Used by typed text
 // and push-to-talk (src/voice/router.ts routeText), hands-free Talk (/api/talk), and Gemini Live (src/assistant/live.ts).
 //
-// For each step: a UI step switches to the screen it works on (the tab gets the spotlight first, so the user learns
-// where it lives; plain edits stay where the user is and the card shows what changed), spotlight the control, glide the ghost cursor to it and press, run the real function (src/agent/ui.ts or the
+// For each step: switch to the screen that shows its effect (the page dot gets the spotlight first, so the user learns
+// where it lives), spotlight the control, glide the ghost cursor to it and press, run the real function (src/agent/ui.ts or the
 // store), mark the step done with what changed. One spoken sentence when the plan starts (words.ts planSentence);
 // afterwards only results worth hearing (a failure, a finished render/pack/redraw, what's on screen).
 //   - Long jobs (render, factory pack) run in the background with a timer; the plan and new commands go on.
@@ -25,7 +25,7 @@ import { pickLine as pick, planSentence, stepLabel, STOPPED, NOTHING_TO_UNDO, UN
 const GLIDE = 280, PRESS = 140, AFTER_NAV = 220, LINGER = 900;
 const fast = () => (window as unknown as { __agentFast?: boolean }).__agentFast === true;
 
-export interface StepResult { name: string; ok: boolean; note?: string; error?: string; started?: boolean; data?: unknown }
+export interface StepResult { name: string; ok: boolean; note?: string; error?: string; started?: boolean; data?: unknown; tab?: Window | null }
 export interface RunOpts {
   source?: Plan["source"];
   /** The plan sentence is already being spoken (Talk mode streamed it with the route). */
@@ -127,6 +127,26 @@ async function point(el: Element | null, label: string, signal: AbortSignal) {
   await ui.sleep(fast() ? 10 : PRESS, signal);
 }
 
+/** After a step: ring what changed (the recoloured part, the resized pattern, the 3D view) for a moment. */
+async function showChange(c: Call, label: string, signal: AbortSignal) {
+  await ui.settleFrames(2);
+  const changed = changedFor(c) ?? controlFor(c);
+  if (!changed) return;
+  spotlight(changed, `✓ ${label}`);
+  await ui.sleep(fast() ? 20 : 450, signal);
+}
+
+/** The area that shows a step's result (null: the control itself is the best place). */
+function changedFor(c: Call): Element | null {
+  switch (c.name) {
+    case "set_size": case "set_measurement": case "add_piece": case "remove_piece": return first(".gl-pat-body") ?? first(".pe-stage, .pe svg");
+    case "simulate": case "shading": case "compare_size": case "avatar": case "pose": return first(".gl-3d-body");
+    case "change_design": case "use_version": case "compare_versions": case "sketch_view": return first(".gl-sketch-body") ?? first(".sk-host");
+    case "render": return first(".gl-photo");
+    default: return null;
+  }
+}
+
 async function showScreen(s: Screen, signal: AbortSignal) {
   if (ui.screen() === s) return;
   await point(controlFor({ name: "navigate", args: { screen: s } }), `Open ${s}`, signal);
@@ -201,7 +221,7 @@ function background(c: Call, step: Step, plan: Plan, opts: RunOpts): StepResult 
     }
     const lang = String((c.args as { language: string }).language);
     const r = await ui.openPackAndWait(lang, (sec) => patchStep(plan.id, step.i, { elapsed: sec, note: `making the ${lang} pack… ${sec} s` }));
-    return r.ok ? { name: c.name, ok: true, note: `ready in ${Math.round(r.ms / 1000)} s (new tab)` } : err(c.name, r.error ?? "The pack failed.");
+    return r.ok ? { name: c.name, ok: true, note: `ready in ${Math.round(r.ms / 1000)} s (new tab)`, tab: r.tab } : err(c.name, r.error ?? "The pack failed.");
   })();
   void job.then((r) => {
     clearInterval(tick);
@@ -212,6 +232,11 @@ function background(c: Call, step: Step, plan: Plan, opts: RunOpts): StepResult 
       const open = p.steps.some((x) => x.status === "pending" || x.status === "running");   // its foreground is still going
       return { background, ...(background === 0 && p.status === "running" && !open ? { status: failed ? "failed" : "done", endedAt: performance.now() } : {}) };
     });
+    // Show the finished result where it lives (unless a plan is driving the screen right now).
+    if (r.ok && !agent().busy) {
+      if (c.name === "render") { ui.navigate("pattern"); void ui.settleFrames(3).then(() => spotlight(first(".gl-photo"), "✓ Photoreal render")); }
+      else r.tab?.focus();
+    }
     if (!opts.silent) {
       const lang = currentLang();
       const line = !r.ok ? errorPhrase(r.error ?? "", lang)
@@ -271,8 +296,8 @@ export async function runPlan(title: string, calls: Call[], opts: RunOpts = {}):
         const meta = TOOL_META[c.name];
         if (c.name === "navigate") {
           await point(controlFor(c), step.label, signal);
-        } else if (meta.shows && store().brief && (meta.kind === "ui" || c.name === "comment") && !meta.shows.includes(ui.screen())) {
-          // UI tools act where they show (3D tools in the studio...). Edits stay where the user is: the card shows the diff.
+        } else if (meta.shows && store().brief && !meta.shows.includes(ui.screen())) {
+          // Every step goes to the screen that shows its effect first, so the user watches it happen.
           await showScreen(meta.shows[0], signal);
         }
         if (c.name !== "navigate") await point(controlFor(c), step.label, signal);
@@ -280,6 +305,7 @@ export async function runPlan(title: string, calls: Call[], opts: RunOpts = {}):
         if (c.name !== "undo" && !grouped) { store().beginStep(true); grouped = true; }
         const r = await act(c, step, plan, signal, opts);
         results.push(r);
+        if (r.ok && !r.started) await showChange(c, step.label, signal);   // pulse what changed
         if (meta.kind !== "slow" && meta.kind !== "bg") appliedMs ??= Math.round(performance.now() - t0);
         patchStep(plan.id, step.i, r.started
           ? { status: "running", note: r.note }

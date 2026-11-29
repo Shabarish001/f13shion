@@ -121,7 +121,16 @@ async function design(brief, cardName) {
   return s;
 }
 
+/** The chips and the comment pins live on the sketch; the co-pilot may have moved to the screen of its last step. */
+async function toSketch() {
+  if (await page.evaluate(() => location.pathname === "/sketch")) return;
+  await page.locator('[data-agent="tab-sketch"]').click();
+  await page.waitForFunction(() => location.pathname === "/sketch");
+  await page.waitForTimeout(400);
+}
+
 async function chip(text, check) {
+  await toSketch();
   const before = await S();
   const t0 = Date.now();
   await page.locator(".gl-chip", { hasText: text }).first().click();
@@ -141,6 +150,7 @@ const near = (hex, rgb) => {
 };
 
 async function comment(part, text) {
+  await toSketch();
   const t0 = Date.now();
   await page.getByRole("button", { name: "Comment", exact: true }).click();
   const box = await page.evaluate((part) => {
