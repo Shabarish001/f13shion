@@ -1,0 +1,20 @@
+{
+ "input": {
+  "v": 1,
+  "model": "gemini-4-argon",
+  "lang": "pt",
+  "strings": [
+   "Check the printer scale"
+  ],
+  "steps": []
+ },
+ "value": {
+  "strings": [
+   "Verificar a escala da impressora"
+  ],
+  "steps": [],
+  "complete": true
+ },
+ "ms": 4720,
+ "savedAt": "2026-11-29T01:05:42.739Z"
+}

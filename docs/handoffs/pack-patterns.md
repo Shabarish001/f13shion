@@ -11,7 +11,10 @@ only through exports (`computeLayout`, `copiesOf`, `pieceMarks`, `marksSvg`, `bo
 2. **Coat: lining and under collar.** The double-breasted wool coat has shell pieces only. A coat pattern usually has
    lining front/back/sleeve and an under collar (and pocket bags if there are pockets). Even a `drape: false` set
    would let the pack list and print them.
-3. **Seam notes for the sewing order.** Lower-body garments get 3 sewing steps (e.g. trousers: sides, inseam,
+3. **Hoodie: kangaroo pocket and rib hem band.** The grey hoodie ("Kängurutasche") has front, back, sleeves, cuffs
+   and hood: no kangaroo pocket piece (and its topstitch seam onto the front) and no rib hem band. The pack already
+   treats `cuff|band|rib` pieces of knits as rib in the BOM.
+4. **Seam notes for the sewing order.** Lower-body garments get 3 sewing steps (e.g. trousers: sides, inseam,
    waistband). Crotch seam, hem and the closure would make the order complete.
 
 ## For Boris, production pages

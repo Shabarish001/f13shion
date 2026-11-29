@@ -1,0 +1,38 @@
+{
+ "input": {
+  "v": 1,
+  "model": "gemini-4-argon",
+  "lang": "pt",
+  "strings": [
+   "Waist",
+   "Hip",
+   "Hip depth",
+   "Rise",
+   "Inseam",
+   "Cutting",
+   "Cutting table",
+   "No.",
+   "Cut per garment",
+   "Width × height"
+  ],
+  "steps": []
+ },
+ "value": {
+  "strings": [
+   "Cintura",
+   "Quadril",
+   "Altura do quadril",
+   "Gancho",
+   "Entrepernas",
+   "Corte",
+   "Tabela de corte",
+   "Nº",
+   "Cortes por peça",
+   "Largura × altura"
+  ],
+  "steps": [],
+  "complete": true
+ },
+ "ms": 4977,
+ "savedAt": "2026-11-29T01:03:11.929Z"
+}

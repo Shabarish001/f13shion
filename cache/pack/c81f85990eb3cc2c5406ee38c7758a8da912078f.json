@@ -1,0 +1,38 @@
+{
+ "input": {
+  "v": 1,
+  "model": "gemini-4-argon",
+  "lang": "pt",
+  "strings": [
+   "Notches",
+   "Total pieces per garment",
+   "Marker (cutting layout)",
+   "Fabric width",
+   "Marker length",
+   "Fabric usage",
+   "Selvedge",
+   "Length",
+   "Width",
+   "One garment, single ply, fabric face up. The numbers are the cutting table's. Every grain line runs parallel to the selvedge."
+  ],
+  "steps": []
+ },
+ "value": {
+  "strings": [
+   "Piques",
+   "Total de peças por peça de roupa",
+   "Encaixe (plano de corte) ",
+   "Largura do tecido",
+   "Comprimento do encaixe",
+   "Consumo de tecido",
+   "Ourela",
+   "Comprimento",
+   "Largura",
+   "Uma peça de roupa, folha única, tecido com o direito para cima. Os números são da mesa de corte. Todos os fios retos correm paralelos à ourela."
+  ],
+  "steps": [],
+  "complete": true
+ },
+ "ms": 6209,
+ "savedAt": "2026-11-29T01:03:13.179Z"
+}

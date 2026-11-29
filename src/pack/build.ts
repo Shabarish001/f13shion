@@ -6,6 +6,7 @@ import { PATTERN_GARMENTS, type Measurements, type Piece, type Seam, type Size }
 import { briefToRequest } from "../sketch/generate";
 import { closureOf } from "../pattern/engine/draft";
 import { bodyOf } from "../pattern/engine/garments";
+import { copiesOf } from "../pattern/engine/layout";
 import { SIZES, type PackInput } from "./snapshot";
 
 // ---------- the words of the pack (English source; /api/pack/text translates them) ----------
@@ -192,6 +193,11 @@ function perimeter(outline: [number, number][], skipLast = false) {
   return p;
 }
 
+/** Knit garments: the fabric stretches, so cuffs and bands are rib and nothing is interfaced. */
+export const isKnit = (input: PackInput) =>
+  /jersey|knit|fleece|sweat|rib|terry|french terry|moletom|interlock|piqu/.test(input.spec.fabric.toLowerCase()) ||
+  ["t-shirt", "hoodie"].includes(input.spec.garment);
+
 /** The pattern's front closure (B's engine decides it from spec.features.closure): buttons, zip or pullover. */
 export const closureOfInput = (input: PackInput) => closureOf(input.spec.features?.closure);
 const closureSeam = (input: PackInput) => input.seams.find((s) => s.type === "closure");
@@ -233,7 +239,9 @@ function patternBom(input: PackInput, w: Words, size: Size): PackModel["bom"] {
       noteKeys: [fabricName, "markerNote"], noteRaw: `${size} · ${Math.round(layout.usage * 100)}% ·`,
     });
   }
-  const interfaced = pieces.filter((p) => /collar|stand|cuff/.test(p.id));
+  // Knits (hoodie, t-shirt, jersey, fleece) take rib at the cuffs, not fusible interfacing.
+  const knit = isKnit(input);
+  const interfaced = pieces.filter((p) => /collar|stand|cuff/.test(p.id) && !(knit && /cuff|band|rib/.test(p.id)));
   if (interfaced.length) {
     // areaCm2 is the sewing area; add the seam allowance strip, one layer per pair of cut pieces.
     const area = interfaced.reduce((a, p) => a + (p.areaCm2 + perimeter(p.outline) * p.seamAllowanceCm) * Math.max(1, p.cutInFabric / 2), 0);
@@ -250,6 +258,18 @@ function patternBom(input: PackInput, w: Words, size: Size): PackModel["bom"] {
     });
   } else if (spec.cuff === "french") {
     rows.push({ itemKey: "buttons", quantity: "0", noteKeys: ["cufflinks"] });
+  }
+  const ribbed = knit ? pieces.filter((p) => /cuff|band|rib/.test(p.id)) : [];
+  if (ribbed.length) {
+    const area = ribbed.reduce((a, p) => a + (p.areaCm2 + perimeter(p.outline) * p.seamAllowanceCm) * copiesOf(p, pieces), 0);
+    rows.push({ itemKey: "pw:rib", quantity: `${round((area * 1.15) / 100 / 100)} m × 100 cm`, noteKeys: ["pw:ribNote"], estimate: true });
+  }
+  const said = `${spec.brief} ${JSON.stringify(spec.features ?? {})}`.toLowerCase();
+  const hood = pieces.filter((p) => /hood/.test(p.id));
+  if (hood.length && /drawcord|drawstring|kordel|cord[oó]n|cordão|cordon|cord\b|抽绳|büzgü/.test(said)) {
+    const h = Math.max(...hood.map((p) => p.bbox[3] - p.bbox[1]));
+    rows.push({ itemKey: "drawcord", quantity: `1 × ${Math.round((2 * h + 30) / 5) * 5} cm`, noteKeys: ["pw:drawcordNote"], estimate: true });
+    rows.push({ itemKey: "pw:eyelets", quantity: "2", noteKeys: ["pw:eyeletsNote"] });
   }
   // Thread: a seam sewn and topstitched / chainstitched ≈ 8× its length; single topstitching ≈ 2.5×.
   let seamCm = 0, topCm = 0;

@@ -1,0 +1,20 @@
+{
+ "input": {
+  "v": 1,
+  "model": "gemini-4-argon",
+  "lang": "pt",
+  "strings": [
+   "Hood drawcord: twice the hood height + 30 cm, tipped ends"
+  ],
+  "steps": []
+ },
+ "value": {
+  "strings": [
+   "Cordão do capuz: 2x altura do capuz + 30 cm, com ponteiras"
+  ],
+  "steps": [],
+  "complete": true
+ },
+ "ms": 4393,
+ "savedAt": "2026-11-29T01:05:39.137Z"
+}

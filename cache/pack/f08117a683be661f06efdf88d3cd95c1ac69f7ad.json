@@ -1,0 +1,30 @@
+{
+ "input": {
+  "v": 1,
+  "model": "gemini-4-argon",
+  "lang": "en",
+  "strings": [],
+  "steps": [
+   "Sew Back to Front (both sides)",
+   "Sew Hood to Hood. Note: Hood centre seam, from the neck over the crown to the face edge.",
+   "Sew Back to Sleeve; Sew Front to Sleeve (both sides). Note: Ease the sleeve cap into the armhole.",
+   "Sew Front to Back; Close Sleeve (underarm) (both sides)",
+   "Sew Hood to Front; Sew Hood to Back (both sides)",
+   "Sew Sleeve to Cuff (both sides). Note: Rib cuff: fold it in half lengthwise and stretch it slightly as you sew."
+  ]
+ },
+ "value": {
+  "strings": [],
+  "steps": [
+   "Join front and back shoulder seams (both sides).",
+   "Sew hood center seam from neck to face edge.",
+   "Set sleeves into armholes, easing sleeve caps (both sides).",
+   "Close side seams and underarm seams in one pass.",
+   "Attach hood to front and back neckline.",
+   "Fold rib cuffs in half and attach, stretching slightly."
+  ],
+  "complete": true
+ },
+ "ms": 3977,
+ "savedAt": "2026-11-29T01:03:27.628Z"
+}

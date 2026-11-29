@@ -1,0 +1,38 @@
+{
+ "input": {
+  "v": 1,
+  "model": "gemini-4-argon",
+  "lang": "tr",
+  "strings": [
+   "Grain line: parallel to the selvedge",
+   "Button",
+   "Buttonhole",
+   "Placement of a piece sewn on top",
+   "Cut",
+   "Seam allowance included",
+   "grain",
+   "Page",
+   "pair: left + right",
+   "Rib knit (1×1)"
+  ],
+  "steps": []
+ },
+ "value": {
+  "strings": [
+   "Düz boy ipliği: kumaş kenarına paralel",
+   "Düğme",
+   "İlik",
+   "Üste dikilecek parça yerleşimi",
+   "Kesim",
+   "Dikiş payı dahil",
+   "düz boy ipliği",
+   "Sayfa",
+   "çift: sol + sağ",
+   "1×1 ribana"
+  ],
+  "steps": [],
+  "complete": true
+ },
+ "ms": 4355,
+ "savedAt": "2026-11-29T01:05:50.307Z"
+}

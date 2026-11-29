@@ -1,0 +1,20 @@
+{
+ "input": {
+  "v": 1,
+  "model": "gemini-4-argon",
+  "lang": "tr",
+  "strings": [
+   "Hood drawcord: twice the hood height + 30 cm, tipped ends"
+  ],
+  "steps": []
+ },
+ "value": {
+  "strings": [
+   "Kapüşon kordonu: kapüşon yüksekliğinin iki katı + 30 cm, uçları kapsüllü"
+  ],
+  "steps": [],
+  "complete": true
+ },
+ "ms": 5826,
+ "savedAt": "2026-11-29T01:06:04.387Z"
+}

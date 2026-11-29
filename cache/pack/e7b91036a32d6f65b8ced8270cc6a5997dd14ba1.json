@@ -1,0 +1,20 @@
+{
+ "input": {
+  "v": 1,
+  "model": "gemini-4-argon",
+  "lang": "pt",
+  "strings": [
+   "Hood front, one each side of centre, 1.5 cm in from the edge, interfacing patch behind each"
+  ],
+  "steps": []
+ },
+ "value": {
+  "strings": [
+   "Frente do capuz, um de cada lado do centro, a 1.5 cm da borda, com reforço de entretela atrás de cada um"
+  ],
+  "steps": [],
+  "complete": true
+ },
+ "ms": 5356,
+ "savedAt": "2026-11-29T01:05:40.101Z"
+}

@@ -1,0 +1,78 @@
+{
+ "input": {
+  "v": 2,
+  "model": "gemini-4-argon",
+  "lang": "pt",
+  "design": {
+   "brief": "Grauer Hoodie mit Kängurutasche und Kordelzug",
+   "garment": "hoodie",
+   "fit": "regular",
+   "fabric": "cotton fleece",
+   "collar": "none",
+   "cuff": "none",
+   "sleeve": "long",
+   "pocket": "none",
+   "colors": {
+    "body": "#8a8d91",
+    "sleeve": "#8a8d91",
+    "cuff": "#8a8d91",
+    "pocket": "#8a8d91",
+    "hood": "#8a8d91",
+    "hem": "#8a8d91"
+   },
+   "prints": {},
+   "features": {
+    "hood": "drawstring",
+    "pocket_style": "kangaroo"
+   }
+  },
+  "pattern": {
+   "seamAllowanceCm": [
+    1
+   ],
+   "seamNotes": [
+    "Ease the sleeve cap into the armhole.",
+    "Rib cuff: fold it in half lengthwise and stretch it slightly as you sew.",
+    "Hood centre seam, from the neck over the crown to the face edge."
+   ],
+   "fabricWidthCm": 150
+  }
+ },
+ "value": {
+  "construction": [
+   "Preparar o bolso canguru: chuleio 3 fios (ISO 504) nas aberturas laterais, dobrar 2 cm para o avesso e pespontar com agulha dupla de recobrimento (ISO 406, afastamento 6 mm, 11-12 pontos/3 cm). Aplicar o bolso na frente com ponto corrido (ISO 301) nas margens superior e laterais, reforçando os cantos das aberturas com mosca (bartack). A margem inferior fica presa na costura da cintura.",
+   "Unir a costura central do capuz desde o decote, passando pela coroa até à orla frontal, com corte e cose de 4 fios (ISO 514, 12 pontos/3 cm, margem de costura 1 cm). Pespontar a costura tombada com recobrimento ou ponto corrido.",
+   "Aplicar entretela de reforço (3x3 cm) no avesso do capuz na posição dos ilhós. Cravar 2 ilhós metálicos (diâmetro interno 8 mm) a 3 cm da orla frontal e 2,5 cm acima da costura do decote. Dobrar a bainha frontal do capuz (2,5 cm) formando o túnel, cose com recobrimento 2 agulhas (ISO 406) e passar o cordão com ponteiras.",
+   "Unir os ombros da frente e das costas com corte e cose de 4 fios (ISO 514, 12 pontos/3 cm, margem de costura 1 cm), inserindo fita de reforço ou fita de silicone na costura para estabilizar.",
+   "Pregar o capuz ao decote com corte e cose de 4 fios (ISO 514, margem 1 cm). Aplicar fita de limpeza (jersey ou espinha de 1 cm) sobre a costura da nuca, de ombro a ombro, com ponto corrido de 2 agulhas (ISO 301) para tapar a margem e rebater para baixo.",
+   "Montar as mangas nas cavas abertas com corte e cose de 4 fios (ISO 514, margem 1 cm, 12 pontos/3 cm), distribuindo o embebimento na copa da manga conforme os piques do molde.",
+   "Fechar as laterais do corpo e a parte inferior das mangas numa única operação com corte e cose de 4 fios (ISO 514, margem 1 cm), garantindo o alinhamento exato das costuras na cava.",
+   "Punhos e cós em rib: fechar em anel com ponto corrido (ISO 301, margem 1 cm) e abrir a costura. Dobrar o punho de rib ao meio no sentido longitudinal e aplicar na boca da manga e na base do corpo (prendendo a base do bolso canguru) com corte e cose de 4 fios (ISO 514, margem 1 cm), esticando ligeiramente o rib durante a costura.",
+   "Passadoria final a vapor com temperatura média, usando ferro com sapata de teflon para não lustrar a felpa e evitando pressionar o volume do rib."
+  ],
+  "care": [
+   "Lavar à máquina a 30 °C no máximo, ciclo normal, com cores semelhantes e do avesso",
+   "Não usar lixívia nem branqueadores",
+   "Não secar na máquina de secar; secar na horizontal à sombra",
+   "Passar a ferro a temperatura média (máx. 150 °C) pelo avesso",
+   "Não limpar a seco"
+  ],
+  "quality": [
+   "Verificar todas as medidas críticas (peito, comprimento total, comprimento da manga, largura de ombros) de acordo com a tabela de medidas e tolerâncias (+/- 1 cm).",
+   "Controlar a simetria, o alinhamento do bolso canguru e a resistência das moscas de reforço nas aberturas do bolso.",
+   "Inspecionar as costuras de corte e cose (ISO 514) e recobrimento (ISO 406) através de teste de tração leve para garantir ausência de pontos saltados ou linhas partidas (11-12 pontos/3 cm).",
+   "Confirmar a fixação segura dos ilhós no capuz (sem cortar a malha) e se o cordão corre livremente no túnel com comprimento simétrico em ambos os lados.",
+   "Verificar a uniformidade da tonalidade cinzenta (#8a8d91) entre o tecido principal (corpo, mangas, capuz, bolso) e os componentes em rib, bem como a ausência de manchas, furos de agulha ou fios soltos."
+  ],
+  "careSymbols": [
+   "wash-30",
+   "no-bleach",
+   "no-tumble",
+   "iron-medium",
+   "no-dry-clean"
+  ],
+  "fibre": "100% Algodão"
+ },
+ "ms": 18010,
+ "savedAt": "2026-11-29T01:04:13.294Z"
+}

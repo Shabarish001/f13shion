@@ -1,0 +1,20 @@
+{
+ "input": {
+  "v": 1,
+  "model": "gemini-4-argon",
+  "lang": "tr",
+  "strings": [
+   "Hood front, one each side of centre, 1.5 cm in from the edge, interfacing patch behind each"
+  ],
+  "steps": []
+ },
+ "value": {
+  "strings": [
+   "Kapüşon önü, ortanın her iki yanında birer adet, kenardan 1.5 cm içeride, her birinin arkasında tela parçası"
+  ],
+  "steps": [],
+  "complete": true
+ },
+ "ms": 3853,
+ "savedAt": "2026-11-29T01:06:02.417Z"
+}

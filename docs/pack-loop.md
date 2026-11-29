@@ -40,3 +40,29 @@ Proofs: `r1-before-pieces-table.jpg`, `r1-shirt-tr-cutting-marker-tiles.jpg`, `r
 Still open (for next rounds or others): trousers have no fly / waistband closure in the pattern and BOM; coat has
 no lining or under collar; shirt-tr cost and schedule labels sometimes stay English (Boris's text request);
 F13 sketch fails now and then in zh live (502, retry works).
+
+## Round 2
+
+Checked shirt and hoodie in en and pt (shirt, dress, trousers, coat, hoodie in tr/zh in round 1).
+
+Found:
+- Hoodie BOM listed fusible interfacing for the rib cuffs and no rib, no drawcord, no eyelets, though the brief says
+  "Kordelzug".
+- The pattern-words chunk for pt came back short and the server cached English ("Check the printer scale").
+- The page map spilled onto a page of its own; the left/right pair note was too long for narrow pieces (cuffs).
+- No tolerance in the size chart; Letter printing was forced to A4.
+
+Fixed:
+- BOM for knits (hoodie, t-shirt, jersey/fleece fabrics): no interfacing on cuffs/bands; rib knit row from the rib
+  pieces' area (+15%); drawcord (2 × hood height + 30 cm) and 2 metal eyelets when the brief or features ask for one
+  and the pattern has a hood.
+- A chunk that still comes back short is asked again string by string (the bad cache file removed).
+- Page map 88 mm, kept with the intro; pair note shortened ("pair: left + right") on its own line.
+- Size chart tolerance column (± 1 cm girths and lengths, ± 0.5 cm neck, shoulder, wrist, rise, hip depth).
+- Paper picker A4 / Letter in the toolbar (tiles fit both; the cover shortens on Letter).
+
+After: hoodie pt 51 pages, fully Portuguese, BOM complete for the trims the brief names. check:demo 19/19 offline
+after the online re-warm (factory pack tr 15.9 s).
+Proofs: `r2-before-hoodie-pt.jpg`, `r2-after-hoodie-pt.jpg`.
+
+Still open: hoodie has no kangaroo pocket piece and no rib waistband (B request added).

@@ -1,0 +1,79 @@
+{
+ "input": {
+  "v": 2,
+  "model": "gemini-4-argon",
+  "lang": "en",
+  "design": {
+   "brief": "Grauer Hoodie mit Kängurutasche und Kordelzug",
+   "garment": "hoodie",
+   "fit": "regular",
+   "fabric": "cotton fleece",
+   "collar": "none",
+   "cuff": "none",
+   "sleeve": "long",
+   "pocket": "none",
+   "colors": {
+    "body": "#8a8d91",
+    "sleeve": "#8a8d91",
+    "cuff": "#8a8d91",
+    "pocket": "#8a8d91",
+    "hood": "#8a8d91",
+    "hem": "#8a8d91"
+   },
+   "prints": {},
+   "features": {
+    "hood": "drawstring",
+    "pocket_style": "kangaroo"
+   }
+  },
+  "pattern": {
+   "seamAllowanceCm": [
+    1
+   ],
+   "seamNotes": [
+    "Ease the sleeve cap into the armhole.",
+    "Rib cuff: fold it in half lengthwise and stretch it slightly as you sew.",
+    "Hood centre seam, from the neck over the crown to the face edge."
+   ],
+   "fabricWidthCm": 150
+  }
+ },
+ "value": {
+  "construction": [
+   "All seams use a 1.0 cm seam allowance unless specified otherwise. Use ballpoint needle Nm 80/12. Set stitch density to 12-14 stitches per 3 cm for all sewing operations.",
+   "Overlock kangaroo pocket opening edges using 3-thread overlock (ISO 504), turn back 2.0 cm, and coverstitch (ISO 406) in place. Press remaining pocket raw edges under 1.0 cm, position onto the lower front panel matching placement notches, edgestitch top and side edges (ISO 301), and reinforce upper pocket opening corners with a 1.0 cm bar tack.",
+   "Join the hood centre seam, from the neck over the crown to the face edge, using a 4-thread overlock (ISO 514). Fuse a 3.0 cmx3.0 cm woven interlining patch to the wrong side at drawstring exit placement; attach 8 mm metal eyelets or sew 1.0 cm eyelet buttonholes (ISO 304) 2.5 cm from the front edge and 3.0 cm above the neck seam. Turn hood face edge back 2.5 cm to form the drawstring channel, coverstitch (ISO 406) at 2.0 cm, and thread cotton drawcord through channel.",
+   "Join front and back shoulder seams with 4-thread overlock (ISO 514), feeding 6 mm clear elastic tape into the seam to prevent stretching. Press seam allowance towards the back and topstitch at 0.5 cm using 2-needle coverstitch (ISO 406).",
+   "Attach the completed hood to the neckline using 4-thread overlock (ISO 514), matching centre back and shoulder notches and overlapping front hood edges at centre front. Bind the back neck seam allowance from shoulder to shoulder with self-fabric jersey tape using a 2-needle lockstitch (ISO 301).",
+   "Ease the sleeve cap into the armhole, matching notches, and join using a 4-thread overlock (ISO 514). Press seam allowance towards the sleeve.",
+   "Close the underarm sleeve seam and side seam in one continuous operation from cuff edge to hem using a 4-thread overlock (ISO 514), ensuring the underarm seam intersection aligns within 2 mm.",
+   "Join rib cuff and waistband pieces into rings with 1.0 cm lockstitch (ISO 301) and press seams open. For the rib cuff: fold it in half lengthwise and stretch it slightly as you sew to the sleeve opening using a 4-thread overlock (ISO 514). Attach the folded rib waistband to the body hem in the same manner, catching the lower raw edge of the kangaroo pocket smoothly into the seam."
+  ],
+  "care": [
+   "Machine wash at 30°C on normal cycle with similar colours",
+   "Wash and iron inside out",
+   "Do not bleach",
+   "Tumble dry at low heat or reshape whilst damp and dry flat",
+   "Warm iron at maximum 150°C",
+   "Do not dry clean"
+  ],
+  "quality": [
+   "Verify critical garment measurements against the size spec sheet; tolerances must be within +/- 1.0 cm for chest, waist, and body length, and +/- 0.5 cm for sleeve length.",
+   "Inspect kangaroo pocket symmetry, checking that pocket heights match on left and right sides and bar tacks at upper corners are secure without fabric damage.",
+   "Check underarm seam alignment (maximum 2 mm discrepancy) and ensure the sleeve cap is eased evenly into the armhole without puckering or pleats.",
+   "Test stretch recovery on rib cuffs, waistband, and neckline; verify there are no cracked stitches or skipped coverstitches when extended.",
+   "Inspect drawstring channel for uniform 2.0 cm width, ensure eyelets are firmly set without fraying, and check that drawcord tips are secured and even in length.",
+   "Ensure complete garment is free of loose threads, oil marks, needle holes, and shade variation (#8a8d91) across body, hood, sleeves, and rib trims."
+  ],
+  "careSymbols": [
+   "wash-30",
+   "no-bleach",
+   "tumble-low",
+   "iron-medium",
+   "no-dry-clean"
+  ],
+  "fibre": "100% Cotton"
+ },
+ "ms": 16281,
+ "savedAt": "2026-11-29T01:03:39.933Z"
+}

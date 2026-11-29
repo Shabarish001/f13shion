@@ -1,0 +1,20 @@
+{
+ "input": {
+  "v": 1,
+  "model": "gemini-4-argon",
+  "lang": "tr",
+  "strings": [
+   "Metal eyelets"
+  ],
+  "steps": []
+ },
+ "value": {
+  "strings": [
+   "Metal kuşgözleri"
+  ],
+  "steps": [],
+  "complete": true
+ },
+ "ms": 4319,
+ "savedAt": "2026-11-29T01:06:02.882Z"
+}

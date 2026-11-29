@@ -10,7 +10,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useStore } from "../store";
 import { chartRequest, flowRequest, packModel, UI, type PackModel, type UIKey } from "./build";
 import { CareSymbols } from "./CareSymbols";
-import { CuttingSheet, PatternSheets, usePatternWords } from "./PatternPages";
+import { CuttingSheet, PaperPicker, PatternSheets, toleranceOf, usePatternWords } from "./PatternPages";
 import { svgUrl } from "./pieceSvg";
 import { CostSheet, FactoryMap, ScheduleSheet, useProduction } from "./ProductionPages";
 import { loadSnapshot, snapshotOf, SIZES, type PackInput } from "./snapshot";
@@ -126,6 +126,7 @@ export function PackPage() {
             {LANGS.map((c) => <option key={c} value={c}>{langName(c, "en")} · {langName(c)} ({c})</option>)}
           </select>
         </label>
+        <PaperPicker />
         <button type="button" className="pack-print" onClick={() => window.print()} disabled={!ready}>
           Print / save PDF
         </button>
@@ -235,11 +236,11 @@ export function PackPage() {
             <section className="sheet">
               <h2>{t("sizeChart")} <small>(cm)</small></h2>
               <table className="grid size-table">
-                <thead><tr><th>{t("measurement")}</th>{SIZES.map((s) => <th key={s} className={s === model.baseSize ? "base" : ""}>{s}</th>)}</tr></thead>
+                <thead><tr><th>{t("measurement")}</th>{SIZES.map((s) => <th key={s} className={s === model.baseSize ? "base" : ""}>{s}</th>)}<th className="num">{t("pw:tol")}</th></tr></thead>
                 <tbody>
                   {model.sizeRows.map((r) => (
                     <tr key={r.key}><th scope="row">{t(r.label)}</th>
-                      {SIZES.map((s) => <td key={s} className={`num ${s === model.baseSize ? "base" : ""}`}>{r.values[s] ?? "—"}</td>)}</tr>
+                      {SIZES.map((s) => <td key={s} className={`num ${s === model.baseSize ? "base" : ""}`}>{r.values[s] ?? "—"}</td>)}<td className="num">± {toleranceOf(r.key)}</td></tr>
                   ))}
                 </tbody>
               </table>

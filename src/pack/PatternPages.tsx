@@ -4,7 +4,7 @@
 //   PatternSheets  print note with a 10 cm test square, legend, page map, then every piece at true scale on
 //                  printable tiles (A4 and Letter), each tile named (A1, B1…) with its neighbours at the edges
 // Their words are translated in their own request (usePatternWords), so the pack's saved translations still hit.
-import { useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { Piece, Size } from "../contract";
 import { generateEdited } from "../pattern/actions";
 import {
@@ -31,7 +31,10 @@ export const PATTERN_WORDS = {
   "pw:notch": "Notch: snip 0.5 cm into the seam allowance", "pw:grainLine": "Grain line: parallel to the selvedge",
   "pw:button": "Button", "pw:buttonhole": "Buttonhole", "pw:placement": "Placement of a piece sewn on top",
   "pw:cut": "Cut", "pw:saIncl": "Seam allowance included", "pw:grain": "grain", "pw:page": "Page",
-  "pw:mirror": "left and right: cut in pairs, the fabric folded face to face", "pw:plotter": "Full-size file for a plotter (SVG)", "pw:check": "Check the printer scale",
+  "pw:mirror": "pair: left + right",
+  "pw:rib": "Rib knit (1×1)", "pw:ribNote": "Cuffs and bands, cut across the rib, +15% waste, 100 cm tubular width",
+  "pw:drawcordNote": "Hood drawcord: twice the hood height + 30 cm, tipped ends", "pw:eyelets": "Metal eyelets",
+  "pw:eyeletsNote": "Hood front, one each side of centre, 1.5 cm in from the edge, interfacing patch behind each", "pw:tol": "Tolerance", "pw:plotter": "Full-size file for a plotter (SVG)", "pw:check": "Check the printer scale",
 } as const;
 type PW = keyof typeof PATTERN_WORDS;
 const KEYS = Object.keys(PATTERN_WORDS) as PW[];
@@ -42,7 +45,14 @@ export function usePatternWords(lang: string, en: boolean): { pw: Map<string, st
   const [task, retry] = useTask<TextOut>(en ? null : async () => {
     const chunks: string[][] = [];
     for (let i = 0; i < KEYS.length; i += 10) chunks.push(KEYS.slice(i, i + 10).map((k) => PATTERN_WORDS[k]));
-    const outs = await Promise.all(chunks.map((strings) => postJson<TextOut>("/api/pack/text", { language: lang, strings, steps: [] })));
+    const ask = (strings: string[]) => postJson<TextOut>("/api/pack/text", { language: lang, strings, steps: [] });
+    // a chunk that still comes back short is asked again string by string
+    const outs = await Promise.all(chunks.map(async (strings) => {
+      const o = await ask(strings);
+      if (o.complete) return o;
+      const one = await Promise.all(strings.map((x) => ask([x]).catch(() => null)));
+      return { ...o, strings: one.map((r, i) => (r?.complete ? r.strings[0] : strings[i])), complete: one.every((r) => r?.complete) };
+    }));
     return {
       strings: outs.flatMap((o) => o.strings), steps: [], complete: outs.every((o) => o.complete), model: outs[0]?.model ?? "",
       cached: outs.every((o) => o.cached), ms: Math.max(...outs.map((o) => o.ms ?? 0)),
@@ -53,6 +63,26 @@ export function usePatternWords(lang: string, en: boolean): { pw: Map<string, st
 }
 
 type T = (k: string) => string;
+
+/** Measurement tolerance a QC check allows on the finished garment, cm (girths 1, lengths 1, small parts 0.5). */
+export const toleranceOf = (key: string) => (["neck", "shoulder", "wrist", "rise", "hipDepth"].includes(key) ? 0.5 : 1);
+
+/** A4 or Letter: the tiles fit both; this only sets the PDF's page size (the browser's own setting is A4). */
+export function PaperPicker() {
+  const [paper, setPaper] = useState(() => { try { return localStorage.getItem("f13shion.paper") ?? "A4"; } catch { return "A4"; } });
+  useEffect(() => {
+    try { localStorage.setItem("f13shion.paper", paper); } catch { /* private mode */ }
+    let el = document.getElementById("pack-paper") as HTMLStyleElement | null;
+    if (!el) { el = document.createElement("style"); el.id = "pack-paper"; document.head.appendChild(el); }
+    el.textContent = paper === "Letter" ? "@page { size: letter; margin: 12mm 12mm 16mm; } @media print { .pack .cover { height: 232mm !important; } }" : "";
+  }, [paper]);
+  return (
+    <label className="pack-lang">
+      <span>Paper</span>
+      <select value={paper} onChange={(e) => setPaper(e.target.value)}><option>A4</option><option>Letter</option></select>
+    </label>
+  );
+}
 const r1 = (n: number) => Math.round(n * 10) / 10;
 
 // ---------- cutting table and marker ----------

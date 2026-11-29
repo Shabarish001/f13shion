@@ -1,0 +1,20 @@
+{
+ "input": {
+  "v": 1,
+  "model": "gemini-4-argon",
+  "lang": "pt",
+  "strings": [
+   "Cuffs and bands, cut across the rib, +15% waste, 100 cm tubular width"
+  ],
+  "steps": []
+ },
+ "value": {
+  "strings": [
+   "Punhos e cós, cortados na largura do rib, +15% desperdício, 100 cm largura tubular"
+  ],
+  "steps": [],
+  "complete": true
+ },
+ "ms": 3256,
+ "savedAt": "2026-11-29T01:05:38.000Z"
+}

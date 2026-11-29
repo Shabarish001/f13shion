@@ -1,0 +1,38 @@
+{
+ "input": {
+  "v": 1,
+  "model": "gemini-4-argon",
+  "lang": "pt",
+  "strings": [
+   "Fabric per size (one garment, same marker rules)",
+   "Size",
+   "Pattern pieces at true scale",
+   "Print at 100 % (actual size): never \"fit to page\". The square must measure 10 × 10 cm.",
+   "Trim each page along its dotted frame and butt the pages together, matching the page names at the edges. Each piece is drawn once: cut it as many times as its label says.",
+   "Page map",
+   "Legend",
+   "Cut line (seam allowance included)",
+   "Sewing line",
+   "Notch: snip 0.5 cm into the seam allowance"
+  ],
+  "steps": []
+ },
+ "value": {
+  "strings": [
+   "Tecido por tamanho (uma peça, mesmas regras de encaixe/risco, tecido em folha única salvo indicação de dobra). O encaixe conjunto consome menos.",
+   "Tamanho",
+   "Moldes em escala real",
+   "Imprima a 100 % (tamanho real): nunca \"ajustar à página\". O quadrado deve medir 10 × 10 cm.",
+   "Recorte cada página pela margem pontilhada e encoste as folhas, alinhando os nomes das páginas nas bordas. Cada molde é desenhado uma só vez: corte-o tantas vezes quantas indicar a etiqueta.",
+   "Mapa de páginas",
+   "Legenda",
+   "Linha de corte (margem de costura incluída) — corte aqui",
+   "Linha de costura — costure aqui",
+   "Pique: dê um talho de 0.5 cm na margem de costura para alinhar as peças"
+  ],
+  "steps": [],
+  "complete": true
+ },
+ "ms": 5299,
+ "savedAt": "2026-11-29T01:03:12.275Z"
+}

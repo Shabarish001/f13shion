@@ -1,0 +1,38 @@
+{
+ "input": {
+  "v": 1,
+  "model": "gemini-4-argon",
+  "lang": "pt",
+  "strings": [
+   "Grain line: parallel to the selvedge",
+   "Button",
+   "Buttonhole",
+   "Placement of a piece sewn on top",
+   "Cut",
+   "Seam allowance included",
+   "grain",
+   "Page",
+   "pair: left + right",
+   "Tolerance"
+  ],
+  "steps": []
+ },
+ "value": {
+  "strings": [
+   "Sentido do fio: paralelo à ourela",
+   "Botão",
+   "Caseado",
+   "Posição de aplicação",
+   "Cortar",
+   "Com margem de costura",
+   "fio",
+   "Página",
+   "par: esq. + dir.",
+   "Tolerância"
+  ],
+  "steps": [],
+  "complete": true
+ },
+ "ms": 8308,
+ "savedAt": "2026-11-29T01:03:15.289Z"
+}
