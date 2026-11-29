@@ -18,7 +18,7 @@ const TAG = process.env.TAG ?? "after";
 const REDUCED = process.env.REDUCED === "1";
 const SLOW = Number(process.env.SLOW ?? 0);   // ms added to every POST /api/* (the demo cache answers at once; loaders need time to show)
 const W = 1440, H = 900;
-const scenes = process.argv.slice(2).length ? process.argv.slice(2) : ["draw", "nav", "edit", "comment", "redraw", "repaint", "pattern", "fabric", "studio", "pack", "voice", "copilot", "buttons"];
+const scenes = process.argv.slice(2).length ? process.argv.slice(2) : ["intro", "draw", "nav", "edit", "comment", "redraw", "repaint", "pattern", "fabric", "studio", "pack", "voice", "copilot", "buttons"];
 
 const browser = await chromium.launch({ args: ["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream"] });
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -48,6 +48,14 @@ const SCENES = {
     await page.locator(".gl-card", { hasText: "Wrap dress" }).hover(); await wait(500);
     await page.locator(".gl-card", { hasText: "Wrap dress" }).click();
     await settle(page); await wait(2600);
+  },
+  async intro(page) {
+    await page.goto(`${URL}/?intro`); await page.waitForSelector(".mo-intro");
+    await wait(2600);
+    // the cursor runs along the letters: they rise and the light follows the outlines
+    for (let i = 0; i <= 40; i++) { await page.mouse.move(360 + i * 18, 430 + Math.sin(i / 4) * 30); await wait(45); }
+    await wait(500);
+    await page.mouse.click(720, 700); await wait(1600);
   },
   async nav(page) {
     await fresh(page); await wait(800);

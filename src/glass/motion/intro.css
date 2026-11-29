@@ -1,0 +1,56 @@
+/* The entrance (Intro.tsx, docs/design/motion.md): plum night, a pen draws the oval, the letters are traced and light up. */
+.mo-intro { position: fixed; inset: 0; z-index: 200; display: grid; place-items: center; cursor: default; overflow: hidden; isolation: isolate;
+  font-family: "JetBrains Mono", ui-monospace, monospace; color: #fff8f1; }
+.mo-intro::before { content: ""; position: absolute; inset: 0; z-index: -1; transition: opacity 520ms var(--mo-ease) 80ms;
+  background: radial-gradient(1200px 760px at 50% 44%, #2b2135 0%, #17111d 58%, #0e0a12 100%); }
+.mo-intro-spot { position: absolute; inset: 0; pointer-events: none; transition: opacity 400ms var(--mo-ease);
+  background: radial-gradient(320px 320px at var(--mx, -999px) var(--my, -999px), rgba(255,240,228,.08), rgba(255,240,228,0) 70%); }
+.mo-intro-lock { position: relative; width: min(920px, 88vw); transform-origin: 50% 50%; transition: transform 640ms var(--mo-ease-panel); }
+.mo-intro-lock svg { display: block; width: 100%; height: auto; overflow: visible; }
+
+/* the oval and the orb's lines, drawn by a pen */
+.mo-in-oval, .mo-in-meri { fill: none; vector-effect: non-scaling-stroke; stroke-dasharray: 1 1; stroke-dashoffset: 1; stroke-linecap: round; }
+.mo-in-oval { stroke: #fff8f1; stroke-width: 1.5; animation: mo-in-draw 1300ms var(--mo-ease-inout) 100ms forwards; filter: drop-shadow(0 0 6px rgba(255,236,224,.35)); }
+.mo-in-meri { stroke: rgba(255,248,241,.2); stroke-width: 1; animation: mo-in-draw 1100ms var(--mo-ease-inout) 520ms forwards; }
+.mo-in-meri--2 { animation-delay: 700ms; } .mo-in-meri--3 { animation-delay: 860ms; }
+@keyframes mo-in-draw { to { stroke-dashoffset: 0; } }
+
+/* the letters: traced one after the other, then filled, then one glow passes through them */
+.mo-in-l { --near: 0; transform: translateY(calc(var(--near) * -18px)); transition: transform 180ms var(--mo-ease);
+  filter: drop-shadow(0 0 calc(2px + var(--near) * 18px) rgba(255,236,222, calc(.18 + var(--near) * .7))); }
+.mo-in-t { font: 400 96px Michroma, sans-serif; fill: #fff8f1; fill-opacity: 0; stroke: #fff8f1; stroke-width: 1.3; stroke-linejoin: round;
+  stroke-dasharray: 720; stroke-dashoffset: 720;
+  animation: mo-in-trace 1100ms var(--mo-ease-inout) calc(560ms + var(--i) * 95ms) forwards,
+             mo-in-fill 620ms var(--mo-ease) calc(1380ms + var(--i) * 95ms) forwards,
+             mo-in-glow 900ms var(--mo-ease-inout) calc(2050ms + var(--i) * 55ms); }
+@keyframes mo-in-trace { to { stroke-dashoffset: 0; } }
+@keyframes mo-in-fill { to { fill-opacity: 1; stroke-opacity: .35; } }
+@keyframes mo-in-glow { 50% { filter: drop-shadow(0 0 14px rgba(255,236,222,.95)); } }
+/* the light under the cursor runs along the outlines */
+.mo-in-t--light { fill: none; fill-opacity: 0; stroke: url(#mo-in-light); stroke-width: 3; stroke-dasharray: none; stroke-dashoffset: 0; opacity: 0;
+  animation: mo-in-on 400ms var(--mo-ease) 2000ms forwards; }
+@keyframes mo-in-on { to { opacity: 1; } }
+
+.mo-intro-tag { margin-top: 10px; text-align: center; font-size: 12px; letter-spacing: .34em; text-transform: uppercase; color: rgba(255,248,241,.62);
+  animation: mo-in-rise 700ms var(--mo-ease-panel) 2150ms backwards; }
+@keyframes mo-in-rise { from { opacity: 0; transform: translateY(8px); } }
+.mo-intro-hint { position: absolute; left: 50%; bottom: 44px; transform: translateX(-50%); font-size: 11px; letter-spacing: .24em; text-transform: uppercase;
+  color: rgba(255,248,241,.5); opacity: 0; transition: opacity 400ms var(--mo-ease); }
+.mo-intro.is-ready .mo-intro-hint { opacity: 1; animation: mo-breathe 2.4s var(--mo-ease-inout) 400ms infinite; }
+
+/* entering: the lockup flies into the header logo, the night lifts */
+.mo-intro.is-leaving { pointer-events: none; }
+.mo-intro.is-leaving::before, .mo-intro.is-leaving .mo-intro-spot { opacity: 0; }
+.mo-intro.is-leaving .mo-intro-lock { opacity: 0; transition: transform 640ms var(--mo-ease-panel), opacity 180ms var(--mo-ease) 560ms; }
+.mo-intro.is-leaving .mo-in-oval, .mo-intro.is-leaving .mo-in-meri { opacity: 0; transition: opacity 300ms var(--mo-ease); }
+.mo-intro.is-reduced.is-leaving .mo-intro-lock { transition: opacity 260ms var(--mo-ease); }
+.mo-intro.is-leaving .mo-intro-tag, .mo-intro.is-leaving .mo-intro-hint { opacity: 0; transition: opacity 160ms var(--mo-ease); animation: none; }
+
+/* reduced motion: the lockup appears, nothing is traced, nothing follows the cursor */
+.mo-intro.is-reduced .mo-in-oval, .mo-intro.is-reduced .mo-in-meri { animation: none; stroke-dasharray: none; }
+.mo-intro.is-reduced .mo-in-t { animation: none; fill-opacity: 1; stroke-opacity: .35; stroke-dasharray: none; }
+.mo-intro.is-reduced .mo-in-t--light, .mo-intro.is-reduced .mo-intro-spot { display: none; }
+.mo-intro.is-reduced .mo-intro-lock, .mo-intro.is-reduced .mo-intro-tag { animation: mo-fade-in 400ms var(--mo-ease) backwards; }
+.mo-intro.is-reduced .mo-in-l { transform: none; transition: none; }
+.mo-intro.is-reduced.is-ready .mo-intro-hint { animation: none; }
+.gl > .mo-intro { position: fixed; z-index: 200; }

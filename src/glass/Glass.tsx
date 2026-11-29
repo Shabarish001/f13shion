@@ -70,6 +70,7 @@ import "@fontsource/jetbrains-mono/600.css";
 import { AvatarCard, PhotoButtons } from "./StudioStage";
 import { RealLayer, StudioDock } from "./StudioDock";
 import "./glass.css";
+import { Intro, shouldShowIntro } from "./motion/Intro";
 import { DotThumb, MicWave, PatternSkeleton, SimProgress, SketchMotion, Ticker, useExitGhosts, useOrbRate, usePatternMorph, useRouteDir } from "./motion/motion";
 
 // ---------- routing (pushState, so the design in memory survives moving between screens) ----------
@@ -847,6 +848,7 @@ export function GlassApp() {
   const [gapsOpen, setGapsOpen] = useState(false);
   const meter = useRef<HTMLButtonElement>(null);
   const dragging = useImport();
+  const [intro, setIntro] = useState(shouldShowIntro);   // the entrance: the logo is drawn, then flies into the header
   const dir = useRouteDir(route, ["start", "sketch", "pattern", "studio"] as const);   // which side the new screen comes from
   useExitGhosts();   // toasts slide out instead of vanishing
   useEffect(() => {
@@ -901,6 +903,7 @@ export function GlassApp() {
       <PlanCard onAnswer={(t) => void submitText(t)} />
       <FloatingChat mic={{ mic, press, release }} screen={route} />
       <Spotlight />
+      {intro && <Intro onDone={() => setIntro(false)} />}
     </div>
     </MicCtx.Provider>
   );
