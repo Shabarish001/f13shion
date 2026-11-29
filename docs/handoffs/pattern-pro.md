@@ -109,3 +109,36 @@ Working from `docs/critique/pattern.md`. Each round is a small commit on main; p
   zig-zag out.
 - Proof: `r6-before-side-bend.jpg` (straight side seam: no bend dot, the nearest one bends the armhole) vs
   `r6-after-side-bend.jpg` (the side seam bent 3 cm into a smooth curve). Also `r6-before/after-bend.jpg` (back hem).
+
+## Round 7: darts (engine + a dart tool), one list of outline ops
+- **Engine darts** (`garments.ts`), opt-in with `Extras.darts` (the "Darts" checkbox in the pattern bar for dress,
+  blouse, skirt, trousers and shorts; `setDarts(on)` in `actions.ts`):
+  - Bust dart (dress, blouse; not oversized): `BodiceSpec.bustDart` is about 2 cm at M (2 + (bust − 90) × 0.05). The
+    front side seam opens 4 cm below the underarm, and everything below it on the side drops by w, so the front is w
+    longer at the side. The apex stops 2.5 cm short of the bust point, and the front hem slopes by w to CF. The side
+    seam becomes `side_top_*` (underarm → dart) + `side_*` (dart → hem) against a `dart_mate` point on the back.
+    `bust_dart_*` is a self seam.
+  - Skirt: back dart w = min(3, 0.45 × (hipQ − waistQ)), length 0.65 × hipDepth. Front dart is 0.7 × that (not on a
+    wrap), so the side curves stay alike (side seam 54.8 / 54.54). The waist is drafted w wider (`skirtPanel` adds
+    `dart.w`) and the waistband parts are split round each dart. Seams: `back_dart_*`, `front_dart_*`.
+  - Trousers / shorts back legs: w = min(2.5, 0.4 × (hipQ − waistQ)), length 11 (`legPiece` `dart`), waistband split
+    round it. `back_dart_*`. No darts on a jumpsuit (its legs hang from the bodice).
+  - `check.ts` validates every garment × size × fit variant with darts on as well (`+darts`).
+- **Why opt-in: the 3D hides darted pieces today.** In `src/three/layout.ts` the dart's legs are snapped together and
+  the flat→rest distortion goes over the limit, so the piece is "cannot be draped cleanly: hidden". Verified: the
+  wrap dress lost both bodice fronts, and the trousers and skirt lost their backs. C needs to close darts in the
+  placement (or skip `dart*` seams there) before this can default to on.
+- **Dart tool** (editor): **Dart** in the bar, then click any edge (snaps within 10 px, any piece, mirrored). It cuts a
+  2 × 8 cm dart square to the edge. The row that follows edits width and length (redone as one step) and has "Take it
+  out". A dart in a sewn edge splits that seam into `id` + `id_2` round it, and splits the partner edge at the same
+  proportion (adding a point there). Refused through a seam end, a closure or a topstitched edge.
+- **New `src/pattern/shapeOps.ts`**: `insertVertex`, `deleteVertex`, `cutDart`, `applyOp`. Each returns the new
+  pieces and seams plus per-piece index maps. **Edits: `topo` (round 6) is replaced by `shape: ShapeOp[]`**, one
+  ordered list of `{piece, n, ins|del|dart}`, applied in `applyEdits` before SA and point moves. The actions are
+  `insertPoints(pat, at)`, `deletePoints(pat, at)` and `addDarts(pat, at)`; they now take `{pieces, seams}` (the
+  pattern as shown). `renumberMap` moves point moves, SA and joins onto the new numbering.
+- Checks (`smart.check.ts`): a 1.5 cm dart cut into the trouser front waist has equal legs, the waistband seam is
+  split 20.6 vs 22.1 (band) with nothing flagged, and the outline gains 3 points. Engine darts are off by default; the
+  skirt, dress and trousers darts sew.
+- Proof: `r7-after-bodice_front_left.jpg` (bust dart), `r7-after-leg_back_left.jpg` (trouser back dart),
+  `r7-after-dart.jpg` (hand-cut 3 cm dart on the shirt front hem), `r7-after-darts-dress-pattern.jpg`.

@@ -7,17 +7,16 @@ import type { Piece, Seam, SeamSide } from "../contract";
 import type { Pattern } from "./engine";
 import { area, bbox, dist, nearest, polyLength, r1, r2, walk, type Pt } from "./engine/geometry";
 import { isSide } from "./engine/seamCheck";
-import { followChain } from "./smart";   // used inside actions only, so the import cycle with smart.ts is safe
+import { followChain } from "./smart";
+import { applyOp, type ShapeOp } from "./shapeOps";
+
+type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never;   // used inside actions only, so the import cycle with smart.ts is safe
 
 export type Vec = [number, number];
 type Side = Omit<SeamSide, "lengthCm">;
 
 /** Point moves on one piece, made on an outline of `n` points (dropped if a spec change alters the count). */
 export interface PointEdit { n: number; d: Record<number, Vec> }
-/** Points added to or taken off one piece's outline, in order. `n` is the engine outline's point count (dropped if a
- *  spec change alters it). Indices in each op are on the outline as it is at that op (after the earlier ops). */
-export type TopoOp = { ins: number; t: number } | { del: number };
-export interface TopoEdit { n: number; ops: TopoOp[] }
 /** Seam allowance per outline segment on one piece, set by hand (dropped if a spec change alters the point count). */
 export interface SaEdit { n: number; d: Record<number, number> }
 /** A seam added by hand: edge a sewn to edge b. */
@@ -31,20 +30,20 @@ export interface EditsData {
   joins: Join[];
   moves: Record<string, Vec>;   // cutting layout: placement key -> position (dx, dy), cm
   sa: Record<string, SaEdit>;   // seam allowance per edge, by piece
-  topo: Record<string, TopoEdit>;   // points added / deleted, by piece (applied before point moves)
+  shape: ShapeOp[];             // points added / deleted and darts cut, in order (applied before point moves)
   symmetric: boolean;           // mirror point edits onto the other side of the shirt
   followSeams: boolean;         // smart moves: the other side of a sewn seam follows, so it still matches. Off by
                                 // default: a designer expects an edit to stay on the piece they drag (pattern review)
 }
 
-export const NO_EDITS: EditsData = { points: {}, seamOrder: {}, flipped: [], unpicked: [], joins: [], moves: {}, sa: {}, topo: {}, symmetric: true, followSeams: false };
+export const NO_EDITS: EditsData = { points: {}, seamOrder: {}, flipped: [], unpicked: [], joins: [], moves: {}, sa: {}, shape: [], symmetric: true, followSeams: false };
 
 /** True when anything would change the pattern or layout. */
 export const hasEdits = (e: EditsData) => Object.keys(e.points).length > 0 || Object.keys(e.seamOrder).length > 0 ||
-  e.flipped.length > 0 || e.unpicked.length > 0 || e.joins.length > 0 || Object.keys(e.moves).length > 0 || Object.keys(e.sa ?? {}).length > 0 || Object.keys(e.topo ?? {}).length > 0;
+  e.flipped.length > 0 || e.unpicked.length > 0 || e.joins.length > 0 || Object.keys(e.moves).length > 0 || Object.keys(e.sa ?? {}).length > 0 || (e.shape ?? []).length > 0;
 
 /** What the engine output depends on, for the regenerate key. */
-export const editsKey = (e: EditsData) => JSON.stringify([e.points, e.seamOrder, e.flipped, e.unpicked, e.joins, e.moves, e.sa ?? {}, e.topo ?? {}]);
+export const editsKey = (e: EditsData) => JSON.stringify([e.points, e.seamOrder, e.flipped, e.unpicked, e.joins, e.moves, e.sa ?? {}, e.shape ?? []]);
 
 // ---- pure geometry helpers ----
 
@@ -92,55 +91,18 @@ export function sideBetween(piece: Piece, i: number, j: number): Side {
 
 const sideLength = (p: Piece, s: Side) => r2(polyLength(p.outline, walk(p.outline.length, s.start, s.end, s.dir)));
 
-/** The outline after added / deleted points, with where each original point went (null: deleted) and each original
- *  segment's allowance carried over (a split segment gives both halves its allowance). */
-export function applyTopo(outline: Pt[], sa: number[] | undefined, ops: TopoOp[]): { outline: Pt[]; map: (number | null)[]; sa?: number[] } {
-  let o = outline.slice(), s = sa?.slice();
-  let map: (number | null)[] = outline.map((_, i) => i);
-  for (const op of ops) {
-    const n = o.length;
-    if ("ins" in op) {
-      const i = op.ins, a = o[i], b = o[(i + 1) % n];
-      if (!(i >= 0 && i < n)) continue;
-      o = [...o.slice(0, i + 1), [a[0] + (b[0] - a[0]) * op.t, a[1] + (b[1] - a[1]) * op.t], ...o.slice(i + 1)];
-      if (s) s = [...s.slice(0, i + 1), s[i], ...s.slice(i + 1)];
-      map = map.map((k) => (k !== null && k > i ? k + 1 : k));
-    } else {
-      const i = op.del;
-      if (!(i >= 0 && i < n) || n <= 3) continue;
-      o = [...o.slice(0, i), ...o.slice(i + 1)];
-      if (s) s = [...s.slice(0, i), ...s.slice(i + 1)];   // segments i-1 and i merge into i-1 (keeps i-1's allowance)
-      map = map.map((k) => (k === i ? null : k !== null && k > i ? k - 1 : k));
-    }
-  }
-  return { outline: o, map, sa: s };
-}
-
 /** Applies the hand edits to an engine result. With no edits it returns the input unchanged (same objects). */
 export function applyEdits(pattern: Pattern, e: EditsData): Pattern {
-  const sa = e.sa ?? {}, topo = e.topo ?? {};
-  if (!Object.keys(e.points).length && !Object.keys(e.seamOrder).length && !e.flipped.length && !e.unpicked.length && !e.joins.length && !Object.keys(sa).length && !Object.keys(topo).length) {
+  const sa = e.sa ?? {}, shape = e.shape ?? [];
+  if (!Object.keys(e.points).length && !Object.keys(e.seamOrder).length && !e.flipped.length && !e.unpicked.length && !e.joins.length && !Object.keys(sa).length && !shape.length) {
     return pattern;
   }
   const edited = new Set<string>();
-  // Added / deleted points first: they renumber the outline, so the engine's seams are moved onto the new numbers.
-  const maps = new Map<string, (number | null)[]>();
-  const base = pattern.pieces.map((p) => {
-    const te = topo[p.id];
-    if (!te || te.n !== p.outline.length || !te.ops.length) return p;
-    const r = applyTopo(p.outline, p.edgeSaCm, te.ops);
-    const ends = pattern.seams.flatMap((x) => [x.a, x.b]).filter((x): x is SeamSide => isSide(x) && x.piece === p.id);
-    if (ends.some((x) => r.map[x.start] === null || r.map[x.end] === null)) return p;   // never cut a seam's end away
-    maps.set(p.id, r.map);
-    edited.add(p.id);
-    const [x0, y0, x1, y1] = bbox(r.outline);
-    return { ...p, outline: r.outline, ...(r.sa ? { edgeSaCm: r.sa } : {}), bbox: [r2(x0), r2(y0), r2(x1), r2(y1)] as Piece["bbox"], areaCm2: r1(area(r.outline)) };
-  });
-  const remap = (x: Seam["a"]): Seam["a"] => {
-    const m = isSide(x) ? maps.get(x.piece) : undefined;
-    return m && isSide(x) ? { ...x, start: m[x.start]!, end: m[x.end]! } : x;
-  };
-  const baseSeams = maps.size ? pattern.seams.map((x) => ({ ...x, a: remap(x.a), ...(x.b ? { b: remap(x.b) as SeamSide } : {}) })) : pattern.seams;
+  // Added / deleted points and darts first: they renumber outlines and split seams; an op that no longer fits (the
+  // spec changed the piece) is skipped.
+  let shaped: Pattern = pattern;
+  for (const op of shape) { const r = applyOp(shaped, op); if (r) { shaped = { pieces: r.pieces, seams: r.seams }; for (const id of r.maps.keys()) edited.add(id); } }
+  const base = shaped.pieces, baseSeams = shaped.seams;
   const pieces = base.map((p0) => {
     const se = sa[p0.id];
     const p = se && se.n === p0.outline.length
@@ -182,7 +144,7 @@ export function applyEdits(pattern: Pattern, e: EditsData): Pattern {
 
 type Snapshot = Omit<EditsData, "symmetric" | "followSeams">;
 const snapshot = (e: EditsData): Snapshot =>
-  ({ points: e.points, seamOrder: e.seamOrder, flipped: e.flipped, unpicked: e.unpicked, joins: e.joins, moves: e.moves, sa: e.sa ?? {}, topo: e.topo ?? {} });
+  ({ points: e.points, seamOrder: e.seamOrder, flipped: e.flipped, unpicked: e.unpicked, joins: e.joins, moves: e.moves, sa: e.sa ?? {}, shape: e.shape ?? [] });
 
 export interface EditsActions {
   /** Undo and redo history of every hand edit (most recent last). */
@@ -205,12 +167,14 @@ export interface EditsActions {
   addJoin(a: Piece, ai: number, aj: number, b: Piece, bi: number, bj: number): string;
   movePlacement(key: string, dx: number, dy: number): void;
   /** Adds a point on segment `seg` (from point seg to seg + 1) at fraction t, on each piece given, in one undo step.
-   *  Point moves, allowances and joins on those pieces are renumbered to match. */
-  insertPoints(pieces: Piece[], at: { pieceId: string; seg: number; t: number }[]): void;
+   *  `pat` is the pattern as shown. Point moves, allowances and joins on those pieces are renumbered. Returns how many. */
+  insertPoints(pat: Pattern, at: { pieceId: string; seg: number; t: number }[]): number;
   /** Folds the last undo step into the one before it (a bend that first added points undoes in one go). */
   squashLast(): void;
-  /** Deletes point i of a piece (not a seam's end); its neighbours join with a straight segment. */
-  deletePoints(pieces: Piece[], at: { pieceId: string; i: number }[]): void;
+  /** Deletes points (never a seam's end); neighbours join with a straight segment. */
+  deletePoints(pat: Pattern, at: { pieceId: string; i: number }[]): number;
+  /** Cuts darts: at segment seg, fraction t, `len` cm deep, `w` cm wide. A sewn edge is split round it. */
+  addDarts(pat: Pattern, at: { pieceId: string; seg: number; t: number; len: number; w: number }[]): number;
   /** Seam allowance (cm) on outline segments, several pieces in one undo step: [piece, its point count, segments]. */
   setSa(cm: number, targets: { pieceId: string; n: number; segs: number[] }[]): void;
   repack(): void;
@@ -220,24 +184,33 @@ export interface EditsActions {
 
 let joinSeq = 0;
 
-/** Renumbers one piece's point moves, allowances and joins after a point is added or deleted (n -> m points).
- *  `pt` maps an old point index to its new one (null: gone), `seg` an old segment to the new segments it becomes. */
-function renumber(st: Pick<EditsData, "points" | "sa" | "joins">, id: string, n: number, m: number,
-  pt: (k: number) => number | null, seg: (k: number) => number[]) {
+/** Renumbers one piece's point moves, allowances and joins after its outline changed (n -> m points). `map` gives
+ *  each old point's new index (null: gone); a segment goes to the new segments between its two ends' new indices. */
+function renumberMap(st: Pick<EditsData, "points" | "sa" | "joins">, id: string, n: number, m: number, map: (number | null)[]) {
+  const segs = (k: number): number[] => {
+    const a = map[k];
+    if (a == null) return [];
+    let j = 1, b: number | null = null;
+    while (j <= n && (b = map[(k + j) % n]) == null) j++;
+    if (b == null) return [];
+    const out: number[] = [];
+    for (let x = a; x !== b; x = (x + 1) % m) out.push(x);
+    return out;
+  };
   const pe = st.points[id];
   if (pe && pe.n === n) {
     const d: Record<number, Vec> = {};
-    for (const [k, v] of Object.entries(pe.d)) { const j = pt(+k); if (j !== null) d[j] = v; }
+    for (const [k, v] of Object.entries(pe.d)) { const j = map[+k]; if (j != null) d[j] = v; }
     st.points[id] = { n: m, d };
   }
   const se = st.sa[id];
   if (se && se.n === n) {
     const d: Record<number, number> = {};
-    for (const [k, v] of Object.entries(se.d)) for (const j of seg(+k)) d[j] = v;
+    for (const [k, v] of Object.entries(se.d)) for (const j of segs(+k)) d[j] = v;
     st.sa[id] = { n: m, d };
   }
   st.joins = st.joins.map((j) => {
-    const fix = (x: Side, nn: number) => (x.piece === id && nn === n ? { ...x, start: pt(x.start) ?? x.start, end: pt(x.end) ?? x.end } : x);
+    const fix = (x: Side, nn: number) => (x.piece === id && nn === n ? { ...x, start: map[x.start] ?? x.start, end: map[x.end] ?? x.end } : x);
     return { ...j, a: fix(j.a, j.na), b: fix(j.b, j.nb), na: j.a.piece === id && j.na === n ? m : j.na, nb: j.b.piece === id && j.nb === n ? m : j.nb };
   });
 }
@@ -246,6 +219,28 @@ export const usePatternEdits = create<EditsData & EditsActions>()((rawSet, get) 
   // Every change to the edit data goes through here, so it can be undone.
   const set = (patch: Partial<EditsData>) =>
     rawSet({ ...patch, past: [...get().past.slice(-79), snapshot(get())], future: [] });
+  /** Applies outline ops one after another to the pattern as shown (each op's point count taken as it is then),
+   *  renumbers the point moves, allowances and joins they touch, and records them. One undo step. */
+  const shapeEdit = (ops: DistributiveOmit<ShapeOp, "n">[], pat: Pattern) => {
+    const st = { points: { ...get().points }, sa: { ...(get().sa ?? {}) }, joins: get().joins.slice() };
+    const done: ShapeOp[] = [];
+    let cur: Pattern = pat;
+    for (const o of ops) {
+      const p = cur.pieces.find((x) => x.id === o.piece);
+      if (!p) continue;
+      const op = { ...o, n: p.outline.length } as ShapeOp;
+      const r = applyOp(cur, op);
+      if (!r) continue;
+      for (const [id, map] of r.maps) {
+        const before = cur.pieces.find((x) => x.id === id)!.outline.length, after = r.pieces.find((x) => x.id === id)!.outline.length;
+        renumberMap(st, id, before, after, map);
+      }
+      cur = { pieces: r.pieces, seams: r.seams };
+      done.push(op);
+    }
+    if (done.length) set({ ...st, shape: [...(get().shape ?? []), ...done] });
+    return done.length;
+  };
   return {
   ...NO_EDITS,
   past: [],
@@ -356,34 +351,11 @@ export const usePatternEdits = create<EditsData & EditsActions>()((rawSet, get) 
 
   movePlacement: (key, dx, dy) => set({ moves: { ...get().moves, [key]: [r2(dx), r2(dy)] } }),
   squashLast: () => { const p = get().past; if (p.length >= 2) rawSet({ past: p.slice(0, -1) }); },
-  insertPoints: (pieces, at) => {
-    const st = { points: { ...get().points }, sa: { ...(get().sa ?? {}) }, topo: { ...(get().topo ?? {}) }, joins: get().joins.slice() };
-    const counts = new Map(pieces.map((p) => [p.id, p.outline.length]));
-    // insert from the highest segment down on each piece, so earlier inserts don't move later ones
-    for (const a of [...at].sort((x, y) => y.seg - x.seg)) {
-      const n = counts.get(a.pieceId);
-      if (n === undefined || !(a.seg >= 0 && a.seg < n) || !(a.t > 0.001 && a.t < 0.999)) continue;
-      renumber(st, a.pieceId, n, n + 1, (k) => (k > a.seg ? k + 1 : k), (k) => (k > a.seg ? [k + 1] : k === a.seg ? [k, k + 1] : [k]));
-      const te = st.topo[a.pieceId];
-      st.topo[a.pieceId] = { n: te ? te.n : n, ops: [...(te?.ops ?? []), { ins: a.seg, t: Math.round(a.t * 1e4) / 1e4 }] };
-      counts.set(a.pieceId, n + 1);
-    }
-    set(st);
-  },
-  deletePoints: (pieces, at) => {
-    const st = { points: { ...get().points }, sa: { ...(get().sa ?? {}) }, topo: { ...(get().topo ?? {}) }, joins: get().joins.slice() };
-    const counts = new Map(pieces.map((p) => [p.id, p.outline.length]));
-    for (const a of [...at].sort((x, y) => y.i - x.i)) {
-      const n = counts.get(a.pieceId);
-      if (n === undefined || n <= 4 || !(a.i >= 0 && a.i < n)) continue;
-      if (st.joins.some((j) => [j.a, j.b].some((x) => x.piece === a.pieceId && (x.start === a.i || x.end === a.i)))) continue;
-      renumber(st, a.pieceId, n, n - 1, (k) => (k === a.i ? null : k > a.i ? k - 1 : k), (k) => (k === a.i ? [] : k > a.i ? [k - 1] : [k]));
-      const te = st.topo[a.pieceId];
-      st.topo[a.pieceId] = { n: te ? te.n : n, ops: [...(te?.ops ?? []), { del: a.i }] };
-      counts.set(a.pieceId, n - 1);
-    }
-    set(st);
-  },
+  // highest segment / point first on each piece, so earlier ops don't renumber later ones (the sort keeps the order of
+  // several inserts on one segment)
+  insertPoints: (pat, at) => shapeEdit([...at].sort((x, y) => y.seg - x.seg).map((a) => ({ piece: a.pieceId, ins: { seg: a.seg, t: Math.round(a.t * 1e4) / 1e4 } })), pat),
+  deletePoints: (pat, at) => shapeEdit([...at].sort((x, y) => y.i - x.i).map((a) => ({ piece: a.pieceId, del: a.i })), pat),
+  addDarts: (pat, at) => shapeEdit([...at].sort((x, y) => y.seg - x.seg).map((a) => ({ piece: a.pieceId, dart: { seg: a.seg, t: Math.round(a.t * 1e4) / 1e4, len: a.len, w: a.w } })), pat),
   setSa: (cm, targets) => {
     const sa = { ...(get().sa ?? {}) };
     const v = Math.round(Math.max(0, Math.min(10, cm)) * 10) / 10;

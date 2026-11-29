@@ -158,6 +158,7 @@ interface BodiceSpec {
   lapel: boolean;        // jacket and coat: lapel and gorge line instead of a neckline
   sleeveless: boolean;
   armDrop: number;       // extra armhole depth (jackets, coats, oversized)
+  bustDart?: number;     // women's block: a side bust dart this wide (cm), 4 cm below the underarm, aimed at the bust
 }
 
 interface Bodice { front: HalfPiece; back: HalfPiece; backArm: number; frontArm: number; q: number; waistY: number }
@@ -199,20 +200,39 @@ function bodice(b: Body, o: BodiceSpec): Bodice {
   const sideKeys: Record<string, Pt> = { underarm: [q, ad], hem_side: hemSide };
   if (side.length === 3) sideKeys.waist_side = side[1];
 
+  // Bust dart (women's block): the front's side seam opens at dy by w and everything below it on the side moves down
+  // by w, so the front is w longer at the side (room over the bust); sewn, the dart takes the w back out and the
+  // side seams match. The front hem slopes by w to the centre front, level again once the dart is closed.
+  const w = o.bustDart ?? 0, dy = ad + 4;
+  const dart = w > 0 && side[1][1] > dy + 3 ? (() => {
+    const [x0, y0] = side[0], [x1, y1] = side[1];
+    const xd = x0 + ((x1 - x0) * (dy - y0)) / (y1 - y0);
+    const bpX = Math.max(q * 0.38, 8.5);   // bust point: about half the bust span from centre front
+    const apex: Pt = [bpX + 2.5, dy + w / 2];   // stops 2.5 cm short of the bust point
+    const down = (p: Pt): Pt => [p[0], p[1] + w];
+    return { top: [xd, dy] as Pt, apex, bot: [xd, dy + w] as Pt, rest: side.slice(1).map(down), down };
+  })() : null;
+  const frontSide: Pt[] = dart ? [dart.top, dart.apex, dart.bot, ...dart.rest] : side.slice(1);
+  const backSide: Pt[] = dart ? [dart.top, ...side.slice(1)] : side.slice(1);
+  const frontSideKeys: Record<string, Pt> = dart
+    ? { ...sideKeys, hem_side: dart.down(hemSide), ...(side.length === 3 ? { waist_side: dart.down(side[1]) } : {}),
+      dart_top: dart.top, dart_apex: dart.apex, dart_bot: dart.bot }
+    : sideKeys;
+
   const back: HalfPiece = {
-    poly: [[0, by], ...quad([0, by], bc, [nw, 0]).slice(1), [sx, sy], ...backArm.slice(1), ...side.slice(1), [0, o.hemY]],
+    poly: [[0, by], ...quad([0, by], bc, [nw, 0]).slice(1), [sx, sy], ...backArm.slice(1), ...backSide, [0, o.hemY]],
     grain: "v", notches: [backArm[Math.floor(backArm.length / 2)]],
-    keys: { cb_neck: [0, by], hnp: [nw, 0], sp: [sx, sy], ...sideKeys, hem_cb: [0, o.hemY] },
+    keys: { cb_neck: [0, by], hnp: [nw, 0], sp: [sx, sy], ...sideKeys, hem_cb: [0, o.hemY], ...(dart ? { dart_mate: dart.top } : {}) },
   };
 
   let front: HalfPiece;
-  const frontKeys = { hnp: [nw, 0] as Pt, sp: [sx, sy] as Pt, ...sideKeys };
+  const frontKeys = { hnp: [nw, 0] as Pt, sp: [sx, sy] as Pt, ...frontSideKeys };
   if (o.wrap) {
     // the front edge runs from the neck point down across the body to the waist on the other side
     const wx = -(o.waistQ ?? q) * 0.7;
     const edge = quad([wx, o.hemY], [nw * 0.2, o.hemY * 0.45], [nw, 0]);
     front = {
-      poly: [...edge, [sx, sy], ...frontArm.slice(1), ...side.slice(1), [wx, o.hemY]].slice(0, -1) as Pt[],
+      poly: [...edge, [sx, sy], ...frontArm.slice(1), ...frontSide, [wx, o.hemY]].slice(0, -1) as Pt[],
       grain: "v", notches: [frontArm[Math.floor(frontArm.length / 2)]],
       keys: { ...frontKeys, neck_cf: [wx, o.hemY], hem_cf: [wx, o.hemY] },
     };
@@ -230,7 +250,7 @@ function bodice(b: Body, o: BodiceSpec): Bodice {
     const neck = quad([0, fy], fc, [nw, 0]);
     const edge: Pt[] = o.ext > 0 ? [[-o.ext, o.hemY], [-o.ext, fy]] : [[0, o.hemY]];
     front = {
-      poly: [...neck, [sx, sy], ...frontArm.slice(1), ...side.slice(1), ...edge],
+      poly: [...neck, [sx, sy], ...frontArm.slice(1), ...frontSide, ...edge],
       grain: "v", notches: [frontArm[Math.floor(frontArm.length / 2)]],
       keys: { ...frontKeys, neck_cf: o.ext > 0 ? [-o.ext, fy] : [0, fy], hem_cf: o.ext > 0 ? [-o.ext, o.hemY] : [0, o.hemY], cf_neck: [0, fy] },
     };
@@ -260,10 +280,21 @@ function sleevePiece(o: SleeveSpec): HalfPiece {
 
 // ---------------- skirt and trouser blocks ----------------
 
-interface SkirtSpec { waistQ: number; hipQ: number; hipDepth: number; length: number; silhouette: Silhouette; ext: number }
+interface SkirtSpec { waistQ: number; hipQ: number; hipDepth: number; length: number; silhouette: Silhouette; ext: number; dart?: Dart }
+/** A waist dart: `w` cm wide at the waist, `len` cm long. The waist is drafted `w` wider so it comes out right once
+ *  the dart is sewn; the side seam takes that much less suppression. */
+interface Dart { w: number; len: number }
+
+/** A V cut into the waist edge a -> b at its middle, pointing into the piece: [left leg, apex, right leg]. */
+function waistDart(a: Pt, b: Pt, d: Dart): [Pt, Pt, Pt] {
+  const L = dist(a, b), ux = (b[0] - a[0]) / L, uy = (b[1] - a[1]) / L;
+  const c: Pt = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+  return [[c[0] - (ux * d.w) / 2, c[1] - (uy * d.w) / 2], [c[0] - uy * d.len, c[1] + ux * d.len], [c[0] + (ux * d.w) / 2, c[1] + (uy * d.w) / 2]];
+}
 
 /** Half skirt panel: centre at x = 0 (or the wrap edge at x = -ext), side seam at the right. Same side seam front and back. */
-function skirtPanel(o: SkirtSpec): HalfPiece {
+function skirtPanel(o0: SkirtSpec): HalfPiece {
+  const o = o0.dart ? { ...o0, waistQ: o0.waistQ + o0.dart.w } : o0;
   const L = o.length;
   const flare = o.silhouette === "flare" ? L * 0.38 : o.silhouette === "a-line" || o.silhouette === "wrap" ? L * 0.16 : -1.5;
   const hipSide: Pt = [o.hipQ, o.hipDepth];
@@ -271,22 +302,24 @@ function skirtPanel(o: SkirtSpec): HalfPiece {
   const sideTop = quad([o.waistQ, 0], [o.hipQ, o.hipDepth * 0.35], hipSide);
   const hemCurve = quad(hemSide, [(o.hipQ + flare) * 0.5, L + 0.2], [0, L]).slice(1);
   const left: Pt[] = o.ext > 0 ? [[-o.ext, L], [-o.ext, 0]] : [];
+  const dart = o.dart ? waistDart([0, 0], [o.waistQ, 0], o.dart) : null;
   return {
-    poly: [[0, 0], ...sideTop, hemSide, ...hemCurve, ...left],
+    poly: [[0, 0], ...(dart ?? []), ...sideTop, hemSide, ...hemCurve, ...left],
     grain: "v", notches: [hipSide],
     keys: { waist_c: [0, 0], waist_side: [o.waistQ, 0], hip_side: hipSide, hem_side: hemSide, hem_c: [0, L],
-      ...(o.ext > 0 ? { edge_waist: [-o.ext, 0], edge_hem: [-o.ext, L] } : {}) },
+      ...(o.ext > 0 ? { edge_waist: [-o.ext, 0], edge_hem: [-o.ext, L] } : {}),
+      ...(dart ? { dart_l: dart[0], dart_apex: dart[1], dart_r: dart[2] } : {}) },
   };
 }
 
 interface LegSpec {
   waistQ: number; hipQ: number; hipDepth: number; rise: number; length: number; kneeY: number | null;
-  knee: number; hem: number; ext: number; back: boolean; crotchDrop: number;
+  knee: number; hem: number; ext: number; back: boolean; crotchDrop: number; dart?: Dart;
 }
 
 /** Front or back trouser leg for the left side: centre front/back at x = 0, side seam at the right. */
 function legPiece(o: LegSpec): HalfPiece {
-  const ws = o.back ? o.waistQ + 1 : o.waistQ - 1;
+  const ws = (o.back ? o.waistQ + 1 : o.waistQ - 1) + (o.dart?.w ?? 0);
   const hs = o.back ? o.hipQ + 1 : o.hipQ - 1;
   const R = o.rise + o.crotchDrop;
   const xc = (hs - o.ext) / 2;                       // crease line
@@ -296,11 +329,13 @@ function legPiece(o: LegSpec): HalfPiece {
   const inLow: Pt[] = o.kneeY !== null ? [[xc - o.knee / 2, o.kneeY]] : [];
   const crotch: Pt = [-o.ext, R];
   const crotchCurve = quad(crotch, [o.back ? 1 : 0, R], [o.back ? 1 : 0, o.hipDepth]);
-  const poly: Pt[] = [cbWaist, ...sideTop, ...sideLow, [xc + o.hem / 2, o.length], [xc - o.hem / 2, o.length], ...inLow, ...crotchCurve];
+  const dart = o.dart ? waistDart(cbWaist, [ws, 0], o.dart) : null;
+  const poly: Pt[] = [cbWaist, ...(dart ?? []), ...sideTop, ...sideLow, [xc + o.hem / 2, o.length], [xc - o.hem / 2, o.length], ...inLow, ...crotchCurve];
   return {
     poly, grain: "v", notches: o.kneeY !== null ? [[xc + o.knee / 2, o.kneeY]] : [],
     keys: { waist_c: cbWaist, waist_side: [ws, 0], hip_side: [hs, o.hipDepth], hem_side: [xc + o.hem / 2, o.length],
-      hem_in: [xc - o.hem / 2, o.length], crotch, c_hip: [o.back ? 1 : 0, o.hipDepth] },
+      hem_in: [xc - o.hem / 2, o.length], crotch, c_hip: [o.back ? 1 : 0, o.hipDepth],
+      ...(dart ? { dart_l: dart[0], dart_apex: dart[1], dart_r: dart[2] } : {}) },
   };
 }
 
@@ -319,7 +354,8 @@ const EASE: Record<string, Record<Spec["fit"], number>> = {
 
 const CUT: Record<string, number> = { collar: 2, collar_stand: 2, cuff: 2, hood: 1 };
 
-export function buildGarment(spec: Partial<Spec>, m: M): { pieces: Piece[]; seams: Seam[] } {
+export function buildGarment(spec: Partial<Spec>, m: M, opts: { darts?: boolean } = {}): { pieces: Piece[]; seams: Seam[] } {
+  const darts = !!opts.darts;
   const o = garmentOptions(spec);
   const b = bodyOf(m);
   const B = new Builder({});
@@ -363,6 +399,8 @@ export function buildGarment(spec: Partial<Spec>, m: M): { pieces: Piece[]; seam
       waistQ: shaped ? (g === "jumpsuit" ? waistQ - 1 : waistQ) : undefined,
       hemQ: g === "blouse" && shaped ? Math.max(hipQ, (b.chest + ease) / 4 - 2) : undefined,
       armDrop: kind === "jacket" ? 1.5 : kind === "coat" ? 2.5 : o.fit === "oversized" ? 2 : 0,
+      // women's woven tops and dresses get a bust dart (about 2 cm at M); not oversized, not over a wrap's crossing edge
+      bustDart: darts && (g === "dress" || g === "blouse") && o.fit !== "oversized" ? Math.round((2 + (b.chest - 90) * 0.05) * 10) / 10 : 0,
     };
     const bd = bodice(b, bspec);
     armholes = { back: bd.backArm, front: bd.frontArm };
@@ -386,7 +424,13 @@ export function buildGarment(spec: Partial<Spec>, m: M): { pieces: Piece[]; seam
     for (const s of SIDES) {
       const [fi, fk] = F(s), [bi, bk] = K(s);
       B.seam(`shoulder_${s}`, "seam", 2, S(bi, bk("hnp"), bk("sp")), S(fi, fk("hnp"), fk("sp")));
-      B.seam(`side_${s}`, "seam", 5, S(fi, fk("underarm"), fk("hem_side")), S(bi, bk("underarm"), bk("hem_side")));
+      if (bd.front.keys.dart_top) {
+        // the side seam runs round the bust dart: underarm to the dart, then the dart's lower leg to the hem
+        B.seam(`side_top_${s}`, "seam", 5, S(fi, fk("underarm"), fk("dart_top")), S(bi, bk("underarm"), bk("dart_mate")));
+        B.seam(`side_${s}`, "seam", 5, S(fi, fk("dart_bot"), fk("hem_side")), S(bi, bk("dart_mate"), bk("hem_side")));
+        B.seam(`bust_dart_${s}`, "seam", 3, S(fi, fk("dart_top"), fk("dart_apex")), S(fi, fk("dart_bot"), fk("dart_apex")),
+          "Bust dart: fold it on its centre line, sew from the side edge to the point, tie off and press it down.");
+      } else B.seam(`side_${s}`, "seam", 5, S(fi, fk("underarm"), fk("hem_side")), S(bi, bk("underarm"), bk("hem_side")));
     }
     if (backSplit) {
       B.seam("centre_back", "seam", 1, S(`${bName}_left`, "cb_neck", "hem_cb"), S(`${bName}_right`, "cb_neck", "hem_cb"),
@@ -548,7 +592,11 @@ export function buildGarment(spec: Partial<Spec>, m: M): { pieces: Piece[]; seam
     const frontQ = g === "dress" && bodiceRefs ? S(bodiceRefs.front("left")[0], "hem_side", "hem_cf")[0].lengthCm : waistQ;
     const backQ = g === "dress" && bodiceRefs ? S(bodiceRefs.back("left")[0], "hem_side", "hem_cb")[0].lengthCm : waistQ;
     const sil = o.silhouette;
-    const panel = (wq: number, ext: number) => skirtPanel({ waistQ: wq, hipQ: Math.max(hipQ, wq + 1), hipDepth: b.hipDepth, length: L, silhouette: sil, ext });
+    const panel = (wq: number, ext: number, dart?: Dart) => skirtPanel({ waistQ: wq, hipQ: Math.max(hipQ, wq + 1 + (dart?.w ?? 0)), hipDepth: b.hipDepth, length: L, silhouette: sil, ext, dart });
+    // a skirt's back takes one waist dart a side (a dress's skirt follows its bodice's waist instead)
+    const backDart: Dart | undefined = darts && g === "skirt" && hipQ - waistQ > 2.5 ? { w: Math.round(Math.min(3, (hipQ - waistQ) * 0.45) * 10) / 10, len: Math.round(b.hipDepth * 0.65) } : undefined;
+    // and a smaller one in the front (not a wrap's), so front and back side seams curve alike
+    const frontDart: Dart | undefined = backDart && !wrapSkirt ? { w: Math.round(backDart.w * 0.7 * 10) / 10, len: Math.round(b.hipDepth * 0.45) } : undefined;
     // A dress's skirt front follows its bodice: split in two when the bodice front is (wrap, buttons, zip), with the
     // same overlap past centre front, so the waist seams match piece for piece.
     const bodiceSplit = g === "dress" && !!bodiceRefs && bodiceRefs.front("left")[0] !== bodiceRefs.front("right")[0];
@@ -556,8 +604,8 @@ export function buildGarment(spec: Partial<Spec>, m: M): { pieces: Piece[]; seam
     const over = g === "dress" ? frontQ - waistQ : wrapSkirt ? waistQ * 0.7 : 0;
     const fExt = over > 0.3 ? over : 0;   // rounding leaves the bodice a hair wider than the waist: not an overlap
     const ek = fExt > 0 ? "edge_waist" : "waist_c", ekHem = fExt > 0 ? "edge_hem" : "hem_c";
-    const front = panel(g === "dress" ? frontQ - fExt : waistQ, fExt);
-    const back = panel(backQ, 0);
+    const front = panel(g === "dress" ? frontQ - fExt : waistQ, fExt, frontDart);
+    const back = panel(backQ, 0, backDart);
     const bs = o.closure === "back-zip";
     if (fs) { B.add("skirt_front_left", "skirt_front", "left", front); B.add("skirt_front_right", "skirt_front", "right", front, { mirrorAx: 0 }); }
     else B.add("skirt_front", "skirt_front", "center", front, { foldX: 0 });
@@ -583,13 +631,30 @@ export function buildGarment(spec: Partial<Spec>, m: M): { pieces: Piece[]; seam
       else B.seam("waist_back", "seam", 9, S(bodiceRefs.back("left")[0], "hem_side_r", "hem_side", "hem_cb"), S("skirt_back", "waist_side_r", "waist_side", "waist_c"));
     } else {
       const parts: ReturnType<typeof S>[] = [];
-      if (bs) parts.push(S("skirt_back_right", "waist_c", "waist_side"));
-      else parts.push(S("skirt_back", "waist_c", "waist_side_r"));
+      // a back half from centre back to the side (or back), round its dart when it has one
+      const half = (pid: string, r: string, out: boolean) => {
+        const k = (x: string) => x + r;
+        if (!backDart) return [out ? S(pid, k("waist_c"), k("waist_side")) : S(pid, k("waist_side"), k("waist_c"))];
+        return out ? [S(pid, k("waist_c"), k("dart_l")), S(pid, k("dart_r"), k("waist_side"))] : [S(pid, k("waist_side"), k("dart_r")), S(pid, k("dart_l"), k("waist_c"))];
+      };
+      if (bs) parts.push(...half("skirt_back_right", "", true));
+      else parts.push(...half("skirt_back", "_r", true));
       if (fs) parts.push(fWaist("right"), fWaist("left"));
+      else if (frontDart) parts.push(S("skirt_front", "waist_side_r", "dart_r_r"), S("skirt_front", "dart_l_r", "dart_l", "waist_c"), S("skirt_front", "dart_r", "waist_side"));
       else parts.push(S("skirt_front", "waist_side_r", "waist_side", "waist_c"));
-      if (bs) parts.push(S("skirt_back_left", "waist_side", "waist_c"));
-      else parts.push(S("skirt_back", "waist_side", "waist_c"));
+      if (bs) parts.push(...half("skirt_back_left", "", false));
+      else parts.push(...half("skirt_back", "", false));
       waistband(B, parts, "skirt");
+      if (backDart) for (const s of SIDES) {
+        const [pid, r] = bs ? [`skirt_back_${s}`, ""] : ["skirt_back", s === "left" ? "" : "_r"];
+        B.seam(`back_dart_${s}`, "seam", 3, S(pid, "dart_l" + r, "dart_apex" + r), S(pid, "dart_r" + r, "dart_apex" + r),
+          "Back waist dart: fold on its centre line, sew from the waist to the point, press towards centre back.");
+      }
+      if (frontDart && !fs) for (const s of SIDES) {
+        const r = s === "left" ? "" : "_r";
+        B.seam(`front_dart_${s}`, "seam", 3, S("skirt_front", "dart_l" + r, "dart_apex" + r), S("skirt_front", "dart_r" + r, "dart_apex" + r),
+          "Front waist dart: sew from the waist to the point, press towards centre front.");
+      }
     }
     if (o.pocket !== "none") patchPair(B, SF, [hipQ * 0.35, b.hipDepth - 4], "Patch pocket on the front: topstitch on three sides.", scale);
   }
@@ -605,10 +670,12 @@ export function buildGarment(spec: Partial<Spec>, m: M): { pieces: Piece[]; seam
     const shortLen: Record<string, number> = { mini: 6, short: 12, knee: 26, midi: 34 };
     const L = shorts ? R + (shortLen[o.length ?? "short"] ?? 14) * scale : R + b.inseam;
     const kneeY = shorts ? null : R + b.inseam * 0.45;
+    // the back legs take a waist dart each (not a jumpsuit's: its legs hang from the bodice)
+    const legDart: Dart | undefined = darts && g !== "jumpsuit" && hipQ - waistQ > 2 ? { w: Math.round(Math.min(2.5, (hipQ - waistQ) * 0.4) * 10) / 10, len: 11 } : undefined;
     const mk = (back: boolean, drop: number) => legPiece({
       waistQ, hipQ, hipDepth: b.hipDepth, rise: R, length: L, kneeY,
       knee: knee / 2 + (back ? 2 : -2), hem: (shorts ? (hipQ * 2 + (back ? eb : ef)) * 0.95 : hemRound) / 2 + (back ? 1 : -1) * (shorts ? 0 : 1),
-      ext: back ? eb : ef, back, crotchDrop: drop,
+      ext: back ? eb : ef, back, crotchDrop: drop, dart: back ? legDart : undefined,
     });
     const front = mk(false, 0);
     // lower the back crotch until the back inseam matches the front's
@@ -635,8 +702,11 @@ export function buildGarment(spec: Partial<Spec>, m: M): { pieces: Piece[]; seam
           "Bodice to trousers at the waist; ease any difference in.");
       }
     } else {
-      waistband(B, [S("leg_back_right", "waist_c", "waist_side"), S("leg_front_right", "waist_side", "waist_c"),
-        S("leg_front_left", "waist_c", "waist_side"), S("leg_back_left", "waist_side", "waist_c")], "trousers");
+      const backR = legDart ? [S("leg_back_right", "waist_c", "dart_l"), S("leg_back_right", "dart_r", "waist_side")] : [S("leg_back_right", "waist_c", "waist_side")];
+      const backL = legDart ? [S("leg_back_left", "waist_side", "dart_r"), S("leg_back_left", "dart_l", "waist_c")] : [S("leg_back_left", "waist_side", "waist_c")];
+      waistband(B, [...backR, S("leg_front_right", "waist_side", "waist_c"), S("leg_front_left", "waist_c", "waist_side"), ...backL], "trousers");
+      if (legDart) for (const s of SIDES) B.seam(`back_dart_${s}`, "seam", 3, S(`leg_back_${s}`, "dart_l", "dart_apex"), S(`leg_back_${s}`, "dart_r", "dart_apex"),
+        "Back waist dart: fold on its centre line, sew from the waist to the point, press towards centre back.");
     }
     if (o.pocket !== "none" && g !== "jumpsuit") {
       const LB = (s: LR): [string, (k: string) => string] => [`leg_back_${s}`, (k) => k];

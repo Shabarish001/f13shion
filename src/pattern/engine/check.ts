@@ -180,6 +180,12 @@ for (const [garment, opts] of GARMENTS)
         let p: Pattern;
         try { p = generatePattern(v, grading[size]); } catch (e) { fail(`${label}: threw ${(e as Error).message}`); continue; }
         valid(label, p);
+        // with darts (the women's block and the skirt / trouser backs): still valid, every seam sewn round them
+        try {
+          const pd = generatePattern(v, grading[size], { loop: false, patch: false, darts: true });
+          valid(label + " +darts", pd);
+          for (const pc of pd.pieces) if (crosses(pc.outline)) fail(`${label} +darts: ${pc.id} outline crosses itself`);
+        } catch (e) { fail(`${label} +darts: threw ${(e as Error).message}`); }
         if (!p.pieces.length) fail(`${label}: no pieces`);
         for (const pc of p.pieces) if (crosses(pc.outline)) fail(`${label}: ${pc.id} outline crosses itself`);
         // the cutting layout: every copy on the fabric, none overlapping (fabric metres feed the cost chart)

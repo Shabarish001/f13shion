@@ -28,7 +28,9 @@ export function cutCount(pattern: string, pocketStyle: string, pullover = false)
 }
 
 /** Extra pieces that live outside the spec: added with add_piece("loop" | "patch"). */
-export interface Extras { loop: boolean; patch: boolean }
+/** Pieces and options outside the spec: a hanger loop, elbow patches, and darts on the women's block and the
+ *  skirt / trouser backs (`darts`, off unless asked for: the 3D doesn't drape darted pieces yet). */
+export interface Extras { loop: boolean; patch: boolean; darts?: boolean }
 
 interface Work {
   id: string; name: string; pattern: string; side: Piece["side"]; drape: boolean;

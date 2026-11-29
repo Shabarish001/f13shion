@@ -20,6 +20,9 @@ export interface PatternActions {
   selectPart(part: PartName, pieceIds: string[], primaryId?: string | null): void;
   /** Rebuilds the pattern now from the current spec and measurements (the demo's "Make pattern"). */
   makePattern(): void;
+  /** Darts on the women's block (bust) and the skirt / trouser backs, drafted by the engine. Off by default: the 3D
+   *  doesn't drape darted pieces yet. */
+  setDarts(on: boolean): void;
 }
 
 // addGraphic is declared in the store's Setters (A's file); B implements it here.
@@ -232,6 +235,7 @@ export function patternActions(set: Set, get: Get): B {
     },
 
     makePattern: () => sync(set, get, true),
+    setDarts: (on) => setExtras({ ...extras, darts: on }),
   };
 }
 
@@ -258,8 +262,8 @@ export const structureKey = (spec: Partial<Spec>) => {
 };
 
 const snapshotEdits = (): HandEdits => {
-  const { points, seamOrder, flipped, unpicked, joins, moves, sa, topo, symmetric, followSeams } = edits();
-  return { edits: { points, seamOrder, flipped, unpicked, joins, moves, sa, topo, symmetric, followSeams }, extras };
+  const { points, seamOrder, flipped, unpicked, joins, moves, sa, shape, symmetric, followSeams } = edits();
+  return { edits: { points, seamOrder, flipped, unpicked, joins, moves, sa, shape, symmetric, followSeams }, extras };
 };
 const isEmpty = (h: HandEdits) => !h.extras.loop && !h.extras.patch && editsKey(h.edits) === editsKey(NO_EDITS);
 

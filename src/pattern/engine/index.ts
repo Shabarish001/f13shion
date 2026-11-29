@@ -20,7 +20,7 @@ export function generatePattern(spec: Partial<Spec>, measurements: Omit<Measurem
     // Hems: skirts and trouser legs 3 cm, jackets and coats 4 cm, a blouse 1.5 cm, other tops 2 cm. A shirt keeps its
     // narrow 1 cm hem (and its uncuffed sleeves already carry their hem in their length).
     const g = spec.garment;
-    const { pieces, seams } = buildGarment(spec, measurements);
+    const { pieces, seams } = buildGarment(spec, measurements, { darts: !!extras?.darts });
     const hem = (p: Piece) => /^(skirt|leg)_/.test(p.pattern) ? 3 : g === "jacket" || g === "coat" ? 4 : g === "blouse" ? 1.5 : 2;
     return { pieces: withHems(pieces, seams, hem), seams };
   }

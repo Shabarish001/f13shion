@@ -31,16 +31,22 @@ const settle = async () => {
 await page.goto(`${URL}/`);
 await page.waitForFunction(() => !!window.__store, null, { timeout: 30_000 });
 if (card !== "-") {
-  const more = page.getByText("More designs", { exact: false });
-  if (!(await page.locator(".gl-card", { hasText: card }).count()) && (await more.count())) await more.first().click();
-  await page.locator(".gl-card", { hasText: card }).first().click();
+  if (await page.locator(".gl-card", { hasText: card }).count()) await page.locator(".gl-card", { hasText: card }).first().click();
+  else { await page.locator("summary", { hasText: "More designs" }).click(); await page.locator(".gl-btn", { hasText: card }).first().click(); }
   await settle();
 }
 await page.locator(".gl-tabs a", { hasText: "Design & pattern" }).click();
 await page.waitForSelector("g.pe-piece", { timeout: 60_000 });
 await page.waitForTimeout(800);
 
+if (process.env.DARTS) { await page.locator("label.pe-check", { hasText: "Darts" }).locator("input").check(); await page.waitForTimeout(600); }
 const cmToPx = () => page.evaluate(() => document.querySelector("svg.pe-mat").getScreenCTM().a);
+const zoomOn = async (steps = 2) => {
+  const c = await page.$eval("g.pe-piece.is-selected", (g) => { const b = g.getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2]; });
+  await page.mouse.move(c[0], c[1]);
+  for (let i = 0; i < steps; i++) { await page.mouse.wheel(0, -250); await page.waitForTimeout(80); }
+  await page.waitForTimeout(300);
+};
 const select = async (id) => { await page.evaluate((id) => window.__store.getState().selectPiece(id), id); await page.waitForTimeout(400); };
 
 if (scenario === "open") await shot("pattern");
@@ -165,6 +171,37 @@ else if (scenario.startsWith("bend:")) {
   const box = await page.$eval(`g.pe-piece.is-selected`, (g) => { const b = g.getBoundingClientRect(); return { x: b.x - 20, y: b.y - 20, width: b.width + 40, height: b.height + 40 }; });
   await page.screenshot({ path: path.join(DIR, `${prefix}-bend.jpg`), type: "jpeg", quality: 60, clip: box });
   console.log("wrote", `${prefix}-bend.jpg`);
+}
+else if (scenario.startsWith("dart:")) {
+  // cut a dart by hand in the middle of a piece's lowest edge, then widen it to 3 cm
+  const id = scenario.slice(5);
+  await select(id);
+  await zoomOn(1);
+  const mids = await page.$$eval(".pe-smart .pe-edge", (es) => es.map((e) => {
+    const L = e.getTotalLength(), p = e.getPointAtLength(L * 0.5), m = e.getScreenCTM();
+    const q = new DOMPoint(p.x, p.y).matrixTransform(m); return [q.x, q.y];
+  }));
+  const low = mids.reduce((a, b) => (b[1] > a[1] ? b : a));
+  await page.getByRole("button", { name: "Dart", exact: true }).click();
+  await page.mouse.click(low[0], low[1]);
+  await page.waitForTimeout(500);
+  console.log("info:", (await page.$eval(".pe-info", (e) => e.innerText)).replace(/\s+/g, " "));
+  await page.getByLabel("Dart width in cm").fill("3"); await page.getByLabel("Dart width in cm").press("Enter");
+  await page.waitForTimeout(500);
+  const st = await page.evaluate(() => { const s = window.__store.getState(); return { darts: s.seams.filter((x) => /dart/.test(x.id)).map((x) => `${x.id} ${x.a.lengthCm}/${x.b.lengthCm}`), version: s.version, changed: s.changedPieceIds }; });
+  console.log(JSON.stringify(st));
+  const box = await page.$eval(`g.pe-piece.is-selected`, (g) => { const b = g.getBoundingClientRect(); return { x: b.x - 20, y: b.y - 20, width: b.width + 40, height: b.height + 40 }; });
+  await page.screenshot({ path: path.join(DIR, `${prefix}-dart.jpg`), type: "jpeg", quality: 60, clip: box });
+  await shot("dart-full");
+}
+else if (scenario.startsWith("piece:")) {
+  // a piece zoomed in: its darts, grain, notches
+  const id = scenario.slice(6);
+  await select(id);
+  await zoomOn(2);
+  const box = await page.$eval(`g.pe-piece.is-selected`, (g) => { const b = g.getBoundingClientRect(); return { x: b.x - 15, y: b.y - 15, width: b.width + 30, height: b.height + 30 }; });
+  await page.screenshot({ path: path.join(DIR, `${prefix}-${id}.jpg`), type: "jpeg", quality: 60, clip: box });
+  console.log("seams:", (await page.evaluate((id) => window.__store.getState().seams.filter((x) => [x.a, x.b].some((y) => y?.piece === id)).map((x) => `${x.id} ${x.a.lengthCm}/${x.b?.lengthCm}`), id)).join(" · "));
 }
 if (errors.length) console.log("page errors:", errors);
 await browser.close();

@@ -5,7 +5,7 @@
 import { useEffect, useMemo, useRef, useState, type MouseEvent as RMouseEvent, type PointerEvent as RPointerEvent, type ReactNode } from "react";
 import type { Graphic, Piece, Seam, SeamSide, Size } from "../../contract";
 import { useStore } from "../../store";
-import { hasPattern } from "../actions";
+import { currentExtras, hasPattern } from "../actions";
 import { edits, falloff, hasEdits, mirrorIndex, pairOf, sideBetween, usePatternEdits } from "../edits";
 import { walk, type Pt } from "../engine/geometry";
 import { computeLayout, layoutProblems, shelfPack, type Placement } from "../engine/layout";
@@ -27,6 +27,7 @@ type RulerPt = { p: Pt; pieceId?: string; i?: number };
 /** A smart drag: a corner (k = key number), the middle of an edge (bend) or a whole edge (k = span number). */
 type SmartDrag = { pieceId: string; kind: "corner" | "bend" | "edge"; k: number; sx: number; sy: number; dx: number; dy: number; shift: boolean; alt: boolean; densified?: boolean };
 const SNAP_CM = 0.5, FINE_CM = 0.1;
+const DART_W = 2, DART_LEN = 8;   // a new dart: width at the edge and length (cm)
 const SIZES: Size[] = ["XS", "S", "M", "L", "XL"];
 const BOARD_W = 130;   // cm: width of the pieces board
 const REMOVABLE = /^(pocket|collar$|cuff_|sleeve_placket_|loop$|patch_|hood_)/;
@@ -59,7 +60,9 @@ export function PatternEditor() {
   const selectedId = useStore((s) => s.selectedPieceId);
   const litIds = useStore((s) => s.selectedPieceIds);   // a drawing part lights all its pieces
   const fabricW = useStore((s) => s.layout?.fabricWidthCm ?? 150);
-  const { selectPiece, set_size, remove_piece, updateGraphic, removeGraphic, makePattern } = useStore.getState();
+  const { selectPiece, set_size, remove_piece, updateGraphic, removeGraphic, makePattern, setDarts } = useStore.getState();
+  const [darts, setDartsShown] = useState(() => !!currentExtras().darts);
+  const dartable = ["dress", "blouse", "skirt", "trousers", "shorts"].includes(spec.garment ?? "shirt");
   const ed = usePatternEdits();
 
   const [mode, setMode] = useState<Mode>("pieces");
@@ -81,6 +84,9 @@ export function PatternEditor() {
   // Ruler: two clicks on the board (snapping to outline points) give the distance, and the length along the outline
   // when both points are on the same piece.
   const [ruler, setRuler] = useState<{ a: RulerPt | null; b: RulerPt | null; cur: Pt | null } | null>(null);
+  // Dart tool: click an edge to cut a dart there; the last dart cut can then be resized (or taken out).
+  const [dartMode, setDartMode] = useState(false);
+  const [lastDart, setLastDart] = useState<{ at: { pieceId: string; seg: number; t: number }[]; w: number; len: number; name: string; past: number } | null>(null);
   const [, setResize] = useState(0);
   const svgRef = useRef<SVGSVGElement>(null);
   const panRef = useRef<{ x: number; y: number; view: Box } | null>(null);
@@ -200,7 +206,7 @@ export function PatternEditor() {
     const onKey = (e: KeyboardEvent) => {
       const typing = e.target instanceof HTMLElement && (e.target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName));
       if (e.key === "Escape") {
-        setJoin(null); setSelSeam(null); setSelEdge(null); setPDrag(null); setGDrag(null); setMDrag(null); setGraphicSel(null); setSDrag(null); setActiveKey(null); setRuler(null);
+        setJoin(null); setSelSeam(null); setSelEdge(null); setPDrag(null); setGDrag(null); setMDrag(null); setGraphicSel(null); setSDrag(null); setActiveKey(null); setRuler(null); setDartMode(false);
         return;
       }
       if (typing) return;
@@ -318,7 +324,7 @@ export function PatternEditor() {
     let densified = false;
     if (kind === "bend" && smartShape) {
       const at = densifyTargets(pieceId, smartShape.spans[k]);
-      if (at.length) { edits().insertPoints(pieces, at); densified = true; }
+      if (at.length) { edits().insertPoints({ pieces, seams }, at); densified = true; }
     }
     // sx / sy in screen pixels: the board can shift under the pointer while dragging (the info bar below the board
     // changes height, points get added), so the drag is measured on screen and scaled to cm as it goes.
@@ -439,7 +445,7 @@ export function PatternEditor() {
       const seg = a !== null && b === (a + 1) % nq ? { seg: a, t: best.t } : a !== null && b !== null && a === (b + 1) % nq ? { seg: b, t: 1 - best.t } : null;
       if (seg && !(m.q === m.p && seg.seg === best.seg)) at.push({ pieceId: m.q.id, ...seg });
     }
-    edits().insertPoints(pieces, at);
+    edits().insertPoints({ pieces, seams }, at);
   };
   const deletePoint = (pieceId: string, i: number) => {
     const p = byId.get(pieceId);
@@ -449,8 +455,49 @@ export function PatternEditor() {
     const at = [{ pieceId, i }];
     const m = mirrorPiece(pieceId);
     if (m) { const j = mirrorIndex(m.p, m.q, i); if (j !== null && !(m.q === m.p && j === i) && !seamEnds(m.q.id, seams).has(j)) at.push({ pieceId: m.q.id, i: j }); }
-    edits().deletePoints(pieces, at);
+    edits().deletePoints({ pieces, seams }, at);
     setActiveKey(null);
+  };
+  /** Dart tool: the edge point nearest the click (within 10 px), on any piece as placed on the board. */
+  const onDartDown = (e: RPointerEvent<SVGRectElement>) => {
+    const q = toSvg(e);
+    let best: { pieceId: string; seg: number; t: number; d: number } | null = null;
+    for (const p of pieces) {
+      const o = offset.get(p.id);
+      if (!o) continue;
+      const ol = p.outline, n = ol.length, x = q.x - o.dx, y = q.y - o.dy;
+      for (let i = 0; i < n; i++) {
+        const a = ol[i], b = ol[(i + 1) % n], vx = b[0] - a[0], vy = b[1] - a[1], L2 = vx * vx + vy * vy || 1e-9;
+        const t = Math.max(0, Math.min(1, ((x - a[0]) * vx + (y - a[1]) * vy) / L2));
+        const d = Math.hypot(a[0] + vx * t - x, a[1] + vy * t - y);
+        if (d < (best?.d ?? 10 * cmPerPx)) best = { pieceId: p.id, seg: i, t, d };
+      }
+    }
+    if (!best) { setRefused("Click on the edge of a piece."); return; }
+    const at = [{ pieceId: best.pieceId, seg: best.seg, t: best.t }];
+    const m = mirrorPiece(best.pieceId);
+    if (m) {
+      const n = m.p.outline.length, a = mirrorIndex(m.p, m.q, best.seg), b = mirrorIndex(m.p, m.q, (best.seg + 1) % n), nq = m.q.outline.length;
+      const seg = a !== null && b === (a + 1) % nq ? { seg: a, t: best.t } : a !== null && b !== null && a === (b + 1) % nq ? { seg: b, t: 1 - best.t } : null;
+      // on a centre piece the mirror image must be well away from the dart itself
+      if (seg && !(m.q === m.p && Math.abs(seg.seg - best.seg) <= 2)) at.push({ pieceId: m.q.id, ...seg });
+    }
+    cutDarts(at, DART_W, DART_LEN);
+  };
+  const cutDarts = (at: { pieceId: string; seg: number; t: number }[], w: number, len: number) => {
+    const st = useStore.getState();
+    const n = edits().addDarts({ pieces: st.pieces, seams: st.seams }, at.map((a) => ({ ...a, w, len })));
+    if (!n) { setRefused("No dart there: it would cut through a seam's end, a closure or the corner. Try further along the edge."); return false; }
+    setLastDart({ at, w, len, name: nameOf(at[0].pieceId), past: edits().past.length });
+    setDartMode(false);
+    selectPiece(at[0].pieceId);
+    return true;
+  };
+  const redoDart = (patch: { w?: number; len?: number }) => {
+    if (!lastDart) return;
+    edits().undo();   // the dart (and its mirror) were the last edit: take them out and cut them again, resized
+    const w = patch.w ?? lastDart.w, len = patch.len ?? lastDart.len;
+    if (!cutDarts(lastDart.at, w, len)) { edits().redo(); }
   };
   const smoothEdge = () => {
     if (!selected || !smartShape || !selEdge) return;
@@ -576,6 +623,13 @@ export function PatternEditor() {
           <button disabled={!ed.future.length} onClick={() => ed.redo()} title="Redo (Ctrl+Shift+Z)">Redo</button>
         </span>
         {hasEdits(ed) && <button className="pe-ghost" onClick={() => ed.resetAll()}>Clear hand edits</button>}
+        {mode === "pieces" && dartable && (
+          <label className="pe-check" title="Bust darts (dress, blouse) and back waist darts (skirt, trousers), drafted for you. The 3D leaves darted pieces out until it sews darts.">
+            <input type="checkbox" checked={darts} onChange={(e) => { setDarts(e.target.checked); setDartsShown(e.target.checked); }} /> Darts
+          </label>
+        )}
+        {mode === "pieces" && <button className="pe-ghost" aria-pressed={dartMode} title="Click an edge to cut a dart there (Esc to stop)"
+          onClick={() => { setDartMode(!dartMode); setRuler(null); setJoin(null); setLastDart(null); }}>Dart</button>}
         {mode === "pieces" && <button className="pe-ghost" aria-pressed={!!ruler} title="Measure: click two points (Esc to stop)"
           onClick={() => { setRuler(ruler ? null : { a: null, b: null, cur: null }); setJoin(null); }}>Ruler</button>}
         {userView && <button className="pe-ghost" onClick={() => setUserView(null)}>Fit</button>}
@@ -592,7 +646,7 @@ export function PatternEditor() {
         </div>
       )}
 
-      <svg ref={svgRef} className={"pe-mat" + (join ? " is-joining" : "") + (ruler ? " is-measuring" : "")} viewBox={`${view.x} ${view.y} ${view.w} ${view.h}`}
+      <svg ref={svgRef} className={"pe-mat" + (join ? " is-joining" : "") + (ruler || dartMode ? " is-measuring" : "")} viewBox={`${view.x} ${view.y} ${view.w} ${view.h}`}
         preserveAspectRatio="xMidYMid meet" role="img" aria-label={`Sewing pattern, size ${size}`}>
         <defs>
           <pattern id="pe-cm" width="1" height="1" patternUnits="userSpaceOnUse"><path d="M1 0H0V1" className="pe-grid-minor" /></pattern>
@@ -756,6 +810,8 @@ export function PatternEditor() {
           return <text key={`sl${k}`} x={mx + o.dx} y={my + o.dy - fsz * 1.2} fontSize={fsz} className="pe-len">{fmt(side.lengthCm)} cm{extra}</text>;
         })}
 
+        {dartMode && <rect x={-2000} y={-2000} width={4000} height={4000} className="pe-ruler-hit" onPointerDown={onDartDown} />}
+
         {ruler && (
           <g className="pe-ruler">
             <rect x={-2000} y={-2000} width={4000} height={4000} className="pe-ruler-hit" onPointerDown={onRulerDown} onPointerMove={onRulerMove} />
@@ -777,7 +833,26 @@ export function PatternEditor() {
       </svg>
 
       <div className="pe-info" aria-live="polite">
-        {ruler ? (
+        {dartMode ? (
+          <div className="pe-row">
+            <strong>Dart</strong>
+            <span>Click an edge of a piece to cut a dart there: {fmt(DART_W)} cm wide, {fmt(DART_LEN)} cm long, square to the edge{ed.symmetric ? ", mirrored on the other side" : ""}.</span>
+            <span className="pe-hint">A dart in a sewn edge splits that seam round it. The 3D leaves a darted piece out until it sews darts. Esc stops.</span>
+            <button className="pe-ghost" onClick={() => setDartMode(false)}>Done</button>
+          </div>
+        ) : lastDart && lastDart.past === ed.past.length ? (   // only while the dart is still the last edit
+          <div className="pe-row">
+            <strong>Dart on the {lastDart.name.toLowerCase()}</strong>
+            <label className="pe-sa">Width <input type="number" step="0.5" min="0.5" max="8" defaultValue={lastDart.w} key={`w${lastDart.w}`} aria-label="Dart width in cm"
+              onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }}
+              onBlur={(e) => { const v = Number(e.target.value); if (v > 0 && v !== lastDart.w) redoDart({ w: v }); }} /> cm</label>
+            <label className="pe-sa">Length <input type="number" step="0.5" min="2" max="40" defaultValue={lastDart.len} key={`l${lastDart.len}`} aria-label="Dart length in cm"
+              onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }}
+              onBlur={(e) => { const v = Number(e.target.value); if (v > 0 && v !== lastDart.len) redoDart({ len: v }); }} /> cm</label>
+            <button className="pe-ghost" onClick={() => { edits().undo(); setLastDart(null); }}>Take it out</button>
+            <button className="pe-ghost" onClick={() => setLastDart(null)}>Done</button>
+          </div>
+        ) : ruler ? (
           <div className="pe-row">
             <strong>Ruler</strong>
             {ruler.a && rulerDist !== null && rulerEnd ? <>

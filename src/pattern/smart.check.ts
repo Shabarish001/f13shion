@@ -8,6 +8,8 @@ import { cutLine, edgeSa, notchSlit } from "./allowance";
 import { area as polyArea } from "./engine/geometry";
 import { alongOutline, capEase, capEaseText, easeText } from "./measure";
 import { densify, smoothSpan } from "./smart";
+import { cutDart } from "./shapeOps";
+import { isSide } from "./engine/seamCheck";
 import { analyse, applyDeltas, fullMove, moveCorner, moveProblem, moveSpan, bendSpan, seamEnds } from "./smart";
 
 let failed = 0;
@@ -117,17 +119,17 @@ console.log("adding and deleting points, smooth bends:");
   const backHem = () => shapeOf("back").spans.reduce((b, sp) => (sp.normal[1] > (b?.normal[1] ?? -1) ? sp : b), null as null | (ReturnType<typeof shapeOf>["spans"][number]));
   const hem = backHem()!;
   const seg = hem.idx[1];
-  edits().insertPoints(s().pieces, [{ pieceId: "back", seg, t: 0.5 }]);
+  edits().insertPoints(s(), [{ pieceId: "back", seg, t: 0.5 }]);
   check(piece("back").outline.length === n0 + 1 && seamLens() === L0 && seamIssues(s().seams).length === 0,
     `a point added on the back hem: ${n0} -> ${piece("back").outline.length} points, every seam keeps its length (seams renumbered)`);
   edits().dragPoint(s().pieces, "back", seg + 1, 0, 1, true);
   check(Math.abs(piece("back").outline[seg + 1][1] - (applyEdits(generatePattern(spec, meas), { ...edits(), points: {} }).pieces.find((p) => p.id === "back")!.outline[seg + 1][1] + 1)) < 0.01,
     "the new point can be dragged like any other");
   edits().undo();
-  edits().deletePoints(s().pieces, [{ pieceId: "back", i: seg + 1 }]);
+  edits().deletePoints(s(), [{ pieceId: "back", i: seg + 1 }]);
   check(piece("back").outline.length === n0 && seamLens() === L0, "deleting it gives the original outline back");
   edits().undo(); edits().undo();
-  check(piece("back").outline.length === n0 && !edits().topo?.back?.ops.length, "undo takes both steps back");
+  check(piece("back").outline.length === n0 && !edits().shape.length, "undo takes both steps back");
 
   // A straight edge bent without extra points folds at its middle; with points added first it is a smooth curve.
   const maxTurn = (o: number[][], idx: number[]) => Math.max(...idx.slice(1, -1).map((i, j) => {
@@ -139,7 +141,7 @@ console.log("adding and deleting points, smooth bends:");
   const straight = shp.spans.filter((sp) => sp.straight && sp.len > 30).sort((a, b) => b.len - a.len)[0];
   check(!!straight, `found a long straight edge on the front (${straight?.len.toFixed(1)} cm, ${straight?.idx.length} points)`);
   const at = densify(fl.outline, straight);
-  edits().insertPoints(s().pieces, at.map((x) => ({ pieceId: "front_left", ...x })));
+  edits().insertPoints(s(), at.map((x) => ({ pieceId: "front_left", ...x })));
   const sh2 = shapeOf("front_left"), sp2 = sh2.spans.find((sp) => sp.straight && Math.abs(sp.len - straight.len) < 0.01)!;
   const bent = applyDeltas(piece("front_left").outline, bendSpan(sh2, sp2.k, [sp2.normal[0] * 3, sp2.normal[1] * 3]));
   check(sp2.idx.length > 20 && maxTurn(bent, sp2.idx) < 6, `bent 3 cm out after ${at.length} points were added: the sharpest turn along it is ${maxTurn(bent, sp2.idx).toFixed(1)}° (a smooth curve)`);
@@ -147,6 +149,41 @@ console.log("adding and deleting points, smooth bends:");
   const sm = smoothSpan(lumpy, sh2, sp2.k);
   check(maxTurn(applyDeltas(lumpy, sm), sp2.idx) < maxTurn(lumpy, sp2.idx) / 3, "Smooth edge irons a zig-zag out");
   edits().resetAll();
+}
+
+console.log("darts:");
+{
+  // a dart cut by hand into a sewn edge: the trouser front's waist, sewn to the waistband
+  const tr = generatePattern({ ...spec, garment: "trousers", pocket: "none" }, meas);
+  const lf = tr.pieces.find((p) => p.id === "leg_front_left")!;
+  const wb = tr.seams.find((x) => [x.a, x.b].some((y) => isSide(y) && y.piece === "leg_front_left" && /^waistband/.test(x.id)))!;
+  const mine = [wb.a, wb.b].find((y) => isSide(y) && y.piece === "leg_front_left") as { start: number; end: number; dir: 1 | -1; lengthCm: number };
+  const other = (mine === wb.a ? wb.b : wb.a) as { lengthCm: number };
+  const seg = mine.dir === 1 ? mine.start : mine.end;   // the waist is one segment here
+  const r = cutDart(tr, "leg_front_left", { seg, t: 0.5, len: 9, w: 1.5 });
+  check(!!r, "a 1.5 cm dart cut into the trouser front's waist");
+  if (r) {
+    const d = r.seams.find((x) => x.id === "dart_leg_front_left_1")!;
+    const halves = r.seams.filter((x) => x.id === wb.id || x.id === wb.id + "_2");
+    const mineLen = halves.reduce((t, x) => t + ([x.a, x.b].find((y) => isSide(y) && y.piece === "leg_front_left") as { lengthCm: number }).lengthCm, 0);
+    const otherLen = halves.reduce((t, x) => t + ([x.a, x.b].find((y) => isSide(y) && y.piece !== "leg_front_left") as { lengthCm: number }).lengthCm, 0);
+    check(!!d && Math.abs((d.a as { lengthCm: number }).lengthCm - (d.b as { lengthCm: number }).lengthCm) < 0.02,
+      `the dart's legs are a seam of equal sides (${(d?.a as { lengthCm: number })?.lengthCm} cm)`);
+    check(halves.length === 2 && Math.abs(mineLen - (mine.lengthCm - 1.5)) < 0.05 && Math.abs(otherLen - other.lengthCm) < 0.05,
+      `the waistband seam is split round the dart: front ${mine.lengthCm} -> ${mineLen.toFixed(2)} cm in two parts, band ${other.lengthCm} cm split to match`);
+    check(r.pieces.find((p) => p.id === "leg_front_left")!.outline.length === lf.outline.length + 3, "the outline gains the two legs and the point");
+    check(seamIssues(r.seams).length === 0, `every seam still sews (${seamIssues(r.seams).map((x) => x.seamId).join(", ") || "none off"})`);
+  }
+  // the engine's own darts
+  const on = { loop: false, patch: false, darts: true };
+  check(!generatePattern({ ...spec, garment: "skirt", pocket: "none" }, meas).seams.some((x) => /dart/.test(x.id)), "engine darts are off unless asked for (the 3D doesn't drape them yet)");
+  const sk = generatePattern({ ...spec, garment: "skirt", pocket: "none" }, { ...meas, chest: 90, waist: 72, hip: 98 }, on);
+  check(sk.seams.some((x) => x.id === "back_dart_left") && sk.seams.some((x) => x.id === "front_dart_left") && seamIssues(sk.seams).length === 0,
+    "a skirt has back and front waist darts, every seam matching");
+  const dr = generatePattern({ ...spec, garment: "dress", pocket: "none", collar: "none" }, { ...meas, chest: 90, waist: 72, hip: 98 }, on);
+  check(dr.seams.some((x) => x.id === "bust_dart_left") && seamIssues(dr.seams).length === 0, "a dress has bust darts, the side seams sewn round them");
+  const trD = generatePattern({ ...spec, garment: "trousers", pocket: "none" }, meas, on);
+  check(trD.seams.some((x) => x.id === "back_dart_left") && seamIssues(trD.seams).length === 0, "trousers have back waist darts");
 }
 
 console.log("seam allowance, notches:");
