@@ -186,3 +186,12 @@ Answers items 1 and 3 of `docs/handoffs/pack-patterns.md` "For B" (closure, sewi
   Worth a live run.
 - Proof: `r9-after-trousers-pattern.jpg`, `r9-after-fly_facing.jpg` (fly_facing 18/18, fly_zip 18/18),
   `r9-after-dress-pattern.jpg`.
+
+## Left for Juan (end of pattern-pro)
+- Hoodie: kangaroo pocket piece + rib hem band (pack-patterns.md).
+- Coat: lining front/back/sleeve + under collar (drape: false is fine).
+- Marker: top-and-tail (180°) nesting when the fabric has no nap (trousers marker 46%, was 39%).
+- Sleeve grading: the shirt sleeve grows ~4.6 cm wide per size (bicep); real grade ~1.5–2 cm (see Nest view).
+- Centre-piece bend across CB doubles (mirrorDeltas).
+- Engine darts default off until the 3D closes darts (`src/three/layout.ts`, request passed to the 3D subchat).
+- DXF: test an import in Gerber/Lectra/CLO.
