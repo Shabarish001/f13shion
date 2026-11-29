@@ -16,6 +16,7 @@ import { createHash } from "node:crypto";
 import { mkdir, readdir, readFile, rename, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { ai, FAST } from "../ai.ts";
+import { trySave } from "../f13.ts";
 import { CANNOT, claimsAction, fixHomophones, honestSay, motifPrintPlan, planFixups, TOOL_DEFS, validateCalls, type Call, type CommandState } from "../../src/voice/tools.ts";
 import { detectLang } from "../../src/assistant/lang.ts";
 import type { Garment } from "../../src/contract.ts";
@@ -114,15 +115,17 @@ async function cached<T extends object>(kind: string, key: unknown, make: () => 
     console.warn(`[command] ${kind} not in cache/edit under CACHE_ONLY: ${JSON.stringify(key).slice(0, 600)}`);
   }
   const value = await make();
-  await mkdir(path.join(EDIT_CACHE_DIR, "alias"), { recursive: true });
   const rec = (k: unknown) => JSON.stringify({ kind, key: k, value, savedAt: new Date().toISOString() }, null, 1);
   const atomic = async (dest: string, body: string) => {
     const tmp = `${dest}.${process.pid}.${Date.now()}.tmp`;
     await writeFile(tmp, body);
     await rename(tmp, dest);
   };
-  await atomic(file, rec(key));
-  if (aliasFile) await atomic(aliasFile, rec(alias));
+  await trySave(`${kind} answer`, async () => {
+    await mkdir(path.join(EDIT_CACHE_DIR, "alias"), { recursive: true });
+    await atomic(file, rec(key));
+    if (aliasFile) await atomic(aliasFile, rec(alias));
+  });
   return value as T & { cached?: boolean };
 }
 

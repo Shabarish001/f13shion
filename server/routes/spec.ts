@@ -6,7 +6,7 @@ import { createHash } from "node:crypto";
 import { mkdir, rename, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { Router } from "express";
-import { CACHE_DIR, cachedJson } from "../f13.ts";
+import { CACHE_DIR, cachedJson, trySave } from "../f13.ts";
 import { FAST, MODELS, ai } from "../ai.ts";
 import type { Sketch, Spec } from "../../src/contract.ts";
 import { ModelSpecSchema, PART_NAMES, SpecSchema, defaultSpec, modelJsonSchema, specConflicts, toSpec } from "../../src/spec/schema.ts";
@@ -165,10 +165,12 @@ export function specCacheInput(brief: string, parts: Sketch["parts"], model = SP
 let tmpSeq = 0;
 async function writeSpecCache(input: string, spec: Spec) {
   const file = path.join(CACHE_DIR, "spec", `${createHash("sha1").update(input).digest("hex")}.json`);
-  await mkdir(path.dirname(file), { recursive: true });
-  const tmp = `${file}.${process.pid}.${++tmpSeq}.tmp`;
-  await writeFile(tmp, JSON.stringify({ input, value: spec, savedAt: new Date().toISOString() }, null, 1));
-  await rename(tmp, file);
+  await trySave("spec", async () => {
+    await mkdir(path.dirname(file), { recursive: true });
+    const tmp = `${file}.${process.pid}.${++tmpSeq}.tmp`;
+    await writeFile(tmp, JSON.stringify({ input, value: spec, savedAt: new Date().toISOString() }, null, 1));
+    await rename(tmp, file);
+  });
 }
 
 /** The /api/spec answer plus where the brief and the drawing disagree (response only, not the contract). */

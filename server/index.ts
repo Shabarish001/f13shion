@@ -18,6 +18,9 @@ import { rateLimit } from "./limit.ts";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 
+/** This server also serves the built app: SERVE_APP=1 (render.yaml) or npm start (--serve). */
+const SERVE = process.env.SERVE_APP === "1" || process.argv.includes("--serve");
+
 const app = express();
 // Security headers (HSTS, CSP, X-Frame-Options, nosniff, ...) on every response.
 app.use(helmet({
@@ -26,15 +29,18 @@ app.use(helmet({
   contentSecurityPolicy: { directives: {
     "img-src": ["'self'", "data:", "blob:"],
     "media-src": ["'self'", "data:", "blob:"],
-    "connect-src": ["'self'", "data:", "blob:"],
+    // the last two: the live relay of a presenter's laptop (npm run live), when the app is served from that laptop
+    "connect-src": ["'self'", "data:", "blob:", "http://127.0.0.1:8798", "http://localhost:8798"],
     "worker-src": ["'self'", "blob:"],
     "script-src": ["'self'", "'wasm-unsafe-eval'"],
+    // served from this laptop it is opened as http://localhost, which some browsers would "upgrade" to a blank page
+    ...(process.argv.includes("--serve") ? { "upgrade-insecure-requests": null } : {}),
   } },
 }));
 app.set("trust proxy", 1);   // behind Render's / Vercel's proxy: req.ip is the visitor, for the rate limit
 app.use("/api", (req, res, next) => {
   const origin = req.headers.origin;
-  if (origin && !allowedOrigin(origin)) {
+  if (origin && !allowedOrigin(origin, req.headers.host)) {
     res.status(403).json({ error: "Forbidden origin" });
     return;
   }
@@ -75,10 +81,14 @@ app.use("/api", say);        // POST /api/say, /api/talk  Voice assistant subcha
 app.use("/api", live);       // GET /api/live/status  Voice assistant subchat (WS /api/live below)
 app.use("/api", render);     // POST /api/render      Person C (3D)
 
-// Deployed (SERVE_APP=1, render.yaml): this server also serves the built app (npm run build -> dist/), so the app
-// and its API share one address. Locally Vite serves the app and this stays off.
+// Deployed (SERVE_APP=1, render.yaml) or npm start: this server also serves the built app (npm run build -> dist/), so
+// the app and its API share one address. In development Vite serves the app and this stays off.
 const DIST = join(process.cwd(), "dist");
-if (process.env.SERVE_APP === "1" && existsSync(DIST)) {
+if (process.argv.includes("--serve") && !existsSync(DIST)) {
+  console.error("\n[server] dist/ is missing: run npm run build first.\n");
+  process.exit(1);
+}
+if (SERVE && existsSync(DIST)) {
   app.use(express.static(DIST, { index: false, maxAge: "1h" }));
   app.get(/^(?!\/api\/).*/, (_req, res) => res.sendFile(join(DIST, "index.html")));
 }

@@ -64,6 +64,15 @@ export function requestBody(o: DrawOptions) {
 const cacheKey = (bodyJson: string) => createHash("sha1").update(bodyJson).digest("hex");
 const cachePath = (key: string) => path.join(CACHE_DIR, `${key}.json`);
 
+/**
+ * Saving an answer is a favour to the next request, never a condition of this one: on a read-only disk (some hosts
+ * only let /tmp be written) it is logged and the answer goes out all the same.
+ */
+export async function trySave(what: string, write: () => Promise<unknown>): Promise<void> {
+  try { await write(); }
+  catch (e) { console.warn(`[cache] could not save ${what}: ${(e as NodeJS.ErrnoException).code ?? (e as Error).message}`); }
+}
+
 let tmpSeq = 0;
 async function atomicWriteFile(file: string, data: string) {
   const tmp = `${file}.${process.pid}.${++tmpSeq}.tmp`;
@@ -76,8 +85,10 @@ async function readCache(key: string): Promise<CacheEntry | null> {
 }
 
 async function writeCache(key: string, entry: CacheEntry) {
-  await mkdir(CACHE_DIR, { recursive: true });
-  await atomicWriteFile(cachePath(key), JSON.stringify(entry, null, 1));
+  await trySave(`drawing ${key.slice(0, 8)}`, async () => {
+    await mkdir(CACHE_DIR, { recursive: true });
+    await atomicWriteFile(cachePath(key), JSON.stringify(entry, null, 1));
+  });
 }
 
 /**
@@ -99,8 +110,10 @@ export async function cachedJson<T>(dir: string, input: string, compute: () => P
   if (existing) return { value: await existing, cached: true };
   const p = (async () => {
     const value = await compute();
-    await mkdir(path.dirname(file), { recursive: true });
-    await atomicWriteFile(file, JSON.stringify({ input: input.length > 400 ? `${input.slice(0, 400)}…` : input, value, savedAt: new Date().toISOString() }, null, 1));
+    await trySave(`${dir} answer`, async () => {
+      await mkdir(path.dirname(file), { recursive: true });
+      await atomicWriteFile(file, JSON.stringify({ input: input.length > 400 ? `${input.slice(0, 400)}…` : input, value, savedAt: new Date().toISOString() }, null, 1));
+    });
     return value;
   })().finally(() => inflightJson.delete(file));
   inflightJson.set(file, p);

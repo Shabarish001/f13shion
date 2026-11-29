@@ -8,4 +8,9 @@ const listed = new Set(
     .filter(Boolean),
 );
 
-export const allowedOrigin = (origin: string) => LOCAL_ORIGIN.test(origin) || listed.has(origin.replace(/\/+$/, ""));
+/** npm start: also reached through a tunnel, whose address is new each time. The page this server served may call it. */
+const SERVED_HERE = process.argv.includes("--serve");
+const sameHost = (origin: string, host?: string) => { try { return !!host && new URL(origin).host === host; } catch { return false; } };
+
+export const allowedOrigin = (origin: string, host?: string) =>
+  LOCAL_ORIGIN.test(origin) || listed.has(origin.replace(/\/+$/, "")) || (SERVED_HERE && sameHost(origin, host));

@@ -10,7 +10,7 @@ import { createHash } from "node:crypto";
 import { appendFile, mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { Router, type Response } from "express";
-import { draw, F13Error, CACHE_DIR } from "../f13.ts";
+import { draw, F13Error, CACHE_DIR, trySave } from "../f13.ts";
 import { ai, geminiFetch } from "../ai.ts";
 import { backRequest } from "./draw.ts";
 
@@ -68,8 +68,10 @@ async function cachedJsonOnce<T>(key: string, input: unknown, run: () => Promise
   const t0 = Date.now();
   const remember = async () => {
     if (alias === undefined) return;
-    await mkdir(path.join(AI_CACHE, "alias"), { recursive: true });
-    await writeFile(aliasFile(alias), JSON.stringify({ alias, cacheFile: key }, null, 1));
+    await trySave("pack alias", async () => {
+      await mkdir(path.join(AI_CACHE, "alias"), { recursive: true });
+      await writeFile(aliasFile(alias), JSON.stringify({ alias, cacheFile: key }, null, 1));
+    });
   };
   try {
     const hit = JSON.parse(await readFile(file, "utf8"));
@@ -94,8 +96,10 @@ async function cachedJsonOnce<T>(key: string, input: unknown, run: () => Promise
   const value = await run();
   const ms = Date.now() - t0;
   if ((value as { complete?: boolean } | null)?.complete !== false) {
-    await mkdir(AI_CACHE, { recursive: true });
-    await writeFile(file, JSON.stringify({ input, value, ms, savedAt: new Date().toISOString() }, null, 1));
+    await trySave("pack answer", async () => {
+      await mkdir(AI_CACHE, { recursive: true });
+      await writeFile(file, JSON.stringify({ input, value, ms, savedAt: new Date().toISOString() }, null, 1));
+    });
     await remember();
   }
   return { value, cached: false, ms };
@@ -217,12 +221,12 @@ router.post("/pack/chart", async (req, res) => {
   try {
     const r = await draw({ request: request.trim() });
     trace(r.key);
-    if (aliasOk) {
+    if (aliasOk) await trySave("chart alias", async () => {
       await mkdir(path.join(AI_CACHE, "alias"), { recursive: true });
       const f = chartAliasFile(alias);
       const prev = await readFile(f, "utf8").then((x) => aliasTarget(JSON.parse(x))).catch(() => null);
       if (prev !== r.key) await writeFile(f, JSON.stringify({ alias, cacheFile: r.key }, null, 1));
-    }
+    });
     res.json({ svg: r.svg, cached: r.cached, ms: r.ms });
   } catch (e) {
     // Demo mode: the live spec worded a step differently, so this exact chart was never drawn. Serve the chart

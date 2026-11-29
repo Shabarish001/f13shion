@@ -308,7 +308,7 @@ export function liveUpgrade(req: http.IncomingMessage, socket: Duplex, head: Buf
   socket.on("error", () => {});
   if ((req.url ?? "").split("?")[0] !== "/api/live") { socket.destroy(); return; }
   const origin = req.headers.origin;
-  if (origin && !allowedOrigin(origin)) {
+  if (origin && !allowedOrigin(origin, req.headers.host)) {
     socket.end("HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n");
     return;
   }
