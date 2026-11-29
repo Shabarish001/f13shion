@@ -1,0 +1,9 @@
+{
+ "input": "gemini-3.1-flash-lite\nv4-concrete\nA-line denim skirt with a front button placket and two patch pockets, above the knee",
+ "value": {
+  "garment": "skirt",
+  "description": "an A-line denim skirt with buttons all the way down the centre front and two patch pockets stitched onto the front, with an above-the-knee length hem just above the knee",
+  "model": "gemini-3.1-flash-lite"
+ },
+ "savedAt": "2026-11-29T01:49:33.409Z"
+}

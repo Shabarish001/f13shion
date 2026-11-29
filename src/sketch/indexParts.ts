@@ -43,6 +43,8 @@ export const ALIASES: Record<string, PartName | null> = {
   "back storm flap": "yoke", neckline: "collar", "neck opening": "collar", "neckline trim": "collar",
   crotch: "leg", "trouser panel": "leg", "inner trouser panel": "leg", "outer trouser panel": "leg", "leg panel": "leg",
   "short leg": "leg", "short leg panel": "leg",
+  embroidery: "body", "bee embroidery": "body", "crest embroidery": "body", crest: "body", smiley: "body", "smiley face": "body",
+  smile: "body", "smiley eye": "body", "smiley mouth": "body", badge: "body", patch: "body", applique: "body",
   print: "body", "chest print": "body", graphic: "body", logo: "body", motif: "body", star: "body", "star print": "body",
   pleat: "skirt", "pleat panel": "skirt", "front pleat": "skirt", "box pleat": "skirt", "pleated skirt panel": "skirt",
   vent: "skirt", "back vent": "skirt", "centre back vent": "skirt", "center back vent": "skirt", slit: "skirt",

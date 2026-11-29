@@ -1,0 +1,9 @@
+{
+ "input": "gemini-3.1-flash-lite\nv4-concrete\nGrüne Bomberjacke mit Reißverschluss, Rippbündchen und Ärmeltasche",
+ "value": {
+  "garment": "jacket",
+  "description": "a green bomber jacket with a zip front closure, ribbed cuffs at the wrists, a ribbed hem, and a zip pocket on the left sleeve",
+  "model": "gemini-3.1-flash-lite"
+ },
+ "savedAt": "2026-11-29T01:52:02.318Z"
+}
