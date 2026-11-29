@@ -9,6 +9,8 @@ import { area as polyArea } from "./engine/geometry";
 import { alongOutline, capEase, capEaseText, easeText } from "./measure";
 import { densify, smoothSpan } from "./smart";
 import { cutDart } from "./shapeOps";
+import { dxfAama, readDxf } from "./dxf";
+import { pieceMarks } from "./marks";
 import { isSide } from "./engine/seamCheck";
 import { analyse, applyDeltas, fullMove, moveCorner, moveProblem, moveSpan, bendSpan, seamEnds } from "./smart";
 
@@ -184,6 +186,30 @@ console.log("darts:");
   check(dr.seams.some((x) => x.id === "bust_dart_left") && seamIssues(dr.seams).length === 0, "a dress has bust darts, the side seams sewn round them");
   const trD = generatePattern({ ...spec, garment: "trousers", pocket: "none" }, meas, on);
   check(trD.seams.some((x) => x.id === "back_dart_left") && seamIssues(trD.seams).length === 0, "trousers have back waist darts");
+}
+
+console.log("DXF (AAMA):");
+{
+  const pat = s();
+  const txt = dxfAama([{ size: "M", ...pat, marks: pieceMarks(pat.pieces, pat.seams, spec.collar) }], { style: "Oxford shirt" });
+  const d = readDxf(txt);
+  check(d.units === 4 && d.blocks.size === pat.pieces.length && d.inserts.length === pat.pieces.length, `one block per piece (${d.blocks.size}), all inserted, units mm`);
+  const fl = pat.pieces.find((p) => p.id === "front_left")!, blk = d.blocks.get("front_left_M")!;
+  const sew = blk.find((e) => e.type === "POLYLINE" && e.layer === "14")!, cut = blk.find((e) => e.type === "POLYLINE" && e.layer === "1")!;
+  const w = (pts: [number, number][]) => Math.max(...pts.map((q) => q[0])) - Math.min(...pts.map((q) => q[0]));
+  check(!!sew && sew.closed === true && sew.points.length === fl.outline.length && Math.abs(w(sew.points) - (fl.bbox[2] - fl.bbox[0]) * 10) < 0.2,
+    `sew line on layer 14: closed, ${sew?.points.length} points, ${w(sew?.points ?? []).toFixed(1)} mm wide (piece ${((fl.bbox[2] - fl.bbox[0]) * 10).toFixed(1)} mm)`);
+  check(!!cut && cut.closed === true && Math.abs(w(cut.points) - w(sew.points) - 20) < 0.5, "cut line on layer 1: 1 cm (10 mm) outside the sew line each side");
+  check(blk.filter((e) => e.layer === "4" && e.type === "LINE").length === fl.notches.length && blk.filter((e) => e.layer === "7").length === 1,
+    `notches on layer 4 (${fl.notches.length}), grain on layer 7`);
+  check(blk.some((e) => e.type === "TEXT" && e.text === "Piece Name: Front (left)") && blk.some((e) => e.text === "Size: M") && blk.some((e) => e.text === "Quantity: 1"),
+    "text: piece name, size, quantity");
+  check(blk.some((e) => e.layer === "8" && e.type === "POLYLINE") || !pat.seams.some((x) => "placeOn" in x.a && x.a.placeOn === "front_left"), "the pocket's place on layer 8");
+  const tr = generatePattern({ ...spec, garment: "trousers", pocket: "none" }, meas, { loop: false, patch: false, darts: true });
+  const dt = readDxf(dxfAama([{ size: "M", ...tr }, { size: "L", ...generatePattern({ ...spec, garment: "trousers", pocket: "none" }, meas, { loop: false, patch: false, darts: true }) }]));
+  const back = dt.blocks.get("leg_back_left_M")!;
+  check(back.some((e) => e.type === "POINT" && e.layer === "13") && back.some((e) => e.layer === "8" && e.type === "LINE"), "a dart: centre line on layer 8, drill hole on layer 13");
+  check(dt.blocks.has("leg_back_left_L") && dt.blocks.size === tr.pieces.length * 2, "two sizes in one file: a block per piece per size");
 }
 
 console.log("seam allowance, notches:");

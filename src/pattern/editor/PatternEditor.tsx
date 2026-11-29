@@ -5,12 +5,12 @@
 import { useEffect, useMemo, useRef, useState, type MouseEvent as RMouseEvent, type PointerEvent as RPointerEvent, type ReactNode } from "react";
 import type { Graphic, Piece, Seam, SeamSide, Size } from "../../contract";
 import { useStore } from "../../store";
-import { currentExtras, hasPattern } from "../actions";
+import { currentExtras, generateEdited, hasPattern } from "../actions";
 import { edits, falloff, hasEdits, mirrorIndex, pairOf, sideBetween, usePatternEdits } from "../edits";
 import { walk, type Pt } from "../engine/geometry";
 import { computeLayout, layoutProblems, shelfPack, type Placement } from "../engine/layout";
 import { isSide, seamIssues, type SeamIssue } from "../engine/seamCheck";
-import { exportMarkerSvg, exportPieceSvg } from "../export";
+import { exportDxf, exportMarkerSvg, exportPieceSvg } from "../export";
 import { cutLine, edgeSa, grainArrow, maxSa, notchSlit, seamSegments } from "../allowance";
 import { pieceMarks, type Mark } from "../marks";
 import { alongOutline, capEase, capEaseText, easeText, seamPair } from "../measure";
@@ -27,7 +27,8 @@ type RulerPt = { p: Pt; pieceId?: string; i?: number };
 /** A smart drag: a corner (k = key number), the middle of an edge (bend) or a whole edge (k = span number). */
 type SmartDrag = { pieceId: string; kind: "corner" | "bend" | "edge"; k: number; sx: number; sy: number; dx: number; dy: number; shift: boolean; alt: boolean; densified?: boolean };
 const SNAP_CM = 0.5, FINE_CM = 0.1;
-const DART_W = 2, DART_LEN = 8;   // a new dart: width at the edge and length (cm)
+const DART_W = 2, DART_LEN = 8;
+const NEST_COLORS = ["#2f6fd6", "#16a085", "#b07d00", "#d35400", "#a2307a"];   // XS .. XL   // a new dart: width at the edge and length (cm)
 const SIZES: Size[] = ["XS", "S", "M", "L", "XL"];
 const BOARD_W = 130;   // cm: width of the pieces board
 const REMOVABLE = /^(pocket|collar$|cuff_|sleeve_placket_|loop$|patch_|hood_)/;
@@ -44,8 +45,8 @@ const sidePoints = (outline: Pt[], s: Pick<SeamSide, "start" | "end" | "dir">) =
 const lower = (why: string) => why.replace(/^That /, "");
 const fmt = (v: number) => (Math.round(v * 10) / 10).toLocaleString(undefined, { maximumFractionDigits: 1 });
 
-function download(name: string, svg: string) {
-  const url = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" }));
+function download(name: string, svg: string, type = "image/svg+xml") {
+  const url = URL.createObjectURL(new Blob([svg], { type }));
   const a = Object.assign(document.createElement("a"), { href: url, download: name });
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
@@ -56,6 +57,7 @@ export function PatternEditor() {
   const seams = useStore((s) => s.seams);
   const spec = useStore((s) => s.spec);
   const measurements = useStore((s) => s.measurements);
+  const grading = useStore((s) => s.grading);
   const size = measurements.size;
   const selectedId = useStore((s) => s.selectedPieceId);
   const litIds = useStore((s) => s.selectedPieceIds);   // a drawing part lights all its pieces
@@ -86,6 +88,7 @@ export function PatternEditor() {
   const [ruler, setRuler] = useState<{ a: RulerPt | null; b: RulerPt | null; cur: Pt | null } | null>(null);
   // Dart tool: click an edge to cut a dart there; the last dart cut can then be resized (or taken out).
   const [dartMode, setDartMode] = useState(false);
+  const [nest, setNest] = useState(false);   // nest view: the selected piece at every size, one over the other
   const [lastDart, setLastDart] = useState<{ at: { pieceId: string; seg: number; t: number }[]; w: number; len: number; name: string; past: number } | null>(null);
   const [, setResize] = useState(0);
   const svgRef = useRef<SVGSVGElement>(null);
@@ -409,6 +412,18 @@ export function PatternEditor() {
   const handleR = 4 * cmPerPx;
   const nameOf = (id: string) => byId.get(id)?.name ?? id;
 
+  // Nest view: the selected piece drafted at every size (with the same hand edits), aligned on its centre line and top
+  const nestShapes = useMemo(() => {
+    if (!nest || !selectedId || mode !== "pieces") return [];
+    return SIZES.flatMap((sz) => {
+      const m = grading[sz];
+      if (!m) return [];
+      const p = sz === size ? byId.get(selectedId) : generateEdited(spec, m).pieces.find((x) => x.id === selectedId);
+      return p ? [{ size: sz, outline: p.outline as Pt[], bbox: p.bbox }] : [];
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [nest, selectedId, mode, grading, spec, size, byId, ed.shape, ed.points, ed.sa]);
+
   // ---- adding, deleting and smoothing points (mirrored onto the other side when "Mirror" is on) ----
   const mirrorPiece = (id: string) => { const p = byId.get(id); const q = p && ed.symmetric ? pairOf(p, pieces) : null; return p && q ? { p, q } : null; };
   /** Points to add along a span so it can bend smoothly, on its piece and on the mirrored span. */
@@ -632,6 +647,10 @@ export function PatternEditor() {
           onClick={() => { setDartMode(!dartMode); setRuler(null); setJoin(null); setLastDart(null); }}>Dart</button>}
         {mode === "pieces" && <button className="pe-ghost" aria-pressed={!!ruler} title="Measure: click two points (Esc to stop)"
           onClick={() => { setRuler(ruler ? null : { a: null, b: null, cur: null }); setJoin(null); }}>Ruler</button>}
+        {mode === "pieces" && selectedId && <button className="pe-ghost" aria-pressed={nest} title="The selected piece at every size, nested"
+          onClick={() => setNest(!nest)}>Nest</button>}
+        <button className="pe-ghost" title="Every piece as DXF (AAMA, mm) for Gerber, Lectra, Optitex or CLO"
+          onClick={() => download(`pattern_${nest ? "XS-XL" : size}.dxf`, exportDxf(nest ? SIZES : [size]), "application/dxf")}>{nest ? "DXF, all sizes" : "DXF"}</button>
         {userView && <button className="pe-ghost" onClick={() => setUserView(null)}>Fit</button>}
       </div>
       {issues.length > 0 && hasEdits(ed) && (
@@ -799,6 +818,23 @@ export function PatternEditor() {
           );
         })}
 
+        {nestShapes.length > 0 && selected && offset.get(selected.id) && (() => {
+          const o = offset.get(selected.id)!, [bx0, by0, bx1] = selected.bbox, cx = (bx0 + bx1) / 2;
+          return (
+            <g className="pe-nest" transform={`translate(${o.dx} ${o.dy})`}>
+              {nestShapes.map((n, k) => {
+                const dx = cx - (n.bbox[0] + n.bbox[2]) / 2, dy = by0 - n.bbox[1];
+                return (
+                  <g key={n.size} className={n.size === size ? "is-current" : ""} style={{ color: NEST_COLORS[k % NEST_COLORS.length] }}>
+                    <polygon points={n.outline.map(([x, y]) => `${x + dx},${y + dy}`).join(" ")} strokeWidth={(n.size === size ? 2 : 1.2) * cmPerPx} />
+                    <text x={n.bbox[2] + dx + 0.6} y={n.bbox[3] + dy} fontSize={11 * cmPerPx}>{n.size}</text>
+                  </g>
+                );
+              })}
+            </g>
+          );
+        })()}
+
         {labelSeam && [labelSeam.a, labelSeam.b].filter(isSide).map((side, k) => {   // the hovered or chosen seam's lengths
           const p = byId.get(side.piece), o = offset.get(side.piece);
           const pair = seamPair(labelSeam);
@@ -833,7 +869,19 @@ export function PatternEditor() {
       </svg>
 
       <div className="pe-info" aria-live="polite">
-        {dartMode ? (
+        {nestShapes.length > 0 && selected && !dartMode && !ruler ? (
+          <div className="pe-row">
+            <strong>{selected.name}, every size</strong>
+            {nestShapes.map((n, k) => {
+              const w = n.bbox[2] - n.bbox[0], h = n.bbox[3] - n.bbox[1];
+              const prev = nestShapes[k - 1];
+              const dw = prev ? w - (prev.bbox[2] - prev.bbox[0]) : 0, dh = prev ? h - (prev.bbox[3] - prev.bbox[1]) : 0;
+              return <span key={n.size} style={{ color: NEST_COLORS[k % NEST_COLORS.length] }}>{n.size} {fmt(w)} × {fmt(h)} cm{prev ? ` (+${fmt(dw)} / +${fmt(dh)})` : ""}</span>;
+            })}
+            <span className="pe-hint">Lined up on the centre line and the top. Each size is drafted from its own measurements, hand edits included.</span>
+            <button className="pe-ghost" onClick={() => setNest(false)}>Done</button>
+          </div>
+        ) : dartMode ? (
           <div className="pe-row">
             <strong>Dart</strong>
             <span>Click an edge of a piece to cut a dart there: {fmt(DART_W)} cm wide, {fmt(DART_LEN)} cm long, square to the edge{ed.symmetric ? ", mirrored on the other side" : ""}.</span>

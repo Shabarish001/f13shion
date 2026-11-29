@@ -35,7 +35,7 @@ if (card !== "-") {
   else { await page.locator("summary", { hasText: "More designs" }).click(); await page.locator(".gl-btn", { hasText: card }).first().click(); }
   await settle();
 }
-await page.locator(".gl-tabs a", { hasText: "Design & pattern" }).click();
+await page.locator(".gl-dots").getByRole("button", { name: "Design & pattern", exact: true }).click();
 await page.waitForSelector("g.pe-piece", { timeout: 60_000 });
 await page.waitForTimeout(800);
 
@@ -202,6 +202,23 @@ else if (scenario.startsWith("piece:")) {
   const box = await page.$eval(`g.pe-piece.is-selected`, (g) => { const b = g.getBoundingClientRect(); return { x: b.x - 15, y: b.y - 15, width: b.width + 30, height: b.height + 30 }; });
   await page.screenshot({ path: path.join(DIR, `${prefix}-${id}.jpg`), type: "jpeg", quality: 60, clip: box });
   console.log("seams:", (await page.evaluate((id) => window.__store.getState().seams.filter((x) => [x.a, x.b].some((y) => y?.piece === id)).map((x) => `${x.id} ${x.a.lengthCm}/${x.b?.lengthCm}`), id)).join(" · "));
+}
+else if (scenario.startsWith("nest:")) {
+  const id = scenario.slice(5);
+  await select(id);
+  await page.getByRole("button", { name: "Nest", exact: true }).click();
+  await page.waitForTimeout(800);
+  await zoomOn(1);
+  console.log("info:", (await page.$eval(".pe-info", (e) => e.innerText)).replace(/\s+/g, " "));
+  const box = await page.$eval("g.pe-nest", (g) => { const b = g.getBoundingClientRect(); return { x: b.x - 20, y: b.y - 20, width: b.width + 50, height: b.height + 40 }; });
+  await page.screenshot({ path: path.join(DIR, `${prefix}-nest-${id}.jpg`), type: "jpeg", quality: 60, clip: box });
+  await shot("nest-full");
+  // the DXF of every size (the button reads "DXF, all sizes" in the nest view)
+  const [dl] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "DXF, all sizes" }).click()]);
+  const file = path.join(process.env.DXF_DIR ?? DIR, dl.suggestedFilename());
+  await dl.saveAs(file);
+  const txt = (await import("node:fs")).readFileSync(file, "utf8");
+  console.log("dxf:", dl.suggestedFilename(), txt.length, "bytes,", (txt.match(/\r\nBLOCK\r\n/g) ?? []).length, "blocks, $INSUNITS", /\$INSUNITS\r\n70\r\n4/.test(txt) ? "mm" : "?");
 }
 if (errors.length) console.log("page errors:", errors);
 await browser.close();

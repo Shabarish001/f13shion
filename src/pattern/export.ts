@@ -6,6 +6,7 @@ import { store } from "../store";
 import { generateEdited } from "./actions";
 import { cutLine, grainArrow, maxSa, notchSlit, saLabel } from "./allowance";
 import { edits } from "./edits";
+import { dxfAama } from "./dxf";
 import { copiesOf, computeLayout } from "./engine/layout";
 import { marksSvg, pieceMarks } from "./marks";
 import { partOf, pieceLook, svgAspect, svgDataUrl } from "./texture";
@@ -98,4 +99,13 @@ export function exportMarkerSvg(size: Size = store().measurements.size, fabricWi
 export function cuttingTable(size: Size = store().measurements.size) {
   const pieces = piecesAt(size);
   return pieces.map((p) => ({ id: p.id, name: p.name, part: partOf(p), cut: copiesOf(p, pieces), areaCm2: p.areaCm2, grain: p.grain }));
+}
+
+/** Every piece as an AAMA DXF (mm), at one size or at several (a row of blocks per size), for Gerber / Lectra / CLO. */
+export function exportDxf(sizes: Size[] = [store().measurements.size]): string {
+  const spec = store().spec;
+  return dxfAama(sizes.map((size) => {
+    const { pieces, seams } = patternAt(size);
+    return { size, pieces, seams, marks: pieceMarks(pieces, seams, spec.collar, spec.features?.closure, spec.cuff) };
+  }), { style: spec.brief?.slice(0, 60) });
 }

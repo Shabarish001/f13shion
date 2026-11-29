@@ -142,3 +142,8 @@
 .pe-ruler line { stroke: var(--pe-thread); stroke-linecap: round; pointer-events: none; }
 .pe-ruler circle { fill: var(--pe-thread); pointer-events: none; }
 .pe-mat.is-measuring .pe-ruler .pe-len { pointer-events: none; }
+
+/* nest view: every size of the selected piece */
+.pe-nest polygon { fill: none; stroke: currentColor; stroke-linejoin: round; pointer-events: none; }
+.pe-nest text { fill: currentColor; font-weight: 700; pointer-events: none; }
+.pe-nest .is-current polygon { stroke-dasharray: none; }

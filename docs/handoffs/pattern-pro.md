@@ -142,3 +142,24 @@ Working from `docs/critique/pattern.md`. Each round is a small commit on main; p
   skirt, dress and trousers darts sew.
 - Proof: `r7-after-bodice_front_left.jpg` (bust dart), `r7-after-leg_back_left.jpg` (trouser back dart),
   `r7-after-dart.jpg` (hand-cut 3 cm dart on the shirt front hem), `r7-after-darts-dress-pattern.jpg`.
+
+## Round 8: nest view, DXF-AAMA export
+- New `src/pattern/dxf.ts`: `dxfAama(sets, {style})`, pure. It writes one BLOCK per piece per size, inserted in a
+  row per size, in **mm**, with y flipped up and `$INSUNITS 4`, `AC1009` POLYLINE/VERTEX. Layers: **1** cut line
+  (closed) + text ("Piece Name:", "Size:", "Quantity:" from `copiesOf`, "Style Name:", grain, SA), **14** sew line
+  (closed), **4** notches (the slits), **7** grain line, **8** internal (pocket/patch placements, dart centre lines),
+  **13** dart drill holes (1 cm inside the point). `readDxf` is a small reader for the checks.
+  `export.ts exportDxf(sizes)` wraps it.
+- Editor bar: **DXF** downloads every piece at this size, and in the nest view **DXF, all sizes** downloads XS–XL in
+  one file. **Nest** (shown when a piece is selected) overlays that piece drafted at every size (`generateEdited` per
+  grading row, hand edits included), lined up on its centre line and top, one colour per size. The info row lists
+  W × H per size with the step to the next.
+- Checks (`smart.check.ts`): one block per piece, units mm, sew line closed with the outline's point count and true
+  width, cut line 10 mm outside, notches and grain on their layers, the text, the pocket placement on 8, dart
+  drill/centre line, and two sizes in one file.
+- Not done: validating with a real CAD import (installing a DXF library here was refused). Worth a test import in
+  Gerber/Lectra/CLO.
+- Grading observation for Juan, visible in the nest: the shirt sleeve grows ~4.6 cm wide per size (bicep). Real
+  grade rules are ~1.5–2 cm. The cap is solved from the armhole, which grows with chest/4. Worth a look.
+- Proof: `r8-after-nest-sleeve_left.jpg`, `r8-after-nest-full.jpg` (XS 38.6 → XL 56.9 cm wide), DXF of XS–XL =
+  65 blocks, 214 kB.
