@@ -8,7 +8,7 @@ const KEY = "f13.floatingChat";
 /** `x`/`y`: where it was dragged on screens without a work area (start, sketch). `pos`: per work area (the 3D canvas,
  * the pattern canvas, the immersive 3D), so a drag in one layout does not throw it over a panel in another. */
 export interface FloatPos { open: Record<string, boolean>; x: number; y: number; pos?: Record<string, { x: number; y: number }> }
-export const DEFAULT_OPEN: Record<string, boolean> = { start: false, sketch: false, pattern: true, studio: false, "studio-immersive": true };
+export const DEFAULT_OPEN: Record<string, boolean> = { start: false, sketch: false, pattern: false, studio: false, "studio-immersive": true };
 function load(): FloatPos | null {
   try { const j = JSON.parse(localStorage.getItem(KEY) ?? "null"); return j && typeof j.x === "number" && typeof j.open === "object" ? j : null; } catch { return null; }
 }

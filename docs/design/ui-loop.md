@@ -246,3 +246,18 @@ for frequent tools, large targets (36 px), motion only to explain (menus rise, d
 - Main's new WIRE shading and seam readout (cd8de97) are in the dock and a quiet seam tag at the canvas corner.
 
 **After**: `r10-after-{studio,camera-menu,tooltip,immersive,immersive-drawers,real}.jpg`. check:demo offline 38/38.
+
+## Round 11: pattern screen alignment (Luc's screenshot)
+
+**Seen**: clicking a piece made B's bar wrap to a second row (NEST appears), so the board shrank and the pieces
+jumped; under the board a fixed 96 px info box left a dead band below "Click a piece…"; the folded Assistant orb was
+placed from the open chat's top, so it sat on the Front piece; the footer overflowed at 1440 ("HUSH" past the edge);
+"MEASUREMENTS / PICK A PIECE" wrapped.
+
+**Changed**: B's bar is one row always (nowrap, compact, scrolls if ever too narrow); the size buttons moved from
+over the bar into the inspector next to BODY (where the measurements are); the info line overlays the bottom of the
+board (one 38 px line reserved, it grows over the board instead of pushing it), so the board never resizes; the
+folded orb sits in the board's bottom-right corner (studio: canvas corner; immersive: centre); the floating chat
+starts folded on the pattern screen (the docked ask box is there); extra stats only above 1600 px; the inspector
+heading has its hint on its own line. Shots: `r11-after-pattern-{selected-1440,selected-1280,2000}.jpg`.
+check:demo offline 38/38.

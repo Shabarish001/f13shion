@@ -641,3 +641,27 @@ body.gl-immersive .gl > .gl-head { display: none; }
 .is-immersive > .gl-2d { width: min(380px, 30vw); }
 .is-immersive > .gl-3d > .gl-foot:last-of-type { max-width: min(680px, calc(100vw - 2 * 400px)); }
 @media (max-width: 1400px) { .is-immersive > .gl-3d > .gl-foot:last-of-type { max-width: calc(100vw - 2 * 330px); } }
+
+/* ---------- pattern screen alignment (Luc, 29 Nov): the board never jumps, no dead band under it ---------- */
+/* B's bar stays one row whatever is selected (it used to wrap when NEST appeared, shrinking the board) */
+.gl .gl-pat .pe-bar, .gl .gl-2d .pe-bar { flex-wrap: nowrap; padding-right: 12px; overflow-x: auto; scrollbar-width: none; min-height: 48px; }
+.gl .gl-pat .pe-bar::-webkit-scrollbar { display: none; }
+.gl .gl-pat .pe-bar > * { flex: none; }
+.gl .pe-bar .pe-seg button, .gl .pe-bar .pe-ghost, .gl .pe-bar .pe-primary, .gl .pe-bar .pe-warn { height: 30px; padding: 0 9px; }
+/* the info line overlays the bottom of the board: one line reserved, it grows over the board (never pushing it) */
+.gl .gl-pat .pe, .gl .gl-2d .pe { position: relative; height: 100%; }
+.gl .gl-pat .pe-mat, .gl .gl-2d .pe-mat { margin-bottom: 38px; }
+.gl .gl-pat .pe-info, .gl .gl-2d .pe-info { position: absolute; left: 0; right: 0; bottom: 0; height: auto; min-height: 38px; max-height: 45%; overflow: auto;
+  display: flex; flex-direction: column; justify-content: center; gap: 6px; padding: 9px 14px; z-index: 2;
+  background: var(--pn); backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur); border-top: 1px solid var(--line); }
+.gl .pe-info .pe-row { gap: 6px 14px; }
+/* size lives with the body measurements */
+.gl-insp-size { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.gl-insp-size .gl-seg .gl-label { display: none; }
+.gl-insp-size .gl-btn { height: 30px; padding: 0 11px; font-family: var(--mono); font-size: 11px; }
+.gl-insp-head--stack { flex-direction: column; align-items: flex-start; gap: 6px; }
+.gl-insp-head--stack .gl-mono { text-transform: none; letter-spacing: 0; font-size: 11px; }
+/* footer: one line that fits; the extra stats only on wide screens */
+.gl-pat .gl-foot--dock { overflow: hidden; }
+.gl-pat .gl-foot--dock .gl-orbbar { min-width: 0; }
+@media (max-width: 1600px) { .gl-stats .gl-stat-x { display: none; } }

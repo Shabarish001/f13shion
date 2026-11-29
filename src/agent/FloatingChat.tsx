@@ -34,7 +34,7 @@ function freeArea(screen: string): Area {
     return { key: "studio-immersive", l: (pat ? pat.right : 0) + 12, r: (props ? props.left : innerWidth) - 12,
       t: (dock ? dock.bottom : 60) + 12, b: innerHeight - 72, dock: "bottom-center" };
   }
-  const el = screen === "studio" ? q(".gl-3d .gl-3d-body") : screen === "pattern" ? q(".gl-pat .gl-pat-body") : null;
+  const el = screen === "studio" ? q(".gl-3d .gl-3d-body") : screen === "pattern" ? q(".gl-pat .pe-mat") ?? q(".gl-pat .gl-pat-body") : null;
   if (!el || el.width < 200) return win;
   const dock = screen === "studio" ? q(".gl-3d .gl-dock--l") : null;   // the 3D's floating toolbar stays clear
   return { key: screen, l: el.left + 10, t: Math.max(el.top, dock ? dock.bottom : 0) + 10, r: el.right - 10, b: el.bottom - 10, dock: "bottom-left" };
@@ -165,14 +165,18 @@ export function FloatingChat({ mic, screen }: { mic: FloatingMic; screen: string
   };
   const talking = mic.mic !== "idle";
 
+  // folded: the orb sits in the free area's bottom-right corner (centre in immersive), never where the open chat's top was
+  const orbAt = area.key
+    ? { left: area.dock === "bottom-center" ? (area.l + area.r) / 2 - 24 : area.r - 48, top: area.b - 48 }
+    : { left: Math.min(left + size.w - 52, innerWidth - 56), top };
   if (!open) {
     return createPortal(
       <>
-      <button type="button" className={`fc-orb${busy ? " is-busy" : ""}`} style={{ left: Math.min(left + size.w - 52, innerWidth - 56), top }}
+      <button type="button" className={`fc-orb${busy ? " is-busy" : ""}`} style={orbAt}
         aria-label="Open the chat" title="Open the chat" onClick={() => setOpen(true)}>
         <span className="fc-orb-dot" aria-hidden />{queue > 0 && <b className="fc-orb-n">{queue}</b>}
       </button>
-      <div className="fc-note-float" style={{ left: Math.max(8, Math.min(left + size.w - 52, innerWidth - 56) - 230), top: top + 8 }}><SketchNotice screen={screen} /></div>
+      <div className="fc-note-float" style={{ left: Math.max(8, Math.min(orbAt.left + 58, innerWidth - 230)), top: orbAt.top + 4 }}><SketchNotice screen={screen} /></div>
       </>,
       document.body,
     );

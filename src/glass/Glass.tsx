@@ -628,8 +628,8 @@ function Inspector() {
           {(() => { const c = capEase(piece.id, seams); return c ? <div className="gl-label">{capEaseText(c).toUpperCase()}</div> : null; })()}
           <NotBuilt id="piece-dims" className="gl-btn--sm">Edit this piece's dimensions</NotBuilt>
         </>
-      ) : <div className="gl-insp-head"><h2>Measurements</h2><span className="gl-mono">PICK A PIECE</span></div>}
-      <div className="gl-label">BODY · SIZE {m.size}</div>
+      ) : <div className="gl-insp-head gl-insp-head--stack"><h2>Measurements</h2><span className="gl-mono">Click a piece on the pattern to inspect it</span></div>}
+      <div className="gl-insp-size"><span className="gl-label">BODY</span><SizeBar /></div>
       <div className="gl-fields">
         {MEAS.map(([k, label]) => {
           const v = m[k as keyof typeof m] as number | undefined;
@@ -686,7 +686,6 @@ function PatternScreen() {
     <div className="gl-grid gl-grid--pattern">
       <Look />
       <section className="gl-panel gl-pat" aria-label="Pattern">
-        <div className="gl-toolbar gl-toolbar--over"><SizeBar /></div>
         <div className="gl-pat-body" ref={pat}><PatternEditor /><PatternSkeleton /></div>
         <PatternStats />
       </section>
