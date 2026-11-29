@@ -329,11 +329,15 @@ export function usePatternMorph(ref: RefObject<HTMLElement | null>) {
     // The editor re-fits its view to the rebuilt pieces: during a rebuild the viewBox glides there too (the user's own
     // zoom and pan stay direct). React only writes the attribute when its value changes, so the frames in between are ours.
     let tween = 0, mine = "";
+    let lastMode = el.querySelector<HTMLElement>(".pe")?.dataset.mode ?? "";
     const vb = new MutationObserver((recs) => {
       for (const r of recs) {
         const svg = r.target as SVGSVGElement;
         const cur = svg.getAttribute("viewBox") ?? "";
-        if (cur === mine || el.getAttribute("data-mo-morph") !== "land" || !svg.classList.contains("pe-mat")) continue;
+        const mode = el.querySelector<HTMLElement>(".pe")?.dataset.mode ?? "";
+        const modeChanged = mode !== lastMode;
+        lastMode = mode;
+        if (cur === mine || (!modeChanged && !/^(land|mode)$/.test(el.getAttribute("data-mo-morph") ?? "")) || !svg.classList.contains("pe-mat") || reducedMotion()) continue;
         const from = (mine || r.oldValue || "").trim().split(/[\s,]+/).map(Number), to = cur.trim().split(/[\s,]+/).map(Number);
         if (from.length !== 4 || to.length !== 4 || [...from, ...to].some((n) => !Number.isFinite(n))) continue;
         cancelAnimationFrame(tween);
@@ -348,7 +352,15 @@ export function usePatternMorph(ref: RefObject<HTMLElement | null>) {
       }
     });
     vb.observe(el, { attributes: true, attributeFilter: ["viewBox"], attributeOldValue: true, subtree: true });
-    return () => { off(); vb.disconnect(); cancelAnimationFrame(tween); clearTimeout(t); el.removeEventListener("pointerdown", onDown, true); window.removeEventListener("pointerup", onUp, true); };
+    // Pieces ↔ On fabric: the editor flips data-mode before it re-renders the layout; the view glides with the pieces
+    const modes = new MutationObserver(() => {
+      if (reducedMotion()) return;
+      el.setAttribute("data-mo-morph", "mode");
+      clearTimeout(t);
+      t = window.setTimeout(() => el.removeAttribute("data-mo-morph"), 900);
+    });
+    modes.observe(el, { attributes: true, attributeFilter: ["data-mode"], subtree: true });
+    return () => { off(); vb.disconnect(); modes.disconnect(); cancelAnimationFrame(tween); clearTimeout(t); el.removeEventListener("pointerdown", onDown, true); window.removeEventListener("pointerup", onUp, true); };
   }, [ref]);
 }
 

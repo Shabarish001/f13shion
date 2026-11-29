@@ -201,7 +201,9 @@ body:has(.gl) .edit-toast.mo-leaving, .gl > .gl-error.mo-leaving { animation: mo
 @keyframes mo-seam { 0%, 46% { opacity: 0; } 52%, 100% { opacity: 1; } }
 .gl [data-mo-morph="land"] .pe-seam-line { animation: mo-seam-ink 1100ms linear; }
 @keyframes mo-seam-ink { 0%, 48% { stroke: var(--mo-ink); stroke-width: .8; } 100% { } }
-.gl .pe-piece { transition: opacity var(--mo-d2) var(--mo-ease); }
+/* pieces keep the editor's own slide (Pieces ↔ On fabric, Make pattern): transform is never dropped here */
+.gl .pe-piece { transition: transform 700ms var(--mo-ease-panel), opacity var(--mo-d2) var(--mo-ease); }
+.gl .pe.is-gathering .pe-piece, .gl .pe-piece.is-moving { transition: none; }
 .gl .pe-piece .pe-allow { transition: fill var(--mo-d1) var(--mo-ease), stroke var(--mo-d1) var(--mo-ease); }
 .gl .pe-handles { animation: mo-fade-in var(--mo-d2) var(--mo-ease) backwards; }
 .gl .pe-graphic.is-selected { transition: opacity var(--mo-d1) var(--mo-ease); }

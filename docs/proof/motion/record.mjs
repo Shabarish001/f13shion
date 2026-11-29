@@ -18,7 +18,7 @@ const TAG = process.env.TAG ?? "after";
 const REDUCED = process.env.REDUCED === "1";
 const SLOW = Number(process.env.SLOW ?? 0);   // ms added to every POST /api/* (the demo cache answers at once; loaders need time to show)
 const W = 1440, H = 900;
-const scenes = process.argv.slice(2).length ? process.argv.slice(2) : ["draw", "nav", "edit", "comment", "redraw", "repaint", "pattern", "studio", "pack", "voice", "copilot", "buttons"];
+const scenes = process.argv.slice(2).length ? process.argv.slice(2) : ["draw", "nav", "edit", "comment", "redraw", "repaint", "pattern", "fabric", "studio", "pack", "voice", "copilot", "buttons"];
 
 const browser = await chromium.launch({ args: ["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream"] });
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -96,6 +96,13 @@ const SCENES = {
     await page.waitForSelector("g.pe-piece"); await wait(1200);
     for (const z of ["XL", "S", "M"]) { await page.locator('.gl-pat [role="group"][aria-label="Size"] button', { hasText: new RegExp(`^${z}$`) }).click(); await settle(page); await wait(1300); }
     await page.locator("g.pe-piece").first().click(); await wait(1200);
+  },
+  async fabric(page) {
+    await fresh(page);
+    await page.locator(".gl-dots").getByRole("button", { name: "Design & pattern", exact: true }).click();
+    await page.waitForSelector("g.pe-piece"); await wait(1500);
+    await page.locator(".gl-pat .pe-bar button", { hasText: /^On fabric$/ }).click(); await wait(2200);
+    await page.locator(".gl-pat .pe-bar button", { hasText: /^Pieces$/ }).click(); await wait(2200);
   },
   async studio(page) {
     await fresh(page);
