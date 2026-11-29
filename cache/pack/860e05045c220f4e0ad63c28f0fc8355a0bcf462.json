@@ -1,0 +1,26 @@
+{
+ "input": {
+  "v": 1,
+  "model": "gemini-4-argon",
+  "lang": "pt",
+  "strings": [
+   "Hood front, one each side of centre, 1.5 cm in from the edge, interfacing patch behind each",
+   "Tolerance",
+   "Full-size file for a plotter (SVG)",
+   "Check the printer scale"
+  ],
+  "steps": []
+ },
+ "value": {
+  "strings": [
+   "Hood front, one each side of centre, 1.5 cm in from the edge, interfacing patch behind each",
+   "Tolerance",
+   "Full-size file for a plotter (SVG)",
+   "Check the printer scale"
+  ],
+  "steps": [],
+  "complete": false
+ },
+ "ms": 9369,
+ "savedAt": "2026-11-29T01:09:31.267Z"
+}

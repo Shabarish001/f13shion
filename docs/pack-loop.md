@@ -66,3 +66,29 @@ after the online re-warm (factory pack tr 15.9 s).
 Proofs: `r2-before-hoodie-pt.jpg`, `r2-after-hoodie-pt.jpg`.
 
 Still open: hoodie has no kangaroo pocket piece and no rib waistband (B request added).
+
+## Round 3
+
+Checked trousers and coat in pt and en, dress in pt.
+
+Found:
+- Trousers BOM had main fabric and thread only, though B's seam notes say "Sew the fly zip into the top 18 cm",
+  "interface it", "close with a button". A buyer would order no zip and no button.
+- Sewing order stopped at the last seam: no hems, labels, final press and measurement check.
+- Pattern tiles named the piece but not its cutting-table number, so marker, table and paper didn't link.
+- Trousers marker 39 % usage, no pocket bags (side-seam pockets), wrap dress without its tie piece: B's side,
+  requested in `docs/handoffs/pack-patterns.md` (items 4–6).
+- F13 fails on the front labelled sketch now and then (502 generation_failed, 3 tries), mostly the second pack of a
+  run; Retry works. Not pack code.
+
+Fixed:
+- `notedTrims(seams)` reads B's notes: zip length (fly zip, or an invisible centre-back zip = the open seam plus the
+  "top N cm"), buttons ("a button", "two buttons"), and the band/facing to interface. Trousers and shorts now list
+  waistband interfacing, an 18 cm fly zip and 1 + 1 spare button; skirts a 20 cm invisible zip and a button.
+- "Finishing" after the sewing order, numbered on from the seams: hems the seams don't cover (body, legs, skirt,
+  sleeves without cuffs), label positions, trim / press / measure against the size chart within tolerance / bag.
+- Each piece label on the paper starts with its cutting-table number ("3/4. Front" for a printed pair).
+
+After: trousers pt BOM fabric, interfacing, zip 18 cm, 2 buttons, thread, labels. check:demo 19/19 offline
+(factory pack tr 20.7 s).
+Proofs: `r3-before-trousers-bom-pt.jpg`, `r3-after-trousers-dress-bom-pt.jpg`, `r3-trousers-pt-cutting-marker-finishing.jpg`.

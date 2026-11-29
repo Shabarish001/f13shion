@@ -1,0 +1,38 @@
+{
+ "input": {
+  "v": 1,
+  "model": "gemini-4-argon",
+  "lang": "pt",
+  "strings": [
+   "Grain line: parallel to the selvedge",
+   "Button",
+   "Buttonhole",
+   "Placement of a piece sewn on top",
+   "Cut",
+   "Seam allowance included",
+   "grain",
+   "Page",
+   "pair: left + right",
+   "Fly zip, from the pattern's crotch seam"
+  ],
+  "steps": []
+ },
+ "value": {
+  "strings": [
+   "Fio: paralelo à ourela",
+   "Botão",
+   "Caseado",
+   "Marcação de peça sobreposta",
+   "Cortar",
+   "Margem de costura incluída",
+   "fio",
+   "Página",
+   "par: esq + dir",
+   "Fecho da braguilha, a partir do gancho"
+  ],
+  "steps": [],
+  "complete": true
+ },
+ "ms": 3224,
+ "savedAt": "2026-11-29T01:12:59.703Z"
+}

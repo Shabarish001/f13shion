@@ -1,0 +1,77 @@
+{
+ "input": {
+  "v": 2,
+  "model": "gemini-4-argon",
+  "lang": "pt",
+  "design": {
+   "brief": "Emerald silk wrap dress, V-neck, midi length, three-quarter sleeves",
+   "garment": "dress",
+   "fit": "regular",
+   "fabric": "silk",
+   "collar": "none",
+   "cuff": "none",
+   "sleeve": "three-quarter",
+   "pocket": "none",
+   "colors": {
+    "sleeve": "#1f7a5a",
+    "bodice": "#1f7a5a",
+    "skirt": "#1f7a5a",
+    "waistband": "#1f7a5a",
+    "belt": "#1f7a5a"
+   },
+   "prints": {},
+   "features": {
+    "neckline": "v-neck",
+    "length": "midi",
+    "silhouette": "wrap",
+    "closure": "wrap tie"
+   }
+  },
+  "pattern": {
+   "seamAllowanceCm": [
+    1
+   ],
+   "seamNotes": [
+    "Ease the sleeve cap into the armhole."
+   ],
+   "fabricWidthCm": 150,
+   "frontClosure": "pullover"
+  }
+ },
+ "value": {
+  "construction": [
+   "Termocolar entretela leve de malha (25 g/m²) nas vistas do decote em V e no cós para estabilizar a seda.",
+   "Unir os ombros da frente (cortada na dobra, modelo pullover sem abertura frontal) e das costas com ponto corrido (ISO 301, 14-16 pontos/3 cm) e margem de costura de 1 cm; chulear as margens juntas em corte-e-cose de 3 fios (ISO 504) e passar para o lado das costas.",
+   "Aplicar a vista do decote em V com margem de 1 cm, dar pique no vértice do V sem cortar a linha de costura, rebater um pesponto de retenção a 1 mm na vista pelo avesso e passar a ferro.",
+   "Fechar as laterais do corpinho e da saia e unir na cintura formando o efeito envelope falso, inserindo o cós e as faixas de amarração na costura da cintura com margem de 1 cm (ISO 301, 14-16 pontos/3 cm); chulear em ISO 504.",
+   "Fechar a costura interna das mangas 3/4 com margem de 1 cm (ISO 301) e acabamento em corte-e-cose (ISO 504); fazer bainha da boca da manga com dupla dobra estreita de 0,5 cm + 0,5 cm (ISO 301).",
+   "Embeber a cabeça da manga na cava distribuindo o franzido sem formar pregas, respeitando os piques de montagem; coser com margem de 1 cm (ISO 301, 14-16 pontos/3 cm), chulear as margens juntas (ISO 504) e passar a ferro voltando a margem para a manga.",
+   "Executar a bainha da barra midi em lenço (dupla dobra de 0,5 cm + 0,5 cm) com ponto corrido (ISO 301, 14-16 pontos/3 cm).",
+   "Passar a peça final a vapor com sapata de teflon a baixa temperatura para evitar brilho na seda."
+  ],
+  "care": [
+   "Lavar à mão em água fria com detergente neutro para peças delicadas",
+   "Não usar lixívia ou alvejante",
+   "Não secar na máquina; secar à sombra na horizontal",
+   "Passar a ferro a temperatura baixa (máx. 110 °C) pelo avesso e sem vapor direto",
+   "Limpeza a seco profissional com percloroetileno em ciclo delicado"
+  ],
+  "quality": [
+   "Verificar se o vértice do decote em V está centrado, simétrico e sem franzidos ou fios puxados.",
+   "Confirmar que a cabeça da manga está embebida uniformemente na cava, sem pregas ou ondulações.",
+   "Inspecionar a ausência de marcas de agulha, fios repuxados na seda e manchas de óleo ou brilho de ferro.",
+   "Conferir a densidade do ponto (14-16 pontos por 3 cm) e a regularidade das bainhas de 0,5 cm nas mangas e na barra.",
+   "Validar as medidas finais da peça (busto, cintura, comprimento midi e manga 3/4) conforme a tabela de medidas e tolerâncias."
+  ],
+  "careSymbols": [
+   "hand-wash",
+   "no-bleach",
+   "no-tumble",
+   "iron-low",
+   "dry-clean-p"
+  ],
+  "fibre": "100% Seda"
+ },
+ "ms": 14722,
+ "savedAt": "2026-11-29T01:13:31.447Z"
+}

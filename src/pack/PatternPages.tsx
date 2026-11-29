@@ -4,7 +4,7 @@
 //   PatternSheets  print note with a 10 cm test square, legend, page map, then every piece at true scale on
 //                  printable tiles (A4 and Letter), each tile named (A1, B1…) with its neighbours at the edges
 // Their words are translated in their own request (usePatternWords), so the pack's saved translations still hit.
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import type { Piece, Size } from "../contract";
 import { generateEdited } from "../pattern/actions";
 import {
@@ -32,6 +32,13 @@ export const PATTERN_WORDS = {
   "pw:button": "Button", "pw:buttonhole": "Buttonhole", "pw:placement": "Placement of a piece sewn on top",
   "pw:cut": "Cut", "pw:saIncl": "Seam allowance included", "pw:grain": "grain", "pw:page": "Page",
   "pw:mirror": "pair: left + right",
+  "pw:flyZipNote": "Fly zip, from the pattern's crotch seam", "pw:invisibleZipNote": "Invisible zip, the open part of the pattern's centre-back seam", "pw:notedButtonsNote": "Waistband button, 1 spare",
+  "pw:interfacingNoted": "Waistband, one layer, +20% waste, 90 cm wide",
+  "pw:finishing": "Finishing", "pw:hemBody": "Hem the body: double-fold hem, topstitch close to the fold",
+  "pw:hemLegs": "Hem the legs: double-fold hem, topstitch or blind-stitch", "pw:hemSkirt": "Hem the skirt: narrow double-fold hem",
+  "pw:hemSleeves": "Hem the sleeves: double-fold hem, topstitch close to the fold",
+  "pw:labels": "Labels: main label at centre back neck (waistband for trousers and skirts), size and care label in the left side seam",
+  "pw:press": "Trim all threads, press, measure against the size chart within tolerance, fold and bag",
   "pw:rib": "Rib knit (1×1)", "pw:ribNote": "Cuffs and bands, cut across the rib, +15% waste, 100 cm tubular width",
   "pw:drawcordNote": "Hood drawcord: twice the hood height + 30 cm, tipped ends", "pw:eyelets": "Metal eyelets",
   "pw:eyeletsNote": "Hood front, one each side of centre, 1.5 cm in from the edge, interfacing patch behind each", "pw:tol": "Tolerance", "pw:plotter": "Full-size file for a plotter (SVG)", "pw:check": "Check the printer scale",
@@ -175,16 +182,19 @@ export function PatternSheets({ input, t, baseSize, style }: { input: PackInput;
   // A left/right pair of the same shape is printed once and cut as a pair (fabric folded face to face).
   const marks = useMemo(() => marksOf(pieces, seams, spec), [pieces, seams, spec]);
   const printed = useMemo(() => printedPieces(pieces, marks), [pieces, marks]);
+  // the cutting table's numbers (a pair carries both)
+  const numberOf = useCallback((p: Piece, pair: Piece | null) =>
+    [p, pair].filter((x): x is Piece => Boolean(x)).map((x) => pieces.indexOf(x) + 1).join("/"), [pieces]);
   const plan = useMemo(() => tilePlan(printed.map((x) => x.p)), [printed]);
   const art = useMemo(() => {
     return new Map(printed.map(({ p, pair }) => [p.id, pieceArt(p, marks, {
-      name: pair ? sideless(t(`piece:${p.id}`)) : t(`piece:${p.id}`),
+      name: `${numberOf(p, pair)}. ${pair ? sideless(t(`piece:${p.id}`)) : t(`piece:${p.id}`)}`,
       cut: `${t("pw:cut")} × ${copies(p, pieces) + (pair ? copies(pair, pieces) : 0)}`,
       size: `${t("pw:size")} ${baseSize}`, sa: `${t("pw:saIncl")}: ${p.seamAllowanceCm} cm`, grain: t("pw:grain"),
       note: pair ? t("pw:mirror") : undefined,
     })]));
-  }, [printed, pieces, marks, t, baseSize]);
-  const names = useMemo(() => new Map(printed.map(({ p, pair }) => [p.id, pair ? sideless(t(`piece:${p.id}`)) : t(`piece:${p.id}`)])), [printed, t]);
+  }, [printed, pieces, marks, t, baseSize, numberOf]);
+  const names = useMemo(() => new Map(printed.map(({ p, pair }) => [p.id, `${numberOf(p, pair)}. ${pair ? sideless(t(`piece:${p.id}`)) : t(`piece:${p.id}`)}`])), [printed, t, numberOf]);
   const map = useMemo(() => mapSvg(plan, printed.map((x) => x.p), names), [plan, printed, names]);
   const caption = `${style} · ${t("pw:size")} ${baseSize}`;
   const n = plan.tiles.length;
@@ -249,3 +259,23 @@ function wholeSvg(plan: ReturnType<typeof tilePlan>, art: Map<string, string>, c
 }
 
 export type { Piece };
+
+/** Steps after the seams: hems the seams don't cover, labels, final press and check. From the pieces themselves. */
+export function Finishing({ input, t, start = 1 }: { input: PackInput; t: T; start?: number }) {
+  const ids = input.pieces.map((p) => p.id).join(" ");
+  const knitBand = /band|rib|waistband/.test(ids);
+  const steps: string[] = [];
+  if (/leg_/.test(ids) || ["trousers", "shorts", "jumpsuit"].includes(input.spec.garment)) steps.push("pw:hemLegs");
+  else if (/skirt/.test(ids) || input.spec.garment === "skirt") steps.push("pw:hemSkirt");
+  if (/front|back|bodice/.test(ids) && !["trousers", "shorts", "skirt"].includes(input.spec.garment) && !(knitBand && input.spec.garment === "hoodie")) {
+    if (!/skirt/.test(ids)) steps.push("pw:hemBody");
+  }
+  if (/sleeve/.test(ids) && !/cuff/.test(ids)) steps.push("pw:hemSleeves");
+  steps.push("pw:labels", "pw:press");
+  return (
+    <>
+      <h3>{t("pw:finishing")}</h3>
+      <ol className="steps finishing" start={start}>{steps.map((k) => <li key={k}>{t(k)}</li>)}</ol>
+    </>
+  );
+}

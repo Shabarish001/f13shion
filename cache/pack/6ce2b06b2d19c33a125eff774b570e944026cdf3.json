@@ -1,0 +1,75 @@
+{
+ "input": {
+  "v": 2,
+  "model": "gemini-4-argon",
+  "lang": "pt",
+  "design": {
+   "brief": "High-waisted wide-leg trousers in camel wool",
+   "garment": "trousers",
+   "fit": "regular",
+   "fabric": "wool",
+   "collar": "none",
+   "cuff": "none",
+   "sleeve": "none",
+   "pocket": "none",
+   "colors": {
+    "pocket": "#c19a6b",
+    "placket": "#c19a6b",
+    "waistband": "#c19a6b",
+    "leg": "#c19a6b"
+   },
+   "prints": {},
+   "features": {
+    "rise": "high",
+    "leg": "wide",
+    "pocket_style": "side-seam"
+   }
+  },
+  "pattern": {
+   "seamAllowanceCm": [
+    1
+   ],
+   "seamNotes": [
+    "Sew the fly zip into the top 18 cm first, then close the seam below it.",
+    "Waistband to the trousers: interface it, sew it on, fold it to the inside and close with a button over the 3 cm overlap."
+   ],
+   "fabricWidthCm": 150
+  }
+ },
+ "value": {
+  "construction": [
+   "Termocolar entretela tecida média no cós e nas vistas da braguilha. Chulear todas as bordas das pernas frente e costas em ponto de corte-e-cose (ISO 504) antes da montagem.",
+   "Costurar o fecho de correr da braguilha nos primeiros 18 cm do gancho da frente em ponto corrido (ISO 301, 12-14 pontos por 3 cm) e, em seguida, fechar a costura do gancho abaixo do fecho com margem de costura de 1 cm. Pespontar o formato da braguilha e aplicar mosca de reforço na base.",
+   "Fechar o gancho traseiro com margem de costura de 1 cm (ISO 301) e abrir a costura a ferro.",
+   "Montar os bolsos metidos na costura lateral: pregar os fundos de bolso às frentes e costas com margem de 1 cm, pespontar a abertura na frente a 0,2 cm e fechar o saco do bolso com costura de segurança.",
+   "Fechar as costuras laterais (contornando os sacos dos bolsos) e as costuras entrepernas em ponto corrido (ISO 301) com 1 cm de margem de costura. Abrir todas as costuras a ferro com vapor.",
+   "Aplicar o cós entretelado à cintura da calça com margem de costura de 1 cm, dobrar para o interior, rebater e fechar a costura na vala pelo direito. Deixar o trespasse de 3 cm na extremidade.",
+   "Casear uma casa de botão com olho no trespasse de 3 cm do cós e pregar o botão correspondente no lado oposto.",
+   "Fazer a bainha das pernas largas dobrando a margem para o interior e fixando com ponto invisível (ISO 103) para não marcar no direito da lã. Passar a peça final a ferro com vapor usando pano húmido ou sapata de teflon para evitar brilho."
+  ],
+  "care": [
+   "Não lavar com água",
+   "Não usar lixívia",
+   "Não secar na máquina",
+   "Engomar a baixa temperatura (máx. 110°C) com pano de proteção",
+   "Limpeza a seco profissional com percloroetileno (processo suave)"
+  ],
+  "quality": [
+   "Verificar se o comprimento da abertura da braguilha mede exatamente 18 cm e se o fecho desliza sem prender, sem ondas e com a mosca de reforço firme na base.",
+   "Confirmar que o trespasse do cós tem 3 cm exatos, que o cós está nivelado nas duas extremidades e que o botão e a casa estão corretamente alinhados.",
+   "Inspecionar as costuras laterais na zona dos bolsos para garantir que as aberturas estão planas, sem repuxar ou abrir.",
+   "Verificar se as costuras laterais e entrepernas estão bem abertas a ferro, sem torção nas pernas largas, e se não existem marcas de brilho de ferro no tecido de lã.",
+   "Confirmar a regularidade do ponto (12 a 14 pontos por 3 cm), a ausência de fios soltos e a firmeza do ponto invisível na bainha."
+  ],
+  "careSymbols": [
+   "no-wash",
+   "no-bleach",
+   "no-tumble",
+   "iron-low",
+   "dry-clean-p"
+  ],
+  "fibre": "100% Lã"
+ },
+ "ms": 13486,
+ "savedAt": "2026-11-29T01:09:35.341Z"
+}

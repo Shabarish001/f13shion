@@ -1,0 +1,34 @@
+{
+ "input": {
+  "v": 1,
+  "model": "gemini-4-argon",
+  "lang": "pt",
+  "strings": [
+   "Rib knit (1×1)",
+   "Cuffs and bands, cut across the rib, +15% waste, 100 cm tubular width",
+   "Hood drawcord: twice the hood height + 30 cm, tipped ends",
+   "Metal eyelets",
+   "Hood front, one each side of centre, 1.5 cm in from the edge, interfacing patch behind each",
+   "Tolerance",
+   "Full-size file for a plotter (SVG)",
+   "Check the printer scale"
+  ],
+  "steps": []
+ },
+ "value": {
+  "strings": [
+   "Malha canelada (1×1) / Ribana",
+   "Punhos e cós, cortados na largura da malha, +15% quebra, 100 cm largura tubular",
+   "Cordão do capuz: 2x altura do capuz + 30 cm, com ponteiras",
+   "Ilhós metálicos",
+   "Frente do capuz, um de cada lado do centro, a 1.5 cm da orla, com reforço de entretela no avesso",
+   "Tolerância",
+   "Ficheiro em tamanho real para plotter (SVG) / Arquivo para plotter (SVG) em tamanho real",
+   "Verificar escala de impressão"
+  ],
+  "steps": [],
+  "complete": true
+ },
+ "ms": 13351,
+ "savedAt": "2026-11-29T01:13:09.835Z"
+}

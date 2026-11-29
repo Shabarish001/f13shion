@@ -1,0 +1,20 @@
+{
+ "input": {
+  "v": 1,
+  "model": "gemini-4-argon",
+  "lang": "tr",
+  "strings": [
+   "Rib knit (1×1)"
+  ],
+  "steps": []
+ },
+ "value": {
+  "strings": [
+   "1×1 Ribana"
+  ],
+  "steps": [],
+  "complete": true
+ },
+ "ms": 4357,
+ "savedAt": "2026-11-29T01:14:56.894Z"
+}

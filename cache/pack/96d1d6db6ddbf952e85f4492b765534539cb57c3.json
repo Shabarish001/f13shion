@@ -1,0 +1,77 @@
+{
+ "input": {
+  "v": 2,
+  "model": "gemini-4-argon",
+  "lang": "en",
+  "design": {
+   "brief": "Black double-breasted wool coat with peak lapels",
+   "garment": "coat",
+   "fit": "regular",
+   "fabric": "wool",
+   "collar": "none",
+   "cuff": "none",
+   "sleeve": "long",
+   "pocket": "none",
+   "colors": {
+    "body": "#1c1c1c",
+    "collar": "#1c1c1c",
+    "sleeve": "#1c1c1c",
+    "pocket": "#1c1c1c",
+    "lapel": "#1c1c1c"
+   },
+   "prints": {},
+   "features": {
+    "lapel": "peak",
+    "breasted": "double"
+   }
+  },
+  "pattern": {
+   "seamAllowanceCm": [
+    1
+   ],
+   "seamNotes": [
+    "Buttoned, not sewn: lay left over right with the centre fronts (7 cm in from these edges) on top of each other.",
+    "Ease the sleeve cap into the armhole.",
+    "Upper collar to the back neckline, between the shoulder seams; the ends roll over the lapels.",
+    "Facing to the front edge, right sides together; turn it to the inside below the break point."
+   ],
+   "fabricWidthCm": 150
+  }
+ },
+ "value": {
+  "construction": [
+   "Fuse woven wool-grade interfacing (approx. 110 gsm) to front panels, peak lapels, front facings, upper collar, and 4 cm hem turn-ups; apply stay tape along the lapel roll line, shoulder seams, and armholes.",
+   "Assemble front, side, and back body panels using ISO 301 lockstitch at 10-12 stitches per 3 cm with a 1.0 cm seam allowance (SSa-1); press all vertical seams open using steam and clapper.",
+   "Join shoulder seams (1.0 cm SA, pressed open). Attach under-collar to the body neckline and upper collar to the back neckline between the shoulder seams, ensuring the ends roll smoothly over the lapels; trim and grade seam allowances.",
+   "Attach facing to the front edge, right sides together, with 1.0 cm seam allowance; stitch around peak lapels using 12-14 stitches per 3 cm at the points, trim corners, grade seam, and turn facing to the inside below the break point, rolling the seam line slightly to the underside above the break point and to the inside below.",
+   "Assemble two-piece sleeves (1.0 cm SA, pressed open). Ease the sleeve cap into the armhole between notches using two rows of basting stitches; set sleeves with ISO 301 lockstitch (1.0 cm SA), shrink out fullness at cap with steam, and attach sleeve head wadding and shoulder pads.",
+   "Assemble full lining with a 2.0 cm center-back pleat for ease; bag out lining to front facings, neck facing, sleeve hems, and bottom hem, leaving an opening in one sleeve seam for turning; close sleeve opening with edge stitch.",
+   "Work keyhole buttonholes (ISO 504/301) on the double-breasted fronts as marked; attach buttons with shank and backing stay buttons so the coat is buttoned, not sewn: lay left over right with the centre fronts (7 cm in from the front edges) directly on top of each other.",
+   "Perform final form pressing on wool buck press with protective press cloth to prevent shine; shape lapel roll and collar break without flattening edges."
+  ],
+  "care": [
+   "Do not wash",
+   "Do not bleach",
+   "Do not tumble dry",
+   "Cool iron up to 110°C using a press cloth",
+   "Professional dry clean in tetrachloroethene (P), normal process"
+  ],
+  "quality": [
+   "Check peak lapels for sharp, symmetrical points, equal step width, and smooth roll without facing visibility on the right side.",
+   "Verify double-breasted closure alignment: when buttoned left over right, the centre fronts (7 cm in from the front edges) must align vertically and the bottom hem must remain level.",
+   "Inspect sleeve hang and cap ease: sleeve must pitch forward slightly with smooth distribution of ease at the crown and zero puckering or dimples.",
+   "Examine wool surface after pressing to ensure no glaze, shine, or seam allowance impressions show on the outer shell.",
+   "Verify stitch density (10-12 stitches per 3 cm) and consistent 1.0 cm seam allowances throughout, with all threads trimmed and buttons securely shanks-wrapped."
+  ],
+  "careSymbols": [
+   "no-wash",
+   "no-bleach",
+   "no-tumble",
+   "iron-low",
+   "dry-clean-p"
+  ],
+  "fibre": "Shell: 100% Wool / Lining: 100% Viscose"
+ },
+ "ms": 22727,
+ "savedAt": "2026-11-29T01:11:16.217Z"
+}

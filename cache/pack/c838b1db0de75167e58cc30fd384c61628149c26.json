@@ -1,0 +1,38 @@
+{
+ "input": {
+  "v": 1,
+  "model": "gemini-4-argon",
+  "lang": "tr",
+  "strings": [
+   "Invisible zip, the open part of the pattern's centre-back seam",
+   "Waistband button, 1 spare",
+   "Waistband, one layer, +20% waste, 90 cm wide",
+   "Finishing",
+   "Hem the body: double-fold hem, topstitch close to the fold",
+   "Hem the legs: double-fold hem, topstitch or blind-stitch",
+   "Hem the skirt: narrow double-fold hem",
+   "Hem the sleeves: double-fold hem, topstitch close to the fold",
+   "Labels: main label at centre back neck (waistband for trousers and skirts), size and care label in the left side seam",
+   "Trim all threads, press, measure against the size chart within tolerance, fold and bag"
+  ],
+  "steps": []
+ },
+ "value": {
+  "strings": [
+   "Gizli fermuar, kalıbın arka orta dikişinin açık kısmı",
+   "Kemer düğmesi, 1 yedek",
+   "Kemer, tek kat, +%20 fire, 90 cm en",
+   "Son İşlemler",
+   "Etek ucu kıvırma: çift kat kıvırma, kat kenarından çima dikişi",
+   "Paça ucu kıvırma: çift kat kıvırma, üst dikiş veya gizli baskı",
+   "Etek ucu kıvırma: dar çift kat kıvırma",
+   "Kol ucu kıvırma: çift kat kıvırma, kat kenarından çima dikişi",
+   "Etiketler: ana etiket arka yaka ortasına (pantolon ve eteklerde kemere), beden ve yıkama talimatı sol yan dikişe",
+   "Tüm iplikleri temizle, ütüle, tolerans dahilinde ölçü tablosuna göre kontrol et, katla ve poşetle"
+  ],
+  "steps": [],
+  "complete": true
+ },
+ "ms": 6205,
+ "savedAt": "2026-11-29T01:14:46.569Z"
+}

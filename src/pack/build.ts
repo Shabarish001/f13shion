@@ -241,21 +241,28 @@ function patternBom(input: PackInput, w: Words, size: Size): PackModel["bom"] {
   }
   // Knits (hoodie, t-shirt, jersey, fleece) take rib at the cuffs, not fusible interfacing.
   const knit = isKnit(input);
-  const interfaced = pieces.filter((p) => /collar|stand|cuff/.test(p.id) && !(knit && /cuff|band|rib/.test(p.id)));
+  // B writes some trims only in seam notes (trousers: "Sew the fly zip into the top 18 cm", "interface it",
+  // "close with a button"): read them so the BOM has them too.
+  const noted = notedTrims(seams);
+  const interfaced = pieces.filter((p) => (/collar|stand|cuff/.test(p.id) && !(knit && /cuff|band|rib/.test(p.id))) || noted.interfaced.has(p.id));
   if (interfaced.length) {
     // areaCm2 is the sewing area; add the seam allowance strip, one layer per pair of cut pieces.
     const area = interfaced.reduce((a, p) => a + (p.areaCm2 + perimeter(p.outline) * p.seamAllowanceCm) * Math.max(1, p.cutInFabric / 2), 0);
-    rows.push({ itemKey: "interfacing", quantity: `${round((area * 1.2) / 90 / 100)} m × 90 cm`, noteKeys: ["interfacingNote"] });
+    const onlyNoted = interfaced.every((p) => noted.interfaced.has(p.id));
+    rows.push({ itemKey: "interfacing", quantity: `${round((area * 1.2) / 90 / 100)} m × 90 cm`, noteKeys: [onlyNoted ? "pw:interfacingNoted" : "interfacingNote"] });
   }
   const b = buttonCount(input);
   const zip = zipLengthCm(input);
   if (zip !== null) rows.push({ itemKey: "zip", quantity: `1 × ${zip} cm`, noteKeys: ["zipNote"] });
+  else if (noted.zipCm) rows.push({ itemKey: "zip", quantity: `1 × ${noted.zipCm} cm`, noteKeys: [noted.invisible ? "pw:invisibleZipNote" : "pw:flyZipNote"] });
   if (b.total) {
     rows.push({
       itemKey: "buttons", quantity: `${b.total}`,
       noteKeys: ["buttonsNote", ...(spec.cuff === "french" ? ["cufflinks"] : [])],
       noteRaw: `${b.frontButtons} + ${b.stand} + ${b.points} + ${b.cuffs} + ${b.plackets} + ${b.spare}`,
     });
+  } else if (noted.buttons) {
+    rows.push({ itemKey: "buttons", quantity: `${noted.buttons + 1}`, noteKeys: ["pw:notedButtonsNote"] });
   } else if (spec.cuff === "french") {
     rows.push({ itemKey: "buttons", quantity: "0", noteKeys: ["cufflinks"] });
   }
@@ -281,7 +288,7 @@ function patternBom(input: PackInput, w: Words, size: Size): PackModel["bom"] {
       if (p) topCm += perimeter(p.outline, true);
     }
   }
-  const holes = b.total - b.spare;
+  const holes = b.total - b.spare + noted.buttons;
   const threadM = ((seamCm * 8 + topCm * 2.5) / 100 + holes * 0.9) * 1.15;
   rows.push({ itemKey: "thread", quantity: `≈ ${Math.ceil(threadM / 10) * 10} m`, noteKeys: ["threadNote"], estimate: true });
   for (const k of ["mainLabel", "sizeLabel", "careLabel"]) rows.push({ itemKey: k, quantity: "1", noteKeys: [] });
@@ -302,6 +309,34 @@ function trimsBom(input: PackInput, w: Words): PackModel["bom"] {
   rows.push({ itemKey: "thread", quantity: "—", noteKeys: ["toConfirm"] });
   for (const k of ["mainLabel", "sizeLabel", "careLabel"]) rows.push({ itemKey: k, quantity: "1", noteKeys: [] });
   return rows;
+}
+
+/** Trims B names only in seam notes: a zip with its length, buttons, pieces to interface. */
+export function notedTrims(seams: Seam[]) {
+  let zipTop = 0, zipDown = 0, buttons = 0, invisible = false;
+  const interfaced = new Set<string>();
+  const words: Record<string, number> = { a: 1, one: 1, two: 2, three: 3, four: 4 };
+  for (const s of seams) {
+    const n = (s.note ?? "").toLowerCase();
+    if (!n || s.type === "closure") continue;
+    if (/zip/.test(n)) {
+      invisible ||= /invisible/.test(n);
+      const z = /(\d+(?:\.\d+)?)\s*cm/.exec(n);
+      // "open from the neck down for the zip": the whole seam; "the top 20 cm": that much more below it
+      if (/from the neck down|whole seam/.test(n) && "lengthCm" in s.a) zipDown += s.a.lengthCm;
+      else if (z) zipTop = Math.max(zipTop, Number(z[1]));
+    }
+    const b = /\b(a|one|two|three|four|\d+)\s+buttons?\b/.exec(n);
+    if (b) buttons = Math.max(buttons, words[b[1]] ?? Number(b[1]));
+    if (/interface/.test(n)) {
+      // the band or facing of the seam, not the body piece it is sewn to
+      const ids = [s.a.piece, s.b?.piece].filter((x): x is string => Boolean(x));
+      const bands = ids.filter((id) => /waistband|band|facing|collar|stand|cuff/.test(id));
+      for (const id of bands.length ? bands : ids.slice(0, 1)) interfaced.add(id);
+    }
+  }
+  const zipCm = zipDown || zipTop ? Math.round(zipDown + zipTop) : 0;
+  return { zipCm, buttons, interfaced, invisible };
 }
 
 // ---------- sewing order from the seams ----------

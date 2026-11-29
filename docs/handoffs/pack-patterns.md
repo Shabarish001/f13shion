@@ -14,7 +14,14 @@ only through exports (`computeLayout`, `copiesOf`, `pieceMarks`, `marksSvg`, `bo
 3. **Hoodie: kangaroo pocket and rib hem band.** The grey hoodie ("Kängurutasche") has front, back, sleeves, cuffs
    and hood: no kangaroo pocket piece (and its topstitch seam onto the front) and no rib hem band. The pack already
    treats `cuff|band|rib` pieces of knits as rib in the BOM.
-4. **Seam notes for the sewing order.** Lower-body garments get 3 sewing steps (e.g. trousers: sides, inseam,
+4. **Pocket bags and ties.** Trousers with `pocket_style: side-seam` have no pocket bag pieces; the wrap dress
+   ("wrap tie", belt colour in the spec) has no tie / belt piece. The cutting room needs them as pieces.
+5. **Marker usage.** Wide-leg trousers come out at 39 % (legs stacked one per row). Allowing a 180° turn on fabric
+   without nap ("top and tail") or nesting front and back legs side by side usually reaches 70–80 %. The pack draws
+   whatever `computeLayout` returns.
+6. **Trims only in notes.** The fly zip, waistband button and waistband interfacing exist only in seam notes; the
+   pack now reads them (`notedTrims` in `src/pack/build.ts`), but a `closure` seam or a `trims` field would be safer.
+7. **Seam notes for the sewing order.** Lower-body garments get 3 sewing steps (e.g. trousers: sides, inseam,
    waistband). Crotch seam, hem and the closure would make the order complete.
 
 ## For Boris, production pages

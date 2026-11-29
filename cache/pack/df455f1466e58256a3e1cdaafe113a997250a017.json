@@ -1,0 +1,30 @@
+{
+ "input": {
+  "v": 1,
+  "model": "gemini-4-argon",
+  "lang": "en",
+  "strings": [],
+  "steps": [
+   "Sew Back to Front (both sides)",
+   "Sew Back to Sleeve; Sew Front to Sleeve (both sides). Note: Ease the sleeve cap into the armhole.",
+   "Sew Front to Back; Close Sleeve (underarm) (both sides)",
+   "Sew Collar to Back. Note: Upper collar to the back neckline, between the shoulder seams; the ends roll over the lapels.",
+   "Sew Front to Front facing (both sides). Note: Facing to the front edge, right sides together; turn it to the inside below the break point.",
+   "Buttonholes and buttons: Front over Front. Note: Buttoned, not sewn: lay left over right with the centre fronts (7 cm in from these edges) on top of each other."
+  ]
+ },
+ "value": {
+  "strings": [],
+  "steps": [
+   "Join front and back shoulder seams, both sides.",
+   "Set in sleeves, easing sleeve cap into armhole.",
+   "Close side and underarm seams in one pass.",
+   "Attach collar to back neck between shoulder seams.",
+   "Stitch front facings to front edges and turn.",
+   "Make buttonholes, attach buttons, overlap fronts 7 cm."
+  ],
+  "complete": true
+ },
+ "ms": 5312,
+ "savedAt": "2026-11-29T01:10:58.787Z"
+}

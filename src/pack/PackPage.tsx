@@ -10,7 +10,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useStore } from "../store";
 import { chartRequest, flowRequest, packModel, UI, type PackModel, type UIKey } from "./build";
 import { CareSymbols } from "./CareSymbols";
-import { CuttingSheet, PaperPicker, PatternSheets, toleranceOf, usePatternWords } from "./PatternPages";
+import { CuttingSheet, Finishing, PaperPicker, PatternSheets, toleranceOf, usePatternWords } from "./PatternPages";
 import { svgUrl } from "./pieceSvg";
 import { CostSheet, FactoryMap, ScheduleSheet, useProduction } from "./ProductionPages";
 import { loadSnapshot, snapshotOf, SIZES, type PackInput } from "./snapshot";
@@ -257,6 +257,7 @@ export function PackPage() {
               <h2>{t("sewingOrder")}</h2>
               <SvgBox task={flow} retry={retryFlow} wait="F13 is drawing the sewing order (about 2 s)…" className="flow" />
               <ol className="steps">{(steps ?? model.steps).map((s, i) => <li key={i}>{s}</li>)}</ol>
+              <Finishing input={input} t={t} start={(steps ?? model.steps).length + 1} />
             </section>
           )}
 

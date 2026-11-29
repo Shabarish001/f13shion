@@ -1,0 +1,38 @@
+{
+ "input": {
+  "v": 1,
+  "model": "gemini-4-argon",
+  "lang": "pt",
+  "strings": [
+   "Invisible zip, the open part of the pattern's centre-back seam",
+   "Waistband button, 1 spare",
+   "Waistband, one layer, +20% waste, 90 cm wide",
+   "Finishing",
+   "Hem the body: double-fold hem, topstitch close to the fold",
+   "Hem the legs: double-fold hem, topstitch or blind-stitch",
+   "Hem the skirt: narrow double-fold hem",
+   "Hem the sleeves: double-fold hem, topstitch close to the fold",
+   "Labels: main label at centre back neck (waistband for trousers and skirts), size and care label in the left side seam",
+   "Trim all threads, press, measure against the size chart within tolerance, fold and bag"
+  ],
+  "steps": []
+ },
+ "value": {
+  "strings": [
+   "Fecho invisível, parte aberta da costura central das costas",
+   "Botão do cós, 1 suplente",
+   "Cós, uma camada, +20% desperdício, 90 cm de largura",
+   "Acabamento",
+   "Bainha do corpo: bainha de dupla dobra, pespontar junto à dobra",
+   "Bainha das pernas: bainha de dupla dobra, pespontar ou ponto invisível",
+   "Bainha da saia: bainha estreita de dupla dobra",
+   "Bainha das mangas: bainha de dupla dobra, pespontar junto à dobra",
+   "Etiquetas: etiqueta principal no centro do decote costas (cós em calças e saias), etiqueta de tamanho e composição na costura lateral esquerda",
+   "Limpar linhas, engomar, medir pela tabela de medidas dentro da tolerância, dobrar e embalar"
+  ],
+  "steps": [],
+  "complete": true
+ },
+ "ms": 5539,
+ "savedAt": "2026-11-29T01:13:02.020Z"
+}
