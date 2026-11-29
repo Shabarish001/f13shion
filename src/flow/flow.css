@@ -1,11 +1,11 @@
-.fl { min-height: 100vh; background: #fafaf8; color: #111; font-family: system-ui, sans-serif; padding-bottom: 120px; }
+.fl { color-scheme: light; min-height: 100vh; background: #fafaf8; color: #111; font-family: system-ui, sans-serif; padding-bottom: 120px; }
 .fl-top { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); gap: 24px; padding: 20px 24px; border-bottom: 1px solid #e3e3e0; background: #fff; }
 .fl-top h1 { margin: 4px 0; font-size: 22px; }
 .fl-top p { margin: 0; color: #666; }
 .fl-back { color: #666; font-size: 14px; }
 .fl-try { display: flex; flex-direction: column; gap: 8px; }
 .fl-try div { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
-.fl-try b { font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: #888; width: 56px; }
+.fl-try b { font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: #595959; width: 56px; }
 .fl-try button, .fl-pack button { font: inherit; font-size: 13px; padding: 4px 10px; border: 1px solid #ddd; border-radius: 999px; background: #fafaf8; cursor: pointer; }
 .fl-try button:hover:not(:disabled), .fl-pack button:hover:not(:disabled) { border-color: #1d1d22; }
 .fl-try button:disabled, .fl-pack button:disabled { opacity: .45; cursor: default; }
@@ -17,27 +17,27 @@
 .fl-body { background: #fff; border: 1px solid #e3e3e0; border-radius: 10px; padding: 14px 18px; min-width: 0; }
 .fl-body header { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .fl-body h2 { margin: 0; font-size: 18px; }
-.fl-body h3 { margin: 4px 0 8px; font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: #888; }
-.fl-who { font-size: 12px; color: #888; }
+.fl-body h3 { margin: 4px 0 8px; font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: #595959; }
+.fl-who { font-size: 12px; color: #595959; }
 .fl-explain { margin: 6px 0 12px; color: #555; font-size: 14px; max-width: 760px; }
 .fl-badge { margin-left: auto; font-size: 12px; padding: 2px 10px; border-radius: 999px; display: inline-flex; gap: 6px; align-items: center; }
 .fl-badge.done { background: #e3f4e7; color: #1d6b34; }
 .fl-badge.run { background: #e8eefc; color: #2d4fbf; }
-.fl-badge.todo { background: #f0f0ee; color: #888; }
+.fl-badge.todo { background: #f0f0ee; color: #595959; }
 .fl-spin { width: 10px; height: 10px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: fl-spin .8s linear infinite; }
 @keyframes fl-spin { to { transform: rotate(360deg); } }
-.fl-empty { color: #999; margin: 0; }
+.fl-empty { color: #595959; margin: 0; }
 .fl-quote { margin: 0; font-size: 18px; }
 .fl-code { display: block; background: #f6f6f3; padding: 10px 12px; border-radius: 6px; font-size: 14px; white-space: pre-wrap; }
 .fl-two { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 20px; }
 .fl-sketch { min-height: 360px; }
 .fl-parts { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 4px; }
-.fl-parts small { color: #999; }
+.fl-parts small { color: #595959; }
 .fl-note { color: #8a5a00; font-size: 13px; }
 .fl-summary { font-size: 17px; margin: 0 0 10px; }
 .fl-summary .assumed { text-decoration: underline dotted #b08a2e; text-underline-offset: 3px; }
 .fl-table { border-collapse: collapse; width: 100%; max-width: 640px; font-size: 14px; }
-.fl-table th { text-align: left; font-weight: 400; color: #888; padding: 4px 12px 4px 0; width: 140px; }
+.fl-table th { text-align: left; font-weight: 400; color: #595959; padding: 4px 12px 4px 0; width: 140px; }
 .fl-table td { padding: 4px 8px 4px 0; border-bottom: 1px solid #f0f0ee; }
 .fl-tag { font-size: 11px; padding: 1px 6px; border-radius: 4px; }
 .fl-tag.guess { background: #fff3d6; color: #8a5a00; }

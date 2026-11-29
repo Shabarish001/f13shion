@@ -2,6 +2,7 @@
    dashed sewing line from the pattern pieces marking the current choice and keyboard focus. The colour lives in
    the sketch and on the cutting mat, not here. Tokens below are shared by every panel's stylesheet. */
 :root {
+  color-scheme: light;
   --page: #f4f4f2;
   --surface: #ffffff;
   --raised: #efefec;
@@ -9,7 +10,7 @@
   --line-strong: rgba(27, 29, 27, 0.18);
   --ink: #1b1d1b;
   --ink-2: #575b57;
-  --ink-3: #767a75;
+  --ink-3: #595d58;
   --accent: #22443a;
   --accent-hover: #2d574a;
   --on-accent: #f6f3ea;
