@@ -359,12 +359,17 @@ try {
     const t0 = Date.now();
     const before = await page.evaluate(() => window.__store.getState().measurements.sleeve);
     await page.locator('[data-agent="comment-3d"]').click();
-    const pt = await page.evaluate(() => window.__c3.pointOn("^sleeve$"));
+    let pt = null, opened = false;
+    for (let i = 0; i < 3 && !opened; i++) {   // the cloth may still move a little between aiming and the click
+      pt = await page.evaluate(() => window.__c3.pointOn("^sleeve$"));
+      if (!pt) break;
+      await page.mouse.click(pt.x, pt.y);
+      opened = await page.waitForSelector("#c3-text", { timeout: 4_000 }).then(() => true, () => false);
+    }
     let msg = pt ? `clicked ${pt.pieceId}` : "no sleeve to click on the 3D garment";
     let good = false;
-    if (pt) {
-      await page.mouse.click(pt.x, pt.y);
-      await page.waitForSelector("#c3-text", { timeout: 10_000 });
+    if (pt && !opened) msg += " · the comment box didn't open";
+    if (pt && opened) {
       await page.fill("#c3-text", "make this longer");
       await page.press("#c3-text", "Enter");
       try {

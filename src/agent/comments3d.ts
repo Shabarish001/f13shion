@@ -64,6 +64,7 @@ export function pickPoint(view: ShirtView, clientX: number, clientY: number): { 
 /** Comment mode on or off. On: a click on the garment opens the comment box there instead of selecting. */
 export function setCommentMode(on = !c3().mode) {
   useC3.setState({ mode: on, draft: on ? c3().draft : null });
+  if (on) current3D()?.holdStill();   // a still target: no slow turn while aiming
   onPick.fn = on ? (view, x, y) => {
     const p = pickPoint(view, x, y);
     if (!p) return false;
@@ -203,6 +204,8 @@ if (typeof window !== "undefined") {
     pointOn: async (re: string) => {
       const view = current3D();
       if (!view) return null;
+      view.holdStill();
+      await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
       const rx = new RegExp(re);
       for (const [id, o] of view.objects) {
         if (!rx.test(o.piece.pattern) || !o.mesh.visible) continue;

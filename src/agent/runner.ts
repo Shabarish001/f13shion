@@ -145,8 +145,14 @@ async function showChange(c: Call, label: string, signal: AbortSignal) {
   await ui.sleep(fast() ? 20 : 450, signal);
 }
 
+/** Tools whose result also changes the drawing: applied elsewhere, the sketch updates in the background. */
+const SKETCH_TOO = new Set<string>(["recolor", "set_print", "place_graphic", "resize_graphic", "move_graphic", "rotate_graphic", "remove_graphic"]);
+
 /** The area that shows a step's result (null: the control itself is the best place). */
 function changedFor(c: Call): Element | null {
+  // a print, colour or graphic applied from the pattern or the 3D: ring it there (the sketch follows in the background)
+  const scr = ui.screen();
+  if (SKETCH_TOO.has(c.name) && scr !== "sketch") return scr === "studio" ? first(".gl-3d-body") : first(".gl-pat-body");
   switch (c.name) {
     case "set_size": case "set_measurement": case "add_piece": case "remove_piece": return first(".gl-pat-body") ?? first(".pe-stage, .pe svg");
     case "simulate": case "shading": case "compare_size": case "avatar": case "pose": return first(".gl-3d-body");
@@ -317,6 +323,9 @@ export async function runPlan(title: string, calls: Call[], opts: RunOpts = {}):
         const r = await act(c, step, plan, signal, opts);
         results.push(r);
         if (r.ok && !r.started) await showChange(c, step.label, signal);   // pulse what changed
+        if (r.ok && SKETCH_TOO.has(c.name) && store().brief && ui.screen() !== "sketch") {
+          useAgent.setState({ notice: { text: "Sketch updated", at: Date.now() } });   // no jump: "Sketch updated · View"
+        }
         if (meta.kind !== "slow" && meta.kind !== "bg") appliedMs ??= Math.round(performance.now() - t0);
         patchStep(plan.id, step.i, r.started
           ? { status: "running", note: r.note }

@@ -44,3 +44,16 @@ or talk with it, and it does the edits, with a floating chat window."
 ## Screenshots
 07 the demo check step. 01 sketch (chat folded to the orb, the sketch's own chat column) · 02 studio while the 3D loads · 03 the comment box on
 the sleeve · 04 pin and hover card · 05 typed while busy, queued · 06 plan in the chat.
+
+## Update: stay on the screen that shows the change (Boris), no debug text (A)
+
+- `TOOL_META.shows` (src/voice/tools.ts) is now "visible on": a colour, print or graphic shows on the sketch, the
+  pattern and the 3D; size, lengths and pieces on the pattern and the 3D. The runner stays when the current screen is
+  listed and only switches when it isn't (from the sketch a size change still goes to the pattern; a comment, a version
+  compare, a redraw still go to the sketch). It rings the change where you are (the 3D view or the pattern).
+- A change made from the pattern or the 3D that also redraws the sketch puts **"✓ Sketch updated · View"** in the
+  floating chat (or next to its orb when folded): View goes to the sketch; no automatic jump. Gone after 9 s.
+- Tool lines ("move_graphic · logo 0,-2 cm", "set_measurement · sleeve 66 cm") show only with `?dev`: in the orb bar
+  and in the chat log. The orb bar shows the last thing said instead.
+- 08: "make the collar black" typed in the floating chat on the 3D studio: stays on /studio, black collar on the 3D and
+  the pattern, "Sketch updated · View".

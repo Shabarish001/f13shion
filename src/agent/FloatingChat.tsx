@@ -14,6 +14,7 @@ import { useRenderState } from "../render/renderNow";
 import { useAgent } from "./state";
 import { PlanView } from "./PlanCard";
 import { useC3 } from "./comments3d";
+import { navigate } from "./ui";
 import { isOpenOn, useFloat } from "./floatState";
 import "./floating.css";
 
@@ -43,6 +44,25 @@ function Progress() {
   return (
     <div className="fc-prog" role="status" aria-live="polite">
       {rows.map(([t, s]) => <span key={t} className="fc-prog-row"><i className="fc-spin" aria-hidden />{t}… {s ?? 0} s</span>)}
+    </div>
+  );
+}
+
+/** "Sketch updated · View": a change made here redrew the sketch in the background; View goes there (no auto jump). */
+function SketchNotice({ screen }: { screen: string }) {
+  const n = useAgent((s) => s.notice);
+  useEffect(() => {
+    if (!n) return;
+    if (screen === "sketch") { useAgent.setState({ notice: null }); return; }
+    const t = setTimeout(() => useAgent.setState((s) => (s.notice === n ? { notice: null } : {})), 9000);
+    return () => clearTimeout(t);
+  }, [n, screen]);
+  if (!n || screen === "sketch") return null;
+  return (
+    <div className="fc-note" role="status">
+      <span>✓ {n.text}</span>
+      <button type="button" onClick={() => { useAgent.setState({ notice: null }); navigate("sketch"); }}>View</button>
+      <button type="button" className="fc-note-x" aria-label="Dismiss" onClick={() => useAgent.setState({ notice: null })}>×</button>
     </div>
   );
 }
@@ -99,10 +119,13 @@ export function FloatingChat({ mic, screen }: { mic: FloatingMic; screen: string
 
   if (!open) {
     return createPortal(
+      <>
       <button type="button" className={`fc-orb${busy ? " is-busy" : ""}`} style={{ left: Math.min(left + size.w - 52, innerWidth - 56), top }}
         aria-label="Open the chat" title="Open the chat" onClick={() => setOpen(true)}>
         <span className="fc-orb-dot" aria-hidden />{queue > 0 && <b className="fc-orb-n">{queue}</b>}
-      </button>,
+      </button>
+      <div className="fc-note-float" style={{ left: Math.max(8, Math.min(left + size.w - 52, innerWidth - 56) - 230), top: top + 8 }}><SketchNotice screen={screen} /></div>
+      </>,
       document.body,
     );
   }
@@ -115,6 +138,7 @@ export function FloatingChat({ mic, screen }: { mic: FloatingMic; screen: string
         <button type="button" className="fc-x" aria-label="Fold the chat to the orb" title="Fold" onClick={() => setOpen(false)}>–</button>
       </header>
       <Progress />
+      <SketchNotice screen={screen} />
       {plan && <div className="fc-plan ag-card--inline"><PlanView p={plan} latest onAnswer={(t) => void submitText(t)} /></div>}
       <div className="fc-log"><ChatLog max={40} /></div>
       <form className="fc-in" onSubmit={(e) => { e.preventDefault(); send(); }}>

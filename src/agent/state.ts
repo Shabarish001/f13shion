@@ -40,10 +40,12 @@ export interface AgentState {
   cursor: { x: number; y: number; on: boolean; press: number };
   /** A plan's foreground steps are running (input is queued, never dropped). */
   busy: boolean;
+  /** "Sketch updated": a change made from the pattern or the 3D redrew the sketch in the background (View goes there). */
+  notice: { text: string; at: number } | null;
 }
 
 export const useAgent = create<AgentState>()(() => ({
-  plans: [], queue: [], spot: null, cursor: { x: 0, y: 0, on: false, press: 0 }, busy: false,
+  plans: [], queue: [], spot: null, cursor: { x: 0, y: 0, on: false, press: 0 }, busy: false, notice: null,
 }));
 
 export const agent = () => useAgent.getState();

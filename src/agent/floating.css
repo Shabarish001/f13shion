@@ -1,5 +1,5 @@
 /* Floating chat (.fc) and 3D comments (.c3-*). Mounted on document.body (outside .gl): they carry the Glass tokens. */
-.fc, .fc-orb, .c3-layer {
+.fc, .fc-orb, .fc-note-float, .c3-layer {
   --fg: #1a1423; --inv: #1a1423; --invfg: #fff8f1; --mu: #5b4d5d; --ink-2: #4a3f4c; --ink-3: #7a6c78;
   --ln: rgba(26,20,35,.18); --line: rgba(26,20,35,.10); --raised: #f3e9e3; --good-bg: #e8f0ea;
   --pn: rgba(255,252,249,.92); --solid: #fffcf9; --blur: blur(26px) saturate(150%); --danger: #b00020; --hot: #ff6a1a;
@@ -80,3 +80,10 @@
 .c3-note { margin: 0; font-family: var(--mono); font-size: 11px; color: var(--mu); overflow-wrap: anywhere; }
 .c3-note--failed { color: var(--danger); }
 .c3-note--done { color: #1a7f37; }
+.fc-note { display: flex; align-items: center; gap: 8px; padding: 6px 8px 6px 12px; border-bottom: 1px solid var(--line); background: var(--good-bg); font-size: 12.5px; }
+.fc-note span { flex: 1; }
+.fc-note button { border: 1px solid var(--ln); background: var(--solid); color: inherit; padding: 2px 10px; cursor: pointer; font: inherit; font-size: 12px; }
+.fc-note button:hover { background: var(--fg); color: var(--invfg); }
+.fc-note .fc-note-x { padding: 2px 7px; }
+.fc-note-float { position: fixed; z-index: 62; width: 220px; }
+.fc-note-float .fc-note { border: 1px solid var(--ln); box-shadow: var(--sh); }

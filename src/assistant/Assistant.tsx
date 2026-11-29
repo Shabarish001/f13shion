@@ -85,8 +85,11 @@ function VolumeIcon({ state }: { state: "off" | "on" | "speaking" }) {
 
 const WHO: Record<Who, string> ={ you: "You", heard: "Heard", did: "Did", said: "Said" };
 
+/** Tool lines ("did": "move_graphic · logo 0,-2 cm") are debug output: shown only with ?dev. */
+const DEV = typeof location !== "undefined" && new URLSearchParams(location.search).has("dev");
+
 export function ChatLog({ max = 30 }: { max?: number }) {
-  const lines = useChat((s) => s.lines).slice(-max);
+  const lines = useChat((s) => s.lines).filter((l) => DEV || l.who !== "did").slice(-max);
   const end = useRef<HTMLDivElement>(null);
   useEffect(() => { end.current?.scrollIntoView({ block: "nearest" }); }, [lines.length]);
   if (!lines.length) return <p className="as-empty">Say or type a change. The app will answer here and out loud.</p>;

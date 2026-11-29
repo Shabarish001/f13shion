@@ -253,7 +253,7 @@ function OrbBar({ docked = false, hint }: { docked?: boolean; hint?: string }) {
   const mode = useOrbMode(mic);
   const phase = useTalk((s) => s.phase);
   const speaking = useSpeaker((s) => s.speaking);
-  const last = useChat((s) => s.lines[s.lines.length - 1]);
+  const last = useChat((s) => [...s.lines].reverse().find((l) => DEV || l.who !== "did"));   // tool lines only with ?dev
   const stage = useSketchUi((s) => s.stage);
   const text = mic === "recording" ? "Listening… let go when you are done."
     : stage ?? hint ?? (last ? last.text : route === "start" ? "Hold SPACE and tell me what to make." : "Hold SPACE and tell me what to change.");
