@@ -7,6 +7,7 @@ import { store } from "../store";
 import { recolorPart } from "../sketch/actions";
 import { briefToRequest } from "../sketch/generate";
 import { indexParts } from "../sketch/indexParts";
+import { cropToContent } from "../sketch/graphics";
 import { requestSpec } from "../spec/generate";
 
 async function post<T>(url: string, body: unknown, what: string): Promise<T> {
@@ -88,7 +89,7 @@ async function place_graphic(prompt: string, pieceId: string, place?: Partial<Om
     const { svg } = await post<{ svg: string }>("/api/draw", { request }, "drawing the graphic");
     store().beginStep(true);
     try {
-      store().addGraphic(pieceId, svg, place);
+      store().addGraphic(pieceId, cropToContent(svg), place);   // sized by what is drawn, not F13's margins
     } finally {
       store().endStep();
     }

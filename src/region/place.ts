@@ -144,8 +144,9 @@ export function fit(p: Piece, g: { x: number; y: number; widthCm: number; aspect
   let shrunk = false;
   for (let tries = 0; tries < 30; tries++) {
     if (ok(g.x, g.y, w)) return { x: r1(g.x), y: r1(g.y), widthCm: r1(w), moved: 0, shrunk };
-    // the nearest spot that fits, in rings of 0.5 cm out to 12 cm
-    for (let r = 0.5; r <= 12; r += 0.5) {
+    // the nearest spot that fits, in rings of 0.5 cm out to 3 cm; further than that, it shrinks instead (the user
+    // put it there: it should stay about there)
+    for (let r = 0.5; r <= (tries < 12 ? 3 : 12); r += 0.5) {
       const n = Math.max(8, Math.round((2 * Math.PI * r) / 0.5));
       let found: Pt | null = null;
       for (let i = 0; i < n && !found; i++) {

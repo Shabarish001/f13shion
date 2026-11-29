@@ -37,6 +37,21 @@ export function svgAspect(svg: string): number {
   return w && h && +w[1] > 0 && +h[1] > 0 ? +w[1] / +h[1] : 1;
 }
 
+/** A graphic's SVG cropped to what is drawn: F13 leaves wide empty margins, so "8 cm wide" would size the margins too.
+ *  The viewBox (and width / height, for <img> and textures) become the drawn content's box plus 2%. */
+export function cropToContent(svg: string): string {
+  const bs = components(svg).map((c) => c.bbox).filter(Boolean) as Box[];
+  const b = union(bs);
+  if (!b || b[2] - b[0] <= 0 || b[3] - b[1] <= 0) return svg;
+  const pad = Math.max(b[2] - b[0], b[3] - b[1]) * 0.02;
+  const [x, y, w, h] = [b[0] - pad, b[1] - pad, b[2] - b[0] + 2 * pad, b[3] - b[1] + 2 * pad].map((v) => Math.round(v * 10) / 10);
+  return svg.replace(/<svg\b[^>]*>/, (tag) => {
+    let t = tag.replace(/\s(viewBox|width|height)="[^"]*"/g, "");
+    t = t.replace(/^<svg/, `<svg viewBox="${x} ${y} ${w} ${h}" width="${w}" height="${h}"`);
+    return t;
+  });
+}
+
 /** How one piece sits on one view of the drawing: piece cm <-> drawing units, both ways (the region tool and the
  *  graphic handles use the inverse). `dir` -1: the piece shows mirrored (the back view). */
 export interface Frame {

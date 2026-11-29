@@ -187,7 +187,7 @@ export function regionCalls(text: string, t: Target): { calls: Call[] } | { text
   if (intent.kind === "model") return { text: intent.text };
   const inPlay = resolveGraphic(null);
   if (isPronoun(intent.prompt) && inPlay && (region().selected || region().last)) {
-    return { calls: [{ name: "move_graphic", args: { region: { pieceId: t.pieceId, x: t.x, y: t.y, widthCm: t.widthCm } } }] };
+    return { calls: [{ name: "move_graphic", args: { target: region().labels[inPlay.g.id], region: { pieceId: t.pieceId, x: t.x, y: t.y, widthCm: t.widthCm } } }] };
   }
   return { calls: [{ name: "place_graphic", args: { prompt: intent.prompt || "the logo", pieceId: t.pieceId, x: t.x, y: t.y, widthCm: t.widthCm } }] };
 }
