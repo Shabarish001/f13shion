@@ -1,0 +1,37 @@
+# Aikido Security scan on every pull request to main.
+# The job fails if the PR adds a new CRITICAL issue (dependency CVEs).
+# Needs the repository secret AIKIDO_SECRET_KEY, created in Aikido under
+# Settings -> Integrations -> Continuous Integration.
+name: Aikido Security
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  aikido-security:
+    name: Aikido scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Detect new vulnerabilities
+        # v1.0.13, pinned to its commit
+        uses: AikidoSec/github-actions-workflow@47d83dbcf3e6635044c4b31cef590c1e095217cc
+        with:
+          secret-key: ${{ secrets.AIKIDO_SECRET_KEY }}
+          minimum-severity: 'CRITICAL'
+          fail-on-timeout: true
+          fail-on-dependency-scan: true
+          # SAST and IaC blocking are paid-plan features in Aikido.
+          fail-on-sast-scan: false
+          fail-on-iac-scan: false
+          timeout-seconds: 180
+          post-scan-status-comment: 'off'
+          post-sast-review-comments: 'off'
