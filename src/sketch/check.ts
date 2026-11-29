@@ -74,6 +74,13 @@ ok(garmentPhrase("a red dress with straps, front view, laid flat") === "a red dr
   ok(r.changed.join() === "body" && r.svg.includes('fill="#1a3d8f"') && r.svg.includes('fill="#1b3e90"') && r.svg.includes('fill="#ffffff"'),
     `matchColours repaints the drifted body only, keeps the print: ${r.changed.join(",")}`);
 }
+// A gold bee on a blue body is not the body's colour, and a 200-apart "drift" is a misreading: no repaint.
+{
+  const mk = (body: string) => `<svg viewBox="0 0 100 100"><g id="component-1"><g><!--shirt body--><path d="M30 10L70 10L70 90L30 90Z" fill="${body}"/></g></g><g id="component-2"><g><!--bee embroidery--><path d="M0 0L100 0L100 100L0 100Z" fill="#8f7b1d"/></g></g></svg>`;
+  const front = mk("#a1c1eb"), back = mk("#b3cbf1");
+  const r = matchColours({ svg: back, parts: indexParts(back, "shirt") }, { svg: front, parts: indexParts(front, "shirt") });
+  ok(r.changed.length === 0, `matchColours ignores a motif on the part: ${r.changed.join(",") || "nothing repainted"}`);
+}
 
 // Negations: F13 ignores "no X", so we detect them, phrase them positively, and hide what it draws anyway.
 const negs: [string, string[]][] = [

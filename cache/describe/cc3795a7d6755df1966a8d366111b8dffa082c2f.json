@@ -1,0 +1,9 @@
+{
+ "input": "gemini-3.1-flash-lite\nv6-concrete\nGrauer Hoodie mit Kängurutasche und Kordelzug",
+ "value": {
+  "garment": "hoodie",
+  "description": "a grey hoodie with a hood featuring a drawstring and a kangaroo pocket stitched onto the front",
+  "model": "gemini-3.1-flash-lite"
+ },
+ "savedAt": "2026-11-29T02:14:50.534Z"
+}

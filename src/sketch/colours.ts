@@ -29,6 +29,8 @@ function fragments(svg: string): Map<string, { start: number; end: number }> {
   return out;
 }
 
+const MAX_DRIFT = 150;
+
 /** Prints and motifs keep their own colours. */
 const GRAPHIC = /\b(print|graphic|logo|motif|star|embroider\w*|crest|pattern|stripes?|flower|floral|smiley|text|lettering)\b/i;
 
@@ -37,7 +39,11 @@ const FILL = /(<(?:path|circle|rect|ellipse|polygon)\b[^>]*?\bfill=")(#[0-9a-fA-
 /** The main fill of a part: the fill covering the largest bounding-box area among its groups. */
 export function partColour(svg: string, ids: string[] = []): string | null {
   const frags = fragments(svg);
-  const boxes = new Map(components(svg).map((c) => [c.id, c.bbox]));
+  const comps = components(svg);
+  const boxes = new Map(comps.map((c) => [c.id, c.bbox]));
+  // A print or motif on the part is not the part's colour (a gold bee once made a blue shirt's body "gold").
+  const graphic = new Set(comps.filter((c) => c.name && GRAPHIC.test(c.name)).map((c) => c.id));
+  ids = ids.filter((id) => !graphic.has(id));
   const area = new Map<string, number>();
   for (const id of ids) {
     const f = frags.get(id);
@@ -58,7 +64,9 @@ export function matchColours(back: Pick<Sketch, "svg" | "parts">, front: Pick<Sk
   const changed: string[] = [];
   for (const p of PARTS) {
     const f = partColour(front.svg, front.parts[p]), b = partColour(back.svg, back.parts[p]);
-    if (!f || !b || colourDistance(f, b) <= tolerance) continue;
+    // Shading drift is 40-110 apart; more than MAX_DRIFT means the two views read the part differently (a different
+    // group under the same name), and repainting would do harm.
+    if (!f || !b || colourDistance(f, b) <= tolerance || colourDistance(f, b) > MAX_DRIFT) continue;
     const [fr, br] = [rgb(f)!, rgb(b)!];
     const shift: RGB = [fr[0] - br[0], fr[1] - br[1], fr[2] - br[2]];
     for (const id of back.parts[p] ?? []) if (!shifts.has(id) && !graphics.has(id)) shifts.set(id, shift);

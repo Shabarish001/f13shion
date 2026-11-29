@@ -166,6 +166,8 @@ export function partOf(name: string): PartName | null | undefined {
   for (const alias of ALIAS_KEYS) {
     if (new RegExp(`(^|[^\\p{L}])${escape(alias)}($|[^\\p{L}])`, "u").test(n)) return ALIASES[alias];
   }
+  // A print or motif of any kind sits on the body ("lightning bolt print", "palm tree graphic").
+  if (/\b(print|graphic|logo|motif|embroidery|appliqu[eé]|patch|decal|lightning bolt|smiley|crest|emblem|lettering)\b/.test(n)) return "body";
   // German compounds put the head noun last: "kängurutasche" -> tasche, "hosenbein" -> bein.
   const last = n.split(/[\s-]+/).at(-1) ?? n;
   for (const alias of ALIAS_KEYS) {
@@ -275,6 +277,19 @@ export function indexParts(svg: string, garment?: Garment | null): Sketch["parts
       add(low ? (garment === "dress" || garment === "skirt" ? "hem" : "cuff") : (garment === "dress" || garment === "jumpsuit" ? "belt" : "waistband"), id);
     }
     delete parts.hood;
+  }
+
+  // A "placket" wider than a fifth of the drawing is a front panel (F13 named an oxford's two fronts "button placket").
+  if (parts.placket?.length) {
+    const xs = all.flatMap((c) => (c.bbox ? [c.bbox[0], c.bbox[2]] : []));
+    const width = xs.length ? Math.max(...xs) - Math.min(...xs) : 0;
+    const keep: string[] = [];
+    for (const id of parts.placket) {
+      const b = all.find((c) => c.id === id)?.bbox;
+      if (b && width && b[2] - b[0] > width * 0.2) add(garment === "dress" ? "bodice" : BOTTOMS.includes(garment as Garment) ? (garment === "skirt" ? "skirt" : "leg") : "body", id);
+      else keep.push(id);
+    }
+    if (keep.length) parts.placket = keep; else delete parts.placket;
   }
 
   // Fallback by position for groups without a (known) name, relative to the whole drawing's extent.

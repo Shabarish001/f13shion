@@ -20,8 +20,8 @@ Return the garment type and a description: one English noun phrase starting with
 Keep the brief's garment. Translate, don't embellish: never add details the brief does not give. No view, no background, no person, no model.
 If the brief names no garment, pick the garment it most likely means.
 The drawing model takes words literally, so make each asked detail concrete:
-- Lengths as a body landmark: "mini" -> "mid-thigh mini length", "above the knee" -> "above-the-knee length with the hem just above the knee", "knee-length" -> "knee-length with the hem just below the knee", "midi" -> "mid-calf midi length", "maxi"/"floor-length" -> "ankle-length maxi length". Cropped trousers -> "ankle-length cropped legs".
-- A skirt that is knee-length or longer -> also say "a long skirt, longer than it is wide" (the drawing model draws skirts short).
+- Lengths, only when the brief gives one, as a body landmark: "mini" -> "mid-thigh mini length", "above the knee" -> "above-the-knee length with the hem just above the knee", "knee-length" -> "knee-length with the hem just below the knee", "midi" -> "mid-calf midi length", "maxi"/"floor-length" -> "ankle-length maxi length". Cropped trousers -> "ankle-length cropped legs".
+- A skirt or dress the brief says is knee-length, midi or maxi -> also say "a long skirt, longer than it is wide" (the drawing model draws skirts short). Never add a length the brief does not give, except the leg rule below.
 - A jumpsuit, trousers or dungarees with no leg length in the brief -> add "long trouser legs reaching the ankles" (shorts and rompers keep short legs).
 - Say where and how a detail sits: "patch pockets" -> "patch pockets stitched onto the front", "button placket"/"button front" on a skirt or dress -> "buttons all the way down the centre front", "back slit" -> "a slit at the centre back hem", "sleeve pocket" -> "a zip pocket on the left sleeve".
 - Two colours: name which part gets which colour ("a white body with navy sleeve bands").
@@ -30,7 +30,7 @@ The drawing model ignores negations: never write "no X", "without X" or "X-less"
 "no collar" -> "a simple round neckline" or "a band neckline", "no sleeves" -> "sleeveless". Leave the ruled-out part out entirely.`;
 
 // Bump when DESCRIBE_SYSTEM changes so cached rewrites are made afresh (the demo cache is then re-warmed).
-const DESCRIBE_VERSION = "v5-concrete\n";
+const DESCRIBE_VERSION = "v6-concrete\n";
 // Briefs with a negation ("no buttons") were once rewritten keeping the negation, which F13 ignores; keyed apart.
 const NEGATION_KEY = "v2-positive\n";
 
@@ -154,8 +154,8 @@ export async function frontRequest(request: string): Promise<string> {
 }
 
 // ---------- demo cache compatibility ----------
-// Demo mode (CACHE_ONLY=1) replays cache/. Drawings cached before the v3 describe prompt and the back rewrite are
-// keyed by the old request wording; when the new wording is not cached yet, replay the old one instead of failing.
+// Demo mode (CACHE_ONLY=1) replays cache/. The demo is warmed with the current wording; a brief or edit only cached
+// in the pre-v3 wording (older review runs) still replays from it instead of failing.
 
 /** The request the pre-v3 code would have sent for this brief (from the old describe cache), or null. */
 async function legacyRequest(brief: string, view: View): Promise<string | null> {
@@ -167,14 +167,6 @@ async function legacyRequest(brief: string, view: View): Promise<string | null> 
 
 /** draw(), and on a demo-mode cache miss the first of `fallbacks` that is cached. */
 async function drawOr(request: string, opts: Omit<DrawOptions, "request">, fallbacks: () => Promise<(string | null)[]>) {
-  // Until the demo is re-warmed with the new wording, demo mode replays the old wording first, so every later step
-  // (edits, the factory pack) finds the requests it was warmed with. Remove once cache/ holds the new wording.
-  if (process.env.CACHE_ONLY === "1" && !process.env.DEMO_NEW_WORDING) {
-    for (const alt of await fallbacks()) {
-      if (!alt || alt === request) continue;
-      try { return { r: await draw({ request: alt, ...opts }), request: alt }; } catch { /* not cached: try the new wording */ }
-    }
-  }
   try {
     return { r: await draw({ request, ...opts }), request };
   } catch (e) {

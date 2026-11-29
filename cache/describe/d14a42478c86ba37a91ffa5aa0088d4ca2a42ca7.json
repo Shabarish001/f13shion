@@ -1,0 +1,9 @@
+{
+ "input": "gemini-3.1-flash-lite\nv6-concrete\nEmerald silk wrap dress, V-neck, midi length, three-quarter sleeves",
+ "value": {
+  "garment": "dress",
+  "description": "an emerald silk wrap dress with a V-neckline, three-quarter length sleeves, and a mid-calf midi length, a long skirt longer than it is wide",
+  "model": "gemini-3.1-flash-lite"
+ },
+ "savedAt": "2026-11-29T02:14:50.436Z"
+}
