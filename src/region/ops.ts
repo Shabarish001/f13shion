@@ -384,7 +384,9 @@ export function setGraphicPlace(pieceId: string, graphicId: string, want: { x: n
   store().beginStep(true);
   try {
     // dropped over another piece on this view (the skirt -> the bodice): it moves onto that piece, same size
-    const other = dropTarget(piece, want.x, want.y);
+    // a move never changes size: if it can't fit there at this size, it stops at the seam on its own piece
+    const other0 = dropTarget(piece, want.x, want.y);
+    const other = other0 && (g.clip || !fit(other0.piece, { x: other0.x, y: other0.y, widthCm: want.widthCm, aspect: svgAspect(g.svg), rotateDeg: want.rotateDeg }).shrunk) ? other0 : null;
     if (other) {
       const label = graphicLabel(g.id);
       store().removeGraphic(piece.id, g.id);
@@ -396,6 +398,7 @@ export function setGraphicPlace(pieceId: string, graphicId: string, want: { x: n
       const e = apply(placed, placed.graphics.find((x) => x.id === id)!, {});
       return `moved onto the ${other.piece.name.toLowerCase()}${e ? `, ${e}` : ""}`;
     }
+    // a drag moves; only the corner handles resize (they change want.widthCm on purpose)
     return apply(piece, g, { ...want, rotateDeg: Math.round(want.rotateDeg) });
   } finally {
     store().endStep();

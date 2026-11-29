@@ -443,9 +443,33 @@ try {
     await copilot("I want two flowers in the bottom left corner of the dress", ({ plan }) => /two flowers/i.test(plan.steps.map((x) => x.note).join(" ")));
     const two = await G();
     ok(two.length === 2 && two.every((g) => /skirt/.test(g.pattern) && g.bottom > 0.75 && g.x < 0 && g.w >= 7), `two flowers at the bottom left of the skirt (viewer's left = wearer's right, x < 0): ${two.map((g) => `${g.piece} (${g.x}, ${g.y}) ${g.w} cm`).join("; ")}`);
+    // A move never changes size: drag one flower skirt -> bodice -> skirt -> sideways (mouse, on the sketch)
+    await toSketch();
+    await page.keyboard.press("Escape");
+    const sizes = [(await G())[0].w];
+    const pieces = [(await G())[0].piece];
+    for (const [dx, dy] of [[30, -330], [0, 300], [-60, 20]]) {
+      const el = page.locator(".sk-host [data-graphic-id]").first();
+      const bb = await el.boundingBox();
+      if (!bb) break;
+      const cx = bb.x + bb.width / 2, cy = bb.y + bb.height / 2;
+      await page.mouse.click(cx, cy);
+      await page.waitForTimeout(250);
+      await page.mouse.move(cx, cy); await page.mouse.down();
+      for (let i = 1; i <= 10; i++) await page.mouse.move(cx + (dx * i) / 10, cy + (dy * i) / 10);
+      await page.mouse.up();
+      await page.waitForTimeout(600);
+      const id = await page.evaluate(() => window.__region.state().selected?.graphicId ?? window.__region.state().last);
+      const now = await page.evaluate((gid) => window.__store.getState().pieces.flatMap((p) => p.graphics.filter((x) => x.id === gid).map((x) => ({ piece: p.id, w: x.widthCm })))[0], id);
+      if (now) { sizes.push(now.w); pieces.push(now.piece); }
+    }
+    ok(sizes.length === 4 && sizes.every((w) => Math.abs(w - sizes[0]) <= sizes[0] * 0.02) && new Set(pieces).size >= 2,
+      `three drags across parts keep the size: ${sizes.join(" → ")} cm on ${pieces.join(" → ")}`);
+    await page.keyboard.press("Escape");
     await copilot("make them bigger", () => true);
     const big = await G();
-    ok(big.length === 2 && big.every((g, i) => g.w >= two[i].w * 1.4), `"make them bigger" grows both ×1.5: ${two.map((g) => g.w).join("/")} → ${big.map((g) => g.w).join("/")} cm`);
+    const ws = (a) => a.map((g) => g.w).sort((x, y) => x - y);
+    ok(big.length === 2 && ws(big).every((w, i) => w >= ws(two)[i] * 1.4), `"make them bigger" grows both ×1.5: ${ws(two).join("/")} → ${ws(big).join("/")} cm`);
     await copilot("Make the bottom half of the skirt flower-printed", ({ s }) => s.spec.prints.skirt?.type === "f13" && s.spec.prints.skirt.zone?.y0 === 0.5 && !s.spec.prints.bodice);
   }
 
