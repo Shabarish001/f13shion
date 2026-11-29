@@ -1,0 +1,33 @@
+<!doctype html><html><head><meta charset="utf-8"><title>F13SHION music picks</title>
+<style>
+body{font:15px/1.4 -apple-system,system-ui,sans-serif;background:#1A1423;color:#FFF8F1;margin:0;padding:28px 32px}
+h1{font-size:20px;margin:0 0 4px}p{margin:0 0 20px;color:#c3cff4}
+.r{display:grid;grid-template-columns:28px 1fr 330px 60px;gap:12px;align-items:center;padding:10px 0;border-top:1px solid #ffffff1f}
+.n{color:#5D84E2;font-weight:700}.t b{display:block}.t span{color:#ffffff99;font-size:13px}
+audio{width:330px;height:34px}a{color:#C3CFF4;font-size:13px}
+</style></head><body>
+<h1>F13SHION music picks</h1><p>Fashion / tech / deep house from Pixabay, free for commercial use. Play here, then tell me the number you like.</p>
+<div id="l"></div>
+<script>
+const T=[
+["Vogue Music – On the Runway","Tech_Oasis · deep house","https://cdn.pixabay.com/download/audio/2024/05/30/audio_a855284f46.mp3","https://pixabay.com/music/deep-house-vogue-music-on-the-runway-213490/"],
+["Elegant – Fashion Summer Deep House","fassounds · deep house","https://cdn.pixabay.com/download/audio/2026/05/23/audio_fe69775808.mp3","https://pixabay.com/music/house-elegant-fashion-summer-deep-house-534033/"],
+["Fashion Electro","Sub_Clair · electro house","https://cdn.pixabay.com/download/audio/2026/10/20/audio_9c94bca4c7.mp3","https://pixabay.com/music/house-fashion-electro-623466/"],
+["Fashion Diva House","Kulakovka · funky house","https://cdn.pixabay.com/download/audio/2026/10/04/audio_e4df0e92a2.mp3","https://pixabay.com/music/funk-fashion-diva-house-614889/"],
+["Static Rhythm (The Tech House)","9JackJack8 · tech house","https://cdn.pixabay.com/download/audio/2026/05/07/audio_588661ba79.mp3","https://pixabay.com/music/house-static-rhythm-the-tech-house-526056/"],
+["Modern Deep House","ArtIssizm · deep house","https://cdn.pixabay.com/download/audio/2026/09/14/audio_b08f34a31c.mp3","https://pixabay.com/music/deep-house-modern-deep-house-602927/"],
+["Tech House","Aurec · tech house","https://cdn.pixabay.com/download/audio/2026/09/29/audio_8f0e8458ac.mp3","https://pixabay.com/music/electronic-tech-house-612630/"],
+["Tech House","Bransboynd · tech house","https://cdn.pixabay.com/download/audio/2026/08/17/audio_72d1e1640b.mp3","https://pixabay.com/music/electronic-tech-house-587457/"],
+["Tech house 3","arnaud136 · tech house","https://cdn.pixabay.com/download/audio/2025/06/02/audio_42284bdf0e.mp3","https://pixabay.com/music/house-tech-house-3mp3-353347/"],
+["Fashion","Sub_Clair · house","https://cdn.pixabay.com/download/audio/2026/10/13/audio_9d5f8096e5.mp3","https://pixabay.com/music/house-fashion-619982/"],
+["Fashion Instrumental","Sub_Clair · house","https://cdn.pixabay.com/download/audio/2026/10/13/audio_a02567d6be.mp3","https://pixabay.com/music/house-fashion-instrumental-619983/"],
+["Fashion Show","The_Mountain · electronic","https://cdn.pixabay.com/download/audio/2026/02/27/audio_fe1d5c70fb.mp3","https://pixabay.com/music/electronic-fashion-show-492804/"],
+["Phonk House (Short)","AleXZavesa · phonk house","https://cdn.pixabay.com/download/audio/2026/11/11/audio_32747ae178.mp3","https://pixabay.com/music/phonk-phonk-house-short-version-635517/"],
+["Jupiter","SoSimpleAudio · house","https://cdn.pixabay.com/download/audio/2026/11/06/audio_31ae7f4a80.mp3","https://pixabay.com/music/house-jupiter-632868/"],
+["Sunlight","SoSimpleAudio · house","https://cdn.pixabay.com/download/audio/2026/11/08/audio_56146d7278.mp3","https://pixabay.com/music/house-sunlight-633626/"],
+["Tech House – Space Jam","turtlebeats · tech house","https://cdn.pixabay.com/download/audio/2024/10/25/audio_fc2a8270e3.mp3","https://pixabay.com/music/upbeat-tech-house-space-jam-254974/"],
+["Fashion House (current pick)","fugu_vibes · house · 100 BPM","https://cdn.pixabay.com/download/audio/2026/11/25/audio_9805f5486b.mp3","https://pixabay.com/music/house-fashion-house-641903/"]];
+const l=document.getElementById('l');
+T.forEach((t,i)=>{l.insertAdjacentHTML('beforeend',`<div class="r"><div class="n">${i+1}</div><div class="t"><b>${t[0]}</b><span>${t[1]}</span></div><audio controls preload="none" src="${t[2]}"></audio><a href="${t[3]}" target="_blank">page</a></div>`)});
+document.addEventListener('play',e=>document.querySelectorAll('audio').forEach(a=>{if(a!==e.target)a.pause()}),true);
+</script></body></html>
