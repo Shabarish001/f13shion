@@ -117,6 +117,7 @@ Every unique F13 Espresso answer our app received was saved with its request and
 29 Nov 06:39 UTC. That store is the source of every number here.
 
 ```mermaid
+%%{init: {'theme': 'base', 'themeVariables': {'pie1': '#3d5bd9', 'pie2': '#ffb020', 'pie3': '#7f96e8', 'pie4': '#ffd27a', 'pie5': '#14141f', 'pie6': '#b9c6f2', 'pie7': '#e07a1f', 'pieStrokeColor': '#ffffff', 'pieOuterStrokeColor': '#ffffff', 'pieTitleTextColor': '#888888', 'pieLegendTextColor': '#888888', 'pieSectionTextColor': '#ffffff'}}}%%
 pie showData
     title 634 F13 Espresso drawings, by what they became
     "Garment drawings" : 457
@@ -129,6 +130,7 @@ pie showData
 ```
 
 ```mermaid
+%%{init: {'themeVariables': {'xyChart': {'plotColorPalette': '#3d5bd9'}}}}%%
 xychart-beta
     title "How long F13 Espresso takes (seconds)"
     x-axis ["Chart (upper bound)", "Drawing, median", "Drawing, end to end median", "Drawing, max"]
