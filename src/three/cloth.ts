@@ -341,7 +341,10 @@ export class Cloth {
       this.t += H;
       const close = Math.min(1, this.t / SEAM_CLOSE_S);
       // integrate
-      const g = GRAVITY * this.phys.weight * H * H, DAMP = this.phys.damp;
+      // the last slow swing dies out: from 2.5 s of cloth time the damping grows (to 6 % a substep by 4 s), so the
+      // drape comes to rest before the time cap instead of still creeping (never while a hand pulls the cloth)
+      const late = this.grab ? 0 : Math.max(0, Math.min(1, (this.t - 2.5) / 1.5));
+      const g = GRAVITY * this.phys.weight * H * H, DAMP = this.phys.damp * (1 - 0.06 * late * late);
       for (let i = 0; i < n; i++) {
         const k = 3 * i;
         const x = P[k], y = P[k + 1], z = P[k + 2];
@@ -375,9 +378,11 @@ export class Cloth {
       const v = Math.hypot(P[k] - Q[k], P[k + 1] - Q[k + 1], P[k + 2] - Q[k + 2]) / H;
       if (v > maxV) maxV = v;
       if (v > SETTLE_TAIL) fast++;
-      sumV += v;
+      else sumV += v;
     }
-    this.meanV = sumV / n;
+    // the mean of the cloth that is not buzzing: the few points pinched under the arms or at the collar seam (at most
+    // SETTLE_TAIL_SHARE of them) say nothing about whether the drape still moves, and kept it from ever settling
+    this.meanV = sumV / Math.max(1, n - fast);
     this.maxV = maxV;
     this.fastShare = fast / n;
     let bad = this.check();
@@ -388,7 +393,7 @@ export class Cloth {
     if (bad) { this.status = "failed"; this.failure = bad; this.settledAt = this.t; }
     // settled: the cloth as a whole is still (mean speed) and no more than 3% of it still moves faster than
     // SETTLE_TAIL (a handful of points can buzz against the body without anything visibly moving)
-    else if (!this.grab && this.t > SEAM_CLOSE_S && this.meanV < SETTLE_SPEED && this.fastShare <= SETTLE_TAIL_SHARE) { if (++this.calm >= SETTLE_FRAMES) { this.status = "settled"; this.settledAt = this.t; this.capped = false; } }
+    else if (!this.grab && this.t > SEAM_CLOSE_S && this.meanV < SETTLE_SPEED && this.fastShare <= this.tailShare()) { if (++this.calm >= SETTLE_FRAMES) { this.status = "settled"; this.settledAt = this.t; this.capped = false; } }
     else this.calm = 0;
     // out of time: stopped, and says so (the panel shows "time-capped", not "settled")
     if (this.status === "running" && !this.grab && this.t > MAX_TIME) { this.status = "settled"; this.settledAt = this.t; this.capped = true; }
@@ -525,6 +530,13 @@ export class Cloth {
     const g = this.grab;
     if (g) g.patch.forEach((j, n) => { this.w[j] = g.w[n]; });
     this.grab = null;
+  }
+
+  /** Share of buzzing points that still lets the cloth settle: SETTLE_TAIL_SHARE, growing to 5 % from 2.5 s to 4 s of
+   *  cloth time (by then the rest of the drape is still, and a few points pinched at the bust or under the arms buzz on
+   *  without anything visibly moving; they kept a dress from settling before the cap). */
+  private tailShare() {
+    return SETTLE_TAIL_SHARE + 0.02 * Math.max(0, Math.min(1, (this.t - 2.5) / 1.5));
   }
 
   /** The body moved (a new pose): collide with its new shapes from now on, and let the cloth follow. */
