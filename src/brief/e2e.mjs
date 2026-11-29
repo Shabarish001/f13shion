@@ -207,14 +207,14 @@ for (const [file, want] of Object.entries(expected)) {
   await idle(page);
 
   // Paste an image file and paste SVG markup as text.
-  for (const [label, make] of [
-    ["paste image", () => { const dt = new DataTransfer(); dt.items.add(new File([new Uint8Array([137, 80, 78, 71])], "p.png", { type: "image/png" })); return dt; }],
-    ["paste SVG text", (s) => { const dt = new DataTransfer(); dt.setData("text/plain", s); return dt; }],
-  ]) {
-    await page.evaluate(([src, s]) => {
-      const dt = new Function("s", `return (${src})(s)`)(s);
+  // The clipboard is built in the page from a fixed kind; no code is passed as text (no eval / new Function).
+  for (const [label, kind] of [["paste image", "png"], ["paste SVG text", "svg"]]) {
+    await page.evaluate(([kind, s]) => {
+      const dt = new DataTransfer();
+      if (kind === "png") dt.items.add(new File([new Uint8Array([137, 80, 78, 71])], "p.png", { type: "image/png" }));
+      else dt.setData("text/plain", s);
       window.dispatchEvent(new ClipboardEvent("paste", { clipboardData: dt, bubbles: true, cancelable: true }));
-    }, [make.toString(), svg]);
+    }, [kind, svg]);
     await page.waitForTimeout(300);
     const err = await errorText(page);
     // The 4-byte "PNG" is not a real image, so it must be rejected clearly; the SVG must import.
