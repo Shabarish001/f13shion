@@ -32,7 +32,7 @@ export function renderPrompt(spec: Spec): string {
     .join(", ");
   const prints = Object.entries(spec.prints ?? {})
     .filter(([, p]) => p)
-    .map(([part, p]) => `${PART_LABEL[part] ?? part} in ${p!.type} (${p!.colors.join(" and ")}, ${p!.widthCm} cm)`)
+    .map(([part, p]) => p!.type === "f13" ? `${PART_LABEL[part] ?? part} in a small ${p!.motif ?? "patterned"} print` : `${PART_LABEL[part] ?? part} in ${p!.type} (${p!.colors.join(" and ")}, ${p!.widthCm} cm)`)
     .join(", ");
   const details = [
     spec.collar !== "none" && `${spec.collar} collar`,

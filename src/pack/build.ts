@@ -7,6 +7,7 @@ import { briefToRequest } from "../sketch/generate";
 import { closureOf } from "../pattern/engine/draft";
 import { bodyOf } from "../pattern/engine/garments";
 import { computeLayout, copiesOf } from "../pattern/engine/layout";
+import { printedParts } from "../pattern/look";
 import { SIZES, type PackInput } from "./snapshot";
 
 // ---------- the words of the pack (English source; /api/pack/text translates them) ----------
@@ -152,7 +153,7 @@ export function packModel(input: PackInput): PackModel {
     if (!pr) continue;
     specRows.push({
       labelKey: "prints",
-      valueKey: val(`print-${part}`, `${cap(part)}: ${pr.type}, ${pr.widthCm} cm, ${pr.colors.join(" / ")}`),
+      valueKey: val(`print-${part}`, pr.type === "f13" ? `${cap(part)}: ${pr.motif ?? "F13"} print (F13 vector repeat, ${pr.widthCm} cm)` : `${cap(part)}: ${pr.type}, ${pr.widthCm} cm, ${pr.colors.join(" / ")}`),
     });
   }
 
@@ -261,6 +262,20 @@ function patternBom(input: PackInput, w: Words, size: Size): PackModel["bom"] {
       itemKey: "mainFabric",
       quantity: `${round(layout.lengthCm / 100)} m × ${layout.fabricWidthCm} cm`,
       noteKeys: [fabricName, "markerNote"], noteRaw: `${size} · ${Math.round(layout.usage * 100)}% ·`,
+    });
+  }
+  // An F13 print on one part ("navy floral print on the collar", B): those pieces are cut from a printed contrast
+  // fabric. Their area with seam allowance, every copy, +30 % to match the repeat; at least 0.25 m. Words are only
+  // added when there is such a print, so other packs (and their cached translations) are unchanged.
+  for (const { part, print, pieceIds } of printedParts(pieces, spec)) {
+    const ps = pieces.filter((p) => pieceIds.includes(p.id));
+    const width = layout?.fabricWidthCm ?? 150;
+    const area = ps.reduce((a, p) => a + (p.areaCm2 + perimeter(p.outline) * p.seamAllowanceCm) * copiesOf(p, pieces), 0);
+    rows.push({
+      itemKey: w.add("v:contrastFabric", "Contrast fabric, F13 print"),
+      quantity: `${round(Math.max(0.25, (area * 1.3) / width / 100))} m × ${width} cm`,
+      noteKeys: [w.add(`v:print:${part}`, `${cap(print.motif ?? "F13")} print, printed from F13's vector repeat (${print.widthCm} cm)`),
+        ...ps.map((p) => w.add(`piece:${p.id}`, p.name))],
     });
   }
   // Knits (hoodie, t-shirt, jersey, fleece) take rib at the cuffs, not fusible interfacing.

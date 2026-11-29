@@ -137,7 +137,8 @@ export function phrase(a: Act, lang: Lang): string {
     case "set_print": {
       const part = String(args.part ?? "all");
       const type = String(args.type ?? "none");
-      const pr = L(lang, PRINT[type] ?? same(type));
+      const motif = String(args.motif ?? "");
+      const pr = type === "motif" ? L(lang, [`${motif} print`, `${motif}-Muster`, `estampado ${motif}`, `estampa ${motif}`]) : L(lang, PRINT[type] ?? same(type));
       if (part === "all") {
         return type === "none"
           ? L(lang, ["No print.", "Kein Muster mehr.", "Sin estampado.", "Sem estampa."])

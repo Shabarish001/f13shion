@@ -1,5 +1,6 @@
 // Print fills for the sketch (SVG <pattern>) and colour helpers.
 import type { PartName, Print } from "../contract";
+import { svgAspect, svgDataUrl } from "../pattern/look";
 
 /** Sketch pixels per cm: an F13 shirt is ~1024 px across for ~120 cm sleeve to sleeve. */
 export const PX_PER_CM = 8;
@@ -27,6 +28,13 @@ export function patternSvg(part: PartName, p: Print): string {
     case "dots":
       return `<pattern id="${id}" patternUnits="userSpaceOnUse" width="${w * 3}" height="${w * 3}">`
         + `<rect width="${w * 3}" height="${w * 3}" fill="${a}"/><circle cx="${w * 1.5}" cy="${w * 1.5}" r="${w / 2}" fill="${b}"/></pattern>`;
+    case "f13": {
+      // F13's own repeat tile, as a vector image, over the part's colour (B, contract v2.4)
+      const h = w / svgAspect(p.svg ?? "");
+      return `<pattern id="${id}" patternUnits="userSpaceOnUse" width="${w}" height="${h}">`
+        + `<rect width="${w}" height="${h}" fill="${a}"/>`
+        + (p.svg ? `<image href="${svgDataUrl(p.svg)}" width="${w}" height="${h}" preserveAspectRatio="none"/>` : "") + `</pattern>`;
+    }
   }
 }
 

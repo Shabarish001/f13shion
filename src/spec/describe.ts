@@ -87,7 +87,7 @@ const POCKET: Record<string, [string, string, string]> = {
 };
 export const FIT_WORDS: Record<string, [string, string, string]> = { slim: ["slim fit", "tailliert", "entallado"], oversized: ["oversized", "oversized", "oversize"] };
 /** Print adjective: en; de stem (declined like a colour); es (invariable phrase). */
-const PRINT: Record<string, [string, string, string]> = { stripes: ["striped", "gestreift", "de rayas"], check: ["checked", "kariert", "de cuadros"], dots: ["dotted", "gepunktet", "de lunares"] };
+const PRINT: Record<string, [string, string, string]> = { stripes: ["striped", "gestreift", "de rayas"], check: ["checked", "kariert", "de cuadros"], dots: ["dotted", "gepunktet", "de lunares"], f13: ["printed", "bedruckt", "estampado"] };
 
 /** Feature value -> words. Missing entries print the English value. */
 export const FEATURE_WORDS: Record<string, [string, string, string]> = {
@@ -205,7 +205,8 @@ export function describeSpecParts(spec: Spec, language?: string): SummaryPart[] 
   const mainHex = mainPart ? spec.colors[mainPart] : undefined;
   const colourPath = mainPart ? [`colors.${mainPart}`] : [];
   const printPart = (mainPart && spec.prints[mainPart] ? mainPart : Object.keys(spec.prints)[0]) as PartName | undefined;
-  const print = printPart ? spec.prints[printPart] : undefined;
+  // an F13 print on one part (a floral collar) doesn't make the whole garment "printed"
+  const print = printPart && !(spec.prints[printPart]?.type === "f13" && printPart !== mainPart) ? spec.prints[printPart] : undefined;
   const g = GARMENT[spec.garment];
   const fabric = l === "en" ? spec.fabric : (FABRIC[spec.fabric]?.[i - 1] ?? spec.fabric);
 

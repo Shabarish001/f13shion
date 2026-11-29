@@ -9,6 +9,8 @@
 //       The 3D's exact-drape list moved to src/three/drapeGarments.ts (C owns it).
 // v2.3: StoreState.selectedPieceIds and selectedPart: a part clicked in the drawing lights all its pieces
 //       (collar = collar + collar stand, sleeve = both sleeves). selectedPieceId stays (the first of them).
+// v2.4: Print.type "f13" with Print.svg / Print.motif: F13 draws a seamless repeat tile for one part's print
+//       ("navy floral print on the collar"); it shows only on that part's pieces, in the sketch, 2D and 3D.
 // v2.4: Piece.edgeSaCm (optional): seam allowance per outline segment (segment i = outline[i] -> outline[i+1]),
 //       e.g. a 3 cm hem on a skirt. Absent = seamAllowanceCm everywhere. Cut line: src/pattern/allowance.ts cutLine().
 
@@ -29,9 +31,11 @@ export type PartName =
   | "strap" | "belt" | "yoke" | "hem" | "lining";
 
 export interface Print {
-  type: "stripes" | "check" | "dots";
+  type: "stripes" | "check" | "dots" | "f13";   // v2.4 "f13": a repeat tile F13 drew as a vector (svg)
   colors: string[];          // hex
-  widthCm: number;
+  widthCm: number;           // stripe width / dot size; "f13": the tile's width on the fabric
+  svg?: string;              // v2.4, "f13" only: F13's seamless repeat tile
+  motif?: string;            // v2.4, "f13" only: what was asked for, e.g. "navy floral"
 }
 
 export interface Spec {

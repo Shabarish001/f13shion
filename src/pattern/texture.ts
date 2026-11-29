@@ -4,55 +4,15 @@
 import type { Graphic, PartName, Piece, Print, Spec } from "../contract";
 import { store } from "../store";
 
-// Sketch parts each pattern piece shows, most specific first: a yoke takes spec.colors.yoke when the design
-// gives it one (contract v2), else the body colour. Binding strips are cut from the body fabric.
-const PARTS_OF_PATTERN: Record<string, PartName[]> = {
-  front: ["body"], back: ["body"], yoke: ["yoke", "body"], loop: ["body"], neck_binding: ["body"], armhole_binding: ["body"],
-  sleeve: ["sleeve", "body"], patch: ["sleeve", "body"], cuff: ["cuff", "sleeve", "body"],
-  collar: ["collar", "body"], collar_stand: ["collar", "body"], pocket: ["pocket", "body"], pocket_flap: ["pocket", "body"],
-  sleeve_placket: ["placket", "sleeve", "body"],
-  // other garments (engine/garments.ts): a dress's bodice and skirt, trouser legs, bands, hood, facings
-  bodice_front: ["bodice", "body"], bodice_back: ["bodice", "body"], skirt_front: ["skirt", "body"], skirt_back: ["skirt", "body"],
-  leg_front: ["leg", "body"], leg_back: ["leg", "body"], waistband: ["waistband", "belt", "body"], neckband: ["collar", "body"],
-  hood: ["hood", "body"], facing: ["lapel", "body"],
-  fly_facing: ["leg", "body"], fly_shield: ["leg", "body"], pocket_facing: ["leg", "body"], pocket_bag: ["lining", "pocket", "body"],
-  tie: ["belt", "waistband", "body"],
-};
-const FALLBACK = "#f5f5f2";
-
-const partsOf = (piece: Pick<Piece, "pattern">): PartName[] => PARTS_OF_PATTERN[piece.pattern] ?? ["body"];
-export const partOf = (piece: Pick<Piece, "pattern">): PartName => partsOf(piece)[0];
+export { FALLBACK, partOf, partsOf, pieceLook, printedParts, svgAspect, svgDataUrl } from "./look";
+import { partsOf, pieceLook, svgAspect, svgDataUrl } from "./look";
 
 /** Piece ids that show a sketch part: recolouring the sleeve in the sketch recolours these. */
 export const partToPieces = (part: PartName, pieces: Piece[] = store().pieces): string[] =>
   pieces.filter((p) => partsOf(p).includes(part)).map((p) => p.id);
 
-export function pieceLook(piece: Piece, spec: Spec): { color: string; print?: Print } {
-  // The whole garment is cut from one fabric: a piece takes the look of its most specific part that the design gives
-  // a colour or a print, so a striped body stripes the sleeves, pocket, cuffs and collar too, while a contrast part
-  // (a white collar, a plain cuff colour) stays plain in its own colour.
-  const parts = partsOf(piece);
-  const own = parts.find((part) => spec.colors?.[part] || spec.prints?.[part]);
-  if (!own) return { color: FALLBACK };
-  const color = spec.colors?.[own] ?? parts.slice(parts.indexOf(own) + 1).map((part) => spec.colors?.[part]).find(Boolean) ?? FALLBACK;
-  return { color, print: spec.prints?.[own] };
-}
-
 // ---- F13 graphics as images ----
 
-/** Width / height of an SVG, from its viewBox or width and height attributes (1 when unknown). */
-export function svgAspect(svg: string): number {
-  const vb = svg.match(/viewBox\s*=\s*["']\s*[-\d.]+[\s,]+[-\d.]+[\s,]+([\d.]+)[\s,]+([\d.]+)/i);
-  if (vb && +vb[1] > 0 && +vb[2] > 0) return +vb[1] / +vb[2];
-  const w = svg.match(/<svg[^>]*\swidth\s*=\s*["']([\d.]+)/i), h = svg.match(/<svg[^>]*\sheight\s*=\s*["']([\d.]+)/i);
-  return w && h && +w[1] > 0 && +h[1] > 0 ? +w[1] / +h[1] : 1;
-}
-
-/** As an image URL: an SVG loaded through <img> or <image> can't run scripts, so F13 output is safe to show. */
-export function svgDataUrl(svg: string): string {
-  const withNs = /xmlns=/.test(svg) ? svg : svg.replace(/<svg\b/i, '<svg xmlns="http://www.w3.org/2000/svg"');
-  return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(withNs);
-}
 
 const images = new Map<string, HTMLImageElement>();
 const listeners = new Set<(pieceIds: string[]) => void>();
@@ -104,6 +64,14 @@ function drawPrint(g: CanvasRenderingContext2D, print: Print, piece: Piece, px: 
     };
     bands(along, 1);
     if (print.type === "check") bands(!along, 0.5);
+  } else if (print.type === "f13") {
+    // F13's repeat tile at its real size, laid from the piece's own origin so left and right pieces meet at the
+    // centre front. The tile loads asynchronously: until then the piece shows its colour, then redraws.
+    const img = print.svg ? image(print.svg, piece.id) : null;
+    if (!img) return;
+    const tw = w * px, th = tw / svgAspect(print.svg!);
+    for (let ty = Math.floor(y0 / (th / px)) * (th / px); ty < y1; ty += th / px)
+      for (let tx = Math.floor(x0 / w) * w; tx < x1; tx += w) g.drawImage(img, toX(tx), toY(ty), tw + 0.5, th + 0.5);
   } else if (print.type === "dots") {
     g.fillStyle = cols[0];
     g.fillRect(0, 0, (x1 - x0) * px, (y1 - y0) * px);
@@ -130,6 +98,19 @@ function drawGraphic(g: CanvasRenderingContext2D, gr: Graphic, piece: Piece, px:
 
 const cache = new Map<string, { key: string; canvas: HTMLCanvasElement }>();
 
+/** A short fingerprint of a long string (FNV-1a over every char, plus its length). */
+const prints = new Map<string, string>();   // tile -> fingerprint (a design has one or two tiles)
+export function fingerprint(s: string): string {
+  const hit = prints.get(s);
+  if (hit) return hit;
+  let h = 0x811c9dc5;
+  for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193); }
+  const fp = `${s.length}:${(h >>> 0).toString(36)}`;
+  if (prints.size > 8) prints.clear();
+  prints.set(s, fp);
+  return fp;
+}
+
 /** Draws onto a new canvas; no caching. For the cached version C uses, call pieceTexture(). */
 export function drawPieceTexture(piece: Piece, spec: Spec, pxPerCm = 10): HTMLCanvasElement {
   const [x0, y0, x1, y1] = piece.bbox;
@@ -151,7 +132,9 @@ export function pieceTexture(pieceId: string, pxPerCm = 10): HTMLCanvasElement {
   const piece = s.pieces.find((p) => p.id === pieceId);
   if (!piece) throw new Error(`pieceTexture: no piece "${pieceId}"`);
   const look = pieceLook(piece, s.spec);
-  const key = JSON.stringify([piece.bbox, piece.grain, look, piece.graphics.map((g) => [g.id, g.x, g.y, g.widthCm, g.rotateDeg])]);
+  // an F13 tile is ~0.4 MB of SVG: the key holds its fingerprint, not the tile
+  const lookKey = look.print?.svg ? { ...look, print: { ...look.print, svg: fingerprint(look.print.svg) } } : look;
+  const key = JSON.stringify([piece.bbox, piece.grain, lookKey, piece.graphics.map((g) => [g.id, g.x, g.y, g.widthCm, g.rotateDeg])]);
   const ck = `${pieceId}@${pxPerCm}`;
   const hit = cache.get(ck);
   if (hit && hit.key === key) return hit.canvas;

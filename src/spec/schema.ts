@@ -21,9 +21,13 @@ export const PRINT_TYPES = ["stripes", "check", "dots"] as const;
 const hex = z.string().regex(/^#[0-9a-fA-F]{6}$/, "colour must be #rrggbb");
 
 export const PrintSchema = z.object({
-  type: z.enum(PRINT_TYPES),
+  // "f13" (contract v2.4): a repeat tile F13 drew for one part ("floral print on the collar"); the model never
+  // writes it (PRINT_TYPES below), only the print action does, with the tile in svg
+  type: z.enum([...PRINT_TYPES, "f13"]),
   colors: z.array(hex).min(1),
   widthCm: z.number().positive().max(50),
+  svg: z.string().optional(),
+  motif: z.string().optional(),
 });
 
 const partial = <T extends z.ZodType>(v: T) =>
@@ -334,7 +338,7 @@ export function mentionsPart(brief: string): Set<string> {
 }
 
 /** Brief words that name a print the Print type can draw, in en/de/es (folded: no accents). */
-const PRINT_WORDS: [Spec["prints"][PartName] extends infer P ? P extends { type: infer T } ? T : never : never, RegExp][] = [
+const PRINT_WORDS: [(typeof PRINT_TYPES)[number], RegExp][] = [
   ["check", /\b(check(ed)?|checkered|gingham|plaid|tartan|karo|kariert|schotten|vichy|cuadros?|escoces[ae]?)\b/],
   ["stripes", /\b(stripe[sd]?|pinstripe[sd]?|streifen|gestreift|rayas?|rayad[ao])\b/],
   ["dots", /\b(polka|dots?|dotted|punkte|gepunktet|lunares)\b/],

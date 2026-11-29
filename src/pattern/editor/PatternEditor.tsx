@@ -14,7 +14,7 @@ import { exportDxf, exportMarkerSvg, exportPieceSvg } from "../export";
 import { cutLine, edgeSa, grainArrow, maxSa, notchSlit, seamSegments } from "../allowance";
 import { pieceMarks, type Mark } from "../marks";
 import { alongOutline, capEase, capEaseText, easeText, seamPair } from "../measure";
-import { drawPieceTexture, svgAspect, svgDataUrl } from "../texture";
+import { drawPieceTexture, pieceLook, svgAspect, svgDataUrl } from "../texture";
 import { analyse, applyDeltas, type DeltaSet, type SeamChange, bendSpan, densify, smoothSpan, type Span, fullMove, moveCorner, moveProblem, moveSpan, seamChanges, seamEnds, snap, type Shape } from "../smart";
 import { seamName } from "./seamNames";
 import { Sewing2D } from "../../three/Sewing2D";   // "Sewing" toggle: CLO-style numbered seam connectors (3D cloth)
@@ -164,6 +164,19 @@ export function PatternEditor() {
     for (const p of pieces) out.set(p.id, drawPieceTexture({ ...p, graphics: [] }, spec, 4).toDataURL());
     return out;
   }, [pieces, spec.colors, spec.prints]);   // not spec: geometry options reach us through pieces
+
+  // F13 prints are tiled as vector on top of the fill, so they stay sharp at any zoom: one tile per print.
+  const f13Tiles = useMemo(() => {
+    const out = new Map<string, { url: string; w: number; h: number; key: string }>();
+    const keys = new Map<string, string>();
+    for (const p of pieces) {
+      const pr = pieceLook(p, spec).print;
+      if (pr?.type !== "f13" || !pr.svg) continue;
+      if (!keys.has(pr.svg)) keys.set(pr.svg, `pe-f13-${keys.size}`);
+      out.set(p.id, { url: svgDataUrl(pr.svg), w: pr.widthCm, h: pr.widthCm / svgAspect(pr.svg), key: keys.get(pr.svg)! });
+    }
+    return out;
+  }, [pieces, spec.colors, spec.prints]);
 
   const content: Box = mode === "pieces"
     ? { x: -4, y: -4, w: BOARD_W + 8, h: board.height + 8 }
@@ -707,6 +720,19 @@ export function PatternEditor() {
               <path d={pathOf(cutLine({ ...p, outline }))} className="pe-allow" strokeWidth={0.1} />
               <path d={pathOf(cutLine({ ...p, outline }))} className="pe-cut" />
               <image href={textures.get(p.id)} x={x0} y={y0} width={x1 - x0} height={y1 - y0} preserveAspectRatio="none" clipPath={`url(#pe-clip-${p.id})`} />
+              {(() => {
+                const t = f13Tiles.get(p.id);
+                if (!t) return null;
+                const pid = `${t.key}-${first ? p.id : pl.key}`.replace(/[^\w-]/g, "_");
+                return (
+                  <g className="pe-f13-print" data-motif="f13">
+                    <pattern id={pid} patternUnits="userSpaceOnUse" x={0} y={0} width={t.w} height={t.h}>
+                      <image href={t.url} width={t.w} height={t.h} preserveAspectRatio="none" />
+                    </pattern>
+                    <rect x={x0} y={y0} width={x1 - x0} height={y1 - y0} fill={`url(#${pid})`} clipPath={`url(#pe-clip-${p.id})`} />
+                  </g>
+                );
+              })()}
               <path d={pathOf(outline)} className="pe-sew" />
               {grainArrow(p).map((l, i) => <polyline key={`g${i}`} points={l.map(([x, y]) => `${x},${y}`).join(" ")} className="pe-grain" />)}
               {p.notches.map((nt, i) => { const [[ax, ay], [bx, by]] = notchSlit({ ...p, outline }, nt); return <line key={i} x1={ax} y1={ay} x2={bx} y2={by} className="pe-notch" />; })}

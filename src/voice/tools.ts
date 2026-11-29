@@ -25,7 +25,9 @@ const hex = z.string().regex(/^#[0-9a-fA-F]{6}$/);
 export const ArgSchemas = {
   change_design: z.object({ change: z.string().min(1) }),
   recolor: z.object({ part: z.enum([...PARTS, "all"]), color: hex, colorName: z.string().default("") }),
-  set_print: z.object({ part: z.enum([...PARTS, "all"]), type: z.enum(["stripes", "check", "dots", "none"]) }),
+  // "motif" (B, F13 print on one part): F13 draws a repeat tile of `motif`. Not in TOOL_DEFS (the router's cache key):
+  // the local plan sends it for "<motif> print on the <part>".
+  set_print: z.object({ part: z.enum([...PARTS, "all"]), type: z.enum(["stripes", "check", "dots", "none", "motif"]), motif: z.string().min(1).max(60).optional() }),
   place_graphic: z.object({ prompt: z.string().min(1), pieceId: z.string().min(1) }),
   set_size: z.object({ size: z.enum(SIZES) }),
   set_measurement: z.object({ name: z.enum(MEASUREMENTS), cm: z.number().positive().max(250) }),

@@ -6,6 +6,7 @@
 import type { Commands, PartName, Size } from "../contract";
 import { isStub, store, useStore as useStoreRef } from "../store";
 import { setPartPrint } from "../sketch/actions";
+import { putF13Print } from "../pattern/printTile";
 import { describeCall, type Call, type CommandState, type Screen } from "./tools";
 import { planning, runPlan } from "../agent/runner";
 import { agent } from "../agent/state";
@@ -84,9 +85,23 @@ const SIMULATE = /^\s*(please\s+)?(simulate( it)?|run the (simulation|sim)|drape
 export const STOP_PLAN = /^\s*(stop|cancel|halt|abort|never mind|nevermind|stopp|abbrechen|halt stopp|para|cancela(r)?|det[eé]n(te)?)\s*[.!]*\s*$/i;
 
 /** A whole sentence that is only "show me X" or "simulate": the plan without asking the model. */
+// "navy floral print on the collar": F13 draws the print as a repeat tile, on that part only (B, F13 print on one
+// piece). Stripes, check and dots stay with the router (drawn in code).
+const MOTIF_PRINT = /^(?:please\s+)?(?:(?:put|add|give(?:\s+it)?|use|make)\s+)?(?:an?\s+)?(.{2,40}?)\s+print\s+(?:on|to|for)\s+(?:the\s+|its\s+)?(collar|sleeves?|cuffs?|pockets?|body|yoke|hood|skirt|waistband|placket|bodice|lapels?)(?:\s+please)?\s*[.!]?$/i;
+const SIMPLE_PRINT = /^(striped?|stripes|pinstripe|check(ed)?|plaid|gingham|tartan|dots?|dotted|polka(\s+dots?)?)$/i;
+
+function motifPrintPlan(t: string): Call[] | null {
+  const m = MOTIF_PRINT.exec(t);
+  if (!m || SIMPLE_PRINT.test(m[1].trim())) return null;
+  const part = m[2].toLowerCase().replace(/s$/, "") as PartName;
+  return [{ name: "set_print", args: { part, type: "motif", motif: m[1].trim() } }];
+}
+
 export function localPlan(text: string): Call[] | null {
   const t = text.trim();
   if (SIMULATE.test(t)) return [{ name: "simulate", args: { on: true } }];
+  const printPlan = motifPrintPlan(t);
+  if (printPlan) return printPlan;
   const m = SHOW.exec(t);
   if (!m) return null;
   const rest = t.slice(m[0].length);
@@ -112,6 +127,10 @@ export async function dispatch(c: Call): Promise<string | null> {
       for (const p of c.args.part === "all" ? allParts() : [c.args.part]) store().recolor(p, c.args.color);
       return null;
     case "set_print":
+      if (c.args.type === "motif") {
+        for (const p of c.args.part === "all" ? ["body" as PartName] : [c.args.part]) await putF13Print(p, c.args.motif ?? "floral");
+        return null;
+      }
       for (const p of c.args.part === "all" ? allParts() : [c.args.part]) {
         setPartPrint(p, c.args.type === "none" ? null : c.args.type, store().spec.colors[p] ?? "#ffffff");
       }
