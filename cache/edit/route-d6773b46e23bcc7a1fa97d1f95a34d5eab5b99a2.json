@@ -1,0 +1,57 @@
+{
+ "kind": "route",
+ "key": {
+  "v": "a24d6208783a1b5f903b377b0336968f2a2e8c0e",
+  "model": "gemini-3.5-flash-lite@low",
+  "text": "make the collar black",
+  "garment": "shirt",
+  "parts": [
+   "body",
+   "collar",
+   "cuff",
+   "pocket",
+   "sleeve",
+   "yoke"
+  ],
+  "pieceIds": [
+   "back",
+   "collar",
+   "collar_stand",
+   "cuff_left",
+   "cuff_right",
+   "front_left",
+   "front_right",
+   "pocket",
+   "sleeve_left",
+   "sleeve_placket_left",
+   "sleeve_placket_right",
+   "sleeve_right",
+   "yoke"
+  ],
+  "size": "L",
+  "measurements": {
+   "chest": 110,
+   "neck": 42,
+   "backLength": 80,
+   "shoulder": 47.5,
+   "sleeve": 66,
+   "wrist": 18
+  }
+ },
+ "value": {
+  "calls": [
+   {
+    "name": "recolor",
+    "args": {
+     "part": "collar",
+     "color": "#000000",
+     "colorName": "black"
+    }
+   }
+  ],
+  "dropped": [],
+  "model": "gemini-3.5-flash-lite@low",
+  "ms": 700
+ },
+ "savedAt": "2026-11-29T02:03:11.587Z"
+}

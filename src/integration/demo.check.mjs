@@ -165,7 +165,7 @@ try {
   // 1. Oxford shirt and the edit chips
   await design(OXFORD, "Oxford shirt");
   await chip("make the sleeves red and size L", (b, a) => near(a.spec.colors.sleeve, [200, 30, 40]));
-  await chip("Mach den Kragen schwarz", (b, a) => near(a.spec.colors.collar, [20, 20, 20]));
+  await chip("make the collar black", (b, a) => near(a.spec.colors.collar, [20, 20, 20]));
   await chip("put a bee on the chest", (b, a) => a.graphics === b.graphics + 1);
   await chip("add stripes in navy", (b, a) => Object.keys(a.spec.prints).length > 0);
   await chip("undo that", (b, a) => Object.keys(a.spec.prints).length === 0 && a.history === b.history - 1);

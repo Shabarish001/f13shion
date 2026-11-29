@@ -368,8 +368,10 @@ function SketchEmpty() {
 
 // Three suggestions that fit the garment, next ones as you use them. Only the demo chips (EDITS): those are cached
 // for every example design, so they work offline too.
+// English only (Luc): the German collar chip of /classic is "make the collar black" here.
+const COLLAR_BLACK = "make the collar black";
 const TRY_ORDER: Record<string, string[]> = {
-  shirt: [EDITS[0], EDITS[1], EDITS[2], EDITS[4], EDITS[5]],
+  shirt: [EDITS[0], COLLAR_BLACK, EDITS[2], EDITS[4], EDITS[5]],
   dress: [EDITS[3], EDITS[2], EDITS[4], EDITS[0], EDITS[5]],
   trousers: [EDITS[4], EDITS[2], EDITS[5]],
   other: [EDITS[0], EDITS[2], EDITS[4], EDITS[5]],

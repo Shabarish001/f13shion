@@ -409,7 +409,7 @@ body:has(.gl) .edit-toast-x, body:has(.gl) .edit-toast-action { border-radius: 0
   --sh: inset 0 1px 0 rgba(255,255,255,.75), 0 1px 2px rgba(26,20,35,.06), 0 24px 60px -18px rgba(26,20,35,.38);
   --blur: blur(26px) saturate(150%);
   --gap: 12px;
-  background: linear-gradient(180deg, #f4f2fb 0%, #c9d3f6 35%, #3f6fe0 70%, #0e2a1d 100%);   /* fallback when WebGL is off: the shader's look */
+  background: radial-gradient(1200px 700px at 20% 0%, #f7f6fc 0%, rgba(247,246,252,0) 60%), linear-gradient(180deg, #eef0fa 0%, #c3cff4 40%, #5d84e2 78%, #2a4a8f 100%);   /* fallback when WebGL is off: the shader's look */
 }
 .gl-shader { position: absolute; inset: 0; width: 100%; height: 100%; display: block; z-index: 0; pointer-events: none; }
 .gl > :not(.gl-shader) { position: relative; z-index: 1; }

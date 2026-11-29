@@ -21,7 +21,7 @@ The same steps run automatically, with the internet off, in `npm run check:demo`
 |---|----|-----|----------------|
 | 1 | On the start page, click **Oxford shirt** | "I describe a shirt; F13 draws it as editable vectors." | Light blue oxford shirt with button-down collar and chest pocket |
 | 2 | Chip **make the sleeves red and size L** | "Edits are just sentences: two commands in one." | Red sleeves; the size is L |
-| 3 | Chip **Mach den Kragen schwarz** | "Any language." | Black collar |
+| 3 | Chip **make the collar black** | "Edits are plain sentences, typed or said." | Black collar |
 | 4 | Chip **put a bee on the chest** | "F13 draws the motif, and it goes onto the pattern piece." | A bee on the left front |
 | 5 | Chip **add stripes in navy** | | Navy stripes everywhere |
 | 6 | Chip **undo that** (or the **Undo** button) | "Every step can be undone." | The stripes are gone; the bee and colours stay |

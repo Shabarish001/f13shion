@@ -139,3 +139,15 @@ size chart (f71ecb6): the command's cache key includes the measurements. Re-warm
 Gemini (`cache/edit/route-52d16cc…json`); the other chips on women's-chart garments need a `DEMO_ONLINE=1` warm.
 
 **Before/after**: `r5-before-{sketch,pattern}.jpg`, `r5-after-{sketch,pattern,studio,phone}.jpg`. check:demo 19/19.
+
+## Round 6: English chips, calm ground without a GPU
+
+- TRY chips are English only: "make the collar black" replaces "Mach den Kragen schwarz" in Glass (the German entry
+  stays in DesignPanel for /classic). Warmed for the demo sequence and for a fresh Oxford shirt; demo step 3 and
+  `docs/demo-script.md` use it.
+- Software WebGL (SwiftShader, llvmpipe: CI, headless, remote desktops) no longer runs the shader: the canvas hides
+  and a calm static gradient of the same blues shows. GPUs get the Waves shader as before.
+- Seen, next: offline (stage without Wi-Fi) the Google Fonts don't load, so Michroma / Instrument Sans / JetBrains
+  Mono fall back to system fonts (`r6-after-english-chip-calm-ground.jpg` is from the offline check). Self-host them.
+
+check:demo offline 19/19.

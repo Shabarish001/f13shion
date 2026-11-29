@@ -2,7 +2,7 @@
 // Plain WebGL1, one fullscreen triangle, no libraries. Colours (low → high) #1A1423 #B75D69 #EACDC2 #FFF5EB, blended
 // in OKLab; speed 30, zoom 41, intensity 49, warp 1, contrast 53, brightness 57, saturation 100, hue 130°,
 // vignette 0, grain 100; cursor off. The RAF loop pauses while the tab is hidden; with reduced motion it draws
-// one still frame. If WebGL is missing, the CSS gradient under the canvas stays visible.
+// one still frame. Without WebGL, or on software WebGL, the calm CSS gradient under the canvas shows instead.
 import { useEffect, useRef } from "react";
 import FRAG from "./waves.frag?raw";
 
@@ -15,6 +15,10 @@ export function ShaderBg() {
     const canvas = ref.current;
     const gl = canvas?.getContext("webgl", { antialias: false, alpha: false, premultipliedAlpha: false, powerPreference: "low-power" });
     if (!canvas || !gl) return;
+    // Software WebGL (no GPU: CI, remote desktops) would pay for every pixel on the CPU and the grainy waves read as
+    // noise there: hide the canvas and let the calm CSS gradient under it show.
+    const dbg = gl.getExtension("WEBGL_debug_renderer_info");
+    if (/swiftshader|llvmpipe|software/i.test(dbg ? String(gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL)) : "")) { canvas.style.display = "none"; return; }
     const sh = (type: number, src: string) => {
       const s = gl.createShader(type)!;
       gl.shaderSource(s, src); gl.compileShader(s);
@@ -44,13 +48,9 @@ export function ShaderBg() {
     gl.uniform4f(u("u_cursor"), 0, 3.0, 0.54, 0.56);   // cursor off
     const scene = u("u_scene");
 
-    // Software WebGL (no GPU: CI, remote desktops) pays for every pixel on the CPU: draw at half size, 8 fps there.
-    const dbg = gl.getExtension("WEBGL_debug_renderer_info");
-    const renderer = dbg ? String(gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL)) : "";
-    const soft = /swiftshader|llvmpipe|software/i.test(renderer);
-    const frameMs = soft ? 125 : 1000 / 30;   // the waves are slow (speed 30/100): 30 fps looks the same as 60
+    const frameMs = 1000 / 30;   // the waves are slow (speed 30/100): 30 fps looks the same as 60
     const resize = () => {
-      const dpr = soft ? 0.5 : Math.min(window.devicePixelRatio || 1, 2);
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
       const w = Math.max(1, Math.round(canvas.clientWidth * dpr)), h = Math.max(1, Math.round(canvas.clientHeight * dpr));
       if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; gl.viewport(0, 0, w, h); }
     };
