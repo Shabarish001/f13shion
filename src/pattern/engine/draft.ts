@@ -7,6 +7,29 @@ import { cubic, dist, length, quad, type Poly, type Pt } from "./geometry";
 
 export const SEAM_CM = 1.0;
 export const CUFF_H = 6.5;
+/** Total sleeve-cap ease on a shirt (cm): half at the back, half at the front. */
+export const CAP_EASE = 1.0;
+
+/** pts with a new point at arc length s from the first (none added if a point is already there). */
+function insertAt(pts: Pt[], s: number): Pt[] {
+  let acc = 0;
+  for (let i = 1; i < pts.length; i++) {
+    const d = dist(pts[i - 1], pts[i]);
+    if (acc + d >= s) {
+      const t = d ? (s - acc) / d : 0;
+      if (t < 1e-3 || t > 1 - 1e-3) return pts;
+      return [...pts.slice(0, i), [pts[i - 1][0] + (pts[i][0] - pts[i - 1][0]) * t, pts[i - 1][1] + (pts[i][1] - pts[i - 1][1]) * t], ...pts.slice(i)];
+    }
+    acc += d;
+  }
+  return pts;
+}
+
+/** Bisection: x in [lo, hi] where the increasing f(x) reaches target. */
+function solve(f: (x: number) => number, target: number, lo: number, hi: number): number {
+  for (let i = 0; i < 50; i++) { const mid = (lo + hi) / 2; if (f(mid) < target) lo = mid; else hi = mid; }
+  return (lo + hi) / 2;
+}
 const EASE: Record<Spec["fit"], number> = { slim: 8, regular: 12, oversized: 20 };
 // Collar point offset from the collar's back edge end: how far out and up the point reaches.
 const COLLAR_TIP: Record<"button-down" | "spread" | "cutaway", Pt> = {
@@ -126,13 +149,18 @@ export function draft(m: Omit<Measurements, "size">, o: DraftOptions): Draft {
   if (!pullover) delete P.front.fold;
   if (o.closure === "zip") P.front.keys.zip_top = [0, fy];   // marks a zipped front for build (no buttons)
 
-  // Sleeve: flat shirt cap. The cap is 2 cm longer than the armhole (ease). None when sleeveless.
+  // Sleeve: flat shirt cap, 1 cm longer than the armhole in all (CAP_EASE): each half is solved against its real
+  // curve length, the back half to the yoke + back armhole + 0.5 cm, the front half to the front armhole + 0.5 cm,
+  // so the cap is asymmetric. None when sleeveless.
   const cuffed = o.cuff !== "none" && !sleeveless;
   let cuffW = m.wrist + 6, placket = true;   // a three-quarter sleeve takes a straight band cuff, no placket
   if (!sleeveless) {
-    const AH = dist([sx, sy], [sx - 0.6, yokeY + 1]) + length(backArm) + length(frontArm) + 2;
     const ch = 13;
-    const hw = Math.sqrt(Math.max((AH / 2) ** 2 - ch ** 2, 1));
+    const yokeArm = dist([sx, sy], [sx - 0.6, yokeY + 1]);
+    const half = (w: number) => length(quad([0, ch], [w * 0.55, 0.5], [w, 0]));
+    const hb = solve(half, yokeArm + length(backArm) + CAP_EASE / 2, 4, 60);
+    const hf = solve(half, length(frontArm) + CAP_EASE / 2, 4, 60);
+    const W = hb + hf, hw = W / 2;   // hw: half the sleeve width; the hem is centred on it so both underarm seams match
     const longHem = m.wrist + 4 + 2 * 2.5;   // long sleeve into a cuff: + ease + 2 pleats
     // m.sleeve is taken from the shoulder point to the wrist, so the cap height (ch) is part of it: the sleeve piece
     // (cap top to hem) plus the cuff comes to the measurement + 2 cm (blousing over the cuff, or the turned hem).
@@ -148,11 +176,13 @@ export function draft(m: Omit<Measurements, "size">, o: DraftOptions): Draft {
     }
     else if (cuffed) { sl = m.sleeve - CUFF_H - ch + 2; hem = longHem; }
     else { sl = m.sleeve - ch + 2; hem = m.wrist + 10; }              // long, no cuff: 2 cm hem allowance
-    const cap = [...quad([-hw, ch], [-hw * 0.45, 0.5], [0, 0]), ...quad([0, 0], [hw * 0.45, 0.5], [hw, ch]).slice(1)];
+    // an exact point where the yoke ends (measured from the top), so the yoke and the back each match their part
+    const backQ = insertAt(quad([0, ch], [hb * 0.55, 0.5], [hb, 0]).reverse(), yokeArm).reverse();
+    const cap = [...backQ, ...quad([hb, 0], [hb + hf * 0.45, 0.5], [W, ch]).slice(1)];
     P.sleeve = {
-      poly: [...cap, [hem / 2, ch + sl] as Pt, [-hem / 2, ch + sl] as Pt].map(([x, y]): Pt => [x + hw, y]),
-      grain: "v", notches: [[hw, 0], [hw * 0.45, ch * 0.35], [hw * 1.55, ch * 0.35]],
-      keys: { back_under: [0, ch], top: [hw, 0], front_under: [2 * hw, ch], hem_front: [hw + hem / 2, ch + sl], hem_back: [hw - hem / 2, ch + sl] },
+      poly: [...cap, [hw + hem / 2, ch + sl] as Pt, [hw - hem / 2, ch + sl] as Pt],
+      grain: "v", notches: [[hb, 0], [hb * 0.45, ch * 0.35], [hb + hf * 0.55, ch * 0.35]],
+      keys: { back_under: [0, ch], top: [hb, 0], front_under: [W, ch], hem_front: [hw + hem / 2, ch + sl], hem_back: [hw - hem / 2, ch + sl] },
     };
   }
 

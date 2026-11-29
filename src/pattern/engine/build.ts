@@ -104,7 +104,7 @@ export function build(P: Draft, extras: Extras = { loop: false, patch: false }):
   }
   const FL = pullover ? "front" : "front_left", FR = pullover ? "front" : "front_right";
   if (P.sleeve) {
-    const hw = P.sleeve.keys.top[0];
+    const hw = P.sleeve.keys.front_under[0] / 2;   // the sleeve's centre line (the cap is asymmetric)
     B.add("sleeve_left", "sleeve", "left", P.sleeve);
     B.add("sleeve_right", "sleeve", "right", P.sleeve, { mirrorAx: hw });
   }
@@ -156,8 +156,7 @@ export function build(P: Draft, extras: Extras = { loop: false, patch: false }):
     const sk = B.pieces.get("sleeve_left")!.keys;
     const elbowY = sk.back_under[1] + (sk.hem_back[1] - sk.back_under[1]) * 0.55;
     B.place("patch_left", "patch_left", "sleeve_left", [sk.top[0] * 0.55 - 5, elbowY - 7], 1, "Topstitch all round, centred on the elbow.");
-    const skr = B.pieces.get("sleeve_right")!.keys;
-    B.place("patch_right", "patch_right", "sleeve_right", [skr.top[0] + (skr.top[0] - sk.top[0] * 0.55) - 5, elbowY - 7], 1, "Topstitch all round, centred on the elbow.");
+    B.place("patch_right", "patch_right", "sleeve_right", [sk.front_under[0] - sk.top[0] * 0.55 - 5, elbowY - 7], 1, "Topstitch all round, centred on the elbow.");
   }
 
   // 2 yoke to back, full width; the back carries a 3 cm box pleat.
@@ -192,7 +191,7 @@ export function build(P: Draft, extras: Extras = { loop: false, patch: false }):
     B.seam(`armhole_yoke_${side}`, "seam", 6, S("yoke", "sp" + r, "arm_low" + r), S(sl, "top", "cap_split"));
     B.seam(`armhole_back_${side}`, "seam", 6, S("back", "arm_top" + r, "underarm" + r), S(sl, "cap_split", "back_under"));
     B.seam(`armhole_front_${side}`, "seam", 6, S(fr, "sp" + fk, "underarm" + fk), S(sl, "top", "front_under"),
-      "Sleeve cap is up to 3 cm longer than the armhole: ease it in.");
+      "Sleeve cap is about 1 cm longer than the armhole (0.5 cm back, 0.5 cm front): ease it in.");
     // 7 side and underarm seams
     B.seam(`side_${side}`, "seam", 7, S(fr, "underarm" + fk, "side_low" + fk), S("back", "underarm" + r, "side_low" + r));
     B.seam(`underarm_${side}`, "seam", 7, S(sl, "back_under", "hem_back"), S(sl, "front_under", "hem_front"));

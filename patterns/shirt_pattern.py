@@ -18,6 +18,7 @@ SIZES = {  # cm (tabla igual a la del gráfico de escalado de Espresso)
     "XL": dict(chest=116, neck=44, back_length=82, shoulder=49, sleeve=67, wrist=18.5),
 }
 EASE, SEAM, CUFF_H = 12, 1.0, 6.5
+CAP_EASE = 1.0  # embebido total de la copa de manga (cm): camisa
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "out")
 
 
@@ -40,6 +41,29 @@ def length(pts):
 
 def area(poly):
     return abs(sum(a[0]*b[1]-b[0]*a[1] for a, b in zip(poly, poly[1:]+poly[:1]))) / 2
+
+
+def insert_at(pts, s):
+    """pts con un punto nuevo a la distancia s (a lo largo de la línea) desde el primero."""
+    acc = 0.0
+    for i in range(1, len(pts)):
+        d = math.dist(pts[i-1], pts[i])
+        if acc + d >= s:
+            t = (s - acc) / d if d else 0.0
+            if t < 1e-3 or t > 1 - 1e-3:
+                return pts
+            return pts[:i] + [(pts[i-1][0] + (pts[i][0]-pts[i-1][0])*t, pts[i-1][1] + (pts[i][1]-pts[i-1][1])*t)] + pts[i:]
+        acc += d
+    return pts
+
+
+def solve(f, target, lo, hi):
+    """Bisección: el x en [lo, hi] con f(x) = target (f creciente)."""
+    for _ in range(50):
+        mid = (lo + hi) / 2
+        if f(mid) < target: lo = mid
+        else: hi = mid
+    return (lo + hi) / 2
 
 
 def draft(m):
@@ -69,16 +93,23 @@ def draft(m):
                           keys=dict(placket_neck=(-3.5, fnd+2), hnp=(nw, 2.5), sp=(sx, sy+2.5), underarm=(q, ad+2), side_low=(q, L-7),
                                     placket_hem=(-3.5, L-1), pocket=(q*0.35, ad-7)))
     # manga: copa plana de camisa
-    AH = math.dist((sx, sy), (sx-0.6, yoke_y+1)) + length(back_arm) + length(front_arm) + 2  # canesú + espalda + delantero + 2 cm de embebido
+    # Copa: cada mitad se resuelve contra la longitud real de su curva (no la recta), para 1 cm de embebido en total:
+    # la mitad trasera = canesú + espalda + 0,5 cm, la delantera = delantero + 0,5 cm. Copa asimétrica.
     ch = 13
-    hw = math.sqrt(max((AH/2)**2 - ch**2, 1))
+    back_t = math.dist((sx, sy), (sx-0.6, yoke_y+1)) + length(back_arm) + CAP_EASE/2
+    front_t = length(front_arm) + CAP_EASE/2
+    hb = solve(lambda w: length(quad((0, ch), (w*0.55, 0.5), (w, 0))), back_t, 4, 60)
+    hf = solve(lambda w: length(quad((0, ch), (w*0.55, 0.5), (w, 0))), front_t, 4, 60)
+    W = hb + hf; c = W/2                    # ancho de la manga; el bajo se centra para que las costuras bajo manga midan igual
     sl = m["sleeve"] - CUFF_H - ch + 2       # largo de manga desde el punto del hombro: menos copa y puño, + 2 cm de blusado
     hem = m["wrist"] + 4 + 2*2.5            # + holgura + 2 pliegues
-    cap = quad((-hw, ch), (-hw*0.45, 0.5), (0, 0)) + quad((0, 0), (hw*0.45, 0.5), (hw, ch))[1:]
-    P["Manga"] = dict(poly=[(x+hw, y) for x, y in cap + [(hem/2, ch+sl), (-hem/2, ch+sl)]],
-                      grain="v", cut="Cortar 2", notches=[(hw, 0), (hw*0.45, ch*0.35), (hw*1.55, ch*0.35)],
-                      marks=[("line", (hw-hem/4+0.5, ch+sl, hw-hem/4+0.5, ch+sl-13), "abertura")],
-                      keys=dict(back_under=(0, ch), top=(hw, 0), front_under=(2*hw, ch), hem_front=(hw+hem/2, ch+sl), hem_back=(hw-hem/2, ch+sl)))
+    # punto exacto donde acaba el canesú (medido desde arriba), para que el canesú y la espalda casen cada uno
+    back_q = list(reversed(insert_at(list(reversed(quad((0, ch), (hb*0.55, 0.5), (hb, 0)))), math.dist((sx, sy), (sx-0.6, yoke_y+1)))))
+    cap = back_q + quad((hb, 0), (hb + hf*0.45, 0.5), (W, ch))[1:]
+    P["Manga"] = dict(poly=cap + [(c+hem/2, ch+sl), (c-hem/2, ch+sl)],
+                      grain="v", cut="Cortar 2", notches=[(hb, 0), (hb*0.45, ch*0.35), (hb + hf*0.55, ch*0.35)],
+                      marks=[("line", (c-hem/4+0.5, ch+sl, c-hem/4+0.5, ch+sl-13), "abertura")],
+                      keys=dict(back_under=(0, ch), top=(hb, 0), front_under=(W, ch), hem_front=(c+hem/2, ch+sl), hem_back=(c-hem/2, ch+sl)))
     # pie de cuello y cuello (medios, al doblez CE)
     half = m["neck"] / 2
     P["Pie de cuello"] = dict(poly=quad((0, 3.5), (half*0.7, 3.6), (half+1.5, 2.0)) + [(half+1.5, 0.6)] + quad((half+1.5, 0.6), (half*0.7, 0.3), (0, 0))[1:],

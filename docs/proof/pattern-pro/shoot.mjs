@@ -19,7 +19,7 @@ const errors = [];
 page.on("pageerror", (e) => errors.push(String(e)));
 const shot = async (name) => {
   const file = path.join(DIR, `${prefix}-${name}.jpg`);
-  await page.screenshot({ path: file, type: "jpeg", quality: 70 });
+  await page.screenshot({ path: file, type: "jpeg", quality: 55 });
   console.log("wrote", path.relative(process.cwd(), file));
 };
 const settle = async () => {
@@ -44,7 +44,14 @@ const cmToPx = () => page.evaluate(() => document.querySelector("svg.pe-mat").ge
 const select = async (id) => { await page.evaluate((id) => window.__store.getState().selectPiece(id), id); await page.waitForTimeout(400); };
 
 if (scenario === "open") await shot("pattern");
-else if (scenario.startsWith("select:")) { await select(scenario.slice(7)); await shot(scenario.slice(7)); }
+else if (scenario.startsWith("select:")) {
+  const id = scenario.slice(7);
+  await select(id);
+  await page.evaluate(() => { for (const g of document.querySelectorAll(".pe-seam")) g.dispatchEvent(new PointerEvent("pointerover", { bubbles: true })); });
+  await shot(id);
+  console.log((await page.evaluate((id) => window.__store.getState().seams.filter((s) => [s.a, s.b].some((x) => x?.piece === id))
+    .map((s) => `${s.id} ${s.a.lengthCm} / ${s.b.lengthCm}  (${(s.b.lengthCm - s.a.lengthCm).toFixed(2)})`), id)).join("\n"));
+}
 else if (scenario === "sleeve-drag") {
   await select("sleeve_left");
   const corners = await page.$$eval(".pe-smart .pe-corner", (rs) => rs.map((r) => { const b = r.getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2]; }));

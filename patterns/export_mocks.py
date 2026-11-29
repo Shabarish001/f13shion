@@ -123,7 +123,7 @@ def build(size):
     B.add("back", "back", "center", None, g("Espalda")["keys"], g("Espalda"))
     B.add("front_left", "front", "left", None, g("Delantero")["keys"], g("Delantero"))
     B.add("front_right", "front", "right", None, g("Delantero")["keys"], g("Delantero"), mirror_ax=0.0)
-    hw = g("Manga")["keys"]["top"][0]
+    hw = g("Manga")["keys"]["front_under"][0] / 2   # eje del centro de la manga (la copa es asimétrica)
     B.add("sleeve_left", "sleeve", "left", None, g("Manga")["keys"], g("Manga"))
     B.add("sleeve_right", "sleeve", "right", None, g("Manga")["keys"], g("Manga"), mirror_ax=hw)
     cw = g("Puño")["keys"]["top_b"][0]
@@ -155,14 +155,14 @@ def build(size):
         acc, split = 0.0, cap_idx[-1]
         for a_, b_ in zip(cap_idx, cap_idx[1:]):
             acc += math.dist(poly[a_], poly[b_])
-            if acc >= yoke_arm_len:
+            if acc >= yoke_arm_len - 0.01:
                 split = b_
                 break
         B.pieces[sl]["keys"]["cap_split"] = poly[split]
         B.seam(f"armhole_yoke_{side}", "seam", 6, S("yoke", "sp" + r, "arm_low" + r), S(sl, "top", "cap_split"))
         B.seam(f"armhole_back_{side}", "seam", 6, S("back", "arm_top" + r, "underarm" + r), S(sl, "cap_split", back_half))
         B.seam(f"armhole_front_{side}", "seam", 6, S(fr, "sp", "underarm"), S(sl, "top", "front_under"),
-               note="Sleeve cap is up to 3 cm longer than the armhole: ease it in.")
+               note="Sleeve cap is about 1 cm longer than the armhole (0.5 cm back, 0.5 cm front): ease it in.")
         # 7 costados y bajo manga
         B.seam(f"side_{side}", "seam", 7, S(fr, "underarm", "side_low"), S("back", "underarm" + r, "side_low" + r))
         B.seam(f"underarm_{side}", "seam", 7, S(sl, "back_under", "hem_back"), S(sl, "front_under", "hem_front"))

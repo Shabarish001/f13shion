@@ -88,6 +88,18 @@ function valid(label: string, p: Pattern) {
 golden("M");
 golden("L");
 
+// Shirt sleeve cap: 1 cm of ease in all, 0.5 cm into the back (yoke + back armhole) and 0.5 cm into the front,
+// at every size and fit (pattern review: it was +3.1 cm, 2.7 of it in the front).
+for (const size of ["XS", "S", "M", "L", "XL"]) for (const fit of ["slim", "regular", "oversized"] as const) {
+  const out = generatePattern({ ...spec, fit }, grading[size]);
+  const len = (id: string) => { const s = out.seams.find((x) => x.id === id)!; return [(s.a as SeamSide).lengthCm, (s.b as SeamSide).lengthCm]; };
+  const [ya, yb] = len("armhole_yoke_left"), [ba, bb] = len("armhole_back_left"), [fa, fb] = len("armhole_front_left");
+  const back = yb + bb - ya - ba, front = fb - fa;
+  if (Math.abs(back - 0.5) > 0.06 || Math.abs(front - 0.5) > 0.06 || Math.abs(yb - ya) > 0.06)
+    fail(`shirt ${size} ${fit}: cap ease back ${back.toFixed(2)} front ${front.toFixed(2)} yoke ${(yb - ya).toFixed(2)} (want 0.5 / 0.5 / 0)`);
+}
+console.log("shirt sleeve cap: +0.5 cm back, +0.5 cm front at XS–XL, every fit");
+
 const variants: Partial<Spec>[] = [];
 const NECKS: Record<string, string>[] = [{}, { neckline: "v-neck" }, { neckline: "scoop" }, { neckline: "boat" }, { neckline: "square" }, { neckline: "crew neck" }];
 const CLOSURES: Record<string, string>[] = [{}, { closure: "pullover" }, { closure: "front zip" }];
