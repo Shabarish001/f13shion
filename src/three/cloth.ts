@@ -101,14 +101,15 @@ export class Cloth {
 
   constructor(private av: Avatar, private objs: PieceObject[], seams: Seam[], attachedObjs: { obj: PieceObject; host: PieceObject; at: [number, number]; bboxMin: [number, number]; lift: number }[], pin: (o: PieceObject) => boolean | ((x: number, y: number) => boolean) = () => false, private phys: FabricPhysics = DEFAULT_PHYSICS) {
     this.collider = makeCollider(av, MARGIN);
-    this.skirtCollider = makeCollider(skirtAvatar(av), MARGIN);
+    this.skirtCollider = makeCollider(withoutForearms(skirtAvatar(av)), MARGIN);
     this.bodyCollider = makeCollider(withoutForearms(av), MARGIN);
     let n = 0;
     for (const o of objs) { this.offsets.set(o.piece.id, n); n += o.rest.length / 3; }
     this.n = n;
     this.skirt = new Uint8Array(n);
     for (const o of objs) {
-      const kind = /^skirt_/.test(o.piece.pattern) ? 1 : /^(front|back|yoke|bodice)/.test(o.piece.pattern) ? 2 : 0;
+      // (trouser legs, waistbands and skirts hang inside the arms too: with the arms down the hands rest at the hips)
+      const kind = /^skirt_/.test(o.piece.pattern) ? 1 : /^(front|back|yoke|bodice|leg_|waistband)/.test(o.piece.pattern) ? 2 : 0;
       if (kind) this.skirt.fill(kind, this.offsets.get(o.piece.id)!, this.offsets.get(o.piece.id)! + o.rest.length / 3);
     }
     this.pos = new Float32Array(n * 3);
@@ -534,7 +535,7 @@ export class Cloth {
       this.baseY.set(o.piece.id, y / nv);
     }
     this.collider = makeCollider(av, MARGIN);
-    this.skirtCollider = makeCollider(skirtAvatar(av), MARGIN);
+    this.skirtCollider = makeCollider(withoutForearms(skirtAvatar(av)), MARGIN);
     this.bodyCollider = makeCollider(withoutForearms(av), MARGIN);
     this.wake();
   }

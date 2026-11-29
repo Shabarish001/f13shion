@@ -507,7 +507,7 @@ export function fitAvatarToPerson(av: Avatar, cloud: { x: number; y: number; z: 
       sh = radiusAround(cloud, zones, j.knee, j.ankle, 3.5);
     // the thigh's capsule on the thigh itself: its axis through the middle of the flesh (the hip joint sits to one
     // side of it), so it does not stand out past the hip
-    const axis = centredAxis(cloud, zones, j.hip, j.knee);
+    const axis = under ? centredAxis(cloud, zones, j.hip, j.knee) : null;   // (only under a top: a trouser leg is laid on the joint line)
     if (axis) {
       const r = radiusAround(cloud, zones, axis[0], axis[1], 5, 0.2, 0.97);
       set(`thigh_${side}`, axis[0], axis[1], r);
