@@ -34,6 +34,8 @@ import { useRenderState } from "../render/renderNow";
 import type { CoreMeasurement, Size } from "../contract";
 import { GAPS, gap, gapsFor, type Screen } from "./gaps";
 import { PinLayer } from "../versions/PinLayer";
+import { RegionLayer, toggleRegionMode } from "../region/RegionLayer";
+import { useRegion } from "../region/state";
 import { VersionStage, VersionStrip } from "../versions/VersionView";
 import { setMode, useVersions } from "../versions/store";
 import "../versions/versions.css";
@@ -416,6 +418,7 @@ function SketchScreen() {
   const busy = useStore((s) => s.busy.sketch || s.busy.spec);
   const hasSketch = useStore((s) => !!s.sketch);
   const mode = useVersions((s) => s.mode);
+  const regionOn = useRegion((s) => s.mode === "region");
   const body = useRef<HTMLDivElement>(null);
   return (
     <div className="gl-grid gl-grid--sketch">
@@ -430,15 +433,16 @@ function SketchScreen() {
       <section className="gl-panel gl-sketch" aria-label="Sketch">
         <div className="gl-toolbar">
           <div role="toolbar" aria-label="Tools" className="gl-seg">
-            <button type="button" className="gl-btn" aria-pressed={mode === "select" && partClick === "select"} onClick={() => { setMode("select"); setSketchUi({ partClick: "select" }); }}
+            <button type="button" className="gl-btn" aria-pressed={!regionOn && mode === "select" && partClick === "select"} onClick={() => { toggleRegionMode(false); setMode("select"); setSketchUi({ partClick: "select" }); }}
               title="Click a part of the drawing to select it in the pattern and the 3D">Select</button>
-            <button type="button" className="gl-btn" aria-pressed={mode === "comment"} aria-keyshortcuts="C" disabled={!hasSketch} title="Click a part and leave a comment: F13 draws a new version with it (C)" onClick={() => setMode(mode === "comment" ? "select" : "comment")}>Comment</button>
-            <button type="button" className="gl-btn" aria-pressed={mode === "select" && partClick === "recolour"} aria-keyshortcuts="V" title="Click a part of the drawing to select it and recolour it or give it a print (V)" onClick={() => { setMode("select"); setSketchUi({ partClick: "recolour" }); }}>Recolour</button>
+            <button type="button" className="gl-btn" aria-pressed={!regionOn && mode === "comment"} aria-keyshortcuts="C" disabled={!hasSketch} title="Click a part and leave a comment: F13 draws a new version with it (C)" onClick={() => { toggleRegionMode(false); setMode(mode === "comment" ? "select" : "comment"); }}>Comment</button>
+            <button type="button" className="gl-btn" aria-pressed={regionOn} aria-keyshortcuts="R" disabled={!hasSketch} data-agent="region" title="Drag a box over any area, then say or type what goes there: “put the logo here” (R)" onClick={() => toggleRegionMode()}>Region</button>
+            <button type="button" className="gl-btn" aria-pressed={!regionOn && mode === "select" && partClick === "recolour"} aria-keyshortcuts="V" title="Click a part of the drawing to select it and recolour it or give it a print (V)" onClick={() => { toggleRegionMode(false); setMode("select"); setSketchUi({ partClick: "recolour" }); }}>Recolour</button>
           </div>
           <VersionStrip />
         </div>
         <div className="gl-sketch-body vr-host" ref={body}>
-          {hasSketch || busy ? <><SketchPanel /><PinLayer root={body} /><VersionStage /></> : <SketchEmpty />}
+          {hasSketch || busy ? <><SketchPanel /><RegionLayer root={body} /><PinLayer root={body} /><VersionStage /></> : <SketchEmpty />}
         </div>
         <div className="gl-foot gl-foot--dock">
           <OrbBar docked />

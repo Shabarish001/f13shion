@@ -1,0 +1,9 @@
+{
+ "input": "gemini-3.1-flash-lite\nv6-concrete\nv2-positive\nShort sleeve black shirt, men. no buttons",
+ "value": {
+  "garment": "shirt",
+  "description": "a black short-sleeved shirt with a plain pullover front and a simple round neckline",
+  "model": "gemini-3.1-flash-lite"
+ },
+ "savedAt": "2026-11-29T03:28:05.378Z"
+}

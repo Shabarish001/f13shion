@@ -119,8 +119,16 @@ function allParts(): PartName[] {
   return [...parts];
 }
 
+// ---- hooks for the region tool and the graphic commands (src/region installs them; this file doesn't import it) ----
+//   dispatch: the graphic tools (resize/move/rotate/remove_graphic, place_graphic at a drawn spot); undefined = not ours.
+//   route: a sentence it plans locally (a drawn box is waiting, or "make the logo bigger"); true = handled.
+type Hooks = { dispatch?: (c: Call) => Promise<string | null | undefined>; route?: (text: string, source: "text" | "voice" | "button") => Promise<boolean> };
+const hooks: Hooks = {};
+export function provideHooks(h: Hooks) { Object.assign(hooks, h); }
+
 /** Run one command on the store. Returns the owner's name when the action is still a stub. */
 export async function dispatch(c: Call): Promise<string | null> {
+  if (hooks.dispatch) { const r = await hooks.dispatch(c); if (r !== undefined) return r; }
   const s = store();
   switch (c.name) {
     case "recolor":
@@ -206,6 +214,7 @@ export async function routeText(text: string, opts: { source?: "text" | "voice" 
     await runPlan(title, [{ name: "undo", args: { steps: 1 } }], { source, t0, routeMs: 0, model: "local" });
     return "handled";
   }
+  if (hooks.route && await hooks.route(t, source)) return "handled";
   const local = localPlan(t);
   if (local) {
     await runPlan(title, local, { source, t0, routeMs: 0, model: "local" });

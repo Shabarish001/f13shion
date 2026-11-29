@@ -67,6 +67,10 @@ function segment(a: Act, lang: Lang): string {
       return L(lang, [c ? `a redraw with ${c}` : "a redraw", "eine neue Zeichnung", "un nuevo dibujo"]);
     }
     case "place_graphic": return L(lang, [`a ${canonicalMotif(String(g.prompt ?? ""))}`, "ein Motiv", "un motivo"]);
+    case "resize_graphic": case "move_graphic": case "rotate_graphic": case "remove_graphic": {
+      const t = String(g.target ?? "") || L(lang, ["graphic", "Motiv", "motivo"]);
+      return L(lang, [`the ${t}`, `das ${t}`, `el ${t}`]);
+    }
     default: return phrase(a, lang).replace(/[.!]+$/, "");
   }
 }
@@ -86,6 +90,10 @@ function single(a: Act, lang: Lang): string {
     case "comment": return L(lang, [`Adding ${seg}.`, `Ich setze ${seg}.`, `Añado ${seg}.`]);
     case "change_design": return L(lang, [`Starting ${seg}.`, `Ich starte ${seg}.`, `Empiezo ${seg}.`]);
     case "place_graphic": return L(lang, [`Adding ${seg}.`, `Ich füge ${seg} hinzu.`, `Añado ${seg}.`]);
+    case "resize_graphic": return L(lang, [`Resizing ${seg}.`, `Ich ändere die Größe: ${seg}.`, `Cambio el tamaño: ${seg}.`]);
+    case "move_graphic": return L(lang, [`Moving ${seg}.`, `Ich verschiebe ${seg}.`, `Muevo ${seg}.`]);
+    case "rotate_graphic": return L(lang, [`Turning ${seg}.`, `Ich drehe ${seg}.`, `Giro ${seg}.`]);
+    case "remove_graphic": return L(lang, [`Removing ${seg}.`, `Ich entferne ${seg}.`, `Quito ${seg}.`]);
     case "use_version": return L(lang, [`Going back to ${seg}.`, `Zurück zu ${seg}.`, `Vuelvo a ${seg}.`]);
     case "compare_versions": case "sketch_view": case "shading": case "compare_size": case "avatar": case "pose":
       return L(lang, [`Showing ${seg}.`, `Ich zeige ${seg}.`, `Muestro ${seg}.`]);
@@ -139,6 +147,14 @@ export function stepLabel(a: Act): string {
     case "set_print": return `${String(g.type)} on ${g.part === "all" ? "all" : part(g.part, "en")}`;
     case "undo": return Number(g.steps ?? 1) > 1 ? `Undo ${g.steps} steps` : "Undo";
     case "add_piece": return `Add ${String(g.type)}`;
+    case "resize_graphic": return `Resize ${String(g.target || "graphic")} → ${g.widthCm ? `${g.widthCm} cm wide` : `×${Number(g.factor ?? 1.25).toFixed(2).replace(/0$/, "")}`}`;
+    case "move_graphic": {
+      const r = g.region as { pieceId?: string } | undefined;
+      const how = r ? `to the box (${String(r.pieceId).replace(/_/g, " ")})` : g.to ? `to the ${g.to}` : [g.centre && "centre", g.dy && `${Number(g.dy) < 0 ? "up" : "down"} ${Math.abs(Number(g.dy))} cm`, g.dx && `${Number(g.dx) < 0 ? "left" : "right"} ${Math.abs(Number(g.dx))} cm`].filter(Boolean).join(", ");
+      return `Move ${String(g.target || "graphic")} ${how}`;
+    }
+    case "rotate_graphic": return `Turn ${String(g.target || "graphic")} ${g.absolute ? "to " : ""}${g.deg}°`;
+    case "remove_graphic": return `Remove ${String(g.target || "graphic")}`;
     case "remove_piece": return `Remove ${String(g.id).replace(/_/g, " ")}`;
     case "new_design": return "New design";
     default: return a.name;

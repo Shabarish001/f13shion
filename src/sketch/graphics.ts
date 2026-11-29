@@ -29,65 +29,119 @@ function nested(svg: string, gid: string, x: number, y: number, w: number, h: nu
   return inner.replace(/<svg\b[^>]*>/, `<svg data-graphic="${gid}" x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${w.toFixed(1)}" height="${h.toFixed(1)}" viewBox="${vb}" preserveAspectRatio="xMidYMid meet" overflow="visible">`);
 }
 
-/** Where each graphic on these pieces lands on this drawing, as nested SVGs (empty when there are none). */
-export function graphicsOverlay(sketch: Pick<Sketch, "svg" | "parts">, pieces: Piece[], view: "front" | "back"): string {
-  const withGraphics = pieces.filter((p) => p.graphics?.length && (isSleeve(p) || isBack(p) === (view === "back")));
-  if (!withGraphics.length) return "";
-  const boxes = new Map(components(sketch.svg).map((c) => [c.id, c.bbox]));
+/** Width / height of a graphic's SVG (1 when unknown): the pattern and the 3D size a graphic the same way. */
+export function svgAspect(svg: string): number {
+  const vb = svg.match(/viewBox\s*=\s*["']\s*[-\d.]+[\s,]+[-\d.]+[\s,]+([\d.]+)[\s,]+([\d.]+)/i);
+  if (vb && +vb[1] > 0 && +vb[2] > 0) return +vb[1] / +vb[2];
+  const w = svg.match(/<svg[^>]*\swidth\s*=\s*["']([\d.]+)/i), h = svg.match(/<svg[^>]*\sheight\s*=\s*["']([\d.]+)/i);
+  return w && h && +w[1] > 0 && +h[1] > 0 ? +w[1] / +h[1] : 1;
+}
+
+/** How one piece sits on one view of the drawing: piece cm <-> drawing units, both ways (the region tool and the
+ *  graphic handles use the inverse). `dir` -1: the piece shows mirrored (the back view). */
+export interface Frame {
+  pieceId: string;
+  kind: "body" | "sleeve";
+  dir: 1 | -1;
+  /** The drawn part this piece maps onto, in drawing units. */
+  box: Box;
+  /** drawing units per cm (horizontal) */
+  unitsPerCm: number;
+  toSvg(g: { x: number; y: number; widthCm: number }): { cx: number; cy: number; w: number };
+  fromSvg(cx: number, cy: number, w?: number): { x: number; y: number; widthCm: number };
+}
+
+type Draw = Pick<Sketch, "svg" | "parts">;
+const boxCache = new WeakMap<object, Map<string, Box>>();
+function boxesOf(sketch: Draw): Map<string, Box> {
+  let m = boxCache.get(sketch);
+  if (!m) { m = new Map(components(sketch.svg).map((c) => [c.id, c.bbox as Box])); boxCache.set(sketch, m); }
+  return m;
+}
+
+/** Shows on this view at all (front pieces on the front, back pieces and the yoke on the back, sleeves on both). */
+export const showsOn = (p: Pick<Piece, "pattern">, view: "front" | "back") => isSleeve(p) || isBack(p) === (view === "back");
+
+/** The frame of `piece` on this view of the drawing, or null when the drawing has no part for it. */
+export function graphicFrame(sketch: Draw, pieces: Piece[], piece: Piece, view: "front" | "back"): Frame | null {
+  if (!showsOn(piece, view)) return null;
+  const boxes = boxesOf(sketch);
   const boxOf = (part: PartName) => union((sketch.parts[part] ?? []).map((id) => boxes.get(id)).filter(Boolean) as Box[]);
-  const available = Object.keys(sketch.parts) as PartName[];
-  // Width of the garment's front in cm (both halves): what the body's drawn width stands for.
-  const span = (pattern: (p: Piece) => boolean) => {
-    const ps = pieces.filter(pattern);
-    return ps.length ? Math.max(...ps.map((p) => Math.max(Math.abs(p.bbox[0]), Math.abs(p.bbox[2])))) * 2 : 0;
+  const part = partForPiece(piece, Object.keys(sketch.parts) as PartName[]);
+  if (!part) return null;
+  const [x0, y0, x1, y1] = piece.bbox;
+  const ph = y1 - y0 || 1;
+  if (isSleeve(piece)) {
+    // Sleeves: the left sleeve is the viewer's right on the front view, its left on the back. The drawn sleeve
+    // runs diagonally from the shoulder (top, inner side) to the cuff (bottom, outer side): follow that line.
+    const all = union((sketch.parts.body ?? sketch.parts.bodice ?? []).map((id) => boxes.get(id)).filter(Boolean) as Box[]);
+    const bs = (sketch.parts[part] ?? []).map((id) => boxes.get(id)).filter(Boolean) as Box[];
+    if (!bs.length) return null;
+    const centre = all ? (all[0] + all[2]) / 2 : (Math.min(...bs.map((b) => b[0])) + Math.max(...bs.map((b) => b[2]))) / 2;
+    const wantRight = (piece.side === "left") === (view === "front");
+    const b = union(bs.filter((x) => ((x[0] + x[2]) / 2 > centre) === wantRight)) ?? union(bs)!;
+    const length = Math.hypot(b[2] - b[0], b[3] - b[1]);
+    const inner = wantRight ? b[0] : b[2], outer = wantRight ? b[2] : b[0];
+    const upc = length / ph;
+    // Start a little in from the shoulder seam and stop short of the cuff.
+    const at = (t: number) => ({ cx: inner + (outer - inner) * t, cy: b[1] + (b[3] - b[1]) * t });
+    return {
+      pieceId: piece.id, kind: "sleeve", dir: view === "front" ? 1 : -1, box: b, unitsPerCm: upc,
+      toSvg: (g) => ({ ...at(0.1 + Math.min(1, Math.max(0, (g.y - y0) / ph)) * 0.8), w: upc * g.widthCm }),
+      fromSvg: (cx, cy, w = 0) => {
+        const dx = outer - inner, dy = b[3] - b[1];
+        const t = ((cx - inner) * dx + (cy - b[1]) * dy) / (dx * dx + dy * dy || 1);
+        const v = Math.min(1, Math.max(0, (t - 0.1) / 0.8));
+        return { x: (x0 + x1) / 2, y: y0 + v * ph, widthCm: w / (upc || 1) };
+      },
+    };
+  }
+  const b = boxOf(part) ?? boxOf("body") ?? boxOf("bodice");
+  if (!b) return null;
+  // Width of the garment in cm (both halves): what the part's drawn width stands for.
+  const same = pieces.filter((q) => q.pattern === piece.pattern);
+  const half = (same.length ? Math.max(...same.map((q) => Math.max(Math.abs(q.bbox[0]), Math.abs(q.bbox[2])))) : (x1 - x0) / 2) || 1;
+  const cx0 = (b[0] + b[2]) / 2, hw = (b[2] - b[0]) / 2;
+  // +x is the wearer's left: viewer's right on the front, viewer's left on the back.
+  const dir = view === "front" ? 1 : -1;
+  const upc = hw / half;
+  return {
+    pieceId: piece.id, kind: "body", dir, box: b, unitsPerCm: upc,
+    toSvg: (g) => ({ cx: cx0 + dir * g.x * upc, cy: b[1] + (b[3] - b[1]) * ((g.y - y0) / ph), w: upc * g.widthCm }),
+    fromSvg: (cx, cy, w = 0) => ({ x: (dir * (cx - cx0)) / upc, y: y0 + ((cy - b[1]) / (b[3] - b[1] || 1)) * ph, widthCm: w / upc }),
   };
+}
+
+/** A graphic's box on the drawing (centre, width, height, rotation as drawn), or null when this view can't show it. */
+export function graphicBox(sketch: Draw, pieces: Piece[], pieceId: string, graphicId: string, view: "front" | "back") {
+  const p = pieces.find((x) => x.id === pieceId);
+  const g = p?.graphics.find((x) => x.id === graphicId);
+  const f = p && g ? graphicFrame(sketch, pieces, p, view) : null;
+  if (!f || !g) return null;
+  const { cx, cy, w } = f.toSvg(g);
+  return { cx, cy, w, h: w / svgAspect(g.svg), rot: f.dir * g.rotateDeg, frame: f, graphic: g, piece: p! };
+}
+
+/** Where each graphic on these pieces lands on this drawing, as nested SVGs (empty when there are none). */
+export function graphicsOverlay(sketch: Draw, pieces: Piece[], view: "front" | "back"): string {
   const out: string[] = [];
-  for (const p of withGraphics) {
-    const part = partForPiece(p, available);
-    if (!part) continue;
-    if (isSleeve(p)) {
-      // Sleeves: the left sleeve is the viewer's right on the front view, its left on the back. The drawn sleeve
-      // runs diagonally from the shoulder (top, inner side) to the cuff (bottom, outer side): follow that line.
-      const all = union((sketch.parts.body ?? sketch.parts.bodice ?? []).map((id) => boxes.get(id)).filter(Boolean) as Box[]);
-      const mid = all ? (all[0] + all[2]) / 2 : null;
-      const bs = (sketch.parts[part] ?? []).map((id) => boxes.get(id)).filter(Boolean) as Box[];
-      if (!bs.length) continue;
-      const centre = mid ?? (Math.min(...bs.map((b) => b[0])) + Math.max(...bs.map((b) => b[2]))) / 2;
-      const wantRight = (p.side === "left") === (view === "front");
-      const b = union(bs.filter((x) => ((x[0] + x[2]) / 2 > centre) === wantRight)) ?? union(bs)!;
-      const [x0, y0, x1, y1] = p.bbox;
-      const length = Math.hypot(b[2] - b[0], b[3] - b[1]);
-      for (const g of p.graphics) {
-        const v = Math.min(1, Math.max(0, (g.y - y0) / (y1 - y0 || 1)));
-        const inner = wantRight ? b[0] : b[2], outer = wantRight ? b[2] : b[0];
-        // Start a little in from the shoulder seam and stop short of the cuff.
-        const t = 0.1 + v * 0.8;
-        const gx = inner + (outer - inner) * t, gy = b[1] + (b[3] - b[1]) * t;
-        const w = (length * g.widthCm) / (y1 - y0 || 1);
-        void x0; void x1;
-        out.push(nested(g.svg, `graphic-${g.id}`, gx - w / 2, gy - w / 2, w, w));
-      }
-      continue;
-    }
-    const b = boxOf(part) ?? boxOf("body") ?? boxOf("bodice");
-    if (!b) continue;
-    const half = (span((q) => q.pattern === p.pattern) || (p.bbox[2] - p.bbox[0])) / 2;
-    const cx = (b[0] + b[2]) / 2, hw = (b[2] - b[0]) / 2;
-    const [, y0, , y1] = p.bbox;
-    // +x is the wearer's left: viewer's right on the front, viewer's left on the back.
-    const dir = view === "front" ? 1 : -1;
+  for (const p of pieces) {
+    if (!p.graphics?.length) continue;
+    const f = graphicFrame(sketch, pieces, p, view);
+    if (!f) continue;
     for (const g of p.graphics) {
-      const w = (hw * g.widthCm) / (half || 1);
-      const gx = cx + dir * (g.x / (half || 1)) * hw;
-      const gy = b[1] + (b[3] - b[1]) * ((g.y - y0) / (y1 - y0 || 1));
-      out.push(nested(g.svg, `graphic-${g.id}`, gx - w / 2, gy - w / 2, w, w));
+      const { cx, cy, w } = f.toSvg(g);
+      const h = w / svgAspect(g.svg);
+      const svg = nested(g.svg, `graphic-${g.id}`, cx - w / 2, cy - h / 2, w, h);
+      const rot = f.dir * (g.rotateDeg || 0);
+      out.push(`<g data-graphic-id="${g.id}" data-piece-id="${p.id}"${rot ? ` transform="rotate(${rot.toFixed(1)} ${cx.toFixed(1)} ${cy.toFixed(1)})"` : ""}>${svg}</g>`);
     }
   }
   return out.length ? `<g data-graphics="placed">${out.join("")}</g>` : "";
 }
 
 /** The drawing with its placed graphics on top. */
-export function withGraphics(sketch: Pick<Sketch, "svg" | "parts">, pieces: Piece[], view: "front" | "back"): string {
+export function withGraphics(sketch: Draw, pieces: Piece[], view: "front" | "back"): string {
   const overlay = graphicsOverlay(sketch, pieces, view);
   if (!overlay) return sketch.svg;
   const end = sketch.svg.lastIndexOf("</svg>");

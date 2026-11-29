@@ -19,6 +19,7 @@ import { useVersions } from "../versions/store";
 import { describeCall, TOOL_META, type Call, type Screen } from "../voice/tools";
 import { agent, patchPlan, patchStep, useAgent, type Plan, type Step } from "./state";
 import * as ui from "./ui";
+import { resolveGraphic, takeGraphicNote } from "../region/ops";
 import { pickLine as pick, planSentence, stepLabel, STOPPED, NOTHING_TO_UNDO, UNDONE_ALL } from "./words";
 
 // ---- timing of the choreography (ms) ----
@@ -95,7 +96,13 @@ function controlFor(c: Call): Element | null {
       return ids.map(piece).find(Boolean) ?? sketchPart(String(a.part));
     }
     case "select_piece": case "remove_piece": return piece(String(a.id));
-    case "place_graphic": return piece(String(a.pieceId)) ?? first(".sk-host");
+    case "place_graphic":
+      // a spot from a drawn box: the box on the sketch (src/region); else the piece
+      return (a.x != null ? first(".rg-box.is-working") : null) ?? piece(String(a.pieceId)) ?? first(".sk-host");
+    case "resize_graphic": case "move_graphic": case "rotate_graphic": case "remove_graphic": {
+      const g = resolveGraphic(a.target as string | undefined)?.g;
+      return (g ? first(`.sk-host [data-graphic-id="${CSS.escape(g.id)}"]`) : null) ?? first(".sk-host");
+    }
     case "change_design": return first(".sk-host");
     case "compare_versions": case "use_version": return first(`.vr-strip, [aria-label="Versions"]`);
     default: return null;
@@ -143,6 +150,8 @@ function changedFor(c: Call): Element | null {
     case "simulate": case "shading": case "compare_size": case "avatar": case "pose": return first(".gl-3d-body");
     case "change_design": case "use_version": case "compare_versions": case "sketch_view": return first(".gl-sketch-body") ?? first(".sk-host");
     case "render": return first(".gl-photo");
+    // the graphic, where it now is (src/region selects it, so its handles show)
+    case "place_graphic": case "resize_graphic": case "move_graphic": case "rotate_graphic": return first(".rg-sel");
     default: return null;
   }
 }
@@ -202,7 +211,7 @@ async function act(c: Call, step: Step, plan: Plan, signal: AbortSignal, opts: R
         : c.name === "add_piece" || c.name === "remove_piece" ? `${before.pieces} → ${now.pieces.length} pieces`
         : c.name === "undo" ? (before.history === 0 ? "nothing to undo" : "undone")
         : c.name === "recolor" ? `${c.args.part} ${c.args.colorName || c.args.color}`
-        : c.name === "change_design" ? "redrawn" : c.name === "place_graphic" ? "placed" : undefined;
+        : c.name === "change_design" ? "redrawn" : takeGraphicNote() ?? (c.name === "place_graphic" ? "placed" : undefined);
       return { name, ok: true, note };
     }
   }

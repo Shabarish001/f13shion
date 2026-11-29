@@ -1,0 +1,9 @@
+{
+ "input": "gemini-3.1-flash-lite\nv6-concrete\nWhite linen shirt, mandarin collar, short sleeves",
+ "value": {
+  "garment": "shirt",
+  "description": "a white linen shirt with a mandarin collar and short sleeves",
+  "model": "gemini-3.1-flash-lite"
+ },
+ "savedAt": "2026-11-29T03:27:57.889Z"
+}

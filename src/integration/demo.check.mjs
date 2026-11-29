@@ -212,6 +212,46 @@ try {
   await chip("add stripes in navy", (b, a) => Object.keys(a.spec.prints).length > 0);
   await chip("undo that", (b, a) => Object.keys(a.spec.prints).length === 0 && a.history === b.history - 1);
 
+  // 1a. Region select + graphic size (src/region): box over the left chest -> "put the logo here" -> "8 cm wide" -> drag a corner
+  {
+    const G = () => page.evaluate(() => window.__store.getState().pieces.flatMap((p) => p.graphics.map((g) => ({ piece: p.id, id: g.id, x: g.x, y: g.y, w: g.widthCm }))));
+    const before = await G();
+    await page.getByRole("button", { name: "Region", exact: true }).click();
+    const pk = await page.evaluate(() => {
+      const ids = window.__store.getState().sketch?.parts?.pocket ?? [];
+      const r = ids.map((id) => document.querySelector(`.sk-host svg #${CSS.escape(id)}`)?.getBoundingClientRect()).find((q) => q && q.width);
+      return r ? { x: r.left, y: r.top, w: r.width, h: r.height } : null;
+    });
+    if (ok(!!pk, "region: the chest pocket is on the drawing (to aim the box above it)")) {
+      await page.mouse.move(pk.x + 5, pk.y - 80); await page.mouse.down();
+      await page.mouse.move(pk.x + pk.w - 5, pk.y - 8, { steps: 6 }); await page.mouse.up();
+      const draft = await page.evaluate(() => window.__region.state().draft);
+      const t0 = Date.now();
+      await page.fill("#rg-text", "put the logo here");
+      await page.press("#rg-text", "Enter");
+      await settle();
+      const after = await G();
+      const logo = after.find((g) => !before.some((b) => b.id === g.id));
+      const err = (await appError()) ?? (await S()).error;
+      ok(!!draft && draft.pieceId === "front_left" && !!logo && logo.piece === "front_left" && Math.abs(logo.x - draft.x) < 4 && Math.abs(logo.y - draft.y) < 4 && !err,
+        `region: box over the ${draft?.where} (${draft?.widthCm} × ${draft?.heightCm} cm) + "put the logo here" → logo ${logo?.w} cm at (${logo?.x}, ${logo?.y}) on ${logo?.piece} in ${((Date.now() - t0) / 1000).toFixed(1)} s${err ? ` · error: ${err}` : ""}`);
+      await shot("region-logo");
+      await copilot("8 cm wide", ({ plan }) => /8 cm/.test(plan.steps[0]?.note ?? ""));
+      const w8 = (await G()).find((g) => g.id === logo?.id);
+      ok(w8?.w === 8, `graphic: "8 cm wide" → the logo is ${w8?.w} cm wide on the pattern piece`);
+      // drag a corner on the sketch: the pattern piece's graphic takes the new size
+      await page.locator(`[data-testid="graphic-hit"][data-graphic="${logo?.id}"]`).click().catch(() => {});
+      const se = await page.locator(".rg-handle--se").boundingBox().catch(() => null);
+      if (se) { await page.mouse.move(se.x + 6, se.y + 6); await page.mouse.down(); await page.mouse.move(se.x + 20, se.y + 20, { steps: 5 }); await page.mouse.up(); }
+      await page.waitForTimeout(500);
+      const dragged = (await G()).find((g) => g.id === logo?.id);
+      const label = await page.locator(".rg-size").innerText().catch(() => "");
+      ok(!!se && !!dragged && dragged.w > 8.5 && label.includes(`${dragged.w.toFixed(1)} cm`), `graphic: dragging a corner → ${dragged?.w} cm on the piece, the sketch says "${label}"`);
+      await shot("region-drag");
+      await page.keyboard.press("Escape");
+    }
+  }
+
   // 1b. Part link: click the collar on the drawing -> the collar piece is selected (pattern and 3D follow)
   {
     const pt = await page.evaluate(() => {

@@ -1,6 +1,6 @@
 // A's edit actions (the store's change_design, recolor, place_graphic call these). They never reject: a failure
 // goes to store.error (and the router's toast), so buttons and voice leave the app usable.
-import { PATTERN_GARMENTS, type Garment, type PartName } from "../contract";
+import { PATTERN_GARMENTS, type Garment, type Graphic, type PartName } from "../contract";
 import { canonicalMotif, motifRequest } from "./tools";
 import { mergeSpec, specFacts } from "./merge";
 import { store } from "../store";
@@ -71,8 +71,9 @@ function recolor(part: PartName, color: string): void {
 const garmentPlural = (g: Garment) =>
   ({ dress: "dress", skirt: "skirt", trousers: "trouser", shorts: "shorts", "t-shirt": "t-shirt", jumpsuit: "jumpsuit" } as Record<string, string>)[g] ?? g;
 
-/** place_graphic: F13 draws the motif alone, then B's addGraphic puts it on the piece. */
-async function place_graphic(prompt: string, pieceId: string): Promise<void> {
+/** place_graphic: F13 draws the motif alone, then B's addGraphic puts it on the piece. `place`: where and how big (cm),
+ *  from a box drawn on the sketch (src/region); else B's default for the piece. */
+async function place_graphic(prompt: string, pieceId: string, place?: Partial<Omit<Graphic, "id" | "svg">>): Promise<void> {
   const s = store();
   if (!PATTERN_GARMENTS.includes(s.spec.garment)) {
     s.setError(`Graphics go on pattern pieces, and ${garmentPlural(s.spec.garment)} patterns aren't ready yet. Try it on a shirt.`);
@@ -87,7 +88,7 @@ async function place_graphic(prompt: string, pieceId: string): Promise<void> {
     const { svg } = await post<{ svg: string }>("/api/draw", { request }, "drawing the graphic");
     store().beginStep(true);
     try {
-      store().addGraphic(pieceId, svg);
+      store().addGraphic(pieceId, svg, place);
     } finally {
       store().endStep();
     }

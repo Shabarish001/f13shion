@@ -1,0 +1,9 @@
+{
+ "input": "gemini-3.1-flash-lite\nv6-concrete\nRotes Sommerkleid mit Spaghettiträgern und Rüschensaum",
+ "value": {
+  "garment": "dress",
+  "description": "a red summer dress with spaghetti straps and a ruffled hem",
+  "model": "gemini-3.1-flash-lite"
+ },
+ "savedAt": "2026-11-29T03:27:57.997Z"
+}

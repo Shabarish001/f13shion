@@ -1,0 +1,9 @@
+{
+ "input": "gemini-3.1-flash-lite\nv6-concrete\nv2-positive\nCamiseta sin mangas negra",
+ "value": {
+  "garment": "t-shirt",
+  "description": "a black sleeveless t-shirt with a round neckline",
+  "model": "gemini-3.1-flash-lite"
+ },
+ "savedAt": "2026-11-29T03:28:04.353Z"
+}

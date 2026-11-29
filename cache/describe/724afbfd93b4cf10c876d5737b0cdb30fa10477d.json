@@ -1,0 +1,9 @@
+{
+ "input": "gemini-3.1-flash-lite\nv6-concrete\nOversized white cotton t-shirt with a crew neck and a small chest pocket",
+ "value": {
+  "garment": "t-shirt",
+  "description": "an oversized white cotton t-shirt with a crew neckline, short sleeves, and a small patch pocket stitched onto the left side of the chest",
+  "model": "gemini-3.1-flash-lite"
+ },
+ "savedAt": "2026-11-29T03:27:58.017Z"
+}

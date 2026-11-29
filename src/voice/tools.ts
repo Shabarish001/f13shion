@@ -28,7 +28,17 @@ export const ArgSchemas = {
   // "motif" (B, F13 print on one part): F13 draws a repeat tile of `motif`. Not in TOOL_DEFS (the router's cache key):
   // the local plan sends it for "<motif> print on the <part>".
   set_print: z.object({ part: z.enum([...PARTS, "all"]), type: z.enum(["stripes", "check", "dots", "none", "motif"]), motif: z.string().min(1).max(60).optional() }),
-  place_graphic: z.object({ prompt: z.string().min(1), pieceId: z.string().min(1) }),
+  // x, y, widthCm (cm on the piece): from a box drawn on the sketch (src/region). Not in TOOL_DEFS: the model never sends them.
+  place_graphic: z.object({ prompt: z.string().min(1), pieceId: z.string().min(1), x: z.number().optional(), y: z.number().optional(), widthCm: z.number().positive().max(80).optional() }),
+  // ---- graphics already placed (src/region): "make the logo bigger", "8 cm wide", "move it up 2 cm", "remove the bee".
+  // target: a graphic's label ("logo", "bee") or id; empty = the selected or last placed one. dx/dy are cm on screen
+  // (+dx = viewer's right, +dy = down). Planned locally (src/region/intent.ts), so not in TOOL_DEFS either.
+  resize_graphic: z.object({ target: z.string().optional(), factor: z.number().positive().max(10).optional(), widthCm: z.number().positive().max(80).optional() }),
+  move_graphic: z.object({ target: z.string().optional(), dx: z.number().min(-80).max(80).optional(), dy: z.number().min(-80).max(80).optional(),
+    to: z.enum(["chest", "left chest", "right chest", "back", "left sleeve", "right sleeve", "pocket"]).optional(), centre: z.boolean().optional(),
+    region: z.object({ pieceId: z.string(), x: z.number(), y: z.number(), widthCm: z.number().positive().optional() }).optional() }),
+  rotate_graphic: z.object({ target: z.string().optional(), deg: z.number().min(-360).max(360), absolute: z.boolean().optional() }),
+  remove_graphic: z.object({ target: z.string().optional() }),
   set_size: z.object({ size: z.enum(SIZES) }),
   set_measurement: z.object({ name: z.enum(MEASUREMENTS), cm: z.number().positive().max(250) }),
   add_piece: z.object({ type: z.enum(ADDABLE) }),
@@ -316,6 +326,10 @@ export const TOOL_META: Record<ToolName, { shows?: readonly Screen[]; kind: "ui"
   set_print: { shows: ["sketch"], kind: "edit" },
   change_design: { shows: ["sketch"], kind: "slow" },
   place_graphic: { shows: ["sketch"], kind: "slow" },
+  resize_graphic: { shows: ["sketch"], kind: "edit" },
+  move_graphic: { shows: ["sketch"], kind: "edit" },
+  rotate_graphic: { shows: ["sketch"], kind: "edit" },
+  remove_graphic: { shows: ["sketch"], kind: "edit" },
   set_size: { shows: ["pattern"], kind: "edit" },
   set_measurement: { shows: ["pattern"], kind: "edit" },
   add_piece: { shows: ["pattern"], kind: "edit" },
@@ -355,6 +369,10 @@ export function describeCall(c: Call): string {
     case "reply": case "say": return "say";
     case "navigate": return `navigate · ${c.args.screen}`;
     case "comment": return `comment · ${c.args.part}: ${c.args.text}`;
+    case "resize_graphic": return `resize_graphic · ${c.args.target ?? "graphic"} ${c.args.widthCm ? `${c.args.widthCm} cm wide` : `×${c.args.factor ?? 1.25}`}`;
+    case "move_graphic": return `move_graphic · ${c.args.target ?? "graphic"} ${c.args.region ? `to the box on ${c.args.region.pieceId}` : c.args.to ? `to ${c.args.to}` : `${c.args.centre ? "centre " : ""}${c.args.dx ?? 0},${c.args.dy ?? 0} cm`}`;
+    case "rotate_graphic": return `rotate_graphic · ${c.args.target ?? "graphic"} ${c.args.absolute ? "to " : ""}${c.args.deg}°`;
+    case "remove_graphic": return `remove_graphic · ${c.args.target ?? "graphic"}`;
     case "simulate": return `simulate · ${c.args.on ? "on" : "off"}`;
     default: {
       const v = Object.values(a);
@@ -432,5 +450,7 @@ export function canonicalMotif(prompt: string): string {
 export function motifRequest(prompt: string): string {
   const text = letteringText(prompt);
   if (text) return `the text "${text}" as embroidered lettering, exactly these characters and capitals, flat vector, centred, plain background`;
+  // "the logo" with no brand named: the app's own simple round logo, so the demo always gets the same clean badge.
+  if (canonicalMotif(prompt) === "logo") return `a simple round logo badge with the letters "F13" in the middle, flat vector, centred, plain background`;
   return `a small embroidered ${canonicalMotif(prompt)}, flat vector, centred, plain background`;
 }
