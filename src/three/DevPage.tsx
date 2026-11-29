@@ -9,7 +9,9 @@ import piecesM from "../../mocks/pieces_M.json";
 import piecesL from "../../mocks/pieces_L.json";
 import beeSvg from "../../mocks/graphics/bee.svg?raw";
 import { ThreeDPanel } from "../app/ThreeDPanel";
-import { currentCloth, runFrames, setPhysics } from "./physics";
+import { arrangeIntro, currentCloth, runFrames, setPhysics } from "./physics";
+import { useSewing } from "./sewingView";
+import { fitcheck } from "./fitcheck";
 import { useBody } from "./body";
 import { useView3D } from "./viewOptions";
 import { draped } from "./sync";
@@ -75,7 +77,12 @@ function applyQuery(view: ShirtView) {
   if (cam === "34") view.setView([255, 105, 290], [0, 92, 0]);
   if (cam === "side") view.setView([390, 100, 0], [0, 92, 0]);
   const d = Q.get("demo");
-  if (d) demo(view, d);
+  if (d === "fitcheck") {
+    arrangeIntro.on = false;
+    const order = ["oxford", "tshirt", "blouse", "dress", "skirt", "trousers", "shorts", "jumpsuit", "jacket", "coat", "hoodie"];
+    void fitcheck(view, order.map((k) => [k, () => variant(PRESETS[k])] as [string, () => void]));
+  }
+  else if (d) demo(view, d);
   const at = Q.get("cam")?.split(",").map(Number);   // ?cam=x,y,z,tx,ty,tz
   if (at?.length === 6 && at.every(Number.isFinite)) view.setView([at[0], at[1], at[2]], [at[3], at[4], at[5]]);
 }
@@ -86,6 +93,9 @@ function applyQuery(view: ShirtView) {
  * with a slow 3 s blend.
  */
 function demo(view: ShirtView, kind: string) {
+  // screenshots show the garment as it hangs: no arrange-and-sew intro (its sewing lines would be in the picture)
+  arrangeIntro.on = false;
+  useSewing.setState({ show: false });
   const canvas = view.renderer.domElement;
   const screen = (p: THREE.Vector3) => {
     const r = canvas.getBoundingClientRect(), v = p.clone().project(view.camera);
@@ -163,6 +173,10 @@ const PRESETS: Record<string, Partial<Spec>> = {
   trousers: { garment: "trousers", sleeve: "none", collar: "none", cuff: "none", pocket: "none", fabric: "camel wool", prints: {}, features: { rise: "high", leg: "wide" }, colors: { leg: "#b5895a", waistband: "#b5895a" } },
   jacket: { garment: "jacket", sleeve: "long", collar: "spread", cuff: "none", pocket: "none", fabric: "wool", prints: {}, features: { closure: "buttons" }, colors: { body: "#2b2b2e", sleeve: "#2b2b2e", collar: "#2b2b2e" } },
   hoodie: { garment: "hoodie", sleeve: "long", collar: "none", cuff: "none", pocket: "none", fabric: "fleece", prints: {}, features: { closure: "pullover" }, colors: { body: "#8a8d91", sleeve: "#8a8d91", hood: "#8a8d91" } },
+  blouse: { garment: "blouse", sleeve: "long", collar: "none", cuff: "none", pocket: "none", fabric: "silk crepe de chine", prints: {}, features: {}, colors: { body: "#f1e6dc", sleeve: "#f1e6dc" } },
+  shorts: { garment: "shorts", sleeve: "none", collar: "none", cuff: "none", pocket: "none", fabric: "cotton twill", prints: {}, features: {}, colors: { leg: "#3c4a5c", waistband: "#3c4a5c" } },
+  jumpsuit: { garment: "jumpsuit", sleeve: "short", collar: "none", cuff: "none", pocket: "none", fabric: "cotton twill", prints: {}, features: {}, colors: { bodice: "#6b7355", leg: "#6b7355", sleeve: "#6b7355", waistband: "#6b7355" } },
+  coat: { garment: "coat", sleeve: "long", collar: "spread", cuff: "none", pocket: "none", fabric: "wool", prints: {}, features: {}, colors: { body: "#7a6a58", sleeve: "#7a6a58", collar: "#7a6a58" } },
   striped: {
     brief: "Striped poplin shirt, spread collar, French cuffs", garment: "shirt", collar: "spread", pocket: "none",
     cuff: "french", sleeve: "long", fit: "regular", fabric: "poplin", features: {},

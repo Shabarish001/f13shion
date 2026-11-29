@@ -506,11 +506,12 @@ export function fitAvatarToPerson(av: Avatar, cloud: { x: number; y: number; z: 
     // below the seat (the torso holds the hips); with base trousers under a top, from the hip down and all of
     // them inside (a shirt tail falls over the thighs)
     const under = cloud.some((p) => p.shell);
-    const th = radiusAround(cloud, zones, j.hip, j.knee, 5, under ? 0.15 : 0.25, 0.98),
+    const th = radiusAround(cloud, zones, j.hip, j.knee, 5, under ? 0.15 : 0.3, under ? 0.98 : 0.9),
       sh = radiusAround(cloud, zones, j.knee, j.ankle, 3.5);
     // the thigh's capsule on the thigh itself: its axis through the middle of the flesh (the hip joint sits to one
     // side of it), so it does not stand out past the hip
-    const axis = centredAxis(cloud, zones, j.hip, j.knee);
+    // (only under a top: trouser legs, shorts and a jumpsuit need the shape on the joint line, or they tear at the crotch)
+    const axis = under ? centredAxis(cloud, zones, j.hip, j.knee) : null;
     if (axis) {
       const r = radiusAround(cloud, zones, axis[0], axis[1], 5, 0.2, 0.97);
       set(`thigh_${side}`, axis[0], axis[1], r);

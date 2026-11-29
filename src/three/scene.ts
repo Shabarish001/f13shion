@@ -316,6 +316,8 @@ export class ShirtView {
     // the person built for what is asked now (not the old one kept on screen while the new one loads), and fitted
     return !this.showPerson || (!!u && u.body === this.body && u.pose === this.pose && u.outfit === this.outfit && this.avatar !== this.baseAvatar);
   }
+  /** The realistic person's group as shown (checks read its skin), or null. */
+  get personObject(): THREE.Group | null { return this.person; }
   /** The person's girths as shown (cm), once it is on screen. */
   get personMeasure(): Record<string, number> | null { return (this.person?.userData.measure as Record<string, number>) ?? null; }
 
