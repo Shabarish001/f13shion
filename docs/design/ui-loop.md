@@ -51,3 +51,42 @@ not edited.
 **Next**: C's 3D overlay controls (a column of buttons over the figure, a second "Make it real" next to our Render,
 a physics checkbox next to Simulate); two toolbars on the pattern screen; the studio's Client review sitting
 above the property tabs; empty and busy states; keyboard and focus pass.
+
+## Round 2 (29 Nov)
+
+**Seen**: C's 3D overlay repeated our toolbar (a second "Make it real" next to Render, a physics checkbox next to
+Simulate, a body select next to Avatar, "Fit map" next to Strain) in a column over the figure; the pattern screen
+had two toolbars (ours + B's) and B's undo/redo wrapped at 1280; the studio's Client review sat above the property
+tabs; with no design the sketch screen showed a sample shirt with no explanation.
+
+**Changed**: the duplicates are hidden in Glass (CSS only), C's remaining tools (compare size, pose, runway,
+graphics) are one row at the top of the 3D window, "View on your phone" top right; the size bar sits inside B's bar
+row (one toolbar), B's duplicated stats are hidden (the footer has them); Client review moved to the bottom of the
+properties; a "No design yet" card with the three examples in the chat; studio size buttons and the 3D footer stay
+on one line at 1280. Keyboard: tab order checked on the start page (header, brief, mic, import, cards, orb), every
+stop has a visible ring.
+
+**Before/after**: `r2-before-{studio,pattern}.jpg`, `r2-after-{studio,pattern,empty-sketch}.jpg`. check:demo 19/19.
+
+## Round 3: brand pass (29 Nov, Luc's notes)
+
+Luc: "The top is super crowded. We don't need the Portuguese, only English. More modern, spacey, with depth; like
+the squares; a brand. Add the Waves shader behind."
+
+**Changed**
+- `src/glass/Shader.tsx` + `waves.frag`: the "Waves" flow shader (21st.dev Shader Builder, fragment shader verbatim)
+  on a plain WebGL1 fullscreen triangle behind every screen; colours #1A1423 #B75D69 #EACDC2 #FFF5EB in OKLab and the
+  uniforms exactly as specified (hue 130° turns the rose palette into cobalt blue over deep green: that is the spec
+  as given), cursor off, DPR capped at 2, paused while the tab is hidden, one still frame with reduced motion, 30 fps
+  (the waves are slow; it looks the same as 60), and a light mode on software WebGL (half size, 8 fps) so machines
+  without a GPU (and the headless checks) stay fast. A CSS gradient of the same look shows if WebGL is off.
+- Header: five things on the right (Undo, Voice, Factory pack, status, Missing). The language select is gone: the
+  UI is English; Factory pack opens in English and the factory's language is picked on the pack page (it already had
+  a picker). "Projects" lives only in the Missing panel.
+- Floating squares with depth: header and every panel float 12 px apart over the shader, white glass edge, soft
+  long shadow; ink is the brand plum #1A1423; canvases inside panels stay calm (warm white grid).
+- `src/integration/demo.check.mjs` step 6 and `docs/demo-script.md` step 11: pick Turkish on the pack page.
+
+**After**: `r3-after-{start,sketch,compare,pattern,studio,studio-1280,phone}.jpg` (headless screenshots use the
+software light mode, so the shader looks softer and grainier than on a GPU). check:demo offline 19/19 (one earlier
+run missed step 14 by a timing race under the software shader at full rate; fixed by the light mode).

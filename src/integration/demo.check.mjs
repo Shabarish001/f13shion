@@ -203,9 +203,10 @@ try {
   ok(!(await appError()), `3D studio shows the garment${(await appError()) ? ` · ${await appError()}` : ""}`);
   await shot("studio");
 
-  // 6. Factory pack in Turkish
-  await page.selectOption('select[aria-label="Factory language"]', "tr");
+  // 6. Factory pack in Turkish (the header opens it in English; the factory's language is picked on the pack)
   const [packPage] = await Promise.all([ctx.waitForEvent("page", { timeout: 30_000 }), page.getByRole("button", { name: "Factory pack" }).click()]);
+  await packPage.waitForSelector(".pack-lang select", { timeout: 60_000 });
+  await Promise.all([packPage.waitForURL(/lang=tr/, { timeout: 30_000 }), packPage.selectOption(".pack-lang select", "tr")]);
   const t0 = Date.now();
   let packOk = false, packMsg = "";
   try {

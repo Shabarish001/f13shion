@@ -34,6 +34,7 @@ import { VersionStage, VersionStrip } from "../versions/VersionView";
 import { setMode, useVersions } from "../versions/store";
 import "../versions/versions.css";
 import { KeysPill } from "./KeysPill";
+import { ShaderBg } from "./Shader";
 import "./glass.css";
 
 // ---------- routing (pushState, so the design in memory survives moving between screens) ----------
@@ -91,10 +92,6 @@ function useOrbMode(mic: string): OrbMode {
 }
 
 // ---------- header ----------
-const PACK_LANGUAGES: [string, string][] = [
-  ["pt", "Português"], ["tr", "Türkçe"], ["zh", "中文"], ["es", "Español"], ["it", "Italiano"], ["vi", "Tiếng Việt"],
-  ["bn", "বাংলা"], ["hi", "हिन्दी"], ["en", "English"], ["de", "Deutsch"], ["fr", "Français"], ["pl", "Polski"],
-];
 
 const UndoIcon = () => <svg aria-hidden width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M9 14 4 9l5-5" /><path d="M4 9h10a6 6 0 0 1 0 12h-3" /></svg>;
 const SpeakerIcon = ({ off }: { off: boolean }) => <svg aria-hidden width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M4 9h4l5-4v14l-5-4H4z" />{off ? <path d="m17 9 5 6m0-6-5 6" /> : <path d="M17 8a5 5 0 0 1 0 8M19.5 5.5a8.5 8.5 0 0 1 0 13" />}</svg>;
@@ -105,12 +102,11 @@ function Header({ route, onGaps, gapCount }: { route: Route; onGaps(): void; gap
   const size = useStore((s) => s.measurements.size);
   const canUndo = useStore((s) => s.history.length > 0);
   const muted = useSpeaker((s) => s.muted);
-  const [lang, setLang] = useState("pt");
   const [packing, setPacking] = useState(false);
   const tabs: [Route, string, string][] = [["sketch", "01", "Sketch"], ["pattern", "02", "Design & pattern"], ["studio", "03", "3D studio"]];
   const pack = async () => {
     setPacking(true);
-    try { await useStore.getState().factory_pack(lang); }
+    try { await useStore.getState().factory_pack("en"); }
     catch (e) { useStore.getState().setError(e instanceof Error ? e.message : String(e)); }
     finally { setPacking(false); }
   };
@@ -130,16 +126,10 @@ function Header({ route, onGaps, gapCount }: { route: Route; onGaps(): void; gap
         <button type="button" className="gl-hbtn gl-hbtn--icon" disabled={!canUndo} onClick={() => useStore.getState().undo()} aria-label="Undo" title="Undo the last change"><UndoIcon /></button>
         <button type="button" className="gl-hbtn gl-hbtn--icon" aria-pressed={!muted} onClick={() => { unlockAudio(); useSpeaker.getState().setMuted(!muted); }}
           aria-label={muted ? "Voice off" : "Voice on"} title={muted ? "Talk-back is off: click to hear the answers" : "Talk-back is on: the app answers out loud"}><SpeakerIcon off={muted} /></button>
-        <span className="gl-pack">
-          <select className="gl-hsel" value={lang} onChange={(e) => setLang(e.target.value)} aria-label="Factory language" title="Language of the factory pack">
-            {PACK_LANGUAGES.map(([c, n]) => <option key={c} value={c}>{n}</option>)}
-          </select>
-          <button type="button" className="gl-hbtn gl-hbtn--inv" disabled={!brief || packing} onClick={pack}
-            title={brief ? "Open the tech pack for the factory in a new tab" : "Start a design first"}>{packing ? "Opening…" : "Factory pack"}</button>
-        </span>
+        <button type="button" className="gl-hbtn gl-hbtn--inv" disabled={!brief || packing} onClick={pack}
+          title={brief ? "Open the tech pack for the factory in a new tab (choose the factory's language there)" : "Start a design first"}>{packing ? "Opening…" : "Factory pack"}</button>
         <KeysPill />
         <button type="button" className="gl-hbtn gl-hbtn--gap" onClick={onGaps} aria-expanded={undefined} title="What the design shows that is not built yet">Missing {gapCount}</button>
-        <NotBuilt id="projects" className="gl-hbtn">Projects</NotBuilt>
       </div>
     </header>
   );
@@ -191,7 +181,6 @@ function Start({ mic, press, release }: { mic: string; press(): void; release():
   const pick = (f?: File) => { if (!f) return; go("sketch"); void importFile(f); };
   return (
     <main className="gl-start">
-      <div className="gl-rail gl-rail--l" aria-hidden /><div className="gl-rail gl-rail--r" aria-hidden />
       <div className="gl-start-head">
         <div className="gl-kicker">01 / Sketch</div>
         <h1>What are we making today?</h1>
@@ -268,6 +257,13 @@ function SketchScreen() {
     <div className="gl-grid gl-grid--sketch">
       <aside className="gl-panel gl-chat" aria-label="Conversation">
         <div className="gl-chat-scroll">
+          {!brief && !busy && (
+            <div className="gl-empty">
+              <div className="gl-label">NO DESIGN YET</div>
+              <p>Type below what to make, hold <kbd>SPACE</kbd> and say it, or start from an example. The shirt on the right is a sample.</p>
+              <div className="gl-empty-list">{CARDS.map(([b, name]) => <button key={name} type="button" className="gl-btn" onClick={() => { if (!isBusy()) void newDesign(b); }}>{name}</button>)}</div>
+            </div>
+          )}
           <ChatLog max={40} />
           <Conflicts />
         </div>
@@ -424,7 +420,7 @@ function PatternStats() {
   return (
     <div className="gl-foot gl-foot--dock">
       <span className="gl-stats gl-mono"><span>{pieces} PIECES</span><span>{seams} SEAMS</span>
-        {layout && <><span>{(layout.lengthCm / 100).toFixed(2)} M · {layout.fabricWidthCm} CM FABRIC</span><span>{Math.round(layout.usage * (layout.usage <= 1 ? 100 : 1))}% USED</span></>}</span>
+        {layout && <><span title={`${layout.fabricWidthCm} cm wide fabric`}>{(layout.lengthCm / 100).toFixed(2)} M<span className="gl-stat-x"> · {layout.fabricWidthCm} CM</span></span><span className="gl-stat-x">{Math.round(layout.usage * (layout.usage <= 1 ? 100 : 1))}% USED</span></>}</span>
       <OrbBar docked />
     </div>
   );
@@ -435,7 +431,7 @@ function PatternScreen() {
     <div className="gl-grid gl-grid--pattern">
       <Look />
       <section className="gl-panel gl-pat" aria-label="Pattern">
-        <div className="gl-toolbar"><span className="gl-label">PATTERN · click a piece to inspect it · drag points to reshape</span><SizeBar /></div>
+        <div className="gl-toolbar gl-toolbar--over"><SizeBar /></div>
         <div className="gl-pat-body"><PatternEditor /></div>
         <PatternStats />
       </section>
@@ -457,7 +453,6 @@ function StudioProps() {
   const [tab, setTab] = useState<"fabric" | "trims" | "stitch">("fabric");
   return (
     <aside className="gl-panel gl-props" aria-label="Properties">
-      <ClientReview />
       <div role="tablist" aria-label="Object browser" className="gl-tabs2">
         {(["fabric", "trims", "stitch"] as const).map((t) => <button key={t} type="button" role="tab" aria-selected={tab === t} onClick={() => setTab(t)}>{t.toUpperCase()}</button>)}
       </div>
@@ -482,6 +477,7 @@ function StudioProps() {
       ) : (
         <div className="gl-props-body"><NotBuilt id="trims-stitch">{tab === "trims" ? "Buttons, zips, labels" : "Stitch types"}</NotBuilt></div>
       )}
+      <div className="gl-review"><ClientReview /></div>
     </aside>
   );
 }
@@ -508,7 +504,6 @@ function StudioScreen() {
         <div className="gl-foot"><FabricPick list={FABRICS_3D} /><NotBuilt id="sim-readout" className="gl-btn--sm">SIM 86/120 · FPS</NotBuilt><NotBuilt id="gizmo" className="gl-btn--sm">AXES</NotBuilt></div>
       </section>
       <section className="gl-panel gl-2d" aria-label="2D pattern window">
-        <div className="gl-toolbar"><span className="gl-label">2D · CM · click a piece: it highlights in 3D</span></div>
         <div className="gl-pat-body"><PatternEditor /></div>
         <div className="gl-foot gl-foot--dock"><OrbBar docked /><NotBuilt id="segment" className="gl-btn--sm">SEGMENT</NotBuilt></div>
       </section>
@@ -565,6 +560,7 @@ export function GlassApp() {
   return (
     <MicCtx.Provider value={{ mic, press, release, meter }}>
     <div className={`gl gl--${route}`}>
+      <ShaderBg />
       <Header route={route} onGaps={() => setGapsOpen((o) => !o)} gapCount={GAPS.length} />
       {route === "start" && <Start mic={mic} press={press} release={release} />}
       {route === "sketch" && <SketchScreen />}

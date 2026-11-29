@@ -237,7 +237,7 @@ kbd { font-family: var(--mono); border: 1px solid var(--ln); padding: 1px 6px; m
 .gl-error { position: absolute; z-index: 25; left: 50%; top: 68px; transform: translateX(-50%); max-width: 80vw; background: #fff; border: 1px solid #b00020; color: #b00020; padding: 10px 40px 10px 14px; font-size: 13px; box-shadow: var(--sh); }
 .gl-error button { position: absolute; right: 6px; top: 4px; border: 0; background: transparent; font-size: 18px; cursor: pointer; color: inherit; }
 
-@media (max-width: 1500px) { .gl-design { display: none; } }
+@media (max-width: 1360px) { .gl-design { display: none; } }
 @media (max-width: 1100px) {
   .gl { height: auto; min-height: 100vh; overflow: visible; }
   .gl-grid--sketch, .gl-grid--pattern, .gl-grid--studio { grid-template-columns: 1fr; }
@@ -363,3 +363,116 @@ body:has(.gl) .edit-toast-x, body:has(.gl) .edit-toast-action { border-radius: 0
   .gl-error { max-width: calc(100vw - 24px); top: 100px; }
 }
 @media (max-width: 760px) { body:has(.gl) .edit-toast:nth-last-child(n+2) { display: none; } }
+
+/* round 2: one toolbar per window, C's 3D overlay without duplicates */
+.gl-pat { position: relative; }
+.gl-toolbar--over { position: absolute; top: 0; right: 0; z-index: 3; border: 0; padding: 8px 12px; background: transparent; }
+.gl-toolbar--over .gl-btn { height: 28px; padding: 0 10px; font-family: var(--mono); font-size: 11px; background: var(--pn); }
+.gl-toolbar--over .gl-btn[aria-pressed="true"] { background: var(--inv); }
+.gl-pat .pe-bar { padding-right: 224px; min-height: 45px; }
+.gl-toolbar--over .gl-seg .gl-label { display: none; }
+.gl-2d .pe-bar { min-height: 45px; }
+.gl-2d .pe-stat { display: none; }
+.gl-2d .pe-bar .pe-seg[aria-label="History"] { margin-left: auto; }
+.gl-review { margin-top: auto; border-top: 1px solid var(--ln); }
+.gl-review > * { border: 0 !important; }
+/* C's 3D controls: hide what the Glass toolbar already does (Render, Simulate, Strain, Avatar), lay the rest in a row */
+.gl-3d-body select[aria-label="Body shown in 3D"],
+.gl-3d-body button[style*="top: 12px"][style*="left: 12px"],
+.gl-3d-body label[style*="left: 132px"],
+.gl-3d-body button[title^="Colour the cloth"] { display: none !important; }
+.gl-3d-body div[style*="top: 52px"][style*="flex-direction: column"] { top: 10px !important; left: 10px !important; right: 200px; flex-direction: row !important; flex-wrap: wrap; gap: 0 !important; }
+.gl-3d-body div[style*="top: 52px"][style*="flex-direction: column"] > * { margin: 0 -1px -1px 0; height: 30px !important; background: var(--pn) !important; }
+.gl-3d-body button[style*="right: 12px"][style*="top: 52px"] { top: 10px !important; right: 10px !important; height: 30px; background: var(--pn); border: 1px solid var(--ln); }
+.gl-3d-body label[style*="right: 12px"][style*="top: 90px"] { top: 46px !important; right: 10px !important; background: var(--pn) !important; }
+.gl-3d-body div[role="group"][aria-label="Camera view"] { border-color: var(--ln) !important; }
+.gl-3d-body div[role="group"][aria-label="Camera view"] button { background: var(--pn) !important; }
+.gl-3d-body div[role="group"][aria-label="Camera view"] button[aria-pressed="true"] { background: var(--inv) !important; color: var(--invfg) !important; }
+.gl-3d-body div[role="status"], .gl-3d-body div[aria-label="Fit map legend"] { border-radius: 0 !important; font-size: 12px !important; }
+.gl-pat .pe-stat { display: none; }
+.gl-pat .pe-bar .pe-seg[aria-label="History"] { margin-left: auto; }
+.gl-empty { border: 1px solid var(--ln); background: #fff; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+.gl-empty p { margin: 0; font-size: 14px; line-height: 1.5; color: var(--mu); }
+.gl-empty-list { display: flex; flex-wrap: wrap; }
+.gl-empty-list .gl-btn { margin: 0 -1px -1px 0; border-left: 1px solid var(--ln) !important; }
+.gl-chat:has(.gl-empty) .as-empty { display: none; }
+.gl-orbbar--dock .gl-orbbar-text { min-width: 140px; }
+@media (max-width: 1360px) { .gl-stats .gl-stat-x { display: none; } }
+
+/* ===================== Brand pass (Luc, 29 Nov): shader ground, plum ink, floating squares with depth ===================== */
+.gl {
+  --fg: #1a1423; --inv: #1a1423; --invfg: #fff8f1; --mu: #5b4d5d; --ink-3: #7a6c78;
+  --ln: rgba(26,20,35,.18); --line: rgba(26,20,35,.10); --line-strong: rgba(26,20,35,.18);
+  --pn: rgba(255,252,249,.88); --solid: #fffcf9; --surface: #fffdfb; --raised: #f6ece6;
+  --edge: rgba(255,255,255,.62);
+  --sh: inset 0 1px 0 rgba(255,255,255,.75), 0 1px 2px rgba(26,20,35,.06), 0 24px 60px -18px rgba(26,20,35,.38);
+  --blur: blur(26px) saturate(150%);
+  --gap: 12px;
+  background: linear-gradient(180deg, #f4f2fb 0%, #c9d3f6 35%, #3f6fe0 70%, #0e2a1d 100%);   /* fallback when WebGL is off: the shader's look */
+}
+.gl-shader { position: absolute; inset: 0; width: 100%; height: 100%; display: block; z-index: 0; pointer-events: none; }
+.gl > :not(.gl-shader) { position: relative; z-index: 1; }
+.gl > .gl-gaps, .gl > .gl-drop, .gl > .gl-error { position: absolute; z-index: 20; }
+
+/* header: a floating bar, five things on the right */
+.gl-head { flex: 0 0 54px; margin: var(--gap) var(--gap) 0; border: 1px solid var(--edge); }
+.gl-head, .gl-head-l, .gl-head-r, .gl-tabs, .gl-tabs a, .gl-hbtn, .gl-logo, .gl-keys { border-color: var(--line) !important; }
+.gl-logo { font-size: 15px; letter-spacing: .02em; }
+.gl-tabs { border-left: 0; }
+.gl-tabs a { padding: 0 20px; color: var(--mu); }
+.gl-tabs a:hover { background: rgba(26,20,35,.06); color: var(--fg); }
+.gl-tabs a[aria-current] { background: var(--inv); color: var(--invfg); }
+.gl-tabs a:first-child { border-left: 1px solid var(--line); }
+.gl-hbtn { padding: 0 14px; }
+.gl-hbtn--inv { margin: 8px 8px 8px 10px; padding: 0 16px; border: 0 !important; font-size: 12px; letter-spacing: .06em; text-transform: uppercase; }
+.gl-hbtn--inv:disabled { background: rgba(26,20,35,.25); color: #fff; opacity: 1; }
+.gl-hbtn--gap { color: var(--mu); }
+
+/* screens: separate floating panels with air between them */
+.gl-grid { gap: var(--gap); padding: var(--gap); }
+.gl-grid > .gl-panel { border: 1px solid var(--edge) !important; }
+.gl-panel { box-shadow: var(--sh); }
+.gl-toolbar, .gl-foot, .gl-chat-try, .gl-reply, .gl-tabs2, .gl-tabs2 button, .gl-review, .gl-insp-head, .gl-stats,
+.gl-orbbar-orb, .gl-orbbar-btn, .gl-gaps h3 { border-color: var(--line) !important; }
+.gl-toolbar { padding: 12px 14px; }
+.gl-look, .gl-insp, .gl-props-body { padding: 18px; gap: 14px; }
+.gl-reply, .gl-sweep-in { background: rgba(255,255,255,.9); }
+.gl-btn, .gl-chip, .gl-radios button { border-color: var(--ln); }
+.gl-cta { letter-spacing: .08em; }
+
+/* start: the shader is the hero */
+.gl-start { gap: 34px; }
+.gl-start h1 { letter-spacing: -.01em; }
+.gl-start p { color: #3d3140; }
+.gl-sweepbox { background: rgba(26,20,35,.25); box-shadow: 0 30px 80px -20px rgba(26,20,35,.5); }
+.gl-cards { border: 1px solid var(--edge); gap: 0; box-shadow: 0 30px 80px -20px rgba(26,20,35,.55); }
+.gl-card { border-color: var(--line) !important; }
+.gl-card-mark { font-size: 20px; }
+.gl-more { color: #fff8f1; }
+.gl-more .gl-btn { background: var(--pn); color: var(--fg); border-color: var(--edge) !important; }
+.gl-row-c .gl-btn { background: var(--pn); backdrop-filter: var(--blur); }
+.gl-orbbar:not(.gl-orbbar--dock) { border-color: var(--edge); box-shadow: 0 24px 60px -16px rgba(26,20,35,.6); }
+
+/* the canvases inside panels stay calm and light */
+.gl .sk-stage { background-color: #fffaf6; border-color: var(--line); }
+.gl .pe { --pe-mat: #fffaf6; --pe-mat-line: rgba(26,20,35,.05); --pe-mat-line-major: rgba(26,20,35,.12); --pe-ink: #1a1423; }
+.gl .pe-piece.is-selected .pe-allow, .gl .pe-piece:focus-visible .pe-allow { stroke: #1a1423; fill: #1a1423; }
+.gl-3d-body, .gl-photo { background: linear-gradient(180deg, #fffaf6 0%, #ecdcd5 100%); }
+.gl-empty, .gl-colors, .gl-list, .gl-thumbs { border-color: var(--line); background: rgba(255,255,255,.6); }
+
+/* toasts and panels over the shader */
+body:has(.gl) .edit-toast { background: #1a1423; }
+body:has(.gl) .edit-toasts { top: 132px; right: calc(var(--gap, 12px) + 14px); }
+.gl-gaps { top: 76px; right: 12px; border-color: var(--edge); }
+
+@media (max-width: 1100px) {
+  .gl { background-attachment: fixed; }
+  .gl-shader { position: fixed; }
+}
+@media (max-width: 760px) {
+  .gl { --gap: 8px; }
+  .gl-head { margin: 8px 8px 0; }
+  .gl-hbtn--inv { margin: 6px; }
+}
+@media (max-width: 1600px) { .gl-design { display: none; } }
+@media (max-width: 760px) { body:has(.gl) .edit-toasts { top: auto; bottom: 12px; right: 12px; } }
