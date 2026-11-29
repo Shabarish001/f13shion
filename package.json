@@ -18,7 +18,8 @@
     "check:context": "NODE_USE_ENV_PROXY=1 NODE_NO_WARNINGS=1 tsx --env-file-if-exists=.env src/voice/context.check.ts",
     "check:all": "node scripts/qa/check-all.mjs",
     "demo:video": "node scripts/qa/demo-video.mjs",
-    "check:fidelity": "NODE_USE_ENV_PROXY=1 NODE_NO_WARNINGS=1 tsx --env-file-if-exists=.env src/integration/fidelity.check.ts"
+    "check:fidelity": "NODE_USE_ENV_PROXY=1 NODE_NO_WARNINGS=1 tsx --env-file-if-exists=.env src/integration/fidelity.check.ts",
+    "check:gradium": "NODE_USE_ENV_PROXY=1 NODE_NO_WARNINGS=1 tsx --env-file-if-exists=.env scripts/qa/gradium-smoke.ts"
   },
   "dependencies": {
     "@fontsource-variable/instrument-sans": "^5.3.0",

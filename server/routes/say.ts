@@ -12,9 +12,12 @@ import { Router, type Response } from "express";
 import { GEMINI_BASE, geminiAuthHeaders, geminiConfigured, MISSING_KEY } from "../ai.ts";
 import { cachedJson } from "../f13.ts";
 import { registerTalk } from "./talk.ts";
+import { GRADIUM_VOICE, gradiumEnabled, gradiumSynthesize } from "../gradium.ts";
 
-export const SAY_MODEL = process.env.AI_MODEL_SAY ?? "gemini-3.8-flash-tts";
-export const SAY_VOICE = process.env.SAY_VOICE ?? "Kore";
+const GEMINI_SAY_MODEL = process.env.AI_MODEL_SAY ?? "gemini-3.8-flash-tts";
+export const GEMINI_SAY_VOICE = process.env.SAY_VOICE ?? "Kore";
+export const SAY_MODEL = gradiumEnabled() ? "gradium-tts" : GEMINI_SAY_MODEL;
+export const SAY_VOICE = gradiumEnabled() ? GRADIUM_VOICE : GEMINI_SAY_VOICE;
 const RATE = 24_000;
 const MAX_CHARS = 600;
 const FIRST_AUDIO_MS = 4_000;   // no audio by then: abort and try once more
@@ -52,13 +55,33 @@ class SayError extends Error { constructor(m: string, public status = 502) { sup
 export async function synthesize(
   text: string, opts: { model?: string; voice?: string; onChunk?: (pcm: Buffer) => void; onFirst?: (ms: number) => void } = {},
 ): Promise<Buffer> {
+  if (gradiumEnabled()) {
+    let sent = false;
+    try {
+      return await gradiumSynthesize(text, { voice: opts.voice, onFirst: opts.onFirst, onChunk: (pcm) => { sent = true; opts.onChunk?.(pcm); } });
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : String(e);
+      // Demo safety: Gradium failed before any audio went out -> say it with Gemini instead (same PCM format).
+      if (!sent && geminiConfigured()) {
+        console.warn(`[say] gradium failed, falling back to Gemini: ${msg.slice(0, 200)}`);
+        return synthesizeGemini(text, { ...opts, model: GEMINI_SAY_MODEL, voice: GEMINI_SAY_VOICE });
+      }
+      throw new SayError(/abort/i.test(msg) ? "Speech took too long." : msg, /abort/i.test(msg) ? 504 : /401|403/.test(msg) ? 503 : 502);
+    }
+  }
+  return synthesizeGemini(text, opts);
+}
+
+async function synthesizeGemini(
+  text: string, opts: { model?: string; voice?: string; onChunk?: (pcm: Buffer) => void; onFirst?: (ms: number) => void } = {},
+): Promise<Buffer> {
   if (!geminiConfigured()) throw new SayError(MISSING_KEY, 503);
-  const model = opts.model ?? SAY_MODEL;
+  const model = opts.model ?? GEMINI_SAY_MODEL;
   const body = JSON.stringify({
     contents: [{ parts: [{ text }] }],
     generationConfig: {
       responseModalities: ["AUDIO"],
-      speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: opts.voice ?? SAY_VOICE } } },
+      speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: opts.voice ?? GEMINI_SAY_VOICE } } },
     },
   });
   let lastErr: unknown;
@@ -141,7 +164,9 @@ export function cleanText(text: unknown): string | null {
   const t = typeof text === "string" ? text.replace(/\s+/g, " ").trim() : "";
   return t && t.length <= MAX_CHARS ? t : null;
 }
-export const voiceOf = (voice: unknown) => (typeof voice === "string" && /^[A-Za-z]{2,20}$/.test(voice) ? voice : SAY_VOICE);
+export const voiceOf = (voice: unknown) => (typeof voice === "string" && /^[A-Za-z0-9]{2,32}$/.test(voice) ? voice : SAY_VOICE);
+/** Gemini Live speaks with Gemini's own voices (Kore, Puck...), also when /api/say uses Gradium. */
+export const geminiVoiceOf = (voice: unknown) => (typeof voice === "string" && /^[A-Za-z]{2,20}$/.test(voice) ? voice : GEMINI_SAY_VOICE);
 export { SayError };
 
 const router = Router();

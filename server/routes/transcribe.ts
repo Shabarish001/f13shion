@@ -15,6 +15,7 @@
 import { Router } from "express";
 import multer from "multer";
 import { ai, MODELS } from "../ai.ts";
+import { gradiumEnabled, gradiumTranscribe } from "../gradium.ts";
 
 const MODEL = process.env.AI_MODEL_TRANSCRIBE ?? MODELS.audio; // gemini-3.5-flash-lite
 const COMMAND_MODEL = process.env.AI_MODEL_TRANSCRIBE_COMMAND ?? "gemini-3.1-flash-lite";
@@ -222,6 +223,20 @@ export async function transcribeBuffer(buf: Buffer, filename: string, mimeType: 
     throw new TranscribeError(`Audio format ${mimeType} isn't supported. Send WAV or MP3.`, 415);
   }
   const started = Date.now();
+  if (gradiumEnabled() && format === "wav") {
+    // Gradium STT (hackathon voice provider). Silence check first so noise never becomes a command.
+    try {
+      const speechMs = voicedMs(buf);
+      const text = speechMs === 0 ? "" : fixHomophones(await gradiumTranscribe(buf));
+      const ms = Date.now() - started;
+      console.log(`[transcribe] gradium ${buf.length} B (${speechMs ?? "?"} ms voiced) in ${ms} ms: ${JSON.stringify(text)}`);
+      return { text, model: "gradium-stt", ms };
+    } catch (e) {
+      // Demo safety: Gradium down or slow -> the Gemini transcription below, as before Gradium.
+      const msg = e instanceof Error ? e.message : String(e);
+      console.warn(`[transcribe] gradium failed after ${Date.now() - started} ms, falling back to Gemini:`, msg.slice(0, 200));
+    }
+  }
   try {
     const speechMs = format === "wav" ? voicedMs(buf) : null;
     const { text, via } = await transcribeClip({ data: buf.toString("base64"), format }, speechMs);
