@@ -142,6 +142,7 @@ for f in range(1, END + 1):
     sc.frame_set(f); track[f] = {k: [round(c, 4) for c in world_to_camera_view(sc, cam, v)[:2]] for k, v in LM.items()}
 json.dump({'end': END, 'drop': DROP, 'clicks': {'NECK': 30, 'SHOULDER': 45, 'SIDE': 75, 'HEM': 105}, 'track': track},
           open(os.path.join(out, 'track.json'), 'w'))
+if os.environ.get('TRACK_ONLY'): print('TRACK', os.path.join(out, 'track.json')); sys.exit(0)
 sc.render.image_settings.file_format = 'PNG'
 if test and not os.environ.get('CLIP'):
     for f in ((1,) if os.environ.get('DBG') else tuple(int(x) for x in os.environ.get('FR', '30,75,120,180,228,241,246,270').split(','))):

@@ -122,6 +122,7 @@ for f in range(1, END + 1):
     track[f] = {k: [round(c, 4) for c in world_to_camera_view(sc, cam, v)[:2]] for k, v in (('HEM', hem), ('CUFF', cuff))}
 json.dump({'end': END, 'marks': dict(HEM=[HEM0, HEM1], SLEEVE=[SLV0, SLV1], SNAP=SNAP, MONO=[MONO0, MONO1]), 'track': track},
           open(os.path.join(out, 'track.json'), 'w'))
+if os.environ.get('TRACK_ONLY'): print('TRACK', os.path.join(out, 'track.json')); sys.exit(0)
 
 sc.render.image_settings.file_format = 'PNG'
 if test and not os.environ.get('CLIP'):
