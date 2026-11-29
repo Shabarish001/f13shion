@@ -55,6 +55,13 @@ export interface DraftOptions {
 }
 
 /** spec.features.ease ("+2 cm", "4", "-1 cm") in cm, clamped to -8..20; 0 when absent. */
+/** spec.features.lengthadjust ("-10 cm") in cm, -40..40: added to the leg, skirt or top hem (src/pattern/length.ts). */
+export function lengthAdjustOf(text: string | undefined): number {
+  const m = /(-?\d+(?:[.,]\d+)?)/.exec(text ?? "");
+  const v = m ? parseFloat(m[1].replace(",", ".")) : 0;
+  return Number.isFinite(v) ? Math.max(-40, Math.min(40, v)) : 0;
+}
+
 export function easeOf(text: string | undefined): number {
   const m = /(-?\d+(?:[.,]\d+)?)/.exec(text ?? "");
   const v = m ? parseFloat(m[1].replace(",", ".")) : 0;

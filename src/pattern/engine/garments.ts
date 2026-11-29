@@ -10,7 +10,7 @@
 // from the chest and the back length with standard proportions (bodyOf).
 import type { Garment, Measurements, Piece, Seam, Spec } from "../../contract";
 import { Builder, toPieces } from "./build";
-import { easeOf, necklineOf, type HalfPiece, type Neckline } from "./draft";
+import { easeOf, lengthAdjustOf, necklineOf, type HalfPiece, type Neckline } from "./draft";
 import { cubic, dist, quad, type Pt } from "./geometry";
 
 type M = Omit<Measurements, "size">;
@@ -79,6 +79,8 @@ export interface GarmentOptions {
   slit: "left" | "right" | "front" | "back" | null;
   /** cm over the chest on top of the fit's ease (spec.features.ease, draft.ts easeOf). */
   extraEase: number;
+  /** cm added to the length (negative = shorter): legs, skirt or top hem (spec.features.lengthadjust, src/pattern/length.ts). */
+  lengthAdj: number;
   /** Straps instead of a shoulder (sleeveless dress or jumpsuit): spaghetti (1.2 cm) or wide (3 cm), from
    *  spec.features.straps. Halter, one-shoulder and strapless aren't drafted yet: see patternLimits(). */
   straps: "spaghetti" | "wide" | null;
@@ -125,6 +127,7 @@ export function garmentOptions(spec: Partial<Spec>): GarmentOptions {
     hood: g === "hoodie" ? !/none|no|without/.test(hoodT) : /yes|hood/.test(hoodT) && (g === "jacket" || g === "coat"),
     slit: (g === "skirt" || g === "dress") && /^(left|right|front|back)$/.test(f.slit ?? "") ? (f.slit as GarmentOptions["slit"]) : null,
     extraEase: easeOf(f.ease),
+    lengthAdj: lengthAdjustOf(f.lengthadjust),
     straps: strapsOf(g, spec),
     sweetheart: /sweetheart/.test((f.neckline ?? "").toLowerCase()),
   };
@@ -477,6 +480,7 @@ export function buildGarment(spec: Partial<Spec>, m: M, opts: { darts?: boolean 
     };
     let hemY = isTop ? m.backLength * (lengthOf[g] ?? 0.9) : waistY;
     if (isTop && o.length === "cropped") hemY = waistY + 2;
+    if (isTop && o.lengthAdj) hemY = Math.max(waistY + 2, hemY + o.lengthAdj);
     const lapel = (g === "jacket" || g === "coat") && o.collar !== "mandarin";
     const open = o.closure === "buttons" || o.closure === "zip" || o.closure === "double" || lapel;
     const wrap = g === "dress" && o.closure === "wrap";
@@ -762,7 +766,7 @@ export function buildGarment(spec: Partial<Spec>, m: M, opts: { darts?: boolean 
   // ---- skirt ----
   if (withSkirt) {
     const lengths: Record<string, number> = { mini: 42, short: 45, knee: 58, midi: 76, maxi: 100 };
-    const L = (lengths[o.length ?? "knee"] ?? 58) * scale;
+    const L = Math.max(20, (lengths[o.length ?? "knee"] ?? 58) * scale + (o.lengthAdj ?? 0));
     const wrapSkirt = o.closure === "wrap";
     const frontQ = g === "dress" && bodiceRefs ? S(bodiceRefs.front("left")[0], "hem_side", "hem_cf")[0].lengthCm : waistQ;
     const backQ = g === "dress" && bodiceRefs ? S(bodiceRefs.back("left")[0], "hem_side", "hem_cb")[0].lengthCm : waistQ;
@@ -845,8 +849,8 @@ export function buildGarment(spec: Partial<Spec>, m: M, opts: { darts?: boolean 
     const shortLen: Record<string, number> = { mini: 6, short: 12, knee: 26, midi: 34 };
     // long legs: full inseam, or shortened for a cropped (7/8), calf (midi) or knee length
     const legLen: Record<string, number> = { cropped: 0.88, midi: 0.7, knee: 0.48 };
-    const L = shorts ? R + (shortLen[o.length ?? "short"] ?? 14) * scale : R + b.inseam * (g === "trousers" ? legLen[o.length ?? ""] ?? 1 : 1);
-    const kneeY = shorts ? null : R + b.inseam * 0.45;
+    const L = Math.max(R + 4, (shorts ? R + (shortLen[o.length ?? "short"] ?? 14) * scale : R + b.inseam * (g === "trousers" ? legLen[o.length ?? ""] ?? 1 : 1)) + (o.lengthAdj ?? 0));
+    const kneeY = shorts ? null : Math.min(R + b.inseam * 0.45, L - 4);
     // the back legs take a waist dart each (not a jumpsuit's: its legs hang from the bodice)
     const legDart: Dart | undefined = darts && g !== "jumpsuit" && hipQ - waistQ > 2 ? { w: Math.round(Math.min(2.5, (hipQ - waistQ) * 0.4) * 10) / 10, len: 11 } : undefined;
     // a fly zip down the top of the centre front (not on a jumpsuit: it opens at the back or the front bodice), and

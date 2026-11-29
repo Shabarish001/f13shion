@@ -9,6 +9,7 @@ import { describeSpec } from "../spec/describe";
 import { store } from "../store";
 import { summarize } from "../voice/router";
 import { forLive, runPlan } from "../agent/runner";
+import { keepExactLength } from "../pattern/lengthText";
 import type { Call } from "../voice/tools";
 import { useChat } from "./chat";
 import { voiceTurn } from "./voiceTurn";
@@ -165,7 +166,7 @@ export async function runTools(
     void newDesign((nd.args as { brief: string }).brief);   // the narrator tells Live when it's drawn
     return calls.map((c) => ({ id: c.id, name: c.name, response: c === nd ? { status: "started", note: "Drawing the new design takes 10-30 s; the app will tell you when it's ready." } : { error: "Skipped: a new design replaces the current one." } }));
   }
-  const results = await runPlan(title, calls.map(strip), {
+  const results = await runPlan(title, keepExactLength(said, calls.map(strip), store().spec.garment), {
     source: "live", silent: true,
     onBackgroundDone: (r) => send({ type: "note", text: `${r.step}: ${r.ok ? r.note ?? "done" : `failed: ${r.error}`}. The design is now: ${design()}.` }),
   });

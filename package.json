@@ -11,7 +11,7 @@
     "start": "node --env-file-if-exists=.env --import tsx server/index.ts --serve",
     "live": "node --import tsx server/live.ts",
     "typecheck": "tsc -b",
-    "check:pattern": "tsx src/pattern/engine/check.ts && tsx src/pattern/straps.check.ts && tsx src/pattern/actions.check.ts && tsx src/pattern/smart.check.ts && tsx src/pattern/print.check.ts",
+    "check:pattern": "tsx src/pattern/engine/check.ts && tsx src/pattern/straps.check.ts && tsx src/pattern/actions.check.ts && tsx src/pattern/smart.check.ts && tsx src/pattern/print.check.ts && tsx src/pattern/length.check.ts",
     "check:3d": "node src/three/drape.check.mjs",
     "check:chain": "tsx src/integration/chain.check.ts",
     "check:demo": "node src/integration/demo.check.mjs",

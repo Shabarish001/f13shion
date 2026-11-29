@@ -20,6 +20,8 @@ import { create } from "zustand";
 import { recentTurns } from "./memory";
 import { skinFix } from "../spec/skins";
 import { lookNow } from "../agent/look";
+import { applyLengthChange } from "../pattern/length";
+import { keepExactLength } from "../pattern/lengthText";
 
 export type RouteResult = "handled" | "new-design";
 
@@ -179,7 +181,11 @@ export async function dispatch(c: Call): Promise<string | null> {
     case "undo":
       for (let i = 0; i < c.args.steps; i++) undoLatest();
       return null;
-    case "change_design": await s.change_design(c.args.change); return null;
+    case "change_design":
+      // "10 cm shorter" on trousers, a skirt, a dress...: an exact length change on the pattern and 3D (src/pattern/length.ts),
+      // not a redraw that may ignore the number
+      if (applyLengthChange(c.args.change)) return null;
+      await s.change_design(c.args.change); return null;
     case "place_graphic": await s.place_graphic(c.args.prompt, c.args.pieceId ?? ""); return null;
     case "factory_pack": if (stubbed("factory_pack")) return "Factory pack"; await s.factory_pack(c.args.language); return null;
     case "set_size": if (stubbed("set_size")) return "B"; s.set_size(c.args.size as Size); return null;
@@ -279,7 +285,7 @@ export async function routeText(text: string, opts: { source?: "text" | "voice" 
   }
   plan.done();
 
-  const calls = body.calls ?? [];
+  const calls = keepExactLength(t, body.calls ?? [], store().spec.garment);
   if (calls.length === 1 && calls[0].name === "new_design") {
     log({ text: title, calls: ["new_design"], routeMs: body.ms, notWired: [], model: body.model });
     return "new-design";

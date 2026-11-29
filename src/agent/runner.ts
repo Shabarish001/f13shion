@@ -23,6 +23,8 @@ import { resolveGraphic, takeGraphicNote } from "../region/ops";
 import { remember } from "../voice/memory";
 import { screenFor, SKETCH_NOTICE } from "./stay";
 import { skinHint } from "../spec/skins";
+import { takeLengthNote } from "../pattern/length";
+import { lengthChange, LENGTH_GARMENTS } from "../pattern/lengthText";
 import { pickLine as pick, planSentence, stepLabel, STOPPED, NOTHING_TO_UNDO, UNDONE_ALL } from "./words";
 
 // ---- timing of the choreography (ms) ----
@@ -222,7 +224,7 @@ async function act(c: Call, step: Step, plan: Plan, signal: AbortSignal, opts: R
         : c.name === "add_piece" || c.name === "remove_piece" ? `${before.pieces} → ${now.pieces.length} pieces`
         : c.name === "undo" ? (before.history === 0 ? "nothing to undo" : "undone")
         : c.name === "recolor" ? recolorNote(c.args, before.colors)
-        : c.name === "change_design" ? "redrawn"
+        : c.name === "change_design" ? takeLengthNote() ?? "redrawn"
         // "zebra" with no "print" or "little": the markings, and one line on how to get the animals (src/spec/skins.ts)
         // a change to the print on ("make the print thicker"): what changed, in words
         : c.name === "set_print" && c.args.look?.words ? `${c.args.motif ?? "print"}: ${c.args.look.words}`
@@ -258,6 +260,9 @@ function similarColor(x: string, y: string): boolean {
   const dh = Math.abs(a.h - b.h);
   return Math.min(dh, 360 - dh) <= 45;
 }
+
+/** change_design that is really an exact length change (src/pattern/length.ts): applied on the pattern, no redraw. */
+const isLengthEdit = (c: Call) => c.name === "change_design" && lengthChange(c.args.change) != null && LENGTH_GARMENTS.includes(store().spec.garment);
 
 /** Render and the factory pack: start, show a timer, let the plan and new commands go on. */
 function background(c: Call, step: Step, plan: Plan, opts: RunOpts, signal: AbortSignal): StepResult {
@@ -367,7 +372,8 @@ async function executePlan(title: string, calls: Call[], opts: RunOpts = {}): Pr
         } else if (store().brief) {
           // A step goes to the screen that shows its effect, so the user watches it happen; but an edit made on the
           // studio or the pattern stays there (src/agent/stay.ts): the sketch updates behind, with a notice.
-          const to = screenFor(c, ui.screen(), opts.stayOn);
+          // an exact length change shows on the pattern / 3D, like a measurement, not on the drawing
+          const to = screenFor(isLengthEdit(c) ? ({ name: "set_measurement", args: { name: "chest", cm: 1 } } as Call) : c, ui.screen(), opts.stayOn);
           if (to) await showScreen(to, signal);
         }
         if (c.name !== "navigate") await point(controlFor(c), step.label, signal);
