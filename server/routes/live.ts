@@ -26,9 +26,8 @@ import { Router } from "express";
 import { GEMINI_BASE, geminiAuthHeaders, geminiConfigured, MISSING_KEY } from "../ai.ts";
 import { ArgSchemas, TOOL_DEFS, type Call } from "../../src/voice/tools.ts";
 import { acceptWs, connectWs, WsHandshakeError, type WsConn } from "./live-ws.ts";
-import { SAY_VOICE, voiceOf } from "./say.ts";
-
-const LOCAL_ORIGIN = /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d{1,5})?$/;
+import { GEMINI_SAY_VOICE, geminiVoiceOf } from "./say.ts";
+import { allowedOrigin } from "../origins.ts";
 
 export const LIVE_MODELS = [
   process.env.AI_MODEL_LIVE ?? "gemini-3.8-live",
@@ -97,7 +96,7 @@ ${LOOK_RULES}
 Current design: ${JSON.stringify(state ?? {})}`;
 }
 
-export function liveSetup(model: string, state: unknown, lang: string, voice = SAY_VOICE) {
+export function liveSetup(model: string, state: unknown, lang: string, voice = GEMINI_SAY_VOICE) {
   return {
     setup: {
       model: `models/${model}`,
@@ -267,7 +266,7 @@ function session(browser: WsConn) {
       started = true;
       try {
         const lang = typeof m.lang === "string" && /^[a-z]{2,5}(?:-[A-Za-z0-9]{2,8})?$/.test(m.lang) ? m.lang : "en";
-        const voice = voiceOf(m.voice);
+        const voice = geminiVoiceOf(m.voice);
         const u = await openLive((model) => liveSetup(model, m.state, lang, voice));
         if (ending || !browser.isOpen) { u.conn.close(1000, "browser gone"); return; }
         up = u.conn;
@@ -309,7 +308,7 @@ export function liveUpgrade(req: http.IncomingMessage, socket: Duplex, head: Buf
   socket.on("error", () => {});
   if ((req.url ?? "").split("?")[0] !== "/api/live") { socket.destroy(); return; }
   const origin = req.headers.origin;
-  if (origin && !LOCAL_ORIGIN.test(origin)) {
+  if (origin && !allowedOrigin(origin)) {
     socket.end("HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n");
     return;
   }

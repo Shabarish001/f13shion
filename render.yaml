@@ -1,0 +1,28 @@
+# Render blueprint: the whole app (built page + API server) as one web service, one address.
+# Render > New > Blueprint > pick this repo. Then fill the three secret keys in the service's Environment tab.
+services:
+  - type: web
+    name: f13shion
+    runtime: node
+    plan: free            # free sleeps after 15 min idle (first visit then waits ~1 min); "starter" never sleeps
+    region: frankfurt
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: node --import tsx server/index.ts
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: HOST
+        value: 0.0.0.0
+      - key: SERVE_APP
+        value: "1"
+      - key: RATE_LIMIT          # AI calls per visitor per 10 minutes
+        value: "120"
+      - key: ALLOWED_ORIGINS     # the Vercel site forwards /api here
+        value: https://f13shion.vercel.app
+      - key: ESPRESSO_API_KEY
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GRADIUM_API_KEY
+        sync: false

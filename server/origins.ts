@@ -1,0 +1,11 @@
+// Which web pages may call the API. Locally: localhost only. Deployed: also the site's own public address (Render sets
+// RENDER_EXTERNAL_URL) and any address in ALLOWED_ORIGINS (comma-separated, e.g. the Vercel site that forwards /api).
+const LOCAL_ORIGIN = /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d{1,5})?$/;
+
+const listed = new Set(
+  [process.env.RENDER_EXTERNAL_URL, ...(process.env.ALLOWED_ORIGINS ?? "").split(",")]
+    .map((o) => (o ?? "").trim().replace(/\/+$/, ""))
+    .filter(Boolean),
+);
+
+export const allowedOrigin = (origin: string) => LOCAL_ORIGIN.test(origin) || listed.has(origin.replace(/\/+$/, ""));

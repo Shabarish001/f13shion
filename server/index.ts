@@ -13,20 +13,34 @@ import pack from "./routes/pack.ts";
 import say from "./routes/say.ts";
 import live, { liveUpgrade } from "./routes/live.ts";
 import render from "./routes/render.ts";
-
-const LOCAL_ORIGIN = /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d{1,5})?$/;
+import { allowedOrigin } from "./origins.ts";
+import { rateLimit } from "./limit.ts";
+import { existsSync } from "node:fs";
+import { join } from "node:path";
 
 const app = express();
 // Security headers (HSTS, CSP, X-Frame-Options, nosniff, ...) on every response.
-app.use(helmet());
+app.use(helmet({
+  // The app makes its own textures, audio and workers in the browser (blob:/data: URLs: 3D model textures, spoken
+  // answers, F13 tiles), which matters once this server also serves the page (SERVE_APP=1). Nothing from other sites.
+  contentSecurityPolicy: { directives: {
+    "img-src": ["'self'", "data:", "blob:"],
+    "media-src": ["'self'", "data:", "blob:"],
+    "connect-src": ["'self'", "data:", "blob:"],
+    "worker-src": ["'self'", "blob:"],
+    "script-src": ["'self'", "'wasm-unsafe-eval'"],
+  } },
+}));
+app.set("trust proxy", 1);   // behind Render's / Vercel's proxy: req.ip is the visitor, for the rate limit
 app.use("/api", (req, res, next) => {
   const origin = req.headers.origin;
-  if (origin && !LOCAL_ORIGIN.test(origin)) {
+  if (origin && !allowedOrigin(origin)) {
     res.status(403).json({ error: "Forbidden origin" });
     return;
   }
   next();
 });
+app.use("/api", rateLimit());
 app.use(["/api/import", "/api/render"], express.json({ limit: "20mb" }));
 app.use(express.json({ limit: "1mb" }));
 
@@ -60,6 +74,14 @@ app.use("/api", pack);       // POST /api/pack        Factory pack subchat
 app.use("/api", say);        // POST /api/say, /api/talk  Voice assistant subchat
 app.use("/api", live);       // GET /api/live/status  Voice assistant subchat (WS /api/live below)
 app.use("/api", render);     // POST /api/render      Person C (3D)
+
+// Deployed (SERVE_APP=1, render.yaml): this server also serves the built app (npm run build -> dist/), so the app
+// and its API share one address. Locally Vite serves the app and this stays off.
+const DIST = join(process.cwd(), "dist");
+if (process.env.SERVE_APP === "1" && existsSync(DIST)) {
+  app.use(express.static(DIST, { index: false, maxAge: "1h" }));
+  app.get(/^(?!\/api\/).*/, (_req, res) => res.sendFile(join(DIST, "index.html")));
+}
 
 const port = Number(process.env.PORT ?? 8787);
 const host = process.env.HOST ?? "127.0.0.1";
