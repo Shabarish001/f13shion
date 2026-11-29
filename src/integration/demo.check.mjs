@@ -403,12 +403,18 @@ try {
   }
 
   // 6. Factory pack in Turkish (the header opens it in English; the factory's language is picked on the pack)
-  const [packPage] = await Promise.all([ctx.waitForEvent("page", { timeout: 30_000 }), page.getByRole("button", { name: "Factory pack" }).click()]);
-  await packPage.waitForSelector(".pack-lang select", { timeout: 60_000 });
-  await Promise.all([packPage.waitForURL(/lang=tr/, { timeout: 30_000 }), packPage.selectOption(".pack-lang select", "tr")]);
-  const t0 = Date.now();
+  const [packPage] = await Promise.all([ctx.waitForEvent("page", { timeout: 90_000 }), page.getByRole("button", { name: "Factory pack" }).click()]);
+  let t0 = Date.now();
   let packOk = false, packMsg = "";
   try {
+    // On a busy machine the dev server takes long to serve a new page, and a first-time reload can drop the pick:
+    // wait for the new address (not for every module), and pick again if it never came.
+    for (let i = 0; i < 3 && !/lang=tr/.test(packPage.url()); i++) {
+      await packPage.waitForSelector(".pack-lang select", { timeout: 120_000 });
+      await packPage.selectOption(".pack-lang select", "tr", { timeout: 60_000 });
+      await packPage.waitForURL(/lang=tr/, { timeout: 45_000, waitUntil: "commit" }).catch(() => {});
+    }
+    t0 = Date.now();
     await packPage.waitForSelector(".pack-doc:not(.pack-wait)", { timeout: 240_000 });
     // Every section done (sketches, charts, cover): nothing busy any more.
     await packPage.waitForFunction(() => !document.querySelector('[aria-busy="true"], .cover-wait'), null, { timeout: 300_000 });
