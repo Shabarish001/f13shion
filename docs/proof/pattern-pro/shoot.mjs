@@ -112,5 +112,28 @@ else if (scenario === "measure") {
   console.log("labels:", await page.$$eval("svg.pe-mat > text.pe-len", (ts) => ts.map((t) => t.textContent).join(" | ")));
   await shot("seam-labels");
 }
+else if (scenario.startsWith("edge:")) {
+  // zoom on a piece, click its lowest edge (the hem), set its seam allowance to the button given (default 4 cm)
+  const [id, cm = "4"] = scenario.slice(5).split("=");
+  await select(id);
+  const box = await page.$eval(`g.pe-piece[aria-label="${await page.evaluate((id) => window.__store.getState().pieces.find((p) => p.id === id).name, id)}"]`, (g) => { const b = g.getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2]; });
+  await page.mouse.move(box[0], box[1]);
+  for (let i = 0; i < 2; i++) { await page.mouse.wheel(0, -250); await page.waitForTimeout(60); }
+  await page.waitForTimeout(300);
+  await shot("zoom");
+  const mids = await page.$$eval(".pe-smart .pe-edge", (es) => es.map((e) => {
+    const L = e.getTotalLength(), p = e.getPointAtLength(L * 0.3), m = e.getScreenCTM();
+    const q = new DOMPoint(p.x, p.y).matrixTransform(m); return [q.x, q.y];
+  }));
+  const low = mids.reduce((a, b) => (b[1] > a[1] ? b : a));
+  await page.mouse.click(low[0], low[1]);
+  await page.waitForTimeout(300);
+  console.log("edge:", (await page.$eval(".pe-info", (e) => e.innerText)).replace(/\s+/g, " "));
+  await page.locator(".pe-sa button", { hasText: new RegExp(`^${cm}$`) }).click();
+  await page.waitForTimeout(500);
+  console.log("after:", (await page.$eval(".pe-info", (e) => e.innerText)).replace(/\s+/g, " "));
+  console.log("inspector SA:", await page.$eval(".gl-dl", (e) => e.innerText.replace(/\s+/g, " ")).catch(() => "?"));
+  await shot("sa");
+}
 if (errors.length) console.log("page errors:", errors);
 await browser.close();

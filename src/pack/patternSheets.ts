@@ -6,6 +6,7 @@
 //   mapSvg     the small assembly map of the tiles
 //   markerSvg  the cutting marker on the fabric, pieces numbered (legend in the page)
 // Every number is in cm, y down, like the contract.
+import { cutLine } from "../pattern/allowance";
 import type { Piece, Seam, Spec } from "../contract";
 import { computeLayout, copiesOf, type Marker } from "../pattern/engine/layout";
 import { marksSvg, pieceMarks } from "../pattern/marks";
@@ -67,9 +68,8 @@ export function pieceArt(p: Piece, marks: ReturnType<typeof marksOf>, l: PieceLa
   const w = x1 - x0, h = y1 - y0;
   const cx = (x0 + x1) / 2 + dx, cy = (y0 + y1) / 2 + dy;
   const out: string[] = [
-    // cut line = sewing line + seam allowance: a wide dark stroke under a slightly narrower white one
-    `<path d="${d}" fill="none" stroke="#111" stroke-width="${f(2 * sa + 0.1)}" stroke-linejoin="round"/>`,
-    `<path d="${d}" fill="#fff" stroke="#fff" stroke-width="${f(2 * sa - 0.1)}" stroke-linejoin="round"/>`,
+    // cut line = the sewing line offset by each edge's seam allowance (hems deeper), from B's allowance.ts
+    `<path d="M${cutLine(p).map(([x, y]) => `${f(x + dx)},${f(y + dy)}`).join("L")}Z" fill="#fff" stroke="#111" stroke-width="0.1" stroke-linejoin="miter"/>`,
     `<path d="${d}" fill="#fbf7e6" stroke="#111" stroke-width="0.07" stroke-dasharray="0.5 0.3"/>`,
     marksSvg(marks.get(p.id) ?? [], dx, dy),
   ];

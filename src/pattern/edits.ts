@@ -14,6 +14,8 @@ type Side = Omit<SeamSide, "lengthCm">;
 
 /** Point moves on one piece, made on an outline of `n` points (dropped if a spec change alters the count). */
 export interface PointEdit { n: number; d: Record<number, Vec> }
+/** Seam allowance per outline segment on one piece, set by hand (dropped if a spec change alters the point count). */
+export interface SaEdit { n: number; d: Record<number, number> }
 /** A seam added by hand: edge a sewn to edge b. */
 export interface Join { id: string; order: number; a: Side; b: Side; na: number; nb: number }
 
@@ -24,19 +26,20 @@ export interface EditsData {
   unpicked: string[];
   joins: Join[];
   moves: Record<string, Vec>;   // cutting layout: placement key -> position (dx, dy), cm
+  sa: Record<string, SaEdit>;   // seam allowance per edge, by piece
   symmetric: boolean;           // mirror point edits onto the other side of the shirt
   followSeams: boolean;         // smart moves: the other side of a sewn seam follows, so it still matches. Off by
                                 // default: a designer expects an edit to stay on the piece they drag (pattern review)
 }
 
-export const NO_EDITS: EditsData = { points: {}, seamOrder: {}, flipped: [], unpicked: [], joins: [], moves: {}, symmetric: true, followSeams: false };
+export const NO_EDITS: EditsData = { points: {}, seamOrder: {}, flipped: [], unpicked: [], joins: [], moves: {}, sa: {}, symmetric: true, followSeams: false };
 
 /** True when anything would change the pattern or layout. */
 export const hasEdits = (e: EditsData) => Object.keys(e.points).length > 0 || Object.keys(e.seamOrder).length > 0 ||
-  e.flipped.length > 0 || e.unpicked.length > 0 || e.joins.length > 0 || Object.keys(e.moves).length > 0;
+  e.flipped.length > 0 || e.unpicked.length > 0 || e.joins.length > 0 || Object.keys(e.moves).length > 0 || Object.keys(e.sa ?? {}).length > 0;
 
 /** What the engine output depends on, for the regenerate key. */
-export const editsKey = (e: EditsData) => JSON.stringify([e.points, e.seamOrder, e.flipped, e.unpicked, e.joins, e.moves]);
+export const editsKey = (e: EditsData) => JSON.stringify([e.points, e.seamOrder, e.flipped, e.unpicked, e.joins, e.moves, e.sa ?? {}]);
 
 // ---- pure geometry helpers ----
 
@@ -86,11 +89,16 @@ const sideLength = (p: Piece, s: Side) => r2(polyLength(p.outline, walk(p.outlin
 
 /** Applies the hand edits to an engine result. With no edits it returns the input unchanged (same objects). */
 export function applyEdits(pattern: Pattern, e: EditsData): Pattern {
-  if (!Object.keys(e.points).length && !Object.keys(e.seamOrder).length && !e.flipped.length && !e.unpicked.length && !e.joins.length) {
+  const sa = e.sa ?? {};
+  if (!Object.keys(e.points).length && !Object.keys(e.seamOrder).length && !e.flipped.length && !e.unpicked.length && !e.joins.length && !Object.keys(sa).length) {
     return pattern;
   }
   const edited = new Set<string>();
-  const pieces = pattern.pieces.map((p) => {
+  const pieces = pattern.pieces.map((p0) => {
+    const se = sa[p0.id];
+    const p = se && se.n === p0.outline.length
+      ? { ...p0, edgeSaCm: p0.outline.map((_, i) => se.d[i] ?? p0.edgeSaCm?.[i] ?? p0.seamAllowanceCm) }
+      : p0;
     const pe = e.points[p.id];
     if (!pe || pe.n !== p.outline.length) return p;
     const outline = p.outline.map(([x, y], i): [number, number] => {
@@ -127,7 +135,7 @@ export function applyEdits(pattern: Pattern, e: EditsData): Pattern {
 
 type Snapshot = Omit<EditsData, "symmetric" | "followSeams">;
 const snapshot = (e: EditsData): Snapshot =>
-  ({ points: e.points, seamOrder: e.seamOrder, flipped: e.flipped, unpicked: e.unpicked, joins: e.joins, moves: e.moves });
+  ({ points: e.points, seamOrder: e.seamOrder, flipped: e.flipped, unpicked: e.unpicked, joins: e.joins, moves: e.moves, sa: e.sa ?? {} });
 
 export interface EditsActions {
   /** Undo and redo history of every hand edit (most recent last). */
@@ -149,6 +157,8 @@ export interface EditsActions {
   /** Sew edge a (points i to j on piece a) to edge b. Returns the new seam id. */
   addJoin(a: Piece, ai: number, aj: number, b: Piece, bi: number, bj: number): string;
   movePlacement(key: string, dx: number, dy: number): void;
+  /** Seam allowance (cm) on outline segments, several pieces in one undo step: [piece, its point count, segments]. */
+  setSa(cm: number, targets: { pieceId: string; n: number; segs: number[] }[]): void;
   repack(): void;
   setSymmetric(on: boolean): void;
   resetAll(): void;
@@ -269,6 +279,17 @@ export const usePatternEdits = create<EditsData & EditsActions>()((rawSet, get) 
   },
 
   movePlacement: (key, dx, dy) => set({ moves: { ...get().moves, [key]: [r2(dx), r2(dy)] } }),
+  setSa: (cm, targets) => {
+    const sa = { ...(get().sa ?? {}) };
+    const v = Math.round(Math.max(0, Math.min(10, cm)) * 10) / 10;
+    for (const t of targets) {
+      const prev = sa[t.pieceId]?.n === t.n ? sa[t.pieceId] : { n: t.n, d: {} };
+      const d = { ...prev.d };
+      for (const k of t.segs) d[k] = v;
+      sa[t.pieceId] = { n: t.n, d };
+    }
+    if (targets.length) set({ sa });
+  },
   repack: () => set({ moves: {} }),
   setSymmetric: (on) => rawSet({ symmetric: on }),
   resetAll: () => { if (hasEdits(get())) set({ ...snapshot(NO_EDITS) }); },

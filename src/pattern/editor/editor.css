@@ -43,7 +43,12 @@
 /* the seam allowance, drawn as pattern paper around the sewing line */
 .pe-allow { fill: var(--pe-paper); stroke: var(--pe-paper); stroke-linejoin: round; }
 .pe-sew { fill: none; stroke: var(--pe-ink); stroke-width: 0.12; stroke-dasharray: 0.6 0.35; }
-.pe-notch { fill: var(--pe-ink); }
+.pe-notch { stroke: var(--pe-ink); stroke-width: 0.14; stroke-linecap: butt; pointer-events: none; }
+.pe-cut { fill: none; stroke: var(--pe-ink); stroke-width: 0.08; stroke-linejoin: miter; pointer-events: none; }
+.pe-grain { fill: none; stroke: var(--pe-ink); stroke-width: 0.1; stroke-linecap: round; stroke-linejoin: round; opacity: 0.75; pointer-events: none; }
+.pe-sa { display: inline-flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+.pe-sa input { width: 4.5em; }
+.pe-sa button[aria-pressed="true"] { background: var(--pe-ink); color: var(--pe-chalk, #fff); }
 .pe-label { fill: var(--pe-ink); fill-opacity: 0.7; text-anchor: middle; dominant-baseline: middle; pointer-events: none; font-weight: 500; }
 .pe-piece:hover .pe-allow { stroke: #f4ead0; fill: #f4ead0; }
 .pe-piece.is-selected .pe-allow, .pe-piece:focus-visible .pe-allow { stroke: var(--pe-chalk); fill: var(--pe-chalk); }

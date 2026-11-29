@@ -4,6 +4,7 @@ import type { Mark } from "./marks";
 import type { Piece, Seam, Size } from "../contract";
 import { store } from "../store";
 import { generateEdited } from "./actions";
+import { cutLine, grainArrow, maxSa, notchSlit, saLabel } from "./allowance";
 import { edits } from "./edits";
 import { copiesOf, computeLayout } from "./engine/layout";
 import { marksSvg, pieceMarks } from "./marks";
@@ -27,13 +28,12 @@ const piecesAt = (size: Size) => patternAt(size).pieces;
 
 function pieceGroup(pc: Piece, size: string, dx: number, dy: number, withFill: string | null, marks: Mark[] = []): string {
   const d = pathOf(pc, dx, dy);
-  const sa = pc.seamAllowanceCm;
   const [x0, y0, x1, y1] = pc.bbox;
   const cx = (x0 + x1) / 2 + dx, cy = (y0 + y1) / 2 + dy;
+  const cut = "M" + cutLine(pc).map(([x, y]) => `${f(x + dx)},${f(y + dy)}`).join("L") + "Z";
   const out = [
-    // cut line = sewing line + seam allowance: a wide black stroke under a slightly narrower white one
-    `<path d="${d}" fill="none" stroke="#111" stroke-width="${f(2 * sa + 0.06)}" stroke-linejoin="round"/>`,
-    `<path d="${d}" fill="#fff" stroke="#fff" stroke-width="${f(2 * sa - 0.06)}" stroke-linejoin="round"/>`,
+    // cut line (the sewing line offset by each edge's seam allowance), solid; sewing line dashed
+    `<path d="${cut}" fill="#fff" stroke="#111" stroke-width="0.06" stroke-linejoin="miter"/>`,
     `<path d="${d}" fill="${withFill ?? "#fdf6d8"}" stroke="#111" stroke-width="0.06" stroke-dasharray="0.4 0.25"/>`,
   ];
   out.push(marksSvg(marks, dx, dy));
@@ -42,23 +42,18 @@ function pieceGroup(pc: Piece, size: string, dx: number, dy: number, withFill: s
     out.push(`<image href="${esc(svgDataUrl(g.svg))}" x="${f(g.x + dx - w / 2)}" y="${f(g.y + dy - h / 2)}" width="${f(w)}" height="${f(h)}" ` +
       `transform="rotate(${g.rotateDeg} ${f(g.x + dx)} ${f(g.y + dy)})"/>`);
   }
-  // grain line with arrow heads
-  if (pc.grain === "vertical") {
-    const L = (y1 - y0) * 0.45;
-    out.push(`<path d="M${f(cx)},${f(cy - L / 2)} V${f(cy + L / 2)} M${f(cx - 0.5)},${f(cy - L / 2 + 0.9)} L${f(cx)},${f(cy - L / 2)} L${f(cx + 0.5)},${f(cy - L / 2 + 0.9)} ` +
-      `M${f(cx - 0.5)},${f(cy + L / 2 - 0.9)} L${f(cx)},${f(cy + L / 2)} L${f(cx + 0.5)},${f(cy + L / 2 - 0.9)}" stroke="#111" stroke-width="0.08" fill="none"/>`);
-  } else {
-    const L = (x1 - x0) * 0.4;
-    out.push(`<path d="M${f(cx - L / 2)},${f(cy)} H${f(cx + L / 2)} M${f(cx - L / 2 + 0.9)},${f(cy - 0.5)} L${f(cx - L / 2)},${f(cy)} L${f(cx - L / 2 + 0.9)},${f(cy + 0.5)} ` +
-      `M${f(cx + L / 2 - 0.9)},${f(cy - 0.5)} L${f(cx + L / 2)},${f(cy)} L${f(cx + L / 2 - 0.9)},${f(cy + 0.5)}" stroke="#111" stroke-width="0.08" fill="none"/>`);
+  // grain line with arrow heads; notches as slits cut in from the cut line
+  out.push(`<path d="${grainArrow(pc).map((l) => "M" + l.map(([x, y]) => `${f(x + dx)},${f(y + dy)}`).join("L")).join(" ")}" stroke="#111" stroke-width="0.08" fill="none"/>`);
+  for (const n of pc.notches) {
+    const [[ax, ay], [bx, by]] = notchSlit(pc, n);
+    out.push(`<line x1="${f(ax + dx)}" y1="${f(ay + dy)}" x2="${f(bx + dx)}" y2="${f(by + dy)}" stroke="#111" stroke-width="0.1"/>`);
   }
-  for (const [nx, ny] of pc.notches) out.push(`<circle cx="${f(nx + dx)}" cy="${f(ny + dy)}" r="0.35" fill="#e0b400" stroke="#111" stroke-width="0.05"/>`);
   const fs = Math.max(0.7, Math.min(1.6, Math.min(y1 - y0, x1 - x0) / 9));
   const ty = cy + (pc.grain === "vertical" ? 1.5 * fs : -1.2 * fs);
   const tx = cx + (pc.grain === "vertical" ? 1.2 * fs : 0);
   const anchor = pc.grain === "vertical" ? "start" : "middle";
   out.push(`<text x="${f(tx)}" y="${f(ty)}" font-size="${f(fs)}" font-weight="700" text-anchor="${anchor}">${esc(pc.name.toUpperCase())} · ${esc(size)}</text>`);
-  out.push(`<text x="${f(tx)}" y="${f(ty + fs * 1.1)}" font-size="${f(fs * 0.6)}" text-anchor="${anchor}">Cut ${pc.cutInFabric} · seam allowance ${pc.seamAllowanceCm} cm included outside the dashed line</text>`);
+  out.push(`<text x="${f(tx)}" y="${f(ty + fs * 1.1)}" font-size="${f(fs * 0.6)}" text-anchor="${anchor}">Cut ${pc.cutInFabric} · seam allowance ${saLabel(pc)} included outside the dashed line</text>`);
   return `<g class="piece" data-piece="${esc(pc.id)}">${out.join("")}</g>`;
 }
 
@@ -72,7 +67,7 @@ export function exportPieceSvg(pieceId: string, size: Size = store().measurement
   const pc = pieces.find((p) => p.id === pieceId);
   if (!pc) throw new Error(`exportPieceSvg: no piece "${pieceId}" at size ${size}`);
   const marks = pieceMarks(pieces, seams, store().spec.collar, store().spec.features?.closure, store().spec.cuff).get(pieceId) ?? [];
-  const m = 3;   // margin, cm
+  const m = 2 + maxSa(pc);   // margin, cm: room for the cut line
   const [x0, y0, x1, y1] = pc.bbox;
   const ruler = `<rect x="${m}" y="0.6" width="5" height="1" fill="none" stroke="#111" stroke-width="0.05"/><text x="${m + 5.4}" y="1.45" font-size="0.8">5 cm</text>`;
   return doc(x1 - x0 + 2 * m, y1 - y0 + 2 * m + 1, `${pc.name} · ${size}`, ruler + pieceGroup(pc, size, m - x0, m + 1 - y0, null, marks));

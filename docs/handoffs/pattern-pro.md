@@ -60,3 +60,25 @@ Working from `docs/critique/pattern.md`. Each round is a small commit on main; p
 - `glass.css`: `.gl .pe-len` is dark ink with a mat halo. It was white on the light Glass mat, so lengths were invisible.
 - Proof: `r4-after-hover-seam.jpg` (edge length), `r4-after-seam-labels.jpg` (26.2 vs 26.7 (+0.5)),
   `r4-after-ruler.jpg` (47.9 cm straight, 55.6 cm along the cap = armhole 54.6 + 1.0).
+
+## Round 5: grainline, slit notches, real seam allowance (per edge)
+- **Contract v2.4** (additive): `Piece.edgeSaCm?: number[]` holds the allowance per outline segment (segment i =
+  outline[i] → outline[i+1]). When it's absent, `seamAllowanceCm` applies everywhere, so nothing changes for C.
+- New `src/pattern/allowance.ts`: `edgeSa`, `maxSa`, `saLabel` ("1 cm, 3 cm on the hem"), `cutLine` (the outline
+  offset edge by edge, mitred, bevelled past 3× the SA, with a step where the SA changes), `notchSlit` (0.6 cm slit
+  in from the cut line, square to the edge), `grainArrow`, `seamSegments`, and `withHems` (engine default).
+- Engine (`engine/index.ts`): non-shirt garments get default hems on free, downward-facing edges of body pieces. Skirt
+  and trouser legs get 3 cm, jacket/coat 4, blouse 1.5, other tops 2. The **shirt keeps its 1 cm narrow hem** (and
+  uncuffed shirt sleeves already include their hem in the length), so the shirt golden is unchanged.
+- Edits (`edits.ts`): `sa: Record<pieceId, {n, d: {segment: cm}}>` and `setSa(cm, targets)`, with undo and in
+  `editsKey` / `hasEdits` / `snapshotEdits`. `applyEdits` writes `edgeSaCm`. `actions.ts regenerate` now treats a
+  changed `edgeSaCm` as a piece change. Before this, an SA-only edit never reached the store.
+- Editor: the cut line is a real path (the paper band is the cut polygon, with a thin solid cut stroke). It draws the
+  grain arrow and slit notches. **Click any edge** to get a "Seam allowance 0.7 / 1 / 1.5 / 2 / 3 / 4 / [__] cm"
+  control: in the seam editor for sewn edges, or "Edge of the back, not sewn to anything (a hem)" for free edges. It
+  applies to the edge, its mirror piece, and the other side of the seam.
+- Board, marker and layout padding use `maxSa`. The export (`export.ts`) and the pack (`patternSheets.ts`,
+  `pieceSvg.ts`) draw the real cut path. The inspector shows `saLabel`.
+- `capEase` only applies to sleeves now (the back was showing "cap −1.0").
+- Proof: `r5-before-zoom.jpg` (uniform band, dots for notches, no grain) vs `r5-after-zoom.jpg` / `r5-after-sa.jpg`
+  (grain arrows, slits, 3 cm hem set on the back: marker 1.57 → 1.65 m, inspector "1 CM, 3 CM ON THE HEM").

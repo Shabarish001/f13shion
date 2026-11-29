@@ -401,6 +401,19 @@ for (const garment of ["shirt", "t-shirt", "blouse", "hoodie", "jacket", "coat",
 s().setSpec(json("mocks/spec.json"));
 s().set_size("M");
 
+console.log("seam allowance per edge:");
+{
+  s().setSpec(json("mocks/spec.json"));
+  edits().resetAll();
+  const fl = s().pieces.find((p) => p.id === "front_left")!, v0 = s().version;
+  edits().setSa(1.5, [{ pieceId: "front_left", n: fl.outline.length, segs: [3, 4] }]);
+  const after = s().pieces.find((p) => p.id === "front_left")!;
+  check(after.edgeSaCm?.[3] === 1.5 && after.edgeSaCm?.[0] === 1 && s().version > v0 && s().changedPieceIds.includes("front_left"),
+    "a seam allowance set on two segments reaches the store (new version, the piece listed as changed)");
+  edits().undo();
+  check(!s().pieces.find((p) => p.id === "front_left")!.edgeSaCm, "undo takes it back");
+}
+
 console.log("waist and hip inputs, women's size chart:");
 {
   s().setSpec({ ...json("mocks/spec.json"), garment: "skirt" });

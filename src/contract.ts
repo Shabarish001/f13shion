@@ -9,6 +9,8 @@
 //       The 3D's exact-drape list moved to src/three/drapeGarments.ts (C owns it).
 // v2.3: StoreState.selectedPieceIds and selectedPart: a part clicked in the drawing lights all its pieces
 //       (collar = collar + collar stand, sleeve = both sleeves). selectedPieceId stays (the first of them).
+// v2.4: Piece.edgeSaCm (optional): seam allowance per outline segment (segment i = outline[i] -> outline[i+1]),
+//       e.g. a 3 cm hem on a skirt. Absent = seamAllowanceCm everywhere. Cut line: src/pattern/allowance.ts cutLine().
 
 export type Size = "XS" | "S" | "M" | "L" | "XL";
 export type Garment =
@@ -78,6 +80,8 @@ export interface Piece {
   cutInFabric: number;
   grain: "vertical" | "horizontal";
   seamAllowanceCm: number;
+  /** v2.4: allowance per outline segment (cm), where an edge differs from seamAllowanceCm (hems). */
+  edgeSaCm?: number[];
   bbox: [number, number, number, number];   // minX, minY, maxX, maxY: the texture covers exactly this
   areaCm2: number;
   outline: [number, number][];              // sewing line, y down, positive shoelace area

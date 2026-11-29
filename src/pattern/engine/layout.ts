@@ -1,6 +1,7 @@
 // Cutting layout (marker): every piece, as many times as it is cut, packed on fabric of a given width.
 // Port of shelf_pack() in patterns/shirt_pattern.py: skyline, bottom-left, pieces never rotated so the grain
 // stays true. Unlike the Python, fold pieces are laid out opened, as a single-layer cut would need them.
+import { maxSa } from "../allowance";
 import type { Layout, Piece } from "../../contract";
 import { bbox, type Poly } from "./geometry";
 
@@ -163,7 +164,7 @@ export function computeLayout(pieces: Piece[], fabricWidthCm = 150, moves: Recor
   for (const p of pieces) {
     const n = copiesOf(p, pieces);
     for (let c = 0; c < n; c++) {
-      items.push({ key: `${p.id}#${c}`, pieceId: p.id, copy: c, poly: p.outline, sa: p.seamAllowanceCm });
+      items.push({ key: `${p.id}#${c}`, pieceId: p.id, copy: c, poly: p.outline, sa: maxSa(p) });
       used += p.areaCm2;
     }
   }
@@ -173,7 +174,7 @@ export function computeLayout(pieces: Piece[], fabricWidthCm = 150, moves: Recor
   if (Object.keys(moves).length) {
     const byId = new Map(pieces.map((p) => [p.id, p]));
     placements = placements.map((pl) => (moves[pl.key] ? { ...pl, dx: moves[pl.key][0], dy: moves[pl.key][1] } : pl));
-    height = Math.max(0, ...placements.map((pl) => { const p = byId.get(pl.pieceId)!; return p.bbox[3] + p.seamAllowanceCm + pl.dy; }));
+    height = Math.max(0, ...placements.map((pl) => { const p = byId.get(pl.pieceId)!; return p.bbox[3] + maxSa(p) + pl.dy; }));
   }
   const lengthCm = Math.ceil(height - 1e-9);
   return { fabricWidthCm, lengthCm, usage: lengthCm ? Math.round((used / (fabricWidthCm * lengthCm)) * 1000) / 1000 : 0, placements };
@@ -185,7 +186,7 @@ export function layoutProblems(marker: Marker, pieces: Piece[]): Set<string> {
   const eps = 0.05;
   const boxes = marker.placements.map((pl) => {
     const p = byId.get(pl.pieceId)!;
-    const sa = p.seamAllowanceCm;
+    const sa = maxSa(p);
     const pr = profileOf(p.outline, Math.max(0, sa - eps));
     return { key: pl.key, pl, pr, x0: p.bbox[0] - sa + pl.dx, y0: p.bbox[1] - sa + pl.dy, x1: p.bbox[2] + sa + pl.dx, y1: p.bbox[3] + sa + pl.dy };
   });

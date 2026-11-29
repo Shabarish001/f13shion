@@ -36,6 +36,7 @@ export function easeFor(seam: Seam, pieceId: string): number | null {
 /** A sleeve's cap ease: how much longer its cap is than the armhole it's sewn into, in all and split into the back
  *  (yoke + back) and the front. Null for a piece with no armhole seams. */
 export function capEase(pieceId: string, seams: Seam[]): { total: number; back: number; front: number } | null {
+  if (!/^sleeve/.test(pieceId)) return null;   // only a sleeve has a cap; the bodice sees the same seams from outside
   let back = 0, front = 0, n = 0;
   for (const s of seams) {
     if (!/^armhole_/.test(s.id)) continue;

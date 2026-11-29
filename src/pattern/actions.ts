@@ -72,7 +72,8 @@ function defaultPlace(p: Piece, seams: StoreState["seams"], garment?: Spec["garm
 }
 
 const sameOutline = (a: Piece, b: Piece) => a.outline.length === b.outline.length &&
-  a.outline.every((p, i) => p[0] === b.outline[i][0] && p[1] === b.outline[i][1]);
+  a.outline.every((p, i) => p[0] === b.outline[i][0] && p[1] === b.outline[i][1]) &&
+  JSON.stringify(a.edgeSaCm ?? null) === JSON.stringify(b.edgeSaCm ?? null);   // a new seam allowance is a change too
 
 /** Rebuilds the pattern from spec + measurements. Keeps placed graphics; bumps version only if something changed. */
 function regenerate(s: Store): Partial<StoreState> {
@@ -257,8 +258,8 @@ export const structureKey = (spec: Partial<Spec>) => {
 };
 
 const snapshotEdits = (): HandEdits => {
-  const { points, seamOrder, flipped, unpicked, joins, moves, symmetric, followSeams } = edits();
-  return { edits: { points, seamOrder, flipped, unpicked, joins, moves, symmetric, followSeams }, extras };
+  const { points, seamOrder, flipped, unpicked, joins, moves, sa, symmetric, followSeams } = edits();
+  return { edits: { points, seamOrder, flipped, unpicked, joins, moves, sa, symmetric, followSeams }, extras };
 };
 const isEmpty = (h: HandEdits) => !h.extras.loop && !h.extras.patch && editsKey(h.edits) === editsKey(NO_EDITS);
 

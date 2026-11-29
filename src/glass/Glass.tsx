@@ -10,6 +10,7 @@ import { PatternEditor } from "../pattern/editor/PatternEditor";
 import { chartOf } from "../pattern/engine";
 import { seamName } from "../pattern/editor/seamNames";
 import { capEase, capEaseText, easeFor } from "../pattern/measure";
+import { saLabel } from "../pattern/allowance";
 import { ThreeDPanel } from "../app/ThreeDPanel";
 import { ClientReview } from "../ar/ClientReview";
 import { ChatLog } from "../assistant/Assistant";
@@ -372,7 +373,7 @@ function Inspector() {
           <dl className="gl-dl">
             <dt>AREA</dt><dd>{Math.round(piece.areaCm2)} CM²</dd>
             <dt>GRAIN</dt><dd>{piece.grain.toUpperCase()}</dd>
-            <dt>SEAM ALLOWANCE</dt><dd>{piece.seamAllowanceCm} CM</dd>
+            <dt>SEAM ALLOWANCE</dt><dd>{saLabel(piece).toUpperCase()}</dd>
             <dt>SIZE</dt><dd>{(piece.bbox[2] - piece.bbox[0]).toFixed(1)} × {(piece.bbox[3] - piece.bbox[1]).toFixed(1)} CM</dd>
           </dl>
           <div className="gl-label">SEWS TO</div>

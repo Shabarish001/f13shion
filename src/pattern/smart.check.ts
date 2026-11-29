@@ -4,6 +4,8 @@ import type { Measurements, Spec } from "../contract";
 import { applyEdits, edits } from "./edits";
 import { generatePattern } from "./engine";
 import { seamIssues } from "./engine/seamCheck";
+import { cutLine, edgeSa, notchSlit } from "./allowance";
+import { area as polyArea } from "./engine/geometry";
 import { alongOutline, capEase, capEaseText, easeText } from "./measure";
 import { analyse, applyDeltas, fullMove, moveCorner, moveProblem, moveSpan, bendSpan, seamEnds } from "./smart";
 
@@ -95,8 +97,7 @@ console.log("measuring:");
 {
   const c = capEase("sleeve_left", s().seams);
   check(!!c && Math.abs(c.total - 1) < 0.06 && Math.abs(c.back - 0.5) < 0.06 && Math.abs(c.front - 0.5) < 0.06, `sleeve: ${c && capEaseText(c)}`);
-  check(capEase("front_left", s().seams)!.total < -0.4, "the front sees the same seam from the other side (its armhole is shorter)");
-  check(capEase("yoke", s().seams) !== null && capEase("collar", s().seams) === null, "a piece without armhole seams has no cap ease");
+  check(capEase("front_left", s().seams) === null && capEase("back", s().seams) === null && capEase("collar", s().seams) === null, "only a sleeve has a cap ease");
   const nm = (id: string) => piece(id).name;
   const front = s().seams.find((x) => x.id === "armhole_front_left")!, side = s().seams.find((x) => x.id === "side_left")!;
   check(easeText(front, nm) === "Sleeve (left) +0.5 cm ease", `armhole front: "${easeText(front, nm)}"`);
@@ -104,6 +105,24 @@ console.log("measuring:");
   const cuff = piece("cuff_left").outline;   // a 6.5 cm tall rectangle: corner 0 to corner 2 the short way is width + height
   const w = cuff[1][0] - cuff[0][0];
   check(Math.abs(alongOutline(cuff, 0, 2) - (w + 6.5)) < 0.01 && alongOutline(cuff, 0, 1) === w, `ruler along the cuff outline: ${alongOutline(cuff, 0, 2).toFixed(1)} cm`);
+}
+
+console.log("seam allowance, notches:");
+{
+  const cuff = piece("cuff_left");   // a rectangle w x 6.5
+  const w = cuff.bbox[2] - cuff.bbox[0], h = cuff.bbox[3] - cuff.bbox[1];
+  const cut = cutLine(cuff);
+  check(Math.abs(polyArea(cut) - (w + 2) * (h + 2)) < 0.05, `cuff cut line = the sewing line + 1 cm all round (${polyArea(cut).toFixed(1)} cm²)`);
+  const hemmed = { ...cuff, edgeSaCm: cuff.outline.map((_, i) => (i === 2 ? 3 : 1)) };   // segment 2: the bottom edge
+  check(Math.abs(polyArea(cutLine(hemmed)) - (w + 2) * (h + 4)) < 0.05, "a 3 cm hem on one edge: the cut line is 2 cm deeper there, mitred at the corners");
+  const sl = piece("sleeve_left");
+  const [[ax, ay], [bx, by]] = notchSlit(sl, sl.notches[0]);
+  const depth = Math.hypot(bx - ax, by - ay), fromSew = Math.hypot(ax - sl.notches[0][0], ay - sl.notches[0][1]);
+  check(Math.abs(depth - 0.6) < 0.01 && Math.abs(fromSew - 1) < 0.01 && ay < sl.notches[0][1], `notch = a 0.6 cm slit in from the cut line (${depth.toFixed(2)} cm, starts ${fromSew.toFixed(2)} cm out)`);
+  const skirt = generatePattern({ ...spec, garment: "skirt" }, meas).pieces.find((p) => p.pattern === "skirt_front")!;
+  const sa = edgeSa(skirt);
+  check(sa.some((v) => v === 3) && sa.filter((v) => v === 3).length < sa.length / 2, `a skirt gets a 3 cm hem on its free bottom edge (${sa.filter((v) => v === 3).length} of ${sa.length} segments)`);
+  check(!piece("front_left").edgeSaCm, "a shirt keeps its narrow 1 cm hem (no per-edge allowance)");
 }
 
 console.log(failed ? `${failed} failed` : "all smart checks pass");

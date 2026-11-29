@@ -2,15 +2,16 @@
 // Pieces view: click a piece to select it (shared with the 3D view), drag its points to reshape it, click a seam
 // to change its sewing order or direction or to unpick it, join two edges into a new seam, drag graphics.
 // Fabric view: drag pieces to rearrange the cutting layout. "Make pattern" rebuilds and lays the pieces out.
-import { useEffect, useMemo, useRef, useState, type MouseEvent as RMouseEvent, type PointerEvent as RPointerEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type MouseEvent as RMouseEvent, type PointerEvent as RPointerEvent, type ReactNode } from "react";
 import type { Graphic, Piece, Seam, SeamSide, Size } from "../../contract";
 import { useStore } from "../../store";
 import { hasPattern } from "../actions";
-import { edits, falloff, hasEdits, pairOf, sideBetween, usePatternEdits } from "../edits";
+import { edits, falloff, hasEdits, mirrorIndex, pairOf, sideBetween, usePatternEdits } from "../edits";
 import { walk, type Pt } from "../engine/geometry";
 import { computeLayout, layoutProblems, shelfPack, type Placement } from "../engine/layout";
 import { isSide, seamIssues, type SeamIssue } from "../engine/seamCheck";
 import { exportMarkerSvg, exportPieceSvg } from "../export";
+import { cutLine, edgeSa, grainArrow, maxSa, notchSlit, seamSegments } from "../allowance";
 import { pieceMarks, type Mark } from "../marks";
 import { alongOutline, capEase, capEaseText, easeText, seamPair } from "../measure";
 import { drawPieceTexture, svgAspect, svgDataUrl } from "../texture";
@@ -72,6 +73,7 @@ export function PatternEditor() {
   const [mDrag, setMDrag] = useState<{ key: string; sx: number; sy: number; dx0: number; dy0: number; dx: number; dy: number } | null>(null);
   const [sDrag, setSDrag] = useState<SmartDrag | null>(null);
   const [activeKey, setActiveKey] = useState<{ pieceId: string; k: number } | null>(null);
+  const [selEdge, setSelEdge] = useState<{ pieceId: string; k: number } | null>(null);   // an edge clicked: its seam allowance
   const [hoverSpan, setHoverSpan] = useState<number | null>(null);
   const [allPoints, setAllPoints] = useState(false);
   const [refused, setRefused] = useState<string | null>(null);
@@ -92,7 +94,7 @@ export function PatternEditor() {
   // Pieces board: packed once per set of pieces and size, so hand edits don't make pieces jump around.
   const boardKey = pieces.map((p) => p.id).join() + JSON.stringify(measurements) + spec.collar + spec.pocket + spec.sleeve + spec.cuff + spec.fit + spec.garment + JSON.stringify(spec.features);
   if (!boardRef.current || boardRef.current.key !== boardKey) {
-    const b = shelfPack(pieces.map((p) => ({ key: p.id, pieceId: p.id, copy: 0, poly: p.outline, sa: p.seamAllowanceCm })), BOARD_W, 5);
+    const b = shelfPack(pieces.map((p) => ({ key: p.id, pieceId: p.id, copy: 0, poly: p.outline, sa: maxSa(p) })), BOARD_W, 5);
     boardRef.current = { key: boardKey, ...b };
   }
   const board = boardRef.current;
@@ -197,7 +199,7 @@ export function PatternEditor() {
     const onKey = (e: KeyboardEvent) => {
       const typing = e.target instanceof HTMLElement && (e.target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName));
       if (e.key === "Escape") {
-        setJoin(null); setSelSeam(null); setPDrag(null); setGDrag(null); setMDrag(null); setGraphicSel(null); setSDrag(null); setActiveKey(null); setRuler(null);
+        setJoin(null); setSelSeam(null); setSelEdge(null); setPDrag(null); setGDrag(null); setMDrag(null); setGraphicSel(null); setSDrag(null); setActiveKey(null); setRuler(null);
         return;
       }
       if (typing) return;
@@ -216,6 +218,7 @@ export function PatternEditor() {
   useEffect(() => { if (!refused) return; const t = setTimeout(() => setRefused(null), 3500); return () => clearTimeout(t); }, [refused]);
   // A chosen corner belongs to the selected piece.
   useEffect(() => { if (activeKey && activeKey.pieceId !== selectedId) setActiveKey(null); }, [selectedId, activeKey]);
+  useEffect(() => { if (selEdge && selEdge.pieceId !== selectedId) setSelEdge(null); }, [selectedId, selEdge]);
 
   // Forget a selected seam that no longer exists (unpicked, or gone with a removed piece).
   useEffect(() => { if (selSeam && !seams.some((s) => s.id === selSeam)) setSelSeam(null); }, [seams, selSeam]);
@@ -334,7 +337,8 @@ export function PatternEditor() {
       const at = sp.idx[Math.floor(sp.idx.length / 2)];
       const n = byId.get(drag.pieceId)!.outline.length;
       const hit = seams.find((s) => [s.a, s.b].some((x) => isSide(x) && x.piece === drag.pieceId && walk(n, x.start, x.end, x.dir).includes(at)));
-      if (hit) { setSelSeam(hit.id); setActiveKey(null); }
+      setSelSeam(hit ? hit.id : null); setActiveKey(null);
+      setSelEdge({ pieceId: drag.pieceId, k: drag.k });
     }
   };
   nudgeRef.current = (dx, dy) => {
@@ -380,6 +384,48 @@ export function PatternEditor() {
   const pieceEdited = !!selected && (!!ed.points[selected.id] || !!(ed.symmetric && pairOf(selected, pieces) && ed.points[pairOf(selected, pieces)!.id]));
   const handleR = 4 * cmPerPx;
   const nameOf = (id: string) => byId.get(id)?.name ?? id;
+
+  // Seam allowance of the clicked edge: the span's segments, on the piece, its mirror, and the other side of the seam
+  // the edge belongs to (both edges of a seam are cut with the same allowance).
+  const edgeSel = selEdge && selected && selEdge.pieceId === selected.id && smartShape ? smartShape.spans[selEdge.k] ?? null : null;
+  const edgeSegs = edgeSel ? edgeSel.idx.slice(0, -1) : [];
+  const edgeSaNow = edgeSel && selected ? edgeSa(selected)[edgeSegs[0] ?? 0] : null;
+  const saTargets = () => {
+    if (!selected || !edgeSel) return [];
+    const out = new Map<string, Set<number>>();
+    const add = (p: Piece, segs: number[]) => { const s0 = out.get(p.id) ?? new Set<number>(); segs.forEach((k) => s0.add(k)); out.set(p.id, s0); };
+    const mirrorSegs = (from: Piece, to: Piece, segs: number[]) => segs.flatMap((k) => {
+      const a = mirrorIndex(from, to, k), b = mirrorIndex(from, to, (k + 1) % from.outline.length);
+      if (a === null || b === null) return [];
+      const n = to.outline.length;
+      return b === (a + 1) % n ? [a] : a === (b + 1) % n ? [b] : [];
+    });
+    const withMirror = (p: Piece, segs: number[]) => {
+      add(p, segs);
+      const q = ed.symmetric ? pairOf(p, pieces) : null;
+      if (q && q !== p) add(q, mirrorSegs(p, q, segs));
+    };
+    withMirror(selected, edgeSegs);
+    const n = selected.outline.length;
+    for (const s of seams) {
+      const sides = [s.a, s.b].filter(isSide);
+      const mine = sides.find((x) => x.piece === selected.id && seamSegments(n, x).some((k) => edgeSegs.includes(k)));
+      if (!mine || s.type !== "seam") continue;
+      for (const o of sides) if (o !== mine) { const q = byId.get(o.piece); if (q) withMirror(q, seamSegments(q.outline.length, o)); }
+    }
+    return [...out].map(([pieceId, segs]) => ({ pieceId, n: byId.get(pieceId)!.outline.length, segs: [...segs] }));
+  };
+  const saControl = edgeSel && edgeSaNow !== null ? (
+    <span className="pe-sa">
+      Seam allowance
+      {[0.7, 1, 1.5, 2, 3, 4].map((v) => (
+        <button key={v} className="pe-ghost" aria-pressed={Math.abs(edgeSaNow - v) < 0.05} onClick={() => ed.setSa(v, saTargets())}>{fmt(v)}</button>
+      ))}
+      <input type="number" step="0.1" min="0" max="10" aria-label="Seam allowance in cm" key={`${selEdge!.pieceId}-${selEdge!.k}-${edgeSaNow}`} defaultValue={edgeSaNow}
+        onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }}
+        onBlur={(e) => { const v = Number(e.target.value); if (e.target.value && v >= 0 && Math.abs(v - edgeSaNow) >= 0.05) ed.setSa(v, saTargets()); }} /> cm
+    </span>
+  ) : null;
 
   // Ruler: snap to the nearest outline point (any piece, as placed on the board) within 8 px, else the raw point.
   const rulerSnap = (e: { clientX: number; clientY: number }): RulerPt => {
@@ -507,10 +553,12 @@ export function PatternEditor() {
               onClick={() => { if (!join) { selectPiece(p.id); setGraphicSel(null); setSelSeam(null); } }}
               onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); selectPiece(p.id); } }}
               onPointerDown={(e) => onPieceDown(e, pl)} onPointerMove={onPieceMove} onPointerUp={onPieceUp}>
-              <path d={pathOf(outline)} className="pe-allow" strokeWidth={2 * p.seamAllowanceCm} />
+              <path d={pathOf(cutLine({ ...p, outline }))} className="pe-allow" strokeWidth={0.1} />
+              <path d={pathOf(cutLine({ ...p, outline }))} className="pe-cut" />
               <image href={textures.get(p.id)} x={x0} y={y0} width={x1 - x0} height={y1 - y0} preserveAspectRatio="none" clipPath={`url(#pe-clip-${p.id})`} />
               <path d={pathOf(outline)} className="pe-sew" />
-              {p.notches.map(([nx, ny], i) => <circle key={i} cx={nx} cy={ny} r={0.45} className="pe-notch" />)}
+              {grainArrow(p).map((l, i) => <polyline key={`g${i}`} points={l.map(([x, y]) => `${x},${y}`).join(" ")} className="pe-grain" />)}
+              {p.notches.map((nt, i) => { const [[ax, ay], [bx, by]] = notchSlit({ ...p, outline }, nt); return <line key={i} x1={ax} y1={ay} x2={bx} y2={by} className="pe-notch" />; })}
               <Marks marks={marks.get(p.id) ?? []} />
               {p.graphics.map((g) => {
                 const live = gDrag && gDrag.id === g.id ? gDrag : g;
@@ -688,7 +736,13 @@ export function PatternEditor() {
         ) : hovered && hovered.id !== selSeam ? (
           <SeamInfo seam={hovered} byId={byId} issue={issueOf.get(hovered.id)} />
         ) : chosen ? (
-          <SeamEditor seam={chosen} byId={byId} issue={issueOf.get(chosen.id)} flipped={ed.flipped.includes(chosen.id)} />
+          <SeamEditor seam={chosen} byId={byId} issue={issueOf.get(chosen.id)} flipped={ed.flipped.includes(chosen.id)} extra={saControl} />
+        ) : edgeSel && selected ? (
+          <div className="pe-row">
+            <strong>Edge of the {selected.name.toLowerCase()}</strong>
+            <span>{fmt(edgeSel.len)} cm, not sewn to anything{edgeSaNow !== null && edgeSaNow > (selected.seamAllowanceCm + 0.05) ? " (a hem)" : ""}</span>
+            {saControl}
+          </div>
         ) : selGraphic && graphicSel ? (
           <div className="pe-row">
             <strong>Graphic on {byId.get(graphicSel.pieceId)?.name.toLowerCase()}</strong>
@@ -790,7 +844,7 @@ function SeamInfo({ seam, byId, issue }: { seam: Seam; byId: Map<string, Piece>;
   );
 }
 
-function SeamEditor({ seam, byId, issue, flipped }: { seam: Seam; byId: Map<string, Piece>; issue?: SeamIssue; flipped: boolean }) {
+function SeamEditor({ seam, byId, issue, flipped, extra }: { seam: Seam; byId: Map<string, Piece>; issue?: SeamIssue; flipped: boolean; extra?: ReactNode }) {
   const ed = usePatternEdits.getState();
   const twoSided = isSide(seam.a) && isSide(seam.b);
   return (
@@ -808,6 +862,7 @@ function SeamEditor({ seam, byId, issue, flipped }: { seam: Seam; byId: Map<stri
         {twoSided && <button className="pe-ghost" aria-pressed={flipped} onClick={() => ed.flipSeam(seam.id)}>Flip direction</button>}
         <button className="pe-ghost" onClick={() => ed.unpickSeam(seam.id)}>Unpick seam</button>
       </span>
+      {extra}
       {twoSided && <span className="pe-note">The dots mark where the two edges start; they are sewn together from there.</span>}
       {seam.note && <span className="pe-note">{seam.note}</span>}
     </div>
