@@ -1,5 +1,9 @@
 # 3D scenes, runway walk, avatar params, swatch tray (subchat "3d-scenes", for Boris)
 
+> **29 Nov: the walk was removed** (Boris and Luc). `anim/walk.ts`, `setWalk` and `walkSource` / `setWalkPerson` /
+> `setLiveAvatar` are gone; "Runway" is again fixed poses in turn while the view turns (`scenes/studio.ts`), and the
+> recorder records that. What follows about the walk is history.
+
 What changed in `src/three/` that you own, and why. Everything new lives in new files; edits to your files are small.
 
 ## New files

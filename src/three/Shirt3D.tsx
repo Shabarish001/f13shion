@@ -9,7 +9,7 @@ import { attachPhysics, currentCloth, usePhysics } from "./physics";
 import { bodyFor, useBody } from "./body";
 import { drapeReport } from "./report";
 import { registerCapture } from "../render/renderNow";
-import { attachStudio, setWalk } from "./scenes/studio";
+import { attachStudio } from "./scenes/studio";
 
 export function Shirt3D({ onView }: { onView?: (v: ShirtView | null) => void }) {
   const host = useRef<HTMLDivElement>(null);
@@ -21,7 +21,7 @@ export function Shirt3D({ onView }: { onView?: (v: ShirtView | null) => void }) 
     void import("../ar/exportGlb").then((ar) => ar.registerView(view)); // QR / AR (src/ar)
     void import("../ar/viewActions").then((ar) => ar.registerCamera(view)); // view buttons (src/ar)
     const detachPhysics = attachPhysics(view);
-    const detachStudio = attachStudio(view);   // scene presets, framing, turntable, walk, clip (scenes/studio.ts)
+    const detachStudio = attachStudio(view);   // scene presets, framing, turntable, runway, clip (scenes/studio.ts)
     const detachInteraction = attachInteraction(view, el);
     // man or woman dress form, from the panel's choice and the garment
     // (the brief's gender first: women's trousers go on the woman); height and inseam reshape the person
@@ -40,10 +40,7 @@ export function Shirt3D({ onView }: { onView?: (v: ShirtView | null) => void }) 
       view.setFitMap(o.fitMap);
       view.setCompare(o.compare ? grading[o.compare] ?? null : null);
       if (o.pose !== view.poseName) view.setPose(o.pose);
-      // runway: the real walk cycle (scenes/studio.ts, anim/walk.ts), the cloth simulating through it
-      if (o.runway !== runway) { runway = o.runway; setWalk(o.runway ? "play" : "stop"); }
     };
-    let runway = false;
     applyOptions();
     const offOptions = useView3D.subscribe(applyOptions);
     // click (not drag) selects

@@ -1,5 +1,5 @@
 // Records the 3D canvas to a WebM clip (MediaRecorder on canvas.captureStream), for the pitch: press record, the
-// walk plays, the file downloads. Real time: on a slow GPU the clip has as few frames as the screen drew.
+// view turns (and the runway changes pose), the file downloads. Real time: on a slow GPU the clip has as few frames as the screen drew.
 export function canRecord(canvas: HTMLCanvasElement): boolean {
   return typeof MediaRecorder !== "undefined" && typeof canvas.captureStream === "function";
 }

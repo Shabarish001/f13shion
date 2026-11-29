@@ -1,10 +1,10 @@
 // 3D studio presentation controls (Glass StudioScreen): scene preset, camera (full height, front/back/side/3-4,
-// turntable), the runway walk (play, pause, stop, record a clip), the fabric swatch tray (drag onto the garment),
+// turntable), the runway (fixed poses in turn) and the clip recorder, the fabric swatch tray (drag onto the garment),
 // the avatar's build and measurements, and the fabric's physics sliders. State lives in src/three/scenes.
 import { useEffect, useState } from "react";
 import { useStore } from "../store";
 import { SCENES, type ScenePreset } from "../three/scenes/presets";
-import { activeView, recordClip, setWalk, studioStill, useStudio } from "../three/scenes/studio";
+import { activeView, recordClip, studioStill, useStudio } from "../three/scenes/studio";
 import {
   COLOR_SWATCHES, FABRIC_SWATCHES, SWATCH_MIME, TUNE, applySwatch, currentPhysics, presetPhysics, resetPhysics, tunePhysics, useSwatch, type Swatch,
 } from "../three/scenes/swatches";
@@ -19,7 +19,7 @@ const VIEWS: [string, string][] = [["front", "Front"], ["back", "Back"], ["side"
 /** Toolbar row over the 3D window. */
 export function StageBar() {
   const st = useStudio();
-  const walking = st.walk === "playing" || st.walk === "paused" || st.walk === "preparing";
+  const runway = useView3D((v) => v.runway);
   const view = (id: string) => void import("../ar/viewActions").then((m) => m.showView(id as "front")).catch(() => {});
   return (
     <div className="gl-stage" role="toolbar" aria-label="Scene, camera and runway">
@@ -31,18 +31,14 @@ export function StageBar() {
       <div className="gl-seg" role="group" aria-label="Camera">
         <button type="button" className="gl-btn gl-btn--sm" aria-pressed={st.framing === "full"} title="Frame the whole body, head to shoes"
           onClick={() => { useStudio.setState({ framing: st.framing === "full" ? "auto" : "full" }); }}>FULL</button>
-        {VIEWS.map(([id, l]) => <button key={id} type="button" className="gl-btn gl-btn--sm" disabled={walking} onClick={() => view(id)}>{l.toUpperCase()}</button>)}
-        <button type="button" className="gl-btn gl-btn--sm" aria-pressed={st.turntable} disabled={walking} title="Turn the camera round the model"
+        {VIEWS.map(([id, l]) => <button key={id} type="button" className="gl-btn gl-btn--sm" onClick={() => view(id)}>{l.toUpperCase()}</button>)}
+        <button type="button" className="gl-btn gl-btn--sm" aria-pressed={st.turntable} title="Turn the camera round the model"
           onClick={() => useStudio.setState({ turntable: !st.turntable })}>⟳ TURNTABLE</button>
       </div>
-      <div className="gl-seg" role="group" aria-label="Runway walk">
-        {st.walk === "playing"
-          ? <button type="button" className="gl-btn gl-btn--sm gl-btn--inv" onClick={() => setWalk("pause")}>❚❚ PAUSE</button>
-          : <button type="button" className="gl-btn gl-btn--sm gl-btn--inv" disabled={st.walk === "preparing"} title="The model walks; the cloth simulates through the motion"
-            onClick={() => { useView3D.setState({ runway: false }); setWalk("play"); }}>
-            {st.walk === "preparing" ? `PREPARING ${Math.round(st.walkProgress * 100)}%` : "▶ WALK"}</button>}
-        <button type="button" className="gl-btn gl-btn--sm" disabled={st.walk === "off"} onClick={() => { useView3D.setState({ runway: false }); setWalk("stop"); }}>■</button>
-        <button type="button" className="gl-btn gl-btn--sm" aria-pressed={st.recording} disabled={st.recording} title="Record 8 s of the walk as a WebM clip"
+      <div className="gl-seg" role="group" aria-label="Runway">
+        <button type="button" className="gl-btn gl-btn--sm gl-btn--inv" aria-pressed={runway} title="Change pose every few seconds while the view turns"
+          onClick={() => useView3D.setState({ runway: !runway })}>{runway ? "■ STOP" : "▶ RUNWAY"}</button>
+        <button type="button" className="gl-btn gl-btn--sm" aria-pressed={st.recording} disabled={st.recording} title="Record 8 s of the turning view (and the runway poses) as a WebM clip"
           onClick={() => void recordClip(8)}>{st.recording ? "● REC…" : "● REC 8 s"}</button>
       </div>
       {st.recordError && <span className="gl-label" role="alert">{st.recordError}</span>}

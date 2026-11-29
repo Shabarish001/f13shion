@@ -121,12 +121,10 @@ export class ShirtView {
   private stitches: Stitches | null = null;
   private hems: Hems | null = null;
   buttons: Buttons | null = null;
-  /** Called every frame before the physics (scene presets, the runway walk: src/three/scenes, src/three/anim). */
+  /** Called every frame before the physics (scene presets: src/three/scenes). */
   readonly tickers = new Set<(dt: number) => void>();
   /** "full": frame the whole body, head to shoes (scenes/camera.ts); "auto" does so when the garment covers the legs. */
   framing: "auto" | "full" | "garment" = "auto";
-  /** The runway walk (anim/walk.ts) shows its own baked person meanwhile; the pose's person is hidden. */
-  walkPerson: THREE.Group | null = null;
 
   constructor(private host: HTMLElement, measurementsM: Omit<Measurements, "size">) {
     this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });   // captures render right before reading (C: perf)
@@ -340,7 +338,6 @@ export class ShirtView {
       this.person = personGroup(gltf, av, pose, outfit);
       Object.assign(this.person.userData, { body, pose, outfit });
       this.stage.add(this.person);
-      this.person.visible = !this.walkPerson;   // the walk shows its own person
       this.avatarGroup.visible = false;
       // the garment is laid out and simulated on shapes fitted to this body (the body itself is never deformed)
       const fitted = this.person.userData.fitted as Avatar | undefined;
@@ -531,6 +528,8 @@ export class ShirtView {
     this.stage.rotation.y = a.rotFrom + (a.rotTo - a.rotFrom) * k;
     this.avatar = this.baseAvatar = makeAvatar(this.measurementsM, this.body, this.armDeg);
     const followed = this.onAvatar?.(this.avatar) ?? false;
+    // no cloth simulating (physics off or failed): the body must not move on its own, so the pose changes at once
+    if (!followed && a.t < 1) { a.t = 1; this.stepPose(0); return; }
     // the person follows a few times a second (a bake costs some ms), and exactly at the end
     a.bake += dt;
     if (a.bake > 0.2 || a.t >= 1) { a.bake = 0; this.refreshPerson(); }
@@ -538,8 +537,8 @@ export class ShirtView {
       this.poseAnim = null;
       // the garment is laid out again on the posed body (sleeves along the new arms): it blends there from where
       // the cloth followed the moving arms, then the physics settles it again
-      void followed;
       if (this.lastInput) this.update({ ...this.lastInput, changed: [], texturesOnly: false });
+      if (!followed) this.finishMorph();     // and the garment is on the new pose with it
       const vis = this.avatarGroup.visible;
       this.avatarGroup.removeFromParent();
       this.avatarGroup.traverse((o) => { const m = o as THREE.Mesh; if (m.geometry) { m.geometry.dispose(); (m.material as THREE.Material).dispose(); } });
@@ -559,24 +558,6 @@ export class ShirtView {
     void _drop;
     this.outfit = next ? { ...rest, proportions: next } : rest;
     this.refreshPerson();
-  }
-
-  /** What the runway walk (anim/walk.ts) bakes its person from: the body, the dress form posed now, the outfit. */
-  walkSource() { return { body: this.body, base: this.baseAvatar, pose: this.pose, outfit: this.outfit, fitted: this.avatar }; }
-
-  /** The walk's person replaces the pose's person on screen (null: back to the pose's person). */
-  setWalkPerson(g: THREE.Group | null) {
-    if (this.walkPerson && this.walkPerson !== g) this.walkPerson.removeFromParent();
-    this.walkPerson = g;
-    if (g && !g.parent) this.stage.add(g);
-    if (this.person) this.person.visible = !g;
-    this.avatarGroup.visible = !g && !this.person;
-  }
-
-  /** The body's shapes move (a walk frame): the cloth collides with them from now on, without a new wrap. */
-  setLiveAvatar(av: Avatar) {
-    this.avatar = av;
-    this.onAvatar?.(av);
   }
 
   /** True while a pose change is running. */
