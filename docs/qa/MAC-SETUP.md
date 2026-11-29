@@ -119,15 +119,17 @@ the phones need internet.
 
 5. Do Not Disturb on, auto-lock as long as it allows, brightness up.
 6. Scan the QR (`docs/ar/qr-demo.png`) or open <https://shabarish001.github.io/f13shion/ar/>.
-7. Wait for the red **LIVE** badge. It appears by itself, without reloading, a few seconds after the page learns the
-   address (GitHub Pages needs 1–2 minutes the first time). If it is still missing after 3 minutes, reload once.
-8. Leave the page at the top. Tapping a garment in the gallery below leaves the live view: tap **Live** to return.
+7. Wait for **Live**, with its dot, at the top of the page. It appears by itself, without reloading, a few seconds
+   after the page learns the address (GitHub Pages needs 1–2 minutes the first time). Still missing after 3 minutes:
+   reload once.
+8. Leave the page on its first screen. Further down, tapping a garment of **The collection** shows that one instead of
+   the stage, and the **Live** mark stays: tap **On the studio screen, live** to return.
 9. If a phone locks, unlock it: the page picks the show up again on its own.
 
 **Rehearse once**
 
 10. The panel's header must count the phones (`4 clients viewing`).
-11. On one phone send `make the sleeves short`. On the Mac: **CLIENT REVIEW** → **Approve**. The phones show it within
+11. On one phone scroll down to **Suggest a change** and send `make the sleeves short`. On the Mac: **CLIENT REVIEW** → **Approve**. The phones show it within
     about 30 s. Then type `undo that` in the command bar to put the design back.
 12. If you restart `npm run live`, the requests and votes start empty and the phones follow the new address on their
     own (give them a minute).
