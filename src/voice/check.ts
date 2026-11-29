@@ -9,7 +9,7 @@ import type { Spec } from "../contract.ts";
 import { applyPatch } from "./surgical";
 import { guardParts } from "./partGuard";
 import { mergeSpec, specFacts } from "./merge.ts";
-import { motifRequest } from "./tools.ts";
+import { motifPrintPlan, motifRequest } from "./tools.ts";
 
 const SHIRT_PIECES = ["yoke", "back", "front_left", "front_right", "sleeve_left", "sleeve_right", "cuff_left", "cuff_right",
   "collar_stand", "collar", "pocket", "sleeve_placket_left", "sleeve_placket_right"];
@@ -293,9 +293,28 @@ function runPartGuard() {
   return pass === GUARD.length;
 }
 
+// ---- motif prints (pure): Luc's sentences from the 3D studio, 29 Nov ----
+const PRINTS: [string, string | null, string | null][] = [
+  ["add flower print please", "all", "flower"], ["add a flowe print to it please", "all", "flower"],
+  ["make the full dress with a flower print", "all", "flower"], ["flower print on the whole dress", "all", "flower"],
+  ["give it a paisley print", "all", "paisley"], ["a leopard print all over", "all", "leopard"],
+  ["navy floral print on the skirt", "skirt", "navy floral"], ["add stripes", null, null], ["add a print", null, null], ["make it black", null, null],
+];
+function runPrints() {
+  let pass = 0;
+  for (const [text, part, motif] of PRINTS) {
+    const got = motifPrintPlan(text, { parts: ["bodice", "skirt", "sleeve"] });
+    const a = got?.[0]?.args as { part?: string; type?: string; motif?: string } | undefined;
+    const ok = part ? a?.type === "motif" && a.part === part && a.motif === motif : !got;
+    if (ok) pass++; else console.log(`   ✗ print ${JSON.stringify(text)} -> ${JSON.stringify(got)}`);
+  }
+  console.log(`== motif prints: ${pass}/${PRINTS.length}`);
+}
+
 async function main() {
   runMotifs();
   runPartGuard();
+  runPrints();
   if (process.env.MOTIFS_ONLY) return;
   if (process.env.DRIFT_ONLY) return runDrifts();
   const models = process.argv.slice(2).length ? process.argv.slice(2) : [COMMAND_MODEL];

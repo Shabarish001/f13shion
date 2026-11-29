@@ -14,7 +14,7 @@ import { createHash } from "node:crypto";
 import { mkdir, readdir, readFile, rename, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { ai, FAST } from "../ai.ts";
-import { CANNOT, claimsAction, fixHomophones, honestSay, planFixups, TOOL_DEFS, validateCalls, type Call, type CommandState } from "../../src/voice/tools.ts";
+import { CANNOT, claimsAction, fixHomophones, honestSay, motifPrintPlan, planFixups, TOOL_DEFS, validateCalls, type Call, type CommandState } from "../../src/voice/tools.ts";
 import { detectLang } from "../../src/assistant/lang.ts";
 import type { Garment } from "../../src/contract.ts";
 import { guardParts } from "../../src/voice/partGuard.ts";
@@ -152,6 +152,11 @@ function routeNear(now: ReturnType<typeof routeKey>, saved: unknown, value: Rout
 /** text + state -> validated tool calls. Shared by the route and src/voice/check.ts. */
 export async function routeCommand(text: string, state: unknown, model = COMMAND_MODEL): Promise<RouteOut> {
   const started = Date.now();
+  const st = (state ?? {}) as Partial<CommandState>;
+  // A motif print ("add flower print please", "navy floral print on the collar") needs no model: the same local plan
+  // the browser uses, so hands-free Talk (/api/talk) gets it too.
+  const printPlan = motifPrintPlan(text, { parts: (st.parts ?? []) as CommandState["parts"] });
+  if (printPlan) return { calls: guardParts(printPlan, text, st).calls, dropped: [], model: "local", ms: Date.now() - started };
   // "model@effort" picks a reasoning effort (check script); the default is FAST ("none").
   const [name, effort] = model.split("@");
   const r = await ai().chat.completions.create({
@@ -173,7 +178,8 @@ export async function routeCommand(text: string, state: unknown, model = COMMAND
     return [{ name: tc.function.name, args }];
   });
   const { calls: validated, dropped } = validateCalls(raw);
-  const calls = planFixups(text, honestSay(fixHomophones(text, validated), detectLang(text, "en")));
+  // A part the garment doesn't have: an honest answer at once (src/voice/partGuard.ts). Here too for /api/talk.
+  const calls = guardParts(planFixups(text, honestSay(fixHomophones(text, validated), detectLang(text, "en"))), text, st).calls;
   const out: RouteOut = { calls, dropped, model, ms: Date.now() - started };
   if (!calls.length) {
     const said = msg?.content?.trim();

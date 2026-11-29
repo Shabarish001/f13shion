@@ -416,6 +416,9 @@ try {
     await copilot("make the collar navy", ({ plan, s }) => /has no collar/i.test(`${plan.answer} ${plan.sentence} ${plan.steps.map((x) => x.label + x.note).join(" ")}`) && s.request === req0 && !s.spec.colors.collar);
   }
 
+  // 7c. A motif print on the whole dress, said the way Luc said it in the 3D studio
+  await copilot("add flower print please", ({ s }) => ["skirt", "bodice"].every((p) => s.spec.prints[p]?.type === "f13"));
+
   // 8. The German hoodie
   await design(HOODIE, "Grauer Hoodie");
 

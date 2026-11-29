@@ -26,8 +26,9 @@ const hex = z.string().regex(/^#[0-9a-fA-F]{6}$/);
 export const ArgSchemas = {
   change_design: z.object({ change: z.string().min(1) }),
   recolor: z.object({ part: z.enum([...PARTS, "all"]), color: hex, colorName: z.string().default("") }),
-  // "motif" (B, F13 print on one part): F13 draws a repeat tile of `motif`. Not in TOOL_DEFS (the router's cache key):
-  // the local plan sends it for "<motif> print on the <part>".
+  // "motif" (contract v2.4 print type "f13"): F13 draws a seamless repeat tile of `motif` (flowers, leopard, stars…),
+  // on one part or the whole garment. In TOOL_DEFS too, so the router and Gemini Live can offer it (Luc, 29 Nov:
+  // "add flower print please" was answered "I can add stripes, checks, or dots, but not floral prints").
   set_print: z.object({ part: z.enum([...PARTS, "all"]), type: z.enum(["stripes", "check", "dots", "none", "motif"]), motif: z.string().min(1).max(60).optional() }),
   // x, y, widthCm (cm on the piece): from a box drawn on the sketch (src/region). Not in TOOL_DEFS: the model never sends them.
   place_graphic: z.object({ prompt: z.string().min(1), pieceId: z.string().min(1), x: z.number().optional(), y: z.number().optional(), widthCm: z.number().positive().max(80).optional() }),
@@ -103,11 +104,15 @@ export const TOOL_DEFS: { name: ToolName; description: string; parameters: Recor
   },
   {
     name: "set_print",
-    description: "Put a print on a part (or 'all'): stripes, check (plaid, gingham, Karo, cuadros) or dots (polka). 'none' removes it.",
+    description: "Put a print on a part, or on the whole garment with part 'all': stripes, check (plaid, gingham, tartan, Karo, " +
+      "cuadros), dots (polka), or ANY other motif print (floral, flowers, roses, leopard, paisley, stars, cherries, Blumen, " +
+      "flores...): type 'motif' with the motif in English; F13 draws it as a seamless repeat. 'none' removes the print. " +
+      "\"add a flower print\", \"the whole dress in a floral print\" -> part all, type motif, motif 'flower'.",
     parameters: obj({
-      part: str("Part name, or 'all'.", { enum: [...PARTS, "all"] }),
-      type: str("Print type.", { enum: ["stripes", "check", "dots", "none"] }),
-    }),
+      part: str("Part name, or 'all' for the whole garment.", { enum: [...PARTS, "all"] }),
+      type: str("Print type.", { enum: ["stripes", "check", "dots", "motif", "none"] }),
+      motif: str("For type 'motif' only: what the print shows, in English, e.g. 'flower', 'red rose', 'leopard'."),
+    }, ["part", "type"]),
   },
   {
     name: "place_graphic",
@@ -489,6 +494,20 @@ const MOTIF_WORD = /^(?:please\s+)?make\s+it\s+(floral|flowery|flowered|paisley|
 /** Motif words that mean a figurative print (an F13 tile), as opposed to stripes/checks/dots. */
 const MOTIF_IN_BRIEF = /\b(floral|flowery|flowered|flowers?|paisley|leopard|zebra|tropical|botanical|camo(?:uflage)?|toile|ditsy|animal)\b(?:\s+print)?|\b([a-z]+(?:\s+[a-z]+)?)\s+print\b/i;
 
+/** Speech-to-text and typing slips in motif words ("add a flowe print"). */
+const fixMotif = (m: string) => m.trim().replace(/\b(?:flowe|flowr|flowers|flouwer)\b/gi, "flower");
+
+// Longer spoken forms: "make the full dress with a flower print", "flower print on the whole dress",
+// "I'd like a leopard print all over", "give the dress a paisley pattern".
+const WHOLE_LOOSE = /^(?:(?:please|can you|could you|i(?:'d| would)? like(?: to)?|i want(?: to)?)\s+)?(?:make|give|do|put|add)?\s*(?:it|the\s+(?:whole\s+|full\s+|entire\s+)?\w+)?\s*(?:with|in|on)?\s*(?:an?\s+|some\s+)?([a-z]+(?:\s+[a-z]+)?)\s+(?:print|pattern)(?:\s+(?:on|over|for|to)\s+(?:it|the\s+(?:whole\s+|full\s+|entire\s+)?\w+|everything)|\s+all\s+over|\s+everywhere)?(?:\s*,?\s*please)?\s*[.!]?$/i;
+function wholePrintLoose(text: string): string | null {
+  const m = WHOLE_LOOSE.exec(text.trim());
+  if (!m) return null;
+  const motif = m[1].trim();
+  if (SIMPLE_PRINT.test(motif) || /^(a|an|the|add|make|give|put|do|it|with|in)$/i.test(motif) || /\b(stripe|check|plaid|dot|polka)/i.test(motif)) return null;
+  return motif;
+}
+
 /** The motif of a whole-garment print request, or null ("add a flower print to it" -> "flower"). */
 export function wholePrintMotif(text: string): string | null {
   const t = text.trim();
@@ -515,8 +534,11 @@ export function briefPrintMotif(brief: string): string | null {
 export function motifPrintPlan(text: string, state?: Pick<CommandState, "parts">): Call[] | null {
   const m = MOTIF_PRINT.exec(text.trim());
   if (!m) {
-    const whole = wholePrintMotif(text);
-    return whole ? [{ name: "set_print", args: { part: "all", type: "motif", motif: whole } }] : null;
+    // a "motif" that still holds the sentence ("full dress with a flower", "add a") is not one: try the loose form
+    const first = wholePrintMotif(text);
+    const junk = (x: string | null) => !x || /\b(with|full|whole|entire|dress|garment|add|make|give|put|do)\b/i.test(x) || /^(a|an|some)$/i.test(x.trim());
+    const whole = junk(first) ? wholePrintLoose(text) : first;
+    return whole ? [{ name: "set_print", args: { part: "all", type: "motif", motif: fixMotif(whole) } }] : null;
   }
   if (SIMPLE_PRINT.test(m[1].trim())) return null;
   let part = m[2].toLowerCase().replace(/s$/, "") as PartName;
