@@ -1,0 +1,174 @@
+{
+ "oxford-shirt": [
+  [
+   "Fabric",
+   "Oxford"
+  ],
+  [
+   "Collar",
+   "Button-down"
+  ],
+  [
+   "Sleeves",
+   "Long"
+  ],
+  [
+   "Cuffs",
+   "Barrel, two buttons"
+  ],
+  [
+   "Pocket",
+   "One, on the chest"
+  ],
+  [
+   "Fit",
+   "Regular"
+  ],
+  [
+   "Pattern",
+   "13 pieces"
+  ],
+  [
+   "Size M",
+   "Chest 104 cm"
+  ]
+ ],
+ "striped-shirt": [
+  [
+   "Fabric",
+   "Poplin, striped"
+  ],
+  [
+   "Collar",
+   "Spread"
+  ],
+  [
+   "Sleeves",
+   "Long"
+  ],
+  [
+   "Cuffs",
+   "French"
+  ],
+  [
+   "Pocket",
+   "None"
+  ],
+  [
+   "Fit",
+   "Regular"
+  ],
+  [
+   "Pattern",
+   "12 pieces"
+  ],
+  [
+   "Size M",
+   "Chest 104 cm"
+  ]
+ ],
+ "linen-shirt": [
+  [
+   "Fabric",
+   "Linen"
+  ],
+  [
+   "Collar",
+   "Mandarin"
+  ],
+  [
+   "Sleeves",
+   "Short"
+  ],
+  [
+   "Pocket",
+   "None"
+  ],
+  [
+   "Fit",
+   "Regular"
+  ],
+  [
+   "Pattern",
+   "7 pieces"
+  ],
+  [
+   "Size M",
+   "Chest 104 cm"
+  ]
+ ],
+ "dress": [
+  [
+   "Fabric",
+   "Silk crepe de chine"
+  ],
+  [
+   "Neckline",
+   "V-neck"
+  ],
+  [
+   "Sleeves",
+   "Three-quarter"
+  ],
+  [
+   "Length",
+   "Midi"
+  ],
+  [
+   "Silhouette",
+   "A-line"
+  ],
+  [
+   "Pattern",
+   "9 pieces"
+  ],
+  [
+   "Size M",
+   "Chest 90, waist 72, hip 98 cm"
+  ]
+ ],
+ "tshirt": [
+  [
+   "Fabric",
+   "Cotton jersey"
+  ],
+  [
+   "Neckline",
+   "Crew"
+  ],
+  [
+   "Sleeves",
+   "Short"
+  ],
+  [
+   "Pattern",
+   "5 pieces"
+  ],
+  [
+   "Size M",
+   "Chest 104 cm"
+  ]
+ ],
+ "trousers": [
+  [
+   "Fabric",
+   "Camel wool"
+  ],
+  [
+   "Rise",
+   "High"
+  ],
+  [
+   "Leg",
+   "Wide"
+  ],
+  [
+   "Pattern",
+   "7 pieces"
+  ],
+  [
+   "Size M",
+   "Cut to the pattern"
+  ]
+ ]
+}

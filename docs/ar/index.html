@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>f13shion · turn it in 3D</title>
   <meta name="description" content="Garments designed by talking. Turn them in 3D, worn by a person, and suggest a change.">
-  <meta name="theme-color" content="#d3d4d6">
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2317161a'/%3E%3Ctext x='16' y='23' font-family='Georgia,serif' font-size='21' fill='%23f6f6f4' text-anchor='middle'%3Ef%3C/text%3E%3C/svg%3E">
+  <meta name="theme-color" content="#d5d5d2">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23141414'/%3E%3Ctext x='16' y='23' font-family='Georgia,serif' font-size='21' fill='%23f2f2f0' text-anchor='middle'%3Ef%3C/text%3E%3C/svg%3E">
   <!-- the app's logo letters (Michroma, SIL Open Font License: fonts/michroma-LICENSE.txt), served from here -->
   <link rel="preload" href="fonts/michroma.woff2" as="font" type="font/woff2" crossorigin>
   <!-- Google's <model-viewer>, pinned, from its official CDN; the integrity hash refuses any other file -->
@@ -15,173 +15,179 @@
   <script>document.documentElement.className = "js";</script>
   <style>
     @font-face { font-family: Michroma; src: url(fonts/michroma.woff2) format("woff2"); font-weight: 400; font-display: swap; }
-    /* four type sizes: 13 notes, 17 text and controls, 22 headings; the logo is the app's, 14 px capitals */
-    :root { --paper: #f6f6f4; --card: #fff; --ink: #17161a; --soft: #5b5a61; --line: #e2e1de; --live: #c81e13;
-            --serif: Georgia, "Times New Roman", serif; --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-            --top: calc(52px + env(safe-area-inset-top)); --bottom: calc(160px + env(safe-area-inset-bottom)); }
+    /* one family of stone greys and ink; Michroma for the name and headings, the phone's own sans for reading */
+    :root { --paper: #f2f2f0; --plate: #e7e7e4; --ink: #141414; --soft: #66665f; --line: #d7d7d2; --ease: cubic-bezier(.2, .7, .1, 1);
+            --word: Michroma, "Helvetica Neue", sans-serif; --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
     * { box-sizing: border-box; }
     html { -webkit-text-size-adjust: 100%; }
-    body { margin: 0; background: var(--paper); color: var(--ink); font: 17px/1.5 var(--sans); }
+    body { margin: 0; background: var(--paper); color: var(--ink); font: 16px/1.6 var(--sans); }
     [hidden] { display: none !important; }
-    :focus-visible { outline: 3px solid #3a56d4; outline-offset: 2px; }
-    button { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
-    .page { max-width: 560px; margin: 0 auto; padding-bottom: max(24px, env(safe-area-inset-bottom)); }
+    :focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+    button { -webkit-tap-highlight-color: transparent; touch-action: manipulation; font: inherit; color: inherit; cursor: pointer; }
+    h1, h2, h3, p, figure, dl, dd, ul { margin: 0; padding: 0; }
+    .page { max-width: 560px; margin: 0 auto; }
 
-    /* the first screen is the person alone, on a light studio sweep. A vertical drag scrolls the page (pan-y);
-       a horizontal drag, a pinch and a double tap are ours */
+    /* the first screen: the person, whole, with room around; the name stands behind them, as on a magazine cover.
+       A vertical drag scrolls the page (pan-y); across turns; two fingers tilt and zoom */
     .stage { position: relative; height: 100vh; height: 100svh; min-height: 520px; overflow: hidden; touch-action: pan-y; cursor: grab;
              user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
-             background: radial-gradient(120% 60% at 50% 40%, #fbfbfa 0%, rgba(251, 251, 250, 0) 72%), linear-gradient(180deg, #d3d4d6 0%, #e6e6e6 55%, #efefed 80%, var(--paper) 100%); }
+             background: radial-gradient(110% 55% at 50% 46%, #f7f7f5 0%, rgba(247, 247, 245, 0) 70%), linear-gradient(180deg, #d5d5d2 0%, #e2e2df 50%, #ececea 76%, var(--paper) 100%); }
     .stage:active { cursor: grabbing; }
-    /* two viewers on top of each other: the next garment loads behind and fades in. They sit between the logo and the
-       buttons, so that nothing covers the person */
-    .stage model-viewer { position: absolute; top: var(--top); left: 0; width: 100%; height: calc(100% - var(--top) - var(--bottom)); background: transparent; opacity: 0; pointer-events: none; transition: opacity .5s ease;
-             --poster-color: transparent; --progress-bar-color: rgba(23, 22, 26, .4); --progress-bar-height: 2px;
-             /* soft edges, so that a close-up does not end in a hard line */
-             -webkit-mask-image: linear-gradient(transparent, #000 18px, #000 calc(100% - 18px), transparent);
-             mask-image: linear-gradient(transparent, #000 18px, #000 calc(100% - 18px), transparent); }
+    .stage:focus-visible { outline-offset: -6px; }
+    .mast { position: absolute; z-index: 0; left: 0; right: 0; top: 8.6vh; top: calc(8.6svh + env(safe-area-inset-top)); font: 400 min(11vw, 61px)/1 var(--word);
+            letter-spacing: .035em; text-indent: .035em; text-align: center; text-transform: uppercase; white-space: nowrap; pointer-events: none; }
+    /* two viewers on top of each other: the next garment loads behind and fades in */
+    .stage model-viewer { position: absolute; z-index: 1; inset: 0; width: 100%; height: 100%; background: transparent; opacity: 0; pointer-events: none; transition: opacity .7s ease;
+             --poster-color: transparent; --progress-bar-color: rgba(20, 20, 20, .35); --progress-bar-height: 1px; }
     .stage model-viewer.on { opacity: 1; }
-    .top { position: absolute; left: 0; right: 0; top: env(safe-area-inset-top); display: flex; align-items: center; justify-content: space-between; gap: 12px; height: 52px; padding: 0 18px; pointer-events: none; }
-    .brand { font-family: Michroma, var(--sans); font-size: 14px; line-height: 1; letter-spacing: -.02em; text-transform: uppercase; }
-    .badge { display: inline-flex; align-items: center; gap: 7px; min-height: 30px; padding: 0 12px; border-radius: 999px; background: var(--live); color: #fff; font-size: 13px; font-weight: 700; letter-spacing: .08em; }
-    .badge i, .piece .dot { width: 9px; height: 9px; border-radius: 50%; background: #fff; animation: beat 1.6s ease-in-out infinite; }
-    @keyframes beat { 50% { opacity: .35; } }
-    .waiting { position: absolute; left: 0; right: 0; top: 42%; margin: 0; text-align: center; font-size: 13px; color: var(--soft); pointer-events: none; }
-    .callvote { position: absolute; top: var(--top); right: 12px; min-height: 44px; padding: 0 18px; border: 0; border-radius: 999px; background: var(--live); color: #fff; font: 600 17px/1 var(--sans); box-shadow: 0 6px 18px rgba(23, 22, 26, .25); cursor: pointer; }
-    .stage .problem { position: absolute; left: 0; right: 0; top: var(--top); }
+    .onair { position: absolute; z-index: 2; left: 0; right: 0; top: calc(18px + env(safe-area-inset-top)); display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 13px; pointer-events: none; }
+    .onair i, .live .dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; animation: beat 1.6s ease-in-out infinite; }
+    @keyframes beat { 50% { opacity: .25; } }
+    .waiting { position: absolute; z-index: 2; left: 0; right: 0; top: 48%; text-align: center; font-size: 13px; color: var(--soft); pointer-events: none; }
+    .stage .problem { position: absolute; z-index: 2; left: 24px; right: 24px; top: 44%; text-align: center; }
+    /* the only hint that there is more below: a fine line that keeps falling */
+    .cue { position: absolute; z-index: 2; left: 50%; bottom: env(safe-area-inset-bottom); transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 8px; min-width: 120px; height: 72px; padding: 0 0 10px; border: 0; background: none; font-size: 13px; }
+    .cue i { display: block; position: relative; width: 1px; height: 38px; overflow: hidden; background: rgba(20, 20, 20, .16); }
+    .cue i::after { content: ""; position: absolute; inset: 0; background: var(--ink); transform: translateY(-100%); animation: fall 2.2s var(--ease) infinite; }
+    @keyframes fall { 0% { transform: translateY(-100%); } 70%, 100% { transform: translateY(100%); } }
 
-    .controls { position: absolute; left: 0; right: 0; bottom: calc(46px + env(safe-area-inset-bottom)); display: grid; gap: 8px; justify-content: center; padding: 0 12px; }
-    .controls > div { display: grid; gap: 8px; width: min(336px, calc(100vw - 24px)); cursor: default; }
-    .views { grid-template-columns: repeat(4, 1fr); }
-    .zoom { grid-template-columns: 64px 1fr 64px; }
-    .controls button { min-height: 48px; padding: 0 4px; border: 1px solid #c9c7c2; border-radius: 999px; background: rgba(255, 255, 255, .92); color: var(--ink); font: 600 17px/1 var(--sans); box-shadow: 0 2px 8px rgba(23, 22, 26, .08); cursor: pointer; transition: transform .12s ease-out, background-color .2s ease, color .2s ease; }
-    .controls button:active { transform: scale(.95); }
-    .controls button[aria-pressed="true"] { border-color: var(--ink); background: var(--ink); color: #fff; }
-    .controls button:disabled { color: #a3a1a7; cursor: default; box-shadow: none; }
-    .controls .sign { font-size: 26px; font-weight: 400; }
-    .swipe { position: absolute; left: 50%; transform: translateX(-50%); bottom: env(safe-area-inset-bottom); display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 120px; height: 44px; padding: 0 16px; border: 0; background: none; color: var(--soft); font: 13px/1.2 var(--sans); cursor: pointer; }
-    .swipe svg { width: 20px; height: 12px; margin-top: 2px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; animation: nudge 1.8s ease-in-out infinite; }
-    @keyframes nudge { 0%, 100% { transform: translateY(-2px); opacity: .55; } 50% { transform: translateY(3px); opacity: 1; } }
+    /* below the first screen */
+    #more { overflow: hidden; }
+    #more section { padding: 104px 24px 0; }
+    h2 { font: 400 22px/1.5 var(--word); }
+    h3 { margin-bottom: 32px; font: 400 14px/1.6 var(--word); text-align: center; }
+    .head { padding: 88px 28px 0; text-align: center; }
+    .head p { margin-top: 10px; color: var(--soft); }
 
-    /* everything below the first screen comes in as it is scrolled to */
-    .js .reveal { opacity: 0; transform: translateY(28px); transition: opacity .6s cubic-bezier(.2, .7, .2, 1), transform .6s cubic-bezier(.2, .7, .2, 1); transition-delay: var(--delay, 0ms); }
-    .js .reveal.in { opacity: 1; transform: none; }
+    .plate { position: relative; display: flex; align-items: center; justify-content: center; margin-bottom: 12px; aspect-ratio: 5 / 4; overflow: hidden; background: var(--plate); border-radius: 3px; }
+    .plate img { display: block; width: 84%; height: 86%; object-fit: contain; }
+    .plate figcaption { position: absolute; left: 14px; bottom: 8px; font-size: 13px; color: var(--soft); }
 
-    .caption { padding: 28px 16px 0; text-align: center; }
-    h1 { margin: 0; font: 600 22px/1.25 var(--serif); }
-    .detail { margin: 4px 0 0; font-size: 13px; color: var(--soft); }
+    dl div { position: relative; display: flex; justify-content: space-between; align-items: baseline; gap: 24px; padding: 17px 2px; }
+    dl div::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 1px; background: var(--line); }
+    dt { color: var(--soft); }
+    dd { text-align: right; }
 
-    .pieces { display: flex; gap: 8px; margin: 0; padding: 14px 16px 10px; overflow-x: auto; list-style: none; scrollbar-width: none; scroll-padding: 16px; }
-    .pieces::-webkit-scrollbar { display: none; }
-    .pieces li { flex: 0 0 auto; }
-    .piece { display: flex; flex-direction: column; align-items: center; gap: 4px; width: 104px; padding: 0 0 2px; border: 0; background: none; color: var(--soft); font: 13px/1.25 var(--sans); cursor: pointer; }
-    .piece img, .piece .face { display: flex; align-items: center; justify-content: center; width: 100px; height: 100px; border: 2px solid transparent; border-radius: 16px; background: #e9e9e8; object-fit: cover; }
-    .piece .face { background: var(--live); }
-    .piece .dot { width: 18px; height: 18px; }
-    .piece span.name { max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-    .piece[aria-pressed="true"] { color: var(--ink); font-weight: 600; }
-    .piece[aria-pressed="true"] img, .piece[aria-pressed="true"] .face { border-color: var(--ink); }
+    .looks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px 12px; list-style: none; }
+    .looks .live { grid-column: 1 / -1; }
+    .look { display: block; width: 100%; padding: 0; border: 0; background: none; text-align: center; }
+    .look figure, .look .frame { display: block; aspect-ratio: 3 / 4; overflow: hidden; background: var(--plate); border-radius: 3px; }
+    .look img { display: block; width: 100%; height: 100%; object-fit: cover; }
+    .look .name { display: inline-block; margin-top: 10px; padding-bottom: 3px; border-bottom: 1px solid transparent; font-size: 15px; }
+    .look[aria-pressed="true"] .name { border-bottom-color: var(--ink); }
+    .live .look { display: flex; align-items: center; justify-content: center; gap: 12px; min-height: 76px; border-radius: 3px; background: var(--ink); color: var(--paper); font-size: 16px; }
 
-    .panel { margin: 16px 16px 0; padding: 16px; border: 1px solid var(--line); border-radius: 18px; background: var(--card); }
-    h2 { margin: 0; font: 600 22px/1.25 var(--serif); }
-    .how { margin: 4px 0 12px; font-size: 13px; color: var(--soft); }
-    textarea { display: block; width: 100%; min-height: 80px; padding: 12px 14px; border: 1px solid #b9b7b2; border-radius: 12px; background: var(--card); color: var(--ink); font: inherit; resize: none; }
-    textarea:disabled { border-color: var(--line); background: #f1f1ef; cursor: not-allowed; }
-    .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 10px; }
-    .left { font-size: 13px; color: var(--soft); font-variant-numeric: tabular-nums; }
-    .send { min-width: 140px; min-height: 48px; padding: 0 24px; border: 0; border-radius: 999px; background: var(--ink); color: #fff; font: 600 17px/1 var(--sans); cursor: pointer; }
-    .send:disabled { background: #9a989e; cursor: default; }
-    .said { margin: 8px 0 0; text-align: center; }
+    .how { max-width: 30ch; margin: -18px auto 28px; text-align: center; color: var(--soft); }
+    .closed { margin-bottom: 20px; text-align: center; }
+    textarea { display: block; width: 100%; min-height: 64px; padding: 8px 0; border: 0; border-bottom: 1px solid var(--ink); border-radius: 0; background: transparent; color: var(--ink); font: 18px/1.5 var(--sans); resize: none; }
+    textarea::placeholder { color: #8a8a83; }
+    textarea:disabled { border-bottom-color: var(--line); cursor: not-allowed; }
+    .left { display: block; margin-top: 8px; text-align: right; font-size: 13px; color: var(--soft); font-variant-numeric: tabular-nums; }
+    .send { display: block; width: 100%; min-height: 56px; margin-top: 16px; border: 0; border-radius: 999px; background: var(--ink); color: var(--paper); font-size: 16px; font-weight: 600; transition: transform .15s ease-out; }
+    .send:active { transform: scale(.98); }
+    .send:disabled { background: #b4b4ae; cursor: default; }
+    .said { margin-top: 12px; text-align: center; }
     .said:empty { margin: 0; }
-    .closed { margin: 0 0 12px; padding: 10px 12px; border-radius: 12px; background: #eef0f6; font-weight: 600; text-align: center; }
-    h3 { margin: 18px 0 0; font: 600 17px/1.4 var(--sans); }
-    .ideas { margin: 6px 0 0; padding: 0; list-style: none; border-top: 1px solid var(--line); }
-    .ideas li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 2px; border-bottom: 1px solid var(--line); }
+    h4 { margin: 44px 0 6px; font: 600 15px/1.5 var(--sans); }
+    .ideas { list-style: none; }
+    .ideas li { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 2px; border-bottom: 1px solid var(--line); }
     .ideas .text { min-width: 0; overflow-wrap: anywhere; }
-    .tag { flex: 0 0 auto; padding: 2px 10px; border-radius: 999px; font-size: 13px; font-weight: 600; }
-    .tag.sent { background: #ececea; color: #46454b; }
-    .tag.approved { background: #dcefe2; color: #14612f; }
-    .count { margin: 10px 0 0; font-size: 13px; color: var(--soft); font-variant-numeric: tabular-nums; }
+    .tag { flex: 0 0 auto; padding: 2px 12px; border: 1px solid var(--ink); border-radius: 999px; font-size: 13px; }
+    .tag.approved { background: var(--ink); color: var(--paper); }
+    .count { margin-top: 14px; text-align: center; font-size: 13px; color: var(--soft); font-variant-numeric: tabular-nums; }
 
-    .options { margin: 10px 0 0; padding: 0; list-style: none; display: grid; gap: 8px; }
-    .options button { position: relative; display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px; padding: 8px 16px; border: 2px solid var(--ink); border-radius: 14px; background: var(--card); color: var(--ink); font: inherit; text-align: left; overflow: hidden; cursor: pointer; }
+    .options { list-style: none; display: grid; gap: 10px; }
+    .options button { position: relative; display: flex; align-items: center; gap: 12px; width: 100%; min-height: 60px; padding: 8px 18px; border: 1px solid var(--ink); border-radius: 3px; background: transparent; text-align: left; overflow: hidden; }
     .options button:disabled { border-color: var(--line); cursor: default; }
     .options button.mine, .options button.won { border-color: var(--ink); }
-    .options i { position: absolute; inset: 0; background: #dbe2fa; transform: scaleX(0); transform-origin: left; transition: transform .4s ease-out; }
+    .options i { position: absolute; inset: 0; background: #dcdcd7; transform: scaleX(0); transform-origin: left; transition: transform .5s var(--ease); }
     .options span { position: relative; flex: 1; overflow-wrap: anywhere; }
-    .options img { position: relative; width: 64px; height: 64px; object-fit: contain; background: #fff; border-radius: 8px; flex: 0 0 auto; }
+    .options img { position: relative; width: 64px; height: 64px; object-fit: contain; background: #fff; border-radius: 3px; flex: 0 0 auto; }
     .options b { position: relative; font-variant-numeric: tabular-nums; }
 
-    .problem { margin: 12px 16px 0; padding: 10px 12px; border-radius: 10px; background: #fdecea; color: #8f1d12; }
-    .foot { margin: 20px 16px 0; font-size: 13px; color: var(--soft); }
-    .foot a { display: inline-block; padding: 8px 0; color: inherit; }
-    noscript p { margin: 16px; }
+    #more > .problem { margin: 32px 24px 0; text-align: center; }
+    .foot { padding: 112px 32px max(40px, env(safe-area-inset-bottom)); text-align: center; font-size: 13px; color: var(--soft); }
+    .foot a { display: inline-block; margin-top: 8px; padding: 8px 0; color: inherit; }
+    noscript p { padding: 24px; }
 
+    /* arrivals: each thing rises as it is reached, one after another; drawings settle into their plates and the
+       rules of the spec draw themselves. Only transform and opacity move */
+    .js .reveal { opacity: 0; transform: translate3d(0, 34px, 0); transition: opacity .8s var(--ease), transform .9s var(--ease); transition-delay: var(--delay, 0ms); }
+    .js .reveal.in { opacity: 1; transform: none; }
+    .js .plate img { transform: scale(1.12); opacity: 0; transition: transform 1.3s var(--ease), opacity .9s ease; transition-delay: calc(var(--delay, 0ms) + 120ms); }
+    .js .plate.in img { transform: none; opacity: 1; }
+    .js dl div::after { transform: scaleX(0); transform-origin: left; transition: transform 1s var(--ease); transition-delay: calc(var(--delay, 0ms) + 180ms); }
+    .js dl div.in::after { transform: none; }
+    @media (prefers-reduced-motion: no-preference) {
+      @supports (animation-timeline: scroll()) {
+        .mast { animation: lag linear both; animation-timeline: scroll(root block); animation-range: 0 100vh; }
+        @keyframes lag { to { transform: translate3d(0, 34vh, 0); opacity: .15; } }
+      }
+    }
     @media (prefers-reduced-motion: reduce) {
-      .js .reveal { opacity: 1; transform: none; transition: none; }
-      .stage model-viewer, .options i, .controls button { transition: none; }
-      .badge i, .piece .dot, .swipe svg { animation: none; }
+      .js .reveal, .js .plate img, .js dl div::after { opacity: 1; transform: none; transition: none; }
+      .stage model-viewer, .options i, .send { transition: none; }
+      .onair i, .live .dot, .cue i::after { animation: none; }
+      .cue i::after { transform: translateY(-40%); }
     }
   </style>
 </head>
 <body>
   <main class="page">
-    <section class="stage" id="stage" aria-label="The garment in 3D">
-      <model-viewer loading="eager" interaction-prompt="none" camera-orbit="0deg 86deg 100%" field-of-view="30deg" min-field-of-view="2deg" max-field-of-view="60deg"
+    <section class="stage" id="stage" tabindex="0" aria-label="The garment in 3D, worn. Left and right arrows turn it, up and down tilt it, plus and minus zoom.">
+      <h1 class="mast">f13shion</h1>
+      <model-viewer loading="eager" interaction-prompt="none" camera-orbit="0deg 88deg 4.5m" field-of-view="30deg" min-field-of-view="2deg" max-field-of-view="60deg"
+        min-camera-orbit="auto 0deg 1m" max-camera-orbit="auto 180deg 30m"
         environment-image="studio.hdr" tone-mapping="neutral" exposure="1" shadow-intensity="1" shadow-softness="0.9"></model-viewer>
-      <model-viewer loading="eager" interaction-prompt="none" camera-orbit="0deg 86deg 100%" field-of-view="30deg" min-field-of-view="2deg" max-field-of-view="60deg"
+      <model-viewer loading="eager" interaction-prompt="none" camera-orbit="0deg 88deg 4.5m" field-of-view="30deg" min-field-of-view="2deg" max-field-of-view="60deg"
+        min-camera-orbit="auto 0deg 1m" max-camera-orbit="auto 180deg 30m"
         environment-image="studio.hdr" tone-mapping="neutral" exposure="1" shadow-intensity="1" shadow-softness="0.9"></model-viewer>
-      <header class="top">
-        <span class="brand">f13shion</span>
-        <span class="badge" id="badge" hidden>LIVE<i aria-hidden="true"></i></span>
-      </header>
+      <p class="onair" id="badge" hidden><i aria-hidden="true"></i>Live</p>
       <p class="waiting" id="waiting">Opening…</p>
       <p class="problem" id="problem" role="alert" hidden></p>
-      <button type="button" class="callvote" id="callvote" hidden>Vote now &darr;</button>
-      <div class="controls">
-        <div class="views" role="group" aria-label="View">
-          <button type="button" data-view="0" aria-pressed="false">Front</button>
-          <button type="button" data-view="180" aria-pressed="false">Back</button>
-          <button type="button" data-view="90" aria-pressed="false">Side</button>
-          <button type="button" id="spin" aria-pressed="false" aria-label="Turn all the way round, 360 degrees">360&deg;</button>
-        </div>
-        <div class="zoom" role="group" aria-label="Zoom">
-          <button type="button" class="sign" id="out" aria-label="Zoom out">&minus;</button>
-          <button type="button" id="reset">Reset view</button>
-          <button type="button" class="sign" id="in" aria-label="Zoom in">+</button>
-        </div>
-      </div>
-      <button type="button" class="swipe" id="swipe">Swipe up<svg viewBox="0 0 20 12" aria-hidden="true"><path d="M2 2l8 8 8-8"/></svg></button>
+      <button type="button" class="cue" id="cue" aria-label="Scroll down"><span id="voteopen" hidden>Vote open</span><i aria-hidden="true"></i></button>
     </section>
 
     <div id="more">
-      <div class="caption reveal">
-        <h1 id="name"></h1>
-        <p class="detail" id="detail"></p>
+      <div class="head reveal">
+        <h2 id="name"></h2>
+        <p id="detail"></p>
       </div>
 
-      <ul class="pieces" id="pieces" aria-label="Choose what to see"></ul>
+      <section id="sketch" hidden aria-labelledby="sketchTitle">
+        <h3 class="reveal" id="sketchTitle">The F13 sketch</h3>
+        <figure class="plate reveal"><img id="sketchFront" alt="" loading="lazy"><figcaption>Front</figcaption></figure>
+        <figure class="plate reveal"><img id="sketchBack" alt="" loading="lazy"><figcaption>Back</figcaption></figure>
+      </section>
 
-      <section class="panel reveal" id="vote" hidden aria-labelledby="voteTitle">
-        <h2 id="voteTitle">Vote</h2>
+      <section id="spec" hidden aria-labelledby="specTitle">
+        <h3 class="reveal" id="specTitle">The spec</h3>
+        <dl id="rows"></dl>
+      </section>
+
+      <section aria-labelledby="collectionTitle">
+        <h3 class="reveal" id="collectionTitle">The collection</h3>
+        <ul class="looks" id="pieces"></ul>
+      </section>
+
+      <section id="vote" hidden aria-labelledby="voteTitle">
+        <h3 id="voteTitle">Vote</h3>
         <ul class="options" id="options"></ul>
         <p class="said" id="voteSaid" role="status"></p>
       </section>
 
-      <section class="panel reveal" aria-labelledby="suggestTitle">
-        <h2 id="suggestTitle"><label for="idea">Suggest a change</label></h2>
-        <p class="how">Shorter sleeves, a red collar, &ldquo;add a dragon on the back&rdquo;&hellip; The designer approves every change.</p>
+      <section class="reveal" aria-labelledby="suggestTitle">
+        <h3 id="suggestTitle"><label for="idea">Suggest a change</label></h3>
+        <p class="how">Shorter sleeves, a red collar. The designer approves every change.</p>
         <p class="closed" id="closed">Suggestions open during the live show.</p>
         <form id="suggest">
           <textarea id="idea" name="idea" rows="2" maxlength="60" autocomplete="off" enterkeyhint="send" placeholder="Your idea" disabled></textarea>
-          <div class="row">
-            <span class="left" id="left">0 / 60</span>
-            <button type="submit" class="send" id="send" disabled>Send</button>
-          </div>
+          <span class="left" id="left">0 / 60</span>
+          <button type="submit" class="send" id="send" disabled>Send</button>
           <p class="said" id="sent" role="status"></p>
         </form>
         <div id="history" hidden>
-          <h3>Suggested so far</h3>
+          <h4>Suggested so far</h4>
           <ul class="ideas" id="ideas"></ul>
         </div>
         <p class="count" id="count" hidden></p>
@@ -200,7 +206,8 @@
     //  - LIVE: live.json holds the address of a small relay on the presenter's laptop. While it answers, the stage
     //    follows the garment on the designer's screen, and visitors suggest changes and vote. When it stops
     //    answering, the collection takes over, without a fuss.
-    //  - Collection: the list is models.json, each piece is models/<id>.glb with thumbs/<id>.jpg. ?m=<id> opens one.
+    //  - Collection: the list is models.json, each piece is models/<id>.glb with looks/<id>.jpg,
+    //    its F13 drawing in sketches/ and its spec in sheets.json. ?m=<id> opens one.
     (function () {
       var $ = function (id) { return document.getElementById(id); };
       var stage = $("stage");
@@ -227,11 +234,13 @@
       // ---------- the camera: one state, applied to both viewers ----------
 
       var FOV = 30;            // degrees, up and down, with the whole body in view
-      var CLOSEST = 0.24;      // the smallest share of that height we zoom to: head and shoulders
-      var STEP = 1.45;         // one press of + or -
-      var cam = { theta: 0, zoom: 1, y: null };     // turn in degrees, share of the height in view, height looked at (m)
-      var spinning = false, glide = null, frame = 0, last = 0, onScreen = true;
-      var handled = false;                          // the visitor has moved the person: no turn starts by itself
+      var ROOM = 0.67;         // the person takes this share of the screen's height: an object with air all round
+      var CLOSEST = 0.55;      // the smallest share of that view we zoom to: the body is never lost
+      var HINT_TURN = 26, HINT_MS = 2600;          // degrees and time of the opening turn
+      var HOME = 88, LOW = 100, HIGH = 79;          // tilt: level, a little up and down (tilted() keeps the eye between the feet and the head)
+      var cam = { theta: 0, phi: HOME, zoom: 1, y: null };   // turn, tilt, share of the height in view, height looked at (m)
+      var glide = null, hint = null, frame = 0;
+      var handled = false;                          // the visitor has moved the person: the hint never starts
 
       var clamp = function (v, lo, hi) { return Math.min(hi, Math.max(lo, v)); };
       var wrap = function (a) { return ((a % 360) + 540) % 360 - 180; };
@@ -241,115 +250,87 @@
       function body() {
         var v = slots[view.front];
         if (!view.shown || !v.loaded) return null;
-        var height = v.getDimensions().y;
-        return { height: height, centre: height / 2, full: 2 * v.getCameraOrbit().radius * Math.tan(FOV * rad / 2) };
+        var height = v.getDimensions().y, seen = height / ROOM;
+        return { height: height, centre: height / 2, seen: seen, away: seen / (2 * Math.tan(FOV * rad / 2)) };
       }
-      /** The height looked at, kept so that the view never leaves the person. */
+      /** The height looked at, kept so that zooming never leaves the person. */
       function within(y, zoom, b) {
-        var room = Math.max(0, b.full * (1 - zoom) / 2);
+        var room = Math.max(0, b.seen * (1 - zoom) / 2);
         return clamp(y, b.centre - room, b.centre + room);
       }
-      /** Where + and - look by default: from the middle of the body towards the head as it gets closer. */
-      function path(zoom, b) {
-        var t = (1 - zoom) / (1 - CLOSEST);
-        return within(b.centre + (b.height - 0.2 - b.centre) * t, zoom, b);
+
+      /** The tilt, kept so that the eye is never below the floor nor above the head, wherever it looks. */
+      function tilted(phi, y, b) {
+        var top = Math.acos(clamp((b.height - y) / b.away, -1, 1)) / rad, bottom = Math.acos(clamp(-y / b.away, -1, 1)) / rad;
+        return clamp(phi, Math.max(HIGH, top), Math.min(LOW, bottom));
       }
 
       function apply() {
+        var b = body();
+        if (!b) return;
         var fov = 2 * Math.atan(Math.tan(FOV * rad / 2) * cam.zoom) / rad;
-        slots.forEach(function (v) {
-          v.cameraOrbit = cam.theta.toFixed(2) + "deg 86deg 100%";
-          v.fieldOfView = fov.toFixed(3) + "deg";
-          v.cameraTarget = cam.y === null || cam.zoom >= 0.999 ? "auto auto auto" : "auto " + cam.y.toFixed(3) + "m auto";
-          if (v.jumpCameraToGoal) v.jumpCameraToGoal();
-        });
-        buttons();
-      }
-      function buttons() {
-        document.querySelectorAll("[data-view]").forEach(function (b) {
-          b.setAttribute("aria-pressed", String(!spinning && !glide && Math.abs(wrap(cam.theta - Number(b.dataset.view))) < 2));
-        });
-        $("spin").setAttribute("aria-pressed", String(spinning));
-        $("in").disabled = cam.zoom <= CLOSEST + 0.001;
-        $("out").disabled = cam.zoom >= 0.999;
+        var y = cam.y === null || cam.zoom >= 0.999 ? b.centre : cam.y;
+        cam.phi = tilted(cam.phi, y, b);
+        var v = slots[view.front];                 // only the one being looked at: the other waits, undrawn
+        v.cameraOrbit = cam.theta.toFixed(2) + "deg " + cam.phi.toFixed(2) + "deg " + b.away.toFixed(3) + "m";
+        v.fieldOfView = fov.toFixed(3) + "deg";
+        v.cameraTarget = "auto " + y.toFixed(3) + "m auto";
+        if (v.jumpCameraToGoal) v.jumpCameraToGoal();
       }
       function loop(now) {
         frame = 0;
-        var dt = last ? Math.min(0.05, (now - last) / 1000) : 0;
-        last = now;
         if (glide) {
           if (!glide.start) glide.start = now;
-          var k = clamp((now - glide.start) / 450, 0, 1), e = k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
-          cam.theta = wrap(glide.from.theta + glide.turn * e);
-          cam.zoom = glide.from.zoom + (glide.to.zoom - glide.from.zoom) * e;
-          cam.y = glide.from.y + (glide.to.y - glide.from.y) * e;
+          var k = clamp((now - glide.start) / 550, 0, 1), e = k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2, f = glide.from, t = glide.to;
+          cam.theta = wrap(f.theta + glide.turn * e);
+          cam.phi = f.phi + (t.phi - f.phi) * e;
+          cam.zoom = f.zoom + (t.zoom - f.zoom) * e;
+          cam.y = f.y + (t.y - f.y) * e;
           if (k >= 1) glide = null;
-        } else if (spinning && onScreen) cam.theta = wrap(cam.theta + 30 * dt);
+        } else if (hint) {                       // once, on opening: a short turn and back, to say "this moves"
+          if (!hint.start) hint.start = now;
+          var h = clamp((now - hint.start) / HINT_MS, 0, 1), swing = Math.sin(Math.PI * h);
+          cam.theta = HINT_TURN * swing * swing;   // soft at both ends
+          if (h >= 1) hint = null;
+        }
         apply();
-        if (glide || (spinning && onScreen)) run(); else last = 0;
+        if (glide || hint) run();
       }
       function run() { if (!frame) frame = requestAnimationFrame(loop); }
-      function stop() { spinning = false; glide = null; handled = true; }
+      function stop() { hint = null; glide = null; handled = true; }
 
-      /** Moves the camera smoothly to a view; what is not named stays. */
-      function go(to) {
+      /** Back to the first view: from the front, level, whole. */
+      function reset() {
         var b = body();
         if (!b) return;
-        spinning = false;
-        handled = true;
-        var y = cam.y === null ? b.centre : cam.y;
-        var target = { theta: to.theta === undefined ? cam.theta : to.theta, zoom: to.zoom === undefined ? cam.zoom : to.zoom };
-        target.y = within(to.y === undefined ? y : to.y, target.zoom, b);
-        if (still) { cam.theta = target.theta; cam.zoom = target.zoom; cam.y = target.y; glide = null; apply(); return; }
-        glide = { from: { theta: cam.theta, zoom: cam.zoom, y: y }, to: target, turn: wrap(target.theta - cam.theta) };
+        stop();
+        var to = { theta: 0, phi: HOME, zoom: 1, y: b.centre };
+        if (still) { cam = to; apply(); return; }
+        var from = { theta: cam.theta, phi: cam.phi, zoom: cam.zoom, y: cam.y === null ? b.centre : cam.y };
+        glide = { from: from, to: to, turn: wrap(-cam.theta) };
         run();
       }
-      function reset() { var b = body(); if (b) go({ theta: 0, zoom: 1, y: b.centre }); }
-      function step(factor) {
-        var b = body();
-        if (!b) return;
-        // a second press during a glide counts from where the first one is heading
-        var from = glide ? glide.to : { zoom: cam.zoom, y: cam.y === null ? b.centre : cam.y };
-        var zoom = clamp(from.zoom * factor, CLOSEST, 1);
-        var onPath = Math.abs(from.y - path(from.zoom, b)) < 0.08;
-        go({ theta: glide ? glide.to.theta : cam.theta, zoom: zoom, y: onPath ? path(zoom, b) : from.y });
-      }
 
-      document.querySelectorAll("[data-view]").forEach(function (b) {
-        b.addEventListener("click", function () { go({ theta: Number(b.dataset.view), zoom: glide ? glide.to.zoom : cam.zoom }); });
-      });
-      $("spin").addEventListener("click", function () {
-        var on = !spinning;
-        stop();
-        spinning = on;
-        buttons();
-        if (on) run();
-      });
-      $("in").addEventListener("click", function () { step(1 / STEP); });
-      $("out").addEventListener("click", function () { step(STEP); });
-      $("reset").addEventListener("click", reset);
-
-      // ---------- gestures: one finger across turns, two fingers zoom, two taps go back; up and down scrolls ----------
+      // ---------- gestures: one finger across turns (up and down scrolls the page); two fingers tilt and zoom ----------
 
       var gesture = null, tapped = null;
       var onButton = function (e) { return !!(e.target.closest && e.target.closest("button")); };
       function pair(touches) {
-        var a = touches[0], c = touches[1], box = slots[view.front].getBoundingClientRect();
-        return { apart: Math.max(10, Math.hypot(a.clientX - c.clientX, a.clientY - c.clientY)),
+        var a = touches[0], c = touches[1], box = slots[view.front].getBoundingClientRect(), middle = (a.clientY + c.clientY) / 2;
+        return { apart: Math.max(10, Math.hypot(a.clientX - c.clientX, a.clientY - c.clientY)), middle: middle,
                  // how far above the middle of the picture the fingers are, as a share of its height
-                 above: (box.top + box.height / 2 - (a.clientY + c.clientY) / 2) / box.height };
+                 above: (box.top + box.height / 2 - middle) / box.height };
       }
-      function turnTo(theta) { cam.theta = wrap(theta); apply(); }
 
       stage.addEventListener("touchstart", function (e) {
         if (onButton(e)) return;
         stop();
-        buttons();
         if (e.touches.length === 2) {
-          e.preventDefault();
-          var b = body(), p = pair(e.touches), y = b && cam.y !== null ? cam.y : b ? b.centre : 0;
-          // the point of the person between the fingers stays between the fingers
-          gesture = b ? { kind: "pinch", apart: p.apart, zoom: cam.zoom, point: y + p.above * b.full * cam.zoom } : null;
+          if (e.cancelable) e.preventDefault();
+          var b = body(), p = pair(e.touches);
+          var y = b && cam.y !== null && cam.zoom < 0.999 ? cam.y : b ? b.centre : 0;
+          // the point of the person between the fingers stays there while zooming
+          gesture = b ? { kind: "two", apart: p.apart, middle: p.middle, above: p.above, zoom: cam.zoom, phi: cam.phi, point: y + p.above * b.seen * cam.zoom } : null;
         } else if (e.touches.length === 1) {
           var t = e.touches[0];
           gesture = { kind: "?", x: t.clientX, y: t.clientY, theta: cam.theta, at: Date.now() };
@@ -358,13 +339,16 @@
 
       stage.addEventListener("touchmove", function (e) {
         if (!gesture) return;
-        if (gesture.kind === "pinch") {
+        if (gesture.kind === "two") {
           if (e.touches.length < 2) return;
           if (e.cancelable) e.preventDefault();
           var b = body(), p = pair(e.touches);
           if (!b) return;
           cam.zoom = clamp(gesture.zoom * gesture.apart / p.apart, CLOSEST, 1);
-          cam.y = within(gesture.point - p.above * b.full * cam.zoom, cam.zoom, b);
+          cam.y = within(gesture.point - gesture.above * b.seen * cam.zoom, cam.zoom, b);
+          // both fingers up or down: the view tilts (a small wobble while pinching does not count)
+          var moved = p.middle - gesture.middle;
+          cam.phi = clamp(gesture.phi - Math.sign(moved) * Math.max(0, Math.abs(moved) - 12) * 0.16, HIGH, LOW);
           apply();
           return;
         }
@@ -372,13 +356,14 @@
         if (gesture.kind === "?" && Math.hypot(dx, dy) > 6) gesture.kind = Math.abs(dx) >= Math.abs(dy) ? "turn" : "scroll";
         if (gesture.kind !== "turn") return;
         if (e.cancelable) e.preventDefault();
-        turnTo(gesture.theta - dx * 0.7);
+        cam.theta = wrap(gesture.theta - dx * 0.75);
+        apply();
       }, { passive: false });
 
       stage.addEventListener("touchend", function (e) {
         var g = gesture;
-        if (e.touches.length) { gesture = null; return; }    // one finger left of a pinch: wait for a new touch
         gesture = null;
+        if (e.touches.length) return;                 // one finger left of a pair: wait for a new touch
         if (!g || g.kind !== "?" || Date.now() - g.at > 300) { tapped = null; return; }
         var now = Date.now();
         if (tapped && now - tapped.at < 350 && Math.hypot(g.x - tapped.x, g.y - tapped.y) < 48) { tapped = null; reset(); }
@@ -386,49 +371,62 @@
       });
       stage.addEventListener("touchcancel", function () { gesture = null; tapped = null; });
 
-      // a mouse, on a computer
+      // a mouse, on a computer: drag turns and tilts (the wheel scrolls)
       var drag = null;
       stage.addEventListener("pointerdown", function (e) {
         if (e.pointerType !== "mouse" || e.button !== 0 || onButton(e)) return;
         stop();
-        buttons();
-        drag = { x: e.clientX, theta: cam.theta };
+        drag = { x: e.clientX, y: e.clientY, theta: cam.theta, phi: cam.phi };
         stage.setPointerCapture(e.pointerId);
       });
-      stage.addEventListener("pointermove", function (e) { if (drag && e.pointerType === "mouse") turnTo(drag.theta - (e.clientX - drag.x) * 0.5); });
+      stage.addEventListener("pointermove", function (e) {
+        if (!drag || e.pointerType !== "mouse") return;
+        cam.theta = wrap(drag.theta - (e.clientX - drag.x) * 0.5);
+        cam.phi = clamp(drag.phi - (e.clientY - drag.y) * 0.15, HIGH, LOW);
+        apply();
+      });
       ["pointerup", "pointercancel"].forEach(function (kind) { stage.addEventListener(kind, function () { drag = null; }); });
       stage.addEventListener("dblclick", function (e) { if (!onButton(e)) reset(); });
-      stage.addEventListener("wheel", function (e) {      // a trackpad pinch arrives as ctrl + wheel
-        if (!e.ctrlKey) return;
-        e.preventDefault();
+      function zoomTo(zoom) {
         var b = body();
         if (!b) return;
         stop();
-        var zoom = clamp(cam.zoom * Math.exp(e.deltaY * 0.01), CLOSEST, 1);
-        cam.y = path(zoom, b);
-        cam.zoom = zoom;
+        cam.zoom = clamp(zoom, CLOSEST, 1);
+        cam.y = within(b.centre + b.height * 0.25 * (1 - cam.zoom) / (1 - CLOSEST), cam.zoom, b);
         apply();
+      }
+      stage.addEventListener("wheel", function (e) {      // a trackpad pinch arrives as ctrl + wheel
+        if (!e.ctrlKey) return;
+        e.preventDefault();
+        zoomTo(cam.zoom * Math.exp(e.deltaY * 0.01));
       }, { passive: false });
+      stage.addEventListener("keydown", function (e) {    // no buttons on the first screen: the keys do the same
+        if (e.target !== stage) return;
+        var k = e.key, turn = k === "ArrowLeft" ? 15 : k === "ArrowRight" ? -15 : 0, tilt = k === "ArrowUp" ? -4 : k === "ArrowDown" ? 4 : 0;
+        if (turn || tilt) { stop(); cam.theta = wrap(cam.theta + turn); cam.phi = clamp(cam.phi + tilt, HIGH, LOW); apply(); }
+        else if (k === "+" || k === "=") zoomTo(cam.zoom / 1.15);
+        else if (k === "-") zoomTo(cam.zoom * 1.15);
+        else if (k === "Home" || k === "0") reset();
+        else return;
+        e.preventDefault();
+      });
 
-      // the turn rests while the person is scrolled away
-      if (window.IntersectionObserver) new IntersectionObserver(function (seen) {
-        onScreen = seen[seen.length - 1].isIntersecting;
-        if (onScreen && spinning) run();
-      }).observe(stage);
-
-      // ---------- below the first screen: each part comes in as it is reached ----------
+      // ---------- below the first screen: each part arrives as it is reached ----------
 
       var seer = window.IntersectionObserver && new IntersectionObserver(function (entries) {
         entries.filter(function (e) { return e.isIntersecting; }).forEach(function (e, i) {
-          e.target.style.setProperty("--delay", (i * 70) + "ms");
+          e.target.style.setProperty("--delay", Math.min(i, 5) * 90 + "ms");
           e.target.classList.add("in");
           seer.unobserve(e.target);
-          e.target.addEventListener("transitionend", function () { e.target.style.removeProperty("--delay"); }, { once: true });
         });
-      }, { threshold: 0.15 });
+      }, { threshold: 0.12 });
       function reveal(node) { if (seer) seer.observe(node); else node.classList.add("in"); }
       document.querySelectorAll(".reveal").forEach(reveal);
-      $("swipe").addEventListener("click", function () { scrollToY($("more").getBoundingClientRect().top + window.scrollY); });
+      $("cue").addEventListener("click", function () {
+        var vote = !$("voteopen").hidden && $("vote");
+        if (vote) vote.scrollIntoView({ block: "center", behavior: still ? "auto" : "smooth" });
+        else scrollToY($("more").getBoundingClientRect().top + window.scrollY);
+      });
 
       // ---------- the stage ----------
 
@@ -460,7 +458,7 @@
         view.loading.index = index;
         view.since = Date.now();
         next.alt = want.alt;
-        if (!view.shown) {                                    // the first one shows its progress bar
+        if (!view.shown) {                                    // the first one shows its progress line
           next.classList.add("on");
           caption(want);
         }
@@ -468,12 +466,33 @@
         else next.setAttribute("src", want.src);
       }
 
+      /** The name, the F13 sketch and the spec of what is on stage (the live garment has a name only). */
+      var sheets = {}, sheetShown = "";
       function caption(info) {
         text($("name"), info.name);
         text($("detail"), info.detail);
         $("file").hidden = !!info.live;
         if (!info.live) $("file").href = info.src;
         document.title = (info.live ? "Live" : info.name) + " · f13shion";
+        sheet(info.live ? null : info);
+      }
+      function sheet(info) {
+        var rows = info && sheets[info.id];
+        $("sketch").hidden = $("spec").hidden = !rows;
+        var key = rows ? info.id : "";
+        if (key === sheetShown) return;
+        sheetShown = key;
+        if (!rows) return;
+        [["sketchFront", "front"], ["sketchBack", "back"]].forEach(function (side) {
+          $(side[0]).src = "sketches/" + info.id + "-" + side[1] + ".svg";
+          $(side[0]).alt = "F13 sketch of the " + info.name.toLowerCase() + ", " + side[1];
+        });
+        $("rows").replaceChildren.apply($("rows"), rows.map(function (row) {
+          var line = el("div", { className: "reveal" });
+          line.append(el("dt", { textContent: row[0] }), el("dd", { textContent: row[1] }));
+          reveal(line);
+          return line;
+        }));
       }
 
       // the new garment fades in, seen from where the visitor is looking
@@ -491,8 +510,8 @@
         caption(view.shown);
         problem("");
         render();
-        if (first && !still) setTimeout(function () {    // a slow turn to begin with; any touch or button stops it
-          if (!handled) { spinning = true; run(); }
+        if (first && !still) setTimeout(function () {    // the hint that it turns; any touch stops it for good
+          if (!handled) { hint = {}; run(); }
         }, 900);
       }
 
@@ -512,12 +531,13 @@
 
       // ---------- choosing what to see ----------
 
-      function tile(id, label, picture) {
-        var button = el("button", { type: "button", className: "piece" });
-        var face = picture ? el("img", { src: picture, alt: "", width: 100, height: 100 }) : el("span", { className: "face" });
-        if (!picture) face.append(el("i", { className: "dot", ariaHidden: "true" }));
-        button.append(face, el("span", { className: "name", textContent: label }));
-        button.title = label;
+      function look(id, label, picture) {
+        var button = el("button", { type: "button", className: "look" });
+        if (picture) {
+          var frame = el("span", { className: "frame" });
+          frame.append(el("img", { src: picture, alt: "", width: 600, height: 800, loading: "lazy" }));
+          button.append(frame, el("span", { className: "name", textContent: label }));
+        } else button.append(el("i", { className: "dot", ariaHidden: "true" }), el("span", { textContent: label }));
         button.dataset.id = id;
         button.addEventListener("click", function () {
           picked = id || null;
@@ -527,7 +547,7 @@
           scrollToY(0);                                     // up to the person, to see it worn
           if (!id) tick();
         });
-        var li = el("li", { className: "reveal" });
+        var li = el("li", { className: picture ? "reveal" : "reveal live" });
         li.append(button);
         return li;
       }
@@ -645,7 +665,7 @@
         // the vote shows while it is open, and its result to whoever saw it open
         var voteShown = !!poll && (poll.open || seenOpen === poll.id);
         $("vote").hidden = !voteShown;
-        $("callvote").hidden = !(poll && poll.open && !(mine && mine.poll === poll.id));
+        $("voteopen").hidden = !(poll && poll.open && !(mine && mine.poll === poll.id));   // said by the scroll line
         if (voteShown) showVote(poll);
         showIdeas(room);
         if (room) text($("count"), "Changes approved: " + room.approved + " · Votes: " + room.votes);
@@ -727,11 +747,6 @@
           .finally(function () { voting = false; review(); tick(); });
       }
 
-      $("callvote").addEventListener("click", function () {
-        $("vote").classList.add("in");
-        $("vote").scrollIntoView({ block: "center", behavior: still ? "auto" : "smooth" });
-      });
-
       var next = Number(kept("f13shion-next")) || 0, countdown = 0, sending = false;
       function say(words) { $("sent").textContent = words; }
       function cool(seconds) {
@@ -790,21 +805,25 @@
         problem("The 3D viewer could not be loaded. Check the connection and reload the page.");
       }, 12000);
 
+      // the spec sheets are an extra: without them the page just shows no sketch and no spec
+      var drawn = fetch("sheets.json").then(function (r) { return r.ok ? r.json() : {}; }).catch(function () { return {}; });
       fetch("models.json")
         .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
         .then(function (list) {
           models = list;
-          var tiles = list.map(function (m) { return tile(m.id, m.name, "thumbs/" + m.id + ".jpg"); });
-          $("pieces").replaceChildren.apply($("pieces"), [tile("", "Live", null)].concat(tiles));
+          var looks = list.map(function (m) { return look(m.id, m.name, "looks/" + m.id + ".jpg"); });
+          $("pieces").replaceChildren.apply($("pieces"), [look("", "On the studio screen, live", null)].concat(looks));
           Array.prototype.forEach.call($("pieces").children, reveal);
           render();
-          var chosen = $("pieces").querySelector('[aria-pressed="true"]');
-          if (chosen && picked) $("pieces").scrollLeft = chosen.parentNode.offsetLeft - 16 - $("pieces").offsetLeft;
+          return drawn.then(function (all) {
+            sheets = all;
+            sheetShown = "";
+            if (view.shown || view.loading) caption(view.shown || view.loading);
+          });
         })
         .catch(function () { problem("The collection did not load. Check the connection and reload the page."); });
 
       setTimeout(function () { live.booting = false; render(); }, 4000);   // never keep anyone waiting for the relay
-      buttons();
       customElements.whenDefined("model-viewer").then(function () { render(); tick(); });
     })();
   </script>
