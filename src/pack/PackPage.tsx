@@ -189,7 +189,13 @@ export function PackPage() {
           <section className={`sheet ${model.hasPattern ? "" : "sheet-joined"}`}>
             <h2>{t("sketch")}</h2>
             <div className="sketches">
-              <SvgBox title={t("front")} task={front} retry={retryFront} wait="F13 is drawing the labelled front (10–30 s)…" />
+              {front?.state === "error" && input.sketch
+                ? <figure className="svg-box">
+                    <figcaption>{t("front")}</figcaption>
+                    <div className="svg-frame"><img src={svgUrl(input.sketch.svg)} alt={t("front")} /></div>
+                    <p className="sketch-fallback">{t("pw:sketchFallback")} <button type="button" className="no-print" onClick={retryFront}>Retry</button></p>
+                  </figure>
+                : <SvgBox title={t("front")} task={front} retry={retryFront} wait="F13 is drawing the labelled front (10–30 s)…" />}
               <SvgBox title={t("back")} task={back} retry={retryBack} wait="F13 is drawing the labelled back (10–30 s)…" />
             </div>
           </section>

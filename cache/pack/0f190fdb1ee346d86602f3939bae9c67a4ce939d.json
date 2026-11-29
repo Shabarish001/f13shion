@@ -1,0 +1,38 @@
+{
+ "input": {
+  "v": 1,
+  "model": "gemini-4-argon",
+  "lang": "tr",
+  "strings": [
+   "Main fabric",
+   "fusible",
+   "Fly zip, from the pattern's crotch seam",
+   "Invisible zip, the open part of the pattern's centre-back seam",
+   "Waistband button, 1 spare",
+   "Waistband, one layer, +20% waste, 90 cm wide",
+   "Fronts, facings and collar, one layer each, +20% waste, 90 cm wide",
+   "The designer's sketch (the labelled drawing could not be made)",
+   "Finishing",
+   "Hem the body: double-fold hem, topstitch close to the fold"
+  ],
+  "steps": []
+ },
+ "value": {
+  "strings": [
+   "Ana kumaş",
+   "yapışkan tela",
+   "Patlet fermuarı, kalıbın ağ dikişinden",
+   "Gizli fermuar, kalıbın arka orta dikişinin açık kısmı",
+   "Kemer düğmesi, 1 yedek",
+   "Kemer, tek kat, +%20 fire, 90 cm en",
+   "Önler, klapalar ve yaka, her biri tek kat, +%20 fire, 90 cm en",
+   "Tasarımcı eskizi (etiketli çizim oluşturulamadı )",
+   "Bitim",
+   "Etek ucunu kıvırın: çift kat kıvırma, kat yerine yakın çima"
+  ],
+  "steps": [],
+  "complete": true
+ },
+ "ms": 4706,
+ "savedAt": "2026-11-29T01:43:44.982Z"
+}

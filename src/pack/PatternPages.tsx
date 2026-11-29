@@ -35,6 +35,8 @@ export const PATTERN_WORDS = {
   "pw:mirror": "pair: left + right", "pw:fabricCol": "Cut from", "pw:main": "Main fabric", "pw:fusible": "fusible",
   "pw:flyZipNote": "Fly zip, from the pattern's crotch seam", "pw:invisibleZipNote": "Invisible zip, the open part of the pattern's centre-back seam", "pw:notedButtonsNote": "Waistband button, 1 spare",
   "pw:interfacingNoted": "Waistband, one layer, +20% waste, 90 cm wide",
+  "pw:interfacingTailored": "Fronts, facings and collar, one layer each, +20% waste, 90 cm wide",
+  "pw:sketchFallback": "The designer's sketch (the labelled drawing could not be made)",
   "pw:finishing": "Finishing", "pw:hemBody": "Hem the body: double-fold hem, topstitch close to the fold",
   "pw:hemLegs": "Hem the legs: double-fold hem, topstitch or blind-stitch", "pw:hemSkirt": "Hem the skirt: narrow double-fold hem",
   "pw:hemSleeves": "Hem the sleeves: double-fold hem, topstitch close to the fold",
@@ -85,7 +87,7 @@ export function PaperPicker() {
     el.textContent = paper === "Letter" ? "@page { size: letter; margin: 12mm 12mm 16mm; } @media print { .pack .cover { height: 232mm !important; } }" : "";
   }, [paper]);
   return (
-    <label className="pack-lang">
+    <label className="pack-paper">
       <span>Paper</span>
       <select value={paper} onChange={(e) => setPaper(e.target.value)}><option>A4</option><option>Letter</option></select>
     </label>

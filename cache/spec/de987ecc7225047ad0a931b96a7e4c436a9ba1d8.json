@@ -1,0 +1,32 @@
+{
+ "input": "gemini-3.1-flash-lite\nEmerald silk wrap dress, V-neck, midi length, three-quarter sleeves\nbelt,bodice,cuff,skirt,sleeve,waistband",
+ "value": {
+  "brief": "Emerald silk wrap dress, V-neck, midi length, three-quarter sleeves",
+  "garment": "dress",
+  "collar": "none",
+  "pocket": "none",
+  "cuff": "none",
+  "sleeve": "three-quarter",
+  "fit": "regular",
+  "fabric": "silk",
+  "colors": {
+   "sleeve": "#1f7a5a",
+   "cuff": "#1f7a5a",
+   "bodice": "#1f7a5a",
+   "skirt": "#1f7a5a",
+   "waistband": "#1f7a5a",
+   "belt": "#1f7a5a"
+  },
+  "prints": {},
+  "features": {
+   "neckline": "v-neck",
+   "length": "midi",
+   "silhouette": "wrap",
+   "closure": "wrap tie"
+  },
+  "assumed": [
+   "fit"
+  ]
+ },
+ "savedAt": "2026-11-29T01:44:25.760Z"
+}

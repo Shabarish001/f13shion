@@ -111,3 +111,31 @@ Fixed:
 
 Proof: `r4-hoodie-shirt-zh-fabric-column-marker.jpg` (hoodie: cuffs 1×1 rib, marker 1–4 and 7–8 only; shirt:
 collar, stand, cuffs "main + fusible").
+
+## Round 5
+
+Checked dress and coat in en, printed on Letter.
+
+Found:
+- Letter prints correctly (612 × 792 pt, tiles and cover fit) once picked; the picker shared the language picker's
+  class, so a script selecting `.pack-lang select` could hit the paper picker. Renamed to `.pack-paper`.
+- Coat BOM: 0.01 m interfacing ("collar, collar stand and cuffs") while the construction notes fuse the fronts,
+  facings and upper collar.
+- F13 refused the labelled front sketch several times this session (502 generation_failed): the sketch page
+  then had an empty red box, a blocker on paper.
+
+Fixed:
+- Tailored jackets and coats (woven) interface fronts, facings and collar: coat M now 1.31 m × 90 cm.
+- When the labelled front sketch fails, the page shows the designer's own sketch with a line saying so (Retry
+  stays on screen).
+
+Proofs: `r5-coat-en-letter.jpg` (Letter run, front sketch failed before the fallback), `r5-coat-en-bom-after.jpg`.
+
+## Where it stands
+
+A cutting room gets, in its language: labelled sketches, spec and BOM with every trim the pattern implies, size
+chart per garment with tolerances, cutting table (cut count, grain, fabric, fusible, notches), marker with length
+and usage per size, sewing order plus finishing, construction, care, QC, and every piece at true scale on A4 or
+Letter (test square checked at 10.0 cm). The remaining gaps are pattern content (B): trouser pocket bags, wrap
+dress tie, hoodie kangaroo pocket and rib hem, coat lining and under collar, trouser marker usage. See
+`docs/handoffs/pack-patterns.md`.

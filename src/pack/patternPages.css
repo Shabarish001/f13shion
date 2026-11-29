@@ -36,3 +36,7 @@
   .pack .sheet-tile .tile-head { margin-bottom: 2mm; }
   .pack .sheet-marker .marker svg { max-height: 185mm; }
 }
+.pack .pack-paper { display: flex; gap: 8px; align-items: center; }
+.pack .pack-paper span { color: var(--muted); }
+.pack .pack-paper select { font: inherit; padding: 6px 10px; border: 1px solid var(--line); border-radius: 6px; background: #fff; }
+.pack .sketch-fallback { margin: 4px 0 0; font-size: 11.5px; color: var(--warn); }

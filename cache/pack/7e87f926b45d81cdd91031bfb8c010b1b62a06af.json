@@ -1,0 +1,77 @@
+{
+ "input": {
+  "v": 2,
+  "model": "gemini-4-argon",
+  "lang": "en",
+  "design": {
+   "brief": "Light blue oxford shirt, button-down collar, chest pocket",
+   "garment": "shirt",
+   "fit": "regular",
+   "fabric": "oxford",
+   "collar": "button-down",
+   "cuff": "barrel-2",
+   "sleeve": "long",
+   "pocket": "chest",
+   "colors": {
+    "body": "#9dbdeb",
+    "collar": "#000000",
+    "sleeve": "#c8102e",
+    "cuff": "#9dbdeb",
+    "pocket": "#9dbdeb",
+    "placket": "#9dbdeb",
+    "yoke": "#9dbdeb"
+   },
+   "prints": {},
+   "features": {}
+  },
+  "pattern": {
+   "seamAllowanceCm": [
+    1
+   ],
+   "seamNotes": [
+    "Pocket is topstitched on all sides except the top, at this point (its top-left corner) on the front.",
+    "Back is 6 cm longer here: a 3 cm box pleat at centre back.",
+    "Sleeve cap is about 1 cm longer than the armhole (0.5 cm back, 0.5 cm front): ease it in.",
+    "Sleeve hem is wider than the cuff: two 2.5 cm pleats near the placket.",
+    "Buttoned, not sewn: lay left over right with the centre-front lines (3.5 cm in from these edges) on top of each other."
+   ],
+   "fabricWidthCm": 150
+  }
+ },
+ "value": {
+  "construction": [
+   "General stitching specification: ISO 301 lockstitch for topstitching and component assembly, ISO 401 two-needle chainstitch with feed-off-the-arm for main closed seams. Stitch density: 15-17 stitches per 3 cm. All standard seam allowances are 1 cm unless folded inside components. Match thread colour to contrast panel colours (light blue body/cuff/pocket/placket/yoke, black collar, red sleeves).",
+   "Fronts and chest pocket: Apply medium-weight woven fusible interfacing to front plackets; fold and topstitch (ISO 301). Hem top edge of chest pocket, press 1 cm seam allowance on sides and bottom, align top-left corner to front match point, and single-needle topstitch at 0.15 cm around sides and bottom with triangle reinforcement at top corners.",
+   "Back and yoke: Form a 3 cm finished box pleat at centre back (taking up 6 cm of excess fabric width) and baste. Attach double yoke to back panel using enclosed burrito method with 1 cm seam allowance, then join front shoulders into the yoke and topstitch yoke seam at 0.15 cm.",
+   "Collar: Fuse medium-firm woven interfacing to outer black collar fall and collar stand. Sew outer and under collar, turn, press, and edge-stitch at 0.5 cm. Sandwich collar into neckband, attach to neckline with 1 cm seam allowance, and close neckband cleanly with 0.15 cm topstitching.",
+   "Sleeves and side seams: Finish red sleeve vents with continuous gauntlet plackets. Set sleeve caps into armholes with 1 cm seam allowance, easing 1 cm of excess cap length (0.5 cm front, 0.5 cm back) smoothly without puckering; close armhole and underarm/side seams using 0.5 cm flat-felled seams (ISO 401).",
+   "Cuffs and hem: Fold two 2.5 cm pleats at the sleeve hem adjacent to the placket. Attach fused 2-button light blue barrel cuffs with 1 cm seam allowance and topstitch at 0.15 cm around cuff perimeter. Finish bottom hem with a narrow double-turn (0.5 cm + 0.5 cm) lockstitch.",
+   "Fastenings and pressing: Cut and stitch vertical lockstitch buttonholes on centre front placket, horizontal on collar stand and barrel cuffs (2 per cuff), and vertical at button-down collar points. Lay left front over right front aligning centre-front lines (3.5 cm in from edge) and sew buttons to correspond, including smaller buttons at collar point locations. Button up and steam press completely."
+  ],
+  "care": [
+   "Machine wash warm at 40°C with like colours",
+   "Wash dark and bright contrast colours careful of dye transfer",
+   "Do not bleach",
+   "Tumble dry on low heat",
+   "Warm iron at maximum 150°C",
+   "Professional dry clean in tetrachloroethene, mild process"
+  ],
+  "quality": [
+   "Verify contrast colour placement (light blue body/yoke/cuffs/pocket, black collar, red sleeves) and check that no dye bleeding or staining has occurred during pressing.",
+   "Confirm stitch density is consistently 15-17 stitches per 3 cm on all topstitching and flat-felled seams, with no skipped stitches or broken threads.",
+   "Check centre-front closure alignment: left over right with centre-front lines (3.5 cm from edge) superimposed flat, no gapping between buttons, and button-down collar points resting cleanly without pulling.",
+   "Inspect sleeve cap for smooth 1 cm ease distribution (0.5 cm front, 0.5 cm back) with zero pleating or roping at the armhole flat-felled seam.",
+   "Verify symmetry and measurements of the 3 cm centre-back box pleat, the two 2.5 cm sleeve pleats at the cuff, and chest pocket squareness at the front placement mark."
+  ],
+  "careSymbols": [
+   "wash-40",
+   "no-bleach",
+   "tumble-low",
+   "iron-medium",
+   "dry-clean-p"
+  ],
+  "fibre": "100% Cotton"
+ },
+ "ms": 15738,
+ "savedAt": "2026-11-29T01:43:43.694Z"
+}

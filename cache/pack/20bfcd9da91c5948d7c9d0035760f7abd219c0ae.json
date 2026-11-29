@@ -1,0 +1,78 @@
+{
+ "input": {
+  "v": 2,
+  "model": "gemini-4-argon",
+  "lang": "en",
+  "design": {
+   "brief": "Emerald silk wrap dress, V-neck, midi length, three-quarter sleeves",
+   "garment": "dress",
+   "fit": "regular",
+   "fabric": "silk",
+   "collar": "none",
+   "cuff": "none",
+   "sleeve": "three-quarter",
+   "pocket": "none",
+   "colors": {
+    "sleeve": "#1f7a5a",
+    "cuff": "#1f7a5a",
+    "bodice": "#1f7a5a",
+    "skirt": "#1f7a5a",
+    "waistband": "#1f7a5a",
+    "belt": "#1f7a5a"
+   },
+   "prints": {},
+   "features": {
+    "neckline": "v-neck",
+    "length": "midi",
+    "silhouette": "wrap",
+    "closure": "wrap tie"
+   }
+  },
+  "pattern": {
+   "seamAllowanceCm": [
+    1
+   ],
+   "seamNotes": [
+    "Ease the sleeve cap into the armhole."
+   ],
+   "fabricWidthCm": 150,
+   "frontClosure": "pullover"
+  }
+ },
+ "value": {
+  "construction": [
+   "Cut front bodice and skirt on the fold as single pieces; fuse lightweight woven silk-compatible interfacing (30 g/m2) to the wrong side of the V-neck edge and waistline seam allowances to prevent stretching.",
+   "Join front and back shoulder seams with a 1 cm seam allowance using single-needle lockstitch (ISO 301) at 14-16 stitches per 3 cm; neaten raw edges individually with 3-thread overlock (ISO 504) and press seams open.",
+   "Bind the V-neckline edge using self-fabric bias binding cut at 45 degrees; attach with a 0.5 cm seam allowance, clip precisely into the center front V-point, fold binding to the wrong side, and understitch at 0.15 cm from the seam line.",
+   "Assemble waist tie straps by folding self-fabric strips right sides together, stitch lengthwise with a 1 cm seam allowance (ISO 301), turn right side out, press flat, and baste into the side waist seam allowance for faux-wrap tie detailing.",
+   "Join the upper bodice to the midi skirt at the waistline with a 1 cm seam allowance using single-needle lockstitch (ISO 301) at 14-16 stitches per 3 cm; overlock raw edges together (ISO 504) and press seam allowance up toward the bodice.",
+   "Ease the sleeve cap into the armhole matching all notches, stitch with a 1 cm seam allowance (ISO 301), neaten the armhole seam together with 3-thread overlock (ISO 504), and press seam allowance toward the sleeve.",
+   "Close the continuous underarm and side seams from the three-quarter sleeve opening down to the skirt hem with a 1 cm seam allowance (ISO 301), catching the waist ties securely in the seam; neaten raw edges with 3-thread overlock (ISO 504) and press toward the back.",
+   "Finish the three-quarter sleeve openings and midi skirt bottom edge with a 0.5 cm double-turned narrow rolled hem secured with a single-needle lockstitch (ISO 301) at 16 stitches per 3 cm; steam press using a protective press cloth to prevent shine."
+  ],
+  "care": [
+   "Hand wash cold separately using mild silk detergent",
+   "Do not bleach",
+   "Do not wring or tumble dry; dry flat in the shade",
+   "Cool iron on reverse side using a press cloth",
+   "Professional dry clean in tetrachloroethene, mild process"
+  ],
+  "quality": [
+   "Inspect silk shell under strong lighting for needle holes, snags, pulled threads, or feed-dog marks along all seams.",
+   "Verify V-neck point is sharp, clean, and symmetrical without puckering or raw threads poking through.",
+   "Check that sleeve caps are smoothly eased into the armholes with zero pleats, tucks, or puckering.",
+   "Confirm seam slippage resistance and stitch density of 14-16 stitches per 3 cm across all load-bearing seams and waist tie attachments.",
+   "Ensure final pressing shows no iron shine, water spots, or seam impressions on the right side of the silk fabric."
+  ],
+  "careSymbols": [
+   "hand-wash",
+   "no-bleach",
+   "no-tumble",
+   "iron-low",
+   "dry-clean-p"
+  ],
+  "fibre": "100% Silk"
+ },
+ "ms": 11946,
+ "savedAt": "2026-11-29T01:36:27.937Z"
+}

@@ -1,0 +1,38 @@
+{
+ "input": {
+  "v": 1,
+  "model": "gemini-4-argon",
+  "lang": "tr",
+  "strings": [
+   "Hem the legs: double-fold hem, topstitch or blind-stitch",
+   "Hem the skirt: narrow double-fold hem",
+   "Hem the sleeves: double-fold hem, topstitch close to the fold",
+   "Labels: main label at centre back neck (waistband for trousers and skirts), size and care label in the left side seam",
+   "Trim all threads, press, measure against the size chart within tolerance, fold and bag",
+   "Rib knit (1×1)",
+   "Cuffs and bands, cut across the rib, +15% waste, 100 cm tubular width",
+   "Hood drawcord: twice the hood height + 30 cm, tipped ends",
+   "Metal eyelets",
+   "Hood front, one each side of centre, 1.5 cm in from the edge, interfacing patch behind each"
+  ],
+  "steps": []
+ },
+ "value": {
+  "strings": [
+   "Paça baskısı: çift katlama baskı, üst dikiş veya gizli baskı",
+   "Etek ucu baskısı: dar çift katlama baskı",
+   "Kol ağzı baskısı: çift katlama baskı, kat yerinden çima",
+   "Etiketler: arka yaka ortasında ana etiket (pantolon ve eteklerde kemerde), sol yan dikişte beden ve yıkama talimatı",
+   "İplikleri temizleyin, ütüleyin, tolerans dahilinde ölçü tablosuna göre ölçün, katlayın ve poşetleyin",
+   "Ribana (1×1)",
+   "",
+   "Kapüşon kordonu: kapüşon yüksekliğinin iki katı + 30 cm, uçları kapsüllü",
+   "Metal kuşgözü",
+   "Kapüşon önü, orta hattın her iki yanında birer adet, kenardan 1.5 cm içeride, arkalarında tela takviyesi"
+  ],
+  "steps": [],
+  "complete": true
+ },
+ "ms": 5511,
+ "savedAt": "2026-11-29T01:43:45.800Z"
+}

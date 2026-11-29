@@ -201,8 +201,13 @@ export const isKnit = (input: PackInput) =>
 /** Pieces backed with fusible interfacing: collars, stands and woven cuffs, and what B's seam notes say to interface. */
 export function interfacedIds(input: PackInput): Set<string> {
   const noted = notedTrims(input.seams);
-  return new Set(input.pieces.filter((p) => (/collar|stand|cuff/.test(p.id) && !isRib(input, p)) || noted.interfaced.has(p.id)).map((p) => p.id));
+  // a tailored jacket or coat fuses its fronts and facings too
+  const tailored = tailoredOf(input);
+  return new Set(input.pieces.filter((p) => (/collar|stand|cuff/.test(p.id) && !isRib(input, p)) || noted.interfaced.has(p.id) ||
+    (tailored && /front|facing/.test(p.id) && !/pocket/.test(p.id))).map((p) => p.id));
 }
+
+const tailoredOf = (input: PackInput) => ["jacket", "coat"].includes(input.spec.garment) && !isKnit(input);
 
 /** A knit's cuffs and bands: cut from rib knit, not from the main fabric. */
 export const isRib = (input: PackInput, p: Piece) => isKnit(input) && /cuff|band|rib/.test(p.id);
@@ -269,7 +274,7 @@ function patternBom(input: PackInput, w: Words, size: Size): PackModel["bom"] {
     // areaCm2 is the sewing area; add the seam allowance strip, one layer per pair of cut pieces.
     const area = interfaced.reduce((a, p) => a + (p.areaCm2 + perimeter(p.outline) * p.seamAllowanceCm) * Math.max(1, p.cutInFabric / 2), 0);
     const onlyNoted = interfaced.every((p) => noted.interfaced.has(p.id));
-    rows.push({ itemKey: "interfacing", quantity: `${round((area * 1.2) / 90 / 100)} m × 90 cm`, noteKeys: [onlyNoted ? "pw:interfacingNoted" : "interfacingNote"] });
+    rows.push({ itemKey: "interfacing", quantity: `${round((area * 1.2) / 90 / 100)} m × 90 cm`, noteKeys: [tailoredOf(input) ? "pw:interfacingTailored" : onlyNoted ? "pw:interfacingNoted" : "interfacingNote"] });
   }
   const b = buttonCount(input);
   const zip = zipLengthCm(input);
