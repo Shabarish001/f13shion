@@ -32,7 +32,8 @@ app.use(helmet({
     // the last two: the live relay of a presenter's laptop (npm run live), when the app is served from that laptop
     "connect-src": ["'self'", "data:", "blob:", "http://127.0.0.1:8798", "http://localhost:8798"],
     "worker-src": ["'self'", "blob:"],
-    "script-src": ["'self'", "'wasm-unsafe-eval'"],
+    // blob: for the mic's AudioWorklet (conversation.ts and brief/recorder.ts load it from a blob URL)
+    "script-src": ["'self'", "'wasm-unsafe-eval'", "blob:"],
     // served from this laptop it is opened as http://localhost, which some browsers would "upgrade" to a blank page
     ...(process.argv.includes("--serve") ? { "upgrade-insecure-requests": null } : {}),
   } },

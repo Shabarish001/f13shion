@@ -49,9 +49,14 @@ export async function liveAvailable(): Promise<boolean> {
 export const forgetLive = (error: string) => { statusCache = { at: Date.now(), live: false, error }; };
 
 
+// Vercel forwards /api over plain HTTP but can't pass a WebSocket through, so on the Vercel site Live connects to the
+// Render server directly (render.yaml; it accepts the Vercel origin). Everywhere else: this page's own server.
+const RENDER_HOST = "f13shion.onrender.com";
+const liveHost = () => (location.hostname.endsWith(".vercel.app") ? RENDER_HOST : location.host);
+
 export function openLive(h: LiveHandlers): Promise<LiveSession> {
   return new Promise((resolve, reject) => {
-    const url = `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/api/live`;
+    const url = `${location.protocol === "https:" ? "wss" : "ws"}://${liveHost()}/api/live`;
     const ws = new WebSocket(url);
     ws.binaryType = "arraybuffer";
     const player = livePlayer();
