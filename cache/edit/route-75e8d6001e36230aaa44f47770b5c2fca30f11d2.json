@@ -1,0 +1,55 @@
+{
+ "kind": "route",
+ "key": {
+  "v": "a24d6208783a1b5f903b377b0336968f2a2e8c0e",
+  "model": "gemini-3.5-flash-lite@low",
+  "text": "show me the pattern",
+  "garment": "shirt",
+  "parts": [
+   "body",
+   "collar",
+   "cuff",
+   "pocket",
+   "sleeve",
+   "yoke"
+  ],
+  "pieceIds": [
+   "back",
+   "collar",
+   "collar_stand",
+   "cuff_left",
+   "cuff_right",
+   "front_left",
+   "front_right",
+   "pocket",
+   "sleeve_left",
+   "sleeve_placket_left",
+   "sleeve_placket_right",
+   "sleeve_right",
+   "yoke"
+  ],
+  "size": "M",
+  "measurements": {
+   "chest": 104,
+   "neck": 40,
+   "backLength": 78,
+   "shoulder": 46,
+   "sleeve": 64,
+   "wrist": 17.5
+  }
+ },
+ "value": {
+  "calls": [
+   {
+    "name": "reply",
+    "args": {
+     "message": "Here is the pattern view of your oxford shirt."
+    }
+   }
+  ],
+  "dropped": [],
+  "model": "gemini-3.5-flash-lite@low",
+  "ms": 651
+ },
+ "savedAt": "2026-11-29T00:54:13.708Z"
+}

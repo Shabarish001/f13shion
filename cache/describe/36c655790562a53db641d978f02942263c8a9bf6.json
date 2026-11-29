@@ -1,0 +1,9 @@
+{
+ "input": "gemini-3.1-flash-lite\nA sage green linen camp-collar overshirt with two flap chest pockets and short sleeves",
+ "value": {
+  "garment": "shirt",
+  "description": "a sage green linen camp-collar overshirt with short sleeves and two flap chest pockets",
+  "model": "gemini-3.1-flash-lite"
+ },
+ "savedAt": "2026-11-29T00:59:02.504Z"
+}

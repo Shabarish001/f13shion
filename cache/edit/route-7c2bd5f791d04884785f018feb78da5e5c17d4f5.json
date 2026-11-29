@@ -1,0 +1,48 @@
+{
+ "kind": "route",
+ "key": {
+  "v": "a24d6208783a1b5f903b377b0336968f2a2e8c0e",
+  "model": "gemini-3.5-flash-lite@low",
+  "text": "compare with the previous version",
+  "garment": "shirt",
+  "parts": [
+   "body",
+   "collar",
+   "cuff",
+   "pocket",
+   "sleeve"
+  ],
+  "pieceIds": [
+   "back",
+   "collar",
+   "front_left",
+   "front_right",
+   "pocket",
+   "sleeve_left",
+   "sleeve_right"
+  ],
+  "size": "M",
+  "measurements": {
+   "chest": 100,
+   "neck": 40,
+   "backLength": 75,
+   "shoulder": 46,
+   "sleeve": 64,
+   "wrist": 18
+  }
+ },
+ "value": {
+  "calls": [
+   {
+    "name": "reply",
+    "args": {
+     "message": "There is only the current version."
+    }
+   }
+  ],
+  "dropped": [],
+  "model": "gemini-3.5-flash-lite@low",
+  "ms": 504
+ },
+ "savedAt": "2026-11-29T00:53:39.666Z"
+}

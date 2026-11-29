@@ -1,0 +1,23 @@
+{
+ "kind": "revise",
+ "key": {
+  "v": "ec05ab634f94761709bcc73a611bea7119604dd3",
+  "model": "gemini-3.8-flash",
+  "garment": "shirt",
+  "brief": "A sage green linen camp-collar overshirt with two flap chest pockets and short sleeves",
+  "request": "a sage green linen camp-collar overshirt with two flap chest pockets and short sleeves, front view, laid flat",
+  "change": "long sleeves with buttoned cuffs"
+ },
+ "value": {
+  "brief": "A sage green linen camp-collar overshirt with two flap chest pockets and long sleeves with buttoned cuffs",
+  "request": "a sage green linen camp-collar overshirt with two flap chest pockets, long sleeves with buttoned cuffs, front view, laid flat",
+  "changed": [
+   "sleeve",
+   "cuff"
+  ],
+  "keepColors": true,
+  "model": "gemini-3.8-flash",
+  "ms": 2308
+ },
+ "savedAt": "2026-11-29T00:59:35.837Z"
+}
