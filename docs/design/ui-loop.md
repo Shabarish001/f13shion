@@ -213,3 +213,36 @@ clamped back into the area (drawers opening, the split handle, a resize); its he
 keep the old window-wide behaviour. In the split studio (a small canvas) it starts folded to its orb and, when
 opened, takes at most half the canvas height so the garment stays visible (open, it covered the sleeve the demo clicks
 to comment). Shots: `r9-assistant-{split,immersive,pattern}.jpg`.
+
+## Round 10: decluttering the studio (Luc: "too, too crowded"), and where the photoreal goes
+
+**Seen** (`r10-before-{studio,immersive}.jpg`): about 25 text controls around the 3D, in two toolbar rows: simulate,
+4 shading buttons, MORE, COMMENT, IMMERSIVE, a scene select, 6 camera buttons, runway, record. Below that a solver
+debug line and an always-open swatch tray (130 px) that repeated the fabric chips of the properties, which repeat
+them a third time. Properties: one long column (fabric, size, avatar, height/inseam sliders, measurements, physics
+sliders, AI photo). A second talk bar in the 2D window, on top of the floating Assistant. Immersive opened with
+both drawers. Rules applied: one primary action per area, progressive disclosure, no duplicates, icon plus tooltip
+for frequent tools, large targets (36 px), motion only to explain (menus rise, drawers slide, reduced-motion safe).
+
+**Changed**
+- `src/glass/icons.tsx`: our own icon set (24 px grid, 1.6 px square-cap strokes, sharp like the brand): simulate,
+  stop, strain, fabric, wire, comment, camera, scene, runway, record, swatches, more tools, 3D, real, immersive,
+  pattern, properties, turntable.
+- `src/glass/StudioDock.tsx` + `dock.css`: one floating icon dock over the canvas (the canvas gets the panel's whole
+  height). Left: Simulate (dark; the solver state in words with a coloured dot, details in the tooltip) | Strain,
+  Fabric, Wire | Comment, Camera ▾, Scene ▾, Swatches ▾, More tools. Right: 3D | Real, then Immersive (plus
+  Pattern / Properties in immersive). Camera holds the 4 views, full body and turntable; Scene holds the 5 presets,
+  runway poses and the 8 s clip; Swatches rises from the bottom of the 3D. Tooltips after 350 ms; Esc closes menus.
+- **Real** (the photoreal "render to reel" another chat is building as a 4th properties tab): a second *view* of
+  the same 3D window instead of another box. The sparkle next to the cube switches to it; a dot on it says
+  rendering (amber) or ready (green). It shows the photo (the old one blurred while a new one renders), or "See
+  this design as a photo · Make it real"; a thin bar carries the honest note, re-render and the exact studio still.
+  The AI photo block left the properties.
+- Properties: name and 3 facts, fabric, size; "Avatar & physics" folds behind a + (animated). Studio's 2D keeps
+  view and select; drafting tools (Make pattern, darts, dart, ruler, nest, DXF) stay on the Pattern screen.
+- The 2D window's talk bar is gone in the studio: the floating Assistant is the one place to talk there
+  (`demo.check.mjs` types into it, opening it from its orb if folded).
+- Immersive starts clean: just the 3D and the dock; drawers open from the dock icons.
+- Main's new WIRE shading and seam readout (cd8de97) are in the dock and a quiet seam tag at the canvas corner.
+
+**After**: `r10-after-{studio,camera-menu,tooltip,immersive,immersive-drawers,real}.jpg`. check:demo offline 38/38.

@@ -30,13 +30,14 @@ function freeArea(screen: string): Area {
   const q = (sel: string) => document.querySelector<HTMLElement>(sel)?.getBoundingClientRect();
   if (screen === "studio" && document.body.classList.contains("gl-immersive")) {
     const pat = q(".is-immersive > .gl-2d:not(.is-closed)"), props = q(".is-immersive > .gl-props:not(.is-closed)");
-    const tray = q(".is-immersive > .gl-3d > .gl-foot:last-of-type"), body = q(".is-immersive > .gl-3d > .gl-3d-body");
+    const dock = q(".is-immersive .gl-dock--l");
     return { key: "studio-immersive", l: (pat ? pat.right : 0) + 12, r: (props ? props.left : innerWidth) - 12,
-      t: (body ? body.top : 120) + 12, b: (tray ? tray.top : innerHeight - 62) - 10, dock: "bottom-center" };
+      t: (dock ? dock.bottom : 60) + 12, b: innerHeight - 72, dock: "bottom-center" };
   }
   const el = screen === "studio" ? q(".gl-3d .gl-3d-body") : screen === "pattern" ? q(".gl-pat .gl-pat-body") : null;
   if (!el || el.width < 200) return win;
-  return { key: screen, l: el.left + 10, t: el.top + 10, r: el.right - 10, b: el.bottom - 10, dock: "bottom-left" };
+  const dock = screen === "studio" ? q(".gl-3d .gl-dock--l") : null;   // the 3D's floating toolbar stays clear
+  return { key: screen, l: el.left + 10, t: Math.max(el.top, dock ? dock.bottom : 0) + 10, r: el.right - 10, b: el.bottom - 10, dock: "bottom-left" };
 }
 function useFreeArea(screen: string): Area {
   const [a, setA] = useState(() => freeArea(screen));

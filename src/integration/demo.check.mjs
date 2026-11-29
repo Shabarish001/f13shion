@@ -176,6 +176,15 @@ async function comment(part, text) {
 // The screens are the page dots at the bottom centre (no labels; each dot is named for screen readers).
 const tab = (label) => page.locator(".gl-dots").getByRole("button", { name: label, exact: true }).click();
 
+/** Where to type to the co-pilot on this screen: the sketch's reply box, the docked ask box, or (3D studio) the
+ *  floating Assistant, opened from its orb if folded. */
+async function askBox() {
+  for (const sel of ["#gl-reply", "#gl-ask"]) if (await page.locator(sel).count()) return sel;
+  if (!(await page.locator("#fc-text").count())) await page.getByRole("button", { name: "Open the chat" }).click().catch(() => {});
+  await page.waitForSelector("#fc-text", { timeout: 10_000 }).catch(() => {});
+  return "#fc-text";
+}
+
 /** Type a line to the co-pilot (src/agent) and wait for its plan: the card's steps, the screen, the store. */
 const planOf = () => page.evaluate(() => {
   const p = window.__agent?.state().plans.at(-1);
@@ -183,7 +192,7 @@ const planOf = () => page.evaluate(() => {
 });
 async function copilot(text, check, { popup = false } = {}) {
   const t0 = Date.now();
-  const box = (await page.locator("#gl-reply").count()) ? "#gl-reply" : "#gl-ask";
+  const box = await askBox();
   await page.fill(box, text);
   const popped = popup ? ctx.waitForEvent("page", { timeout: 30_000 }).catch(() => null) : null;
   await page.press(box, "Enter");
@@ -231,7 +240,7 @@ async function surgical(text, check, specRe, piecesRe) {
   const before = await S();
   const v0 = await page.evaluate(() => window.__store.getState().version);
   const t0 = Date.now();
-  const box = (await page.locator("#gl-reply").count()) ? "#gl-reply" : "#gl-ask";
+  const box = await askBox();
   await page.fill(box, text);
   await page.press(box, "Enter");
   await page.waitForTimeout(800);

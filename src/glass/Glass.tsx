@@ -64,7 +64,8 @@ import "@fontsource-variable/instrument-sans/wght.css";
 import "@fontsource/jetbrains-mono/400.css";
 import "@fontsource/jetbrains-mono/500.css";
 import "@fontsource/jetbrains-mono/600.css";
-import { AvatarCard, PhotoButtons, StageBar, SwatchTray } from "./StudioStage";
+import { AvatarCard, PhotoButtons } from "./StudioStage";
+import { RealLayer, StudioDock } from "./StudioDock";
 import "./glass.css";
 import { DotThumb, MicWave, PatternSkeleton, SimProgress, SketchMotion, Ticker, useExitGhosts, useOrbRate, usePatternMorph, useRouteDir } from "./motion/motion";
 
@@ -720,11 +721,13 @@ function StudioProps({ closed = false }: { closed?: boolean }) {
             <dt>STRETCH</dt><dd>{p.maxStretch <= 1.1 ? "LOW" : p.maxStretch <= 1.3 ? "MEDIUM" : "HIGH"}</dd>
             <dt>DRAPE</dt><dd>{p.bend <= 0.15 ? "FLUID" : p.bend <= 0.4 ? "SOFT" : "CRISP"}</dd>
           </dl>
-          <div className="gl-label">FABRIC</div>
           <FabricPick list={FABRICS_3D} />
           <SizeBar />
-          <AvatarCard />
-          <PhotoButtons busy={busy} disabled={!brief} />
+          <details className="gl-disclose">
+            <summary>Avatar &amp; physics</summary>
+            <AvatarCard />
+          </details>
+
         </div>
       ) : tab === "fit" ? (
         <div className="gl-review"><FitReport /></div>
@@ -740,7 +743,7 @@ function StudioProps({ closed = false }: { closed?: boolean }) {
 interface StudioLayout { split: number; immersive: boolean; pattern: boolean; props: boolean }
 const LAYOUT_KEY = "f13shion.studio.v1";
 const useStudioLayout = create<StudioLayout>(() => {
-  const d: StudioLayout = { split: 0.535, immersive: false, pattern: true, props: true };
+  const d: StudioLayout = { split: 0.6, immersive: false, pattern: false, props: false };   // immersive starts clean: just the 3D
   try { return { ...d, ...JSON.parse(localStorage.getItem(LAYOUT_KEY) ?? "{}") }; } catch { return d; }
 });
 useStudioLayout.subscribe((s) => { try { localStorage.setItem(LAYOUT_KEY, JSON.stringify(s)); } catch { /* blocked */ } });
@@ -784,10 +787,14 @@ function SeamReadout() {
   return <span> · {seamName(seam).toUpperCase()}{gap ? ` · GAP ${gap.meanCm.toFixed(1)} CM (MAX ${gap.maxCm.toFixed(1)})` : ` · #${seam.order}`}</span>;
 }
 
+/** The selected or hovered seam and its gap in the 3D, as a quiet tag at the bottom-left of the canvas. */
+function SeamTag() {
+  const sewId = useSewing((s) => s.hoveredId ?? s.selectedId);
+  if (!sewId) return null;
+  return <div className="gl-seam-tag gl-mono" role="status">SEAM<SeamReadout /></div>;
+}
+
 function StudioScreen() {
-  const physics = usePhysics();
-  const fitMap = useView3D((v) => v.fitMap);
-  const wireframe = useView3D((v) => v.wireframe);
   const [more, setMore] = useState(false);
   const c3 = useC3((s) => s.mode);
   const pat = useRef<HTMLDivElement>(null);
@@ -810,44 +817,20 @@ function StudioScreen() {
     document.body.classList.toggle("gl-immersive", imm);
     return () => document.body.classList.remove("gl-immersive");
   }, [imm]);
-  const status = !physics.on ? "STATIC" : physics.status === "settled" ? "SETTLED" : physics.status === "failed" ? "NO PHYSICS" : physics.status === "running" ? "SETTLING…" : "";
   return (
     <div ref={grid} className={`gl-grid gl-grid--studio${imm ? " is-immersive" : ""}`}
       style={imm ? undefined : { gridTemplateColumns: `minmax(0, ${layout.split}fr) minmax(0, ${1 - layout.split}fr) 280px` }}>
       <section className={`gl-panel gl-3d${more ? " gl-3d--more" : ""}`} aria-label="3D window">
-        <div className="gl-toolbar">
-          <div role="toolbar" aria-label="3D tools" className="gl-seg">
-            <button type="button" className="gl-btn gl-btn--inv" data-agent="simulate" aria-pressed={physics.on} onClick={() => setPhysics(!physics.on)}>
-              {physics.on ? "■ STOP SIM" : "▶ SIMULATE"}</button>
-            <span className="gl-label" title={physics.info}>{status}</span>
-          </div>
-          <div role="group" aria-label="Shading" className="gl-seg">
-            <button type="button" className="gl-btn" data-agent="shade-strain" aria-pressed={fitMap} onClick={() => useView3D.setState({ fitMap: true })}>STRAIN</button>
-            <button type="button" className="gl-btn" data-agent="shade-fabric" aria-pressed={!fitMap && !wireframe} onClick={() => useView3D.setState({ fitMap: false, wireframe: false })}>FABRIC</button>
-            <button type="button" className="gl-btn" data-agent="shade-wire" aria-pressed={wireframe} onClick={() => useView3D.setState({ wireframe: !wireframe })} title="Show or hide the 3D mesh">WIRE</button>
-            <button type="button" className="gl-btn" aria-expanded={more} onClick={() => setMore((m) => !m)} title="Size compare, pose, runway, graphics, view on your phone">MORE</button>
-          </div>
-          <div role="group" aria-label="Comment" className="gl-seg"><CommentToggle /></div>
-          <div role="group" aria-label="View" className="gl-seg">
-            {imm && <>
-              <button type="button" className="gl-btn" aria-pressed={layout.pattern} onClick={() => setLayout({ pattern: !layout.pattern })} title="Show or hide the pattern">PATTERN</button>
-              <button type="button" className="gl-btn" aria-pressed={layout.props} onClick={() => setLayout({ props: !layout.props })} title="Show or hide the properties">PROPERTIES</button>
-            </>}
-            <button type="button" className="gl-btn gl-btn--icon" aria-pressed={imm} aria-keyshortcuts="F"
-              onClick={() => setLayout({ immersive: !imm })} title={imm ? "Leave the immersive view (Esc)" : "Immersive: the 3D fills the window (F)"}>
-              <ExpandIcon out={!imm} /><span>{imm ? "EXIT" : "IMMERSIVE"}</span></button>
-          </div>
-        </div>
-        <div className="gl-toolbar"><StageBar /></div>
+        <StudioDock more={more} setMore={setMore} immersive={imm} setImmersive={(v) => setLayout({ immersive: v })}
+          pattern={layout.pattern} setPattern={(v) => setLayout({ pattern: v })} props={layout.props} setProps={(v) => setLayout({ props: v })} />
         <div className="gl-3d-body" data-agent-keep={c3 || undefined}><SimProgress /><ThreeDPanel fill chrome={more ? "glass-more" : "glass"} /></div>
+        <RealLayer />
         <Comments3D />
-        <div className="gl-foot gl-sim-foot gl-mono"><span>{physics.info || "—"}</span><SeamReadout /></div>
-        <div className="gl-foot"><SwatchTray /></div>
+        <SeamTag />
       </section>
       <section className={`gl-panel gl-2d${imm && !layout.pattern ? " is-closed" : ""}`} aria-label="2D pattern window" aria-hidden={imm && !layout.pattern ? true : undefined}>
         {!imm && <SplitHandle grid={grid} />}
         <div className="gl-pat-body" ref={pat}><PatternEditor /></div>
-        <div className="gl-foot gl-foot--dock"><OrbBar docked /></div>
       </section>
       <StudioProps closed={imm && !layout.props} />
     </div>

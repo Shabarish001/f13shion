@@ -1,0 +1,140 @@
+/* The studio's floating icon dock (StudioDock.tsx). Frosted squares over the canvas; icons 36 px (Fitts: easy to hit);
+   tooltips and menus fade and rise in 140 ms, none with reduced motion. */
+.gl-3d { position: relative; }
+.gl-3d > .gl-3d-body { flex: 1 1 auto; }
+.gl-dock { position: absolute; z-index: 9; top: 12px; display: flex; align-items: center; gap: 2px; padding: 4px;
+  background: var(--pn); backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur);
+  border: 1px solid var(--edge); box-shadow: 0 10px 30px -10px rgba(26,20,35,.35); }
+.gl-dock--l { left: 12px; }
+.gl-dock--r { right: 12px; }
+.gl-dock-sep { width: 1px; height: 22px; background: var(--line); margin: 0 4px; }
+.gl-dock-seg { display: flex; gap: 2px; }
+
+.gl-ib { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-width: 36px; height: 36px; padding: 0 9px;
+  border: 0; background: transparent; color: var(--fg); cursor: pointer; transition: background-color .14s ease, color .14s ease; }
+.gl-ib:hover:not(:disabled) { background: rgba(26,20,35,.07); }
+.gl-ib[aria-pressed="true"], .gl-ib[aria-expanded="true"] { background: var(--inv); color: var(--invfg); }
+.gl-ib:disabled { opacity: .4; cursor: default; }
+.gl-ib:focus-visible { outline: 2px solid var(--fg); outline-offset: 1px; }
+/* tooltip: below the button, after a short delay */
+.gl-ib[data-tip]::after { content: attr(data-tip); position: absolute; top: calc(100% + 8px); left: 50%; transform: translate(-50%, -3px);
+  white-space: nowrap; max-width: 280px; overflow: hidden; text-overflow: ellipsis; padding: 5px 9px; background: #1a1423; color: #fff8f1;
+  font: 500 11px/1.3 "Instrument Sans", "Instrument Sans Variable", system-ui, sans-serif; letter-spacing: 0; text-transform: none;
+  opacity: 0; pointer-events: none; transition: opacity .14s ease .35s, transform .14s ease .35s; z-index: 30; }
+.gl-ib[data-tip]:hover::after, .gl-ib[data-tip]:focus-visible::after { opacity: 1; transform: translate(-50%, 0); }
+.gl-ib[aria-expanded="true"]::after { display: none; }
+.gl-dock--r .gl-ib[data-tip]::after { left: auto; right: 0; transform: translate(0, -3px); }
+.gl-dock--r .gl-ib[data-tip]:hover::after { transform: none; }
+
+/* simulate: the one primary action, with the solver's state in words */
+.gl-ib--sim { background: var(--inv); color: var(--invfg); padding: 0 12px 0 10px; }
+.gl-ib--sim:hover:not(:disabled) { background: #2d2338; }
+.gl-ib--sim[aria-pressed="true"] { background: var(--inv); }
+.gl-sim-state { font: 600 10px/1 "JetBrains Mono", ui-monospace, monospace; letter-spacing: .08em; text-transform: uppercase; display: inline-flex; align-items: center; gap: 6px; }
+.gl-sim-state::before { content: ""; width: 6px; height: 6px; border-radius: 50% !important; background: #8a8290; }
+.gl-sim-state--running::before { background: #ffb347; animation: gl-sim-blink 1s ease-in-out infinite; }
+.gl-sim-state--settled::before { background: #4cc38a; }
+.gl-sim-state--failed::before { background: #ff6a6a; }
+@keyframes gl-sim-blink { 50% { opacity: .3; } }
+
+/* the comment toggle (another chat's component) drawn as an icon */
+.gl-ib-comment .gl-btn { position: relative; width: 36px; height: 36px; padding: 0; border: 0 !important; background: transparent; font-size: 0; color: var(--fg); }
+.gl-ib-comment .gl-btn::before { content: ""; position: absolute; inset: 9px; background: currentColor;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='square'%3E%3Cpath d='M4 4h16v12h-9l-4 4v-4H4z'/%3E%3Cpath d='M8 8.5h8M8 11.5h5'/%3E%3C/svg%3E") center / contain no-repeat;
+          mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='square'%3E%3Cpath d='M4 4h16v12h-9l-4 4v-4H4z'/%3E%3Cpath d='M8 8.5h8M8 11.5h5'/%3E%3C/svg%3E") center / contain no-repeat; }
+.gl-ib-comment .gl-btn:hover { background: rgba(26,20,35,.07); color: var(--fg); }
+.gl-ib-comment .gl-btn[aria-pressed="true"] { background: var(--inv); color: var(--invfg); }
+
+/* menus */
+.gl-dock-menu { position: absolute; top: calc(100% + 8px); left: 0; z-index: 25; min-width: 220px; padding: 6px;
+  background: var(--solid); border: 1px solid var(--edge); box-shadow: 0 24px 60px -18px rgba(26,20,35,.45);
+  transform-origin: top left; animation: gl-pop .14s ease-out; }
+@keyframes gl-pop { from { opacity: 0; transform: translateY(-4px) scale(.98); } }
+.gl-menu-h { padding: 6px 8px 8px; font: 600 10px/1 "JetBrains Mono", ui-monospace, monospace; letter-spacing: .1em; text-transform: uppercase; color: var(--mu); }
+.gl-menu-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; padding: 9px 8px; border: 0; background: transparent;
+  color: var(--fg); font-size: 13px; text-align: left; cursor: pointer; }
+.gl-menu-row span { display: inline-flex; align-items: center; gap: 8px; }
+.gl-menu-row i { width: 14px; height: 14px; flex: none; }
+.gl-menu-row[aria-checked="true"] i { background: currentColor;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='square'%3E%3Cpath d='M4 12.5l5 5L20 6.5'/%3E%3C/svg%3E") center / contain no-repeat;
+          mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='square'%3E%3Cpath d='M4 12.5l5 5L20 6.5'/%3E%3C/svg%3E") center / contain no-repeat; }
+.gl-menu-row:hover:not(:disabled) { background: rgba(26,20,35,.07); }
+.gl-menu-row:disabled { opacity: .5; cursor: default; }
+.gl-menu-sep { height: 1px; background: var(--line); margin: 6px 0; }
+.gl-menu-err { margin: 4px 8px; font-size: 12px; color: var(--danger); }
+.gl-chips-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 2px; padding: 0 2px 6px; }
+.gl-chips-row button { height: 32px; border: 1px solid var(--line); background: transparent; font: 500 11px/1 "JetBrains Mono", ui-monospace, monospace; cursor: pointer; color: var(--fg); }
+.gl-chips-row button[aria-checked="true"], .gl-chips-row button:hover { background: var(--inv); color: var(--invfg); }
+
+/* the swatch tray: a sheet that rises from the bottom of the 3D */
+.gl-dock-tray { position: absolute; top: auto; left: 50%; bottom: 14px; transform: translateX(-50%); transform-origin: bottom center; min-width: 0; padding: 12px 14px;
+  width: max-content; max-width: calc(100% - 24px); animation: gl-rise .16s ease-out; }
+@keyframes gl-rise { from { opacity: 0; transform: translate(-50%, 8px); } }
+.gl-dock-tray .gl-tray { padding: 0; }
+@media (prefers-reduced-motion: reduce) { .gl-dock-menu, .gl-dock-tray { animation: none; } .gl-ib[data-tip]::after { transition: none; } }
+
+/* the canvas gets the whole window: toolbars float over it */
+.gl-grid--studio .gl-3d > .gl-3d-body { position: relative; }
+
+/* ---------- properties: one clear stack, secondary things folded ---------- */
+.gl-props-body { gap: 16px; }
+.gl-props-body h2 { font-size: 20px; }
+.gl-disclose { border-top: 1px solid var(--line); padding-top: 4px; }
+.gl-disclose > summary { list-style: none; cursor: pointer; display: flex; justify-content: space-between; align-items: center; padding: 10px 0;
+  font: 600 11px/1 "JetBrains Mono", ui-monospace, monospace; letter-spacing: .1em; text-transform: uppercase; color: var(--mu); }
+.gl-disclose > summary::-webkit-details-marker { display: none; }
+.gl-disclose > summary::after { content: "+"; font-size: 16px; font-weight: 400; transition: transform .18s ease; }
+.gl-disclose[open] > summary::after { transform: rotate(45deg); }
+.gl-disclose[open] > :not(summary) { animation: gl-pop .16s ease-out; }
+.gl-props-cta { margin-top: auto; position: sticky; bottom: 0; padding-top: 12px; background: linear-gradient(transparent, var(--pn) 30%); }
+.gl-props-cta .gl-cta { width: 100%; justify-content: center; }
+
+/* ---------- the pattern in the studio: view and select; drafting tools stay on the Pattern screen ---------- */
+.gl-2d .pe-primary, .gl-2d .pe-check,
+.gl-2d .pe-ghost[title^="Click an edge"], .gl-2d .pe-ghost[title^="Measure"], .gl-2d .pe-ghost[title^="The selected piece"],
+.gl-2d .pe-ghost[title^="Every piece as DXF"] { display: none !important; }
+.gl-2d .pe-hint { display: none; }
+
+@media (max-width: 1100px) {
+  .gl-dock { flex-wrap: wrap; max-width: calc(100% - 24px); }
+  .gl-dock--r { top: auto; bottom: 12px; }
+}
+
+/* immersive: no bars at all, the dock floats; drawers start under it, end above the page dots */
+.is-immersive > .gl-3d > .gl-3d-body { top: 0 !important; }
+.is-immersive > .gl-2d, .is-immersive > .gl-props { top: 64px !important; bottom: 66px !important; }
+.is-immersive .gl-dock-tray { bottom: 66px; }
+
+/* ---------- Real: the photoreal image in the same window, a quiet switch in the dock ---------- */
+.gl-ib[role="radio"][aria-checked="true"] { background: var(--inv); color: var(--invfg); }
+.gl-ib--real { position: relative; }
+.gl-real-dot { position: absolute; top: 7px; right: 7px; width: 6px; height: 6px; border-radius: 50% !important; background: transparent; }
+.gl-real-dot.is-ok { background: #4cc38a; }
+.gl-real-dot.is-busy { background: #ffb347; animation: gl-sim-blink 1s ease-in-out infinite; }
+.gl-real { position: absolute; inset: 0; z-index: 7; display: flex; align-items: center; justify-content: center;
+  background: linear-gradient(180deg, #fffaf6 0%, #ecdcd5 100%); animation: gl-fade .22s ease-out; }
+@keyframes gl-fade { from { opacity: 0; } }
+.gl-real > img { max-width: 100%; max-height: calc(100% - 120px); object-fit: contain; transition: opacity .3s, filter .3s; }
+.gl-real > img.is-stale { opacity: .55; filter: blur(2px); }
+.gl-real-empty { display: flex; flex-direction: column; align-items: center; gap: 14px; color: var(--mu); text-align: center; }
+.gl-real-empty svg { width: 34px; height: 34px; color: var(--fg); }
+.gl-real-empty p { margin: 0; font-size: 15px; }
+.gl-real-busy { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); display: flex; align-items: center; gap: 10px; padding: 10px 16px;
+  background: var(--pn); backdrop-filter: var(--blur); border: 1px solid var(--edge); box-shadow: var(--sh); font-size: 13px; }
+.gl-real-spin { width: 14px; height: 14px; border: 2px solid var(--line); border-top-color: var(--fg); border-radius: 50% !important; animation: fc-rot .8s linear infinite; }
+@keyframes fc-rot { to { transform: rotate(360deg); } }
+.gl-real-bar { position: absolute; left: 12px; right: 12px; bottom: 12px; display: flex; align-items: center; gap: 12px; padding: 4px 4px 4px 12px;
+  background: var(--pn); backdrop-filter: var(--blur); border: 1px solid var(--edge); }
+.gl-real-bar .gl-mono { font-size: 10px; letter-spacing: .08em; white-space: nowrap; }
+.gl-real-note { flex: 1; min-width: 0; font-size: 12px; color: var(--mu); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.gl-real-bar .gl-ib[data-tip]::after { top: auto; bottom: calc(100% + 8px); left: auto; right: 0; transform: translate(0, 3px); }
+.gl-real-bar .gl-ib[data-tip]:hover::after { transform: none; }
+.is-immersive .gl-real-bar { bottom: 74px; }
+@media (prefers-reduced-motion: reduce) { .gl-real, .gl-real-spin, .gl-real-dot.is-busy { animation: none; } }
+/* the 3D panel's own photo overlay (with "Back to 3D") is replaced by the Real view */
+.gl-3d-body div:has(> img[alt="Realistic render of the garment"]) { display: none !important; }
+
+/* the seam being looked at: a quiet tag, bottom-left of the canvas */
+.gl-seam-tag { position: absolute; z-index: 6; left: 12px; bottom: 12px; padding: 6px 10px; font-size: 10px; letter-spacing: .06em;
+  background: var(--pn); backdrop-filter: var(--blur); border: 1px solid var(--edge); }
+.is-immersive .gl-seam-tag { bottom: 74px; }
