@@ -118,6 +118,9 @@ export class Walker {
   private saved: { rot: number; autoRotate: boolean; autoTurn: boolean; fitted: Avatar; maxDist: number } | null = null;
   private tick = (dt: number) => this.step(dt);
   playing = false;
+  /** Stride (1 = full): trouser legs take a shorter one (their cloth is pulled hardest by the swing). */
+  stride0 = 1;
+  private bakedStride = 1;
   /** The camera keeps looking at the model (it stays where it is, as a photographer at the end of the runway). */
   follow = true;
   private look = new THREE.Vector3();
@@ -126,7 +129,7 @@ export class Walker {
 
   constructor(private view: ShirtView, public path: WalkPath = { from: -260, to: 60 }) {}
 
-  get ready() { return this.keys.length === KEYS && !!this.stand; }
+  get ready() { return this.keys.length === KEYS && !!this.stand && this.bakedStride === this.stride0; }
 
   /** Bakes the person at every key of the cycle (about 1 s), in small slices so the page keeps drawing. */
   async prepare(onProgress?: (k: number) => void): Promise<void> {
@@ -134,7 +137,7 @@ export class Walker {
     const gltf = await loadPerson(src.body);
     this.dropKeys();
     for (let i = 0; i <= KEYS; i++) {
-      const w = i < KEYS ? walkPose(src.base, i / KEYS) : walkPose(src.base, 0, 0);
+      const w = i < KEYS ? walkPose(src.base, i / KEYS, this.stride0) : walkPose(src.base, 0, 0);
       const g = personGroup(gltf, w.av, { ...src.pose, feet: w.feet }, src.outfit);
       const meshes: Key["meshes"] = new Map();
       g.traverse((o) => {
@@ -168,7 +171,8 @@ export class Walker {
       mesh.frustumCulled = false;
     }
     // stride: how far the planted foot travels back during the stance (no sliding at this speed)
-    const a = walkPose(src.base, 0.02), b = walkPose(src.base, STANCE - 0.02);
+    this.bakedStride = this.stride0;
+    const a = walkPose(src.base, 0.02, this.stride0), b = walkPose(src.base, STANCE - 0.02, this.stride0);
     const fa = a.av.legs.find((l) => l.side === 1)!, fb = b.av.legs.find((l) => l.side === 1)!;
     this.stride = Math.max(60, ((fa.ankle[2] - fb.ankle[2]) / (STANCE - 0.04)) * 1.0);
     this.saved = null;

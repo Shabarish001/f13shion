@@ -2,6 +2,7 @@
 // and the clip recorder. attachStudio(view) applies it to a ShirtView; the Glass studio controls set it.
 import * as THREE from "three";
 import { create } from "zustand";
+import { useStore } from "../../store";
 import type { ShirtView } from "../scene";
 import { applyScene, type ScenePreset } from "./presets";
 import { Walker } from "../anim/walk";
@@ -99,6 +100,8 @@ export function attachStudio(view: ShirtView): () => void {
     if (s.walk === "playing") {
       // the person to bake: the body, pose and outfit as they are now (a new body or garment bakes again)
       const src = view.walkSource(), was = preparedFor;
+      const g = useStore.getState().spec.garment;
+      walker.stride0 = g === "trousers" || g === "shorts" || g === "jumpsuit" ? 0.6 : g === "skirt" || g === "dress" ? 0.8 : 1;
       if (!walker.ready || !was || was.body !== src.body || was.base !== src.base || was.pose !== src.pose || was.outfit !== src.outfit) {
         walker.stop();
         useStudio.setState({ walk: "preparing", walkProgress: 0 });
