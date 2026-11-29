@@ -49,7 +49,7 @@ export function attachPhysics(view: ShirtView): () => void {
       if (from.size) {
         introKey = key;
         intro = { t: 0, from, showWas: useSewing.getState().show };
-        useSewing.setState({ show: true });
+        // (the sewing lines stay as the user set them: off unless they turned "Sewing" on, as Boris asked)
         for (const [o, a] of from) view.setPositions(o, a);
         view.finishFrame();
         usePhysics.setState({ status: "running", info: "arranging the pieces and sewing", eased: 0 });

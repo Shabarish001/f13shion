@@ -84,6 +84,16 @@ export function personGroup(gltf: GLTF, av: Avatar, pose: Pose = {}, opts: Outfi
     b.quaternion.copy(pw.invert().multiply(q).multiply(bw));
     b.updateMatrixWorld(true);
   };
+  // relaxed shoulders: the model stands with its clavicles raised for the T pose; with the arms down they drop a
+  // little, so the neck looks its length and the trapezius slopes (not shrugged)
+  for (const side of [1, -1] as const) {
+    const s = sideName(side), c = bones.get(`clavicle${s}`);
+    if (!c || !bones.get(`upperarm${s}`)) continue;
+    const d = W(`upperarm${s}`).sub(W(`clavicle${s}`)).normalize();
+    const ax = d.clone().cross(new THREE.Vector3(0, -1, 0));
+    if (ax.lengthSq() < 0.25) continue;
+    turnWorld(c, new THREE.Quaternion().setFromAxisAngle(ax.normalize(), (9 * Math.PI) / 180));
+  }
   for (const arm of av.arms) {
     const s = sideName(arm.side);
     align(`upperarm${s}`, `lowerarm${s}`, arm.dir);
