@@ -94,10 +94,10 @@ npm run live
 ```
 
 1. Wait for `live.json published` (GitHub Pages shows it 1–2 minutes later).
-2. In the app open **3D studio** (<http://localhost:5173/studio?live=1>), press **MORE** and check that
-   **Live to phones** says **ON AIR**. The phones only update while the 3D studio is open.
-3. Phones scan `docs/ar/qr-demo.png` (or open <https://shabarish001.github.io/f13shion/ar/>).
-4. Requests and votes: right column of 3D studio, tab **CLIENT REVIEW**.
+2. In the app open **3D studio**, tab **CLIENT REVIEW** (right column), press **Share**, then **Go live**. The panel's
+   header counts the phones that are watching. The phones only update while the 3D studio is open.
+3. Phones scan the QR in that dialog or `docs/ar/qr-demo.png` (<https://shabarish001.github.io/f13shion/ar/>).
+4. Their requests and votes arrive in the same tab: **Approve** or **Skip**.
 5. When you finish: Ctrl+C in terminal 3 and wait for `live.json published: off`.
 
 On venue Wi-Fi all phones share one address, so the relay takes one request every 30 s for the whole room.
