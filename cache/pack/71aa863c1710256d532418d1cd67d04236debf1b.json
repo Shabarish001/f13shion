@@ -1,0 +1,38 @@
+{
+ "input": {
+  "v": 1,
+  "model": "gemini-4-argon",
+  "lang": "zh",
+  "strings": [
+   "Grain line: parallel to the selvedge",
+   "Button",
+   "Buttonhole",
+   "Placement of a piece sewn on top",
+   "Cut",
+   "Seam allowance included",
+   "grain",
+   "Page",
+   "pair: left + right",
+   "Cut from"
+  ],
+  "steps": []
+ },
+ "value": {
+  "strings": [
+   "布纹线：平行于布边",
+   "纽扣",
+   "扣眼",
+   "贴片定位线",
+   "裁片",
+   "含缝份",
+   "布纹",
+   "页",
+   "一对：左 + 右",
+   "裁剪面料"
+  ],
+  "steps": [],
+  "complete": true
+ },
+ "ms": 7256,
+ "savedAt": "2026-11-29T01:19:25.285Z"
+}

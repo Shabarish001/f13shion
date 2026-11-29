@@ -2,11 +2,11 @@
 //   packModel(input) -> English strings to translate, spec rows, bill of materials, sewing steps, size table
 //   chartRequest / flowRequest -> F13 requests written in the factory's language (F13's `language` only
 //   translates drawing labels, not chart or flowchart text)
-import { PATTERN_GARMENTS, type Measurements, type Piece, type Seam, type Size } from "../contract";
+import { PATTERN_GARMENTS, type Layout, type Measurements, type Piece, type Seam, type Size } from "../contract";
 import { briefToRequest } from "../sketch/generate";
 import { closureOf } from "../pattern/engine/draft";
 import { bodyOf } from "../pattern/engine/garments";
-import { copiesOf } from "../pattern/engine/layout";
+import { computeLayout, copiesOf } from "../pattern/engine/layout";
 import { SIZES, type PackInput } from "./snapshot";
 
 // ---------- the words of the pack (English source; /api/pack/text translates them) ----------
@@ -198,6 +198,24 @@ export const isKnit = (input: PackInput) =>
   /jersey|knit|fleece|sweat|rib|terry|french terry|moletom|interlock|piqu/.test(input.spec.fabric.toLowerCase()) ||
   ["t-shirt", "hoodie"].includes(input.spec.garment);
 
+/** Pieces backed with fusible interfacing: collars, stands and woven cuffs, and what B's seam notes say to interface. */
+export function interfacedIds(input: PackInput): Set<string> {
+  const noted = notedTrims(input.seams);
+  return new Set(input.pieces.filter((p) => (/collar|stand|cuff/.test(p.id) && !isRib(input, p)) || noted.interfaced.has(p.id)).map((p) => p.id));
+}
+
+/** A knit's cuffs and bands: cut from rib knit, not from the main fabric. */
+export const isRib = (input: PackInput, p: Piece) => isKnit(input) && /cuff|band|rib/.test(p.id);
+
+/** The main-fabric marker: B's layout, or (when rib pieces must come out of it) B's computeLayout without them. */
+export function mainLayout(input: PackInput): Layout | null {
+  const rib = input.pieces.some((p) => isRib(input, p));
+  if (!rib) return input.layout;
+  const width = input.layout?.fabricWidthCm ?? 150;
+  const mk = computeLayout(input.pieces.filter((p) => !isRib(input, p)), width, input.moves ?? {});
+  return { fabricWidthCm: width, lengthCm: mk.lengthCm, usage: mk.usage };
+}
+
 /** The pattern's front closure (B's engine decides it from spec.features.closure): buttons, zip or pullover. */
 export const closureOfInput = (input: PackInput) => closureOf(input.spec.features?.closure);
 const closureSeam = (input: PackInput) => input.seams.find((s) => s.type === "closure");
@@ -229,7 +247,8 @@ export function zipLengthCm(input: PackInput): number | null {
 }
 
 function patternBom(input: PackInput, w: Words, size: Size): PackModel["bom"] {
-  const { spec, pieces, seams, layout } = input;
+  const { spec, pieces, seams } = input;
+  const layout = mainLayout(input);
   const rows: PackModel["bom"] = [];
   const fabricName = w.add(`v:fabric:${cap(spec.fabric)}`, cap(spec.fabric));
   if (layout) {
@@ -244,7 +263,8 @@ function patternBom(input: PackInput, w: Words, size: Size): PackModel["bom"] {
   // B writes some trims only in seam notes (trousers: "Sew the fly zip into the top 18 cm", "interface it",
   // "close with a button"): read them so the BOM has them too.
   const noted = notedTrims(seams);
-  const interfaced = pieces.filter((p) => (/collar|stand|cuff/.test(p.id) && !(knit && /cuff|band|rib/.test(p.id))) || noted.interfaced.has(p.id));
+  const ids = interfacedIds(input);
+  const interfaced = pieces.filter((p) => ids.has(p.id));
   if (interfaced.length) {
     // areaCm2 is the sewing area; add the seam allowance strip, one layer per pair of cut pieces.
     const area = interfaced.reduce((a, p) => a + (p.areaCm2 + perimeter(p.outline) * p.seamAllowanceCm) * Math.max(1, p.cutInFabric / 2), 0);

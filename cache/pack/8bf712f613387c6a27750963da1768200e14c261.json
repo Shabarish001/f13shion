@@ -1,0 +1,38 @@
+{
+ "input": {
+  "v": 1,
+  "model": "gemini-4-argon",
+  "lang": "zh",
+  "strings": [
+   "Main fabric",
+   "fusible",
+   "Fly zip, from the pattern's crotch seam",
+   "Invisible zip, the open part of the pattern's centre-back seam",
+   "Waistband button, 1 spare",
+   "Waistband, one layer, +20% waste, 90 cm wide",
+   "Finishing",
+   "Hem the body: double-fold hem, topstitch close to the fold",
+   "Hem the legs: double-fold hem, topstitch or blind-stitch",
+   "Hem the skirt: narrow double-fold hem"
+  ],
+  "steps": []
+ },
+ "value": {
+  "strings": [
+   "主布",
+   "粘合衬",
+   "门襟拉链，按纸样前浪缝位",
+   "隐形拉链，纸样后中开口处",
+   "腰头纽扣，含1粒备扣",
+   "腰头，单层，+20%损耗，90 cm宽",
+   "后整理",
+   "车下摆：双折卷边，沿折边压明线",
+   "车裤脚：双折卷边，压明线或挑脚",
+   "车裙摆：窄卷边（双折）"
+  ],
+  "steps": [],
+  "complete": true
+ },
+ "ms": 3711,
+ "savedAt": "2026-11-29T01:19:29.020Z"
+}

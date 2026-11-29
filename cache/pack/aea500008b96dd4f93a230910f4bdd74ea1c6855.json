@@ -1,0 +1,38 @@
+{
+ "input": {
+  "v": 1,
+  "model": "gemini-4-argon",
+  "lang": "tr",
+  "strings": [
+   "Hem the sleeves: double-fold hem, topstitch close to the fold",
+   "Labels: main label at centre back neck (waistband for trousers and skirts), size and care label in the left side seam",
+   "Trim all threads, press, measure against the size chart within tolerance, fold and bag",
+   "Rib knit (1×1)",
+   "Cuffs and bands, cut across the rib, +15% waste, 100 cm tubular width",
+   "Hood drawcord: twice the hood height + 30 cm, tipped ends",
+   "Metal eyelets",
+   "Hood front, one each side of centre, 1.5 cm in from the edge, interfacing patch behind each",
+   "Tolerance",
+   "Full-size file for a plotter (SVG)"
+  ],
+  "steps": []
+ },
+ "value": {
+  "strings": [
+   "Kol ağzı kıvırma: çift kat kıvırma, kat kenarından çima dikişi",
+   "Etiketler: ana etiket arka yaka ortasına (pantolon ve eteklerde kemere), beden ve yıkama talimatı sol yan dikişe",
+   "Tüm iplikleri temizle, ütüle, ölçü tablosuna göre tolerans dahilinde ölç, katla ve poşetle",
+   "1×1 ribana",
+   "Manşet ve bantlar, ribana enine kesim, +%15 fire, 100 cm tüp en",
+   "Kapüşon kordonu: kapüşon yüksekliğinin iki katı + 30 cm, uçları kapsüllü",
+   "Metal kuşgözü",
+   "Kapüşon önü, orta hattın her iki yanına birer adet, kenardan 1.5 cm içeride, arkalarında tela takviyesi",
+   "Tolerans",
+   "Plotter için tam boy dosya (SVG)"
+  ],
+  "steps": [],
+  "complete": true
+ },
+ "ms": 7075,
+ "savedAt": "2026-11-29T01:23:16.896Z"
+}

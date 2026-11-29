@@ -1,0 +1,76 @@
+{
+ "input": {
+  "v": 2,
+  "model": "gemini-4-argon",
+  "lang": "zh",
+  "design": {
+   "brief": "Light blue oxford shirt, button-down collar, chest pocket",
+   "garment": "shirt",
+   "fit": "regular",
+   "fabric": "oxford",
+   "collar": "button-down",
+   "cuff": "barrel-2",
+   "sleeve": "long",
+   "pocket": "chest",
+   "colors": {
+    "body": "#9dbdeb",
+    "collar": "#9dbdeb",
+    "sleeve": "#9dbdeb",
+    "cuff": "#9dbdeb",
+    "pocket": "#9dbdeb",
+    "placket": "#9dbdeb",
+    "yoke": "#9dbdeb"
+   },
+   "prints": {},
+   "features": {}
+  },
+  "pattern": {
+   "seamAllowanceCm": [
+    1
+   ],
+   "seamNotes": [
+    "Pocket is topstitched on all sides except the top, at this point (its top-left corner) on the front.",
+    "Back is 6 cm longer here: a 3 cm box pleat at centre back.",
+    "Sleeve cap is up to 3 cm longer than the armhole: ease it in.",
+    "Sleeve hem is wider than the cuff: two 2.5 cm pleats near the placket.",
+    "Buttoned, not sewn: lay left over right with the centre-front lines (3.5 cm in from these edges) on top of each other."
+   ],
+   "fabricWidthCm": 150
+  }
+ },
+ "value": {
+  "construction": [
+   "粘衬与小部件准备：全件纸样止口（缝份）均为1 cm，车缝针距要求为14-16针/3 cm（ISO 4915 301平缝线迹）。在领面、领座、袖克夫及前门襟粘合树脂衬（压烫温度150°C，时间12秒）。胸袋口折边车明线，其余三边折进1 cm烫平，按左前片定位点（袋左上角）贴袋，除袋口外三边车0.15 cm单针明线，袋口两端打三角回针加固。",
+   "前门襟制作：左右前门襟向内折烫定型，车0.6 cm明线。左搭右叠门，使左右前中心线（距门襟边3.5 cm处）完全重合，仅以纽扣扣合固定，下摆门襟处不封死。",
+   "后片与过肩拼合：后片比后过肩宽出6 cm，在后中位置折一个3 cm宽的工字褶（明褶），烫平定型。采用夹圈（埋夹）工艺将双层过肩与后片及前片肩缝拼合（止口1 cm），正面肩缝与过肩底边压0.15 cm单针明线。",
+   "装扣领（Button-down Collar）：车缝领面与领座（止口1 cm），领尖修剪止口后翻出烫平，领圈压0.5 cm明线；领尖两端按定位开小锁眼。将领座夹车至领圈，止口1 cm全部包入领座内，沿领座下口车0.15 cm明线压实，并在前领处钉领尖小扣。",
+   "装袖（埋夹工艺）：袖山弧线比袖窿长最多3 cm，装袖时将余量均匀吃势（容缩）在袖山顶部，严禁出现死褶。使用双针埋夹机（ISO 4915 401链式线迹）或单针折边包缝拼合袖窿，止口1 cm倒向身片并压双明线（间距0.6 cm）。",
+   "合侧缝与底袖缝：从袖口经腋下至下摆一次性完成侧缝及底袖缝的埋夹车缝，止口1 cm，确保腋下十字骨位对齐，明线距边0.15 cm及0.6 cm。",
+   "袖叉与装双扣圆角克夫：袖口开袖叉并装宝剑头袖头（止口1 cm）。袖口比克夫宽，在靠近大袖叉一侧顺袖口方向折两个2.5 cm深的活褶，随后装克夫，止口1 cm包入克夫内，克夫四周压0.5 cm明线，每个克夫水平方向开两个锁眼并钉两粒扣。",
+   "下摆、锁眼与钉扣：圆弧下摆分两次卷边（0.5 cm + 0.5 cm，共消耗1 cm止口）车0.15 cm明线，防止起扭。左门襟垂直方向开平头锁眼（领座水平锁眼），右门襟对应位置采用301线迹十字交叉钉四眼树脂扣，尾工序修剪所有线头并整烫。"
+  ],
+  "care": [
+   "最高水温40°C常规机洗，建议与同色系衣物一起洗涤",
+   "不可漂白",
+   "可翻转干燥，使用低温滚筒烘干（最高排气温度60°C）",
+   "熨斗底板最高温度150°C熨烫，建议使用蒸汽",
+   "不可干洗"
+  ],
+  "quality": [
+   "尺寸与对称度检验：核对领围、胸围、衣长、袖长公差在标准范围内；左右领尖长短一致，领尖扣位对称；后中3 cm工字褶垂直居中；袖口两个2.5 cm袖褶深度一致且倒向正确。",
+   "门襟与胸袋检查：左右门襟扣合后前中线（距门襟边3.5 cm）完全重合，门襟平服无波浪起吊；左胸袋端正无歪斜，袋口两端回针加固牢靠。",
+   "车缝与吃势工艺：全件针距保持在14-16针/3 cm，无跳针、断线、吃势起皱；袖山至多3 cm的容缩量分布均匀圆顺，腋下十字缝对齐误差不超过0.2 cm，下摆卷边无拧麻花现象。",
+   "锁眼、纽扣及整烫外观：所有锁眼（含门襟、领座、领尖、双扣克夫）无毛边漏刀，钉扣牢固可承受规定拉力测试；浅蓝牛津纺面料表面无极光、无水渍油污，全身无线头残留。"
+  ],
+  "careSymbols": [
+   "wash-40",
+   "no-bleach",
+   "tumble-low",
+   "iron-medium",
+   "no-dry-clean"
+  ],
+  "fibre": "100% 棉"
+ },
+ "ms": 25065,
+ "savedAt": "2026-11-29T01:21:27.260Z"
+}

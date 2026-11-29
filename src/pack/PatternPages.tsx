@@ -13,6 +13,7 @@ import {
 import { pieceSvg, svgUrl } from "./pieceSvg";
 import "./patternPages.css";
 import { SIZES, type PackInput } from "./snapshot";
+import { interfacedIds, isRib } from "./build";
 import { postJson, useTask, type Task, type TextOut } from "./tasks";
 
 export const PATTERN_WORDS = {
@@ -31,7 +32,7 @@ export const PATTERN_WORDS = {
   "pw:notch": "Notch: snip 0.5 cm into the seam allowance", "pw:grainLine": "Grain line: parallel to the selvedge",
   "pw:button": "Button", "pw:buttonhole": "Buttonhole", "pw:placement": "Placement of a piece sewn on top",
   "pw:cut": "Cut", "pw:saIncl": "Seam allowance included", "pw:grain": "grain", "pw:page": "Page",
-  "pw:mirror": "pair: left + right",
+  "pw:mirror": "pair: left + right", "pw:fabricCol": "Cut from", "pw:main": "Main fabric", "pw:fusible": "fusible",
   "pw:flyZipNote": "Fly zip, from the pattern's crotch seam", "pw:invisibleZipNote": "Invisible zip, the open part of the pattern's centre-back seam", "pw:notedButtonsNote": "Waistband button, 1 spare",
   "pw:interfacingNoted": "Waistband, one layer, +20% waste, 90 cm wide",
   "pw:finishing": "Finishing", "pw:hemBody": "Hem the body: double-fold hem, topstitch close to the fold",
@@ -99,10 +100,13 @@ export function CuttingSheet({ input, t, baseSize }: { input: PackInput; t: T; b
   const rows = useMemo(() => pieces.map((p, i) => ({ p, no: i + 1, n: copies(p, pieces), url: svgUrl(pieceSvg(p)) })), [pieces]);
   const number = useMemo(() => new Map(rows.map((r) => [r.p.id, r.no])), [rows]);
   const width = input.layout?.fabricWidthCm ?? 150;
-  const mk = useMemo(() => markerOf(pieces, width, input.moves ?? {}), [pieces, width, input.moves]);
-  const svg = useMemo(() => markerSvg(mk, pieces, number, { selvedge: t("pw:selvedge"), length: t("pw:length"), width: t("pw:width") }), [mk, pieces, number, t]);
+  // rib pieces of a knit are cut from rib knit: they stay out of the main-fabric marker
+  const main = useMemo(() => pieces.filter((p) => !isRib(input, p)), [pieces, input]);
+  const mk = useMemo(() => markerOf(main, width, input.moves ?? {}), [main, width, input.moves]);
+  const svg = useMemo(() => markerSvg(mk, main, number, { selvedge: t("pw:selvedge"), length: t("pw:length"), width: t("pw:width") }), [mk, main, number, t]);
   const perSize = useMemo(() => fabricPerSize(input, width), [input, width]);
   const total = rows.reduce((a, r) => a + r.n, 0);
+  const interfaced = useMemo(() => interfacedIds(input), [input]);
   return (<>
     <section className="sheet sheet-cutting">
       <h2>{t("pw:cuttingTable")} <small>({t("pw:size")} {baseSize})</small></h2>
@@ -110,7 +114,7 @@ export function CuttingSheet({ input, t, baseSize }: { input: PackInput; t: T; b
         <thead><tr>
           <th className="num">{t("pw:no")}</th><th /><th>{t("piece")}</th><th className="num">{t("pw:perGarment")}</th>
           <th>{t("grain")}</th><th className="num">{t("seamAllowance")}</th><th className="num">{t("pw:sizeWH")}</th>
-          <th className="num">{t("pw:notches")}</th><th className="no-print">SVG</th>
+          <th>{t("pw:fabricCol")}</th><th className="num">{t("pw:notches")}</th><th className="no-print">SVG</th>
         </tr></thead>
         <tbody>
           {rows.map(({ p, no, n, url }) => (
@@ -122,11 +126,12 @@ export function CuttingSheet({ input, t, baseSize }: { input: PackInput; t: T; b
               <td>{t(p.grain)}</td>
               <td className="num">{p.seamAllowanceCm} cm</td>
               <td className="num">{r1(p.bbox[2] - p.bbox[0])} × {r1(p.bbox[3] - p.bbox[1])} cm</td>
+              <td>{isRib(input, p) ? t("pw:rib") : t("pw:main")}{interfaced.has(p.id) ? ` + ${t("pw:fusible")}` : ""}</td>
               <td className="num">{p.notches.length}</td>
               <td className="no-print"><a href={url} download={`${p.id}-${baseSize}.svg`}>{p.id}.svg</a></td>
             </tr>
           ))}
-          <tr className="total"><th colSpan={3}>{t("pw:total")}</th><td className="num"><b>{total}</b></td><td colSpan={5} /></tr>
+          <tr className="total"><th colSpan={3}>{t("pw:total")}</th><td className="num"><b>{total}</b></td><td colSpan={6} /></tr>
         </tbody>
       </table>
 
@@ -164,10 +169,10 @@ function fabricPerSize(input: PackInput, width: number): Partial<Record<Size, { 
     for (const s of SIZES) {
       const m = input.grading[s];
       if (!m) continue;
-      if (s === base) { const mk = markerOf(input.pieces, width, input.moves ?? {}); out[s] = mk; continue; }
+      if (s === base) { const mk = markerOf(input.pieces.filter((p) => !isRib(input, p)), width, input.moves ?? {}); out[s] = mk; continue; }
       const { pieces } = generateEdited(input.spec, m);
       if (!pieces.length) return null;
-      const mk = markerOf(pieces, width);
+      const mk = markerOf(pieces.filter((p) => !isRib(input, p)), width);
       out[s] = { lengthCm: mk.lengthCm, usage: mk.usage };
     }
     const atBase = input.grading[base] ? generateEdited(input.spec, input.grading[base]!).pieces.map((p) => p.id).sort().join() : ids;

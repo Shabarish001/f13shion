@@ -92,3 +92,22 @@ Fixed:
 After: trousers pt BOM fabric, interfacing, zip 18 cm, 2 buttons, thread, labels. check:demo 19/19 offline
 (factory pack tr 20.7 s).
 Proofs: `r3-before-trousers-bom-pt.jpg`, `r3-after-trousers-dress-bom-pt.jpg`, `r3-trousers-pt-cutting-marker-finishing.jpg`.
+
+## Round 4
+
+Checked hoodie and shirt in zh; measured the PDF.
+
+Found:
+- True scale verified: rendered at 254 dpi (100 px per cm), the test square measures 1000 px between its stroke
+  centres, i.e. 10.0 cm. Tiles print 1:1 on A4.
+- The hoodie's rib cuffs sat in the main-fabric marker (and its metres) though the BOM buys rib for them; the
+  cutting table did not say which fabric each piece is cut from, nor which pieces get fusible.
+
+Fixed:
+- Cutting table column "Cut from": main fabric / rib knit, "+ fusible" for interfaced pieces (collars, stands,
+  woven cuffs, what B's notes say to interface; one rule, `interfacedIds`, shared with the BOM).
+- Knit rib pieces stay out of the main marker, its per-size table and the BOM's main-fabric metres
+  (`mainLayout`: B's `computeLayout` without them, with the user's moves).
+
+Proof: `r4-hoodie-shirt-zh-fabric-column-marker.jpg` (hoodie: cuffs 1×1 rib, marker 1–4 and 7–8 only; shirt:
+collar, stand, cuffs "main + fusible").

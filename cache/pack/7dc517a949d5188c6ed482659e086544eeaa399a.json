@@ -1,0 +1,78 @@
+{
+ "input": {
+  "v": 2,
+  "model": "gemini-4-argon",
+  "lang": "zh",
+  "design": {
+   "brief": "Grauer Hoodie mit Kängurutasche und Kordelzug",
+   "garment": "hoodie",
+   "fit": "regular",
+   "fabric": "cotton fleece",
+   "collar": "none",
+   "cuff": "none",
+   "sleeve": "long",
+   "pocket": "none",
+   "colors": {
+    "body": "#8a8d91",
+    "sleeve": "#8a8d91",
+    "cuff": "#8a8d91",
+    "pocket": "#8a8d91",
+    "hood": "#8a8d91",
+    "hem": "#8a8d91"
+   },
+   "prints": {},
+   "features": {
+    "hood": "drawstring",
+    "pocket_style": "kangaroo",
+    "hem": "ribbed",
+    "cuff_style": "ribbed"
+   }
+  },
+  "pattern": {
+   "seamAllowanceCm": [
+    1
+   ],
+   "seamNotes": [
+    "Ease the sleeve cap into the armhole.",
+    "Rib cuff: fold it in half lengthwise and stretch it slightly as you sew.",
+    "Hood centre seam, from the neck over the crown to the face edge."
+   ],
+   "fabricWidthCm": 150
+  }
+ },
+ "value": {
+  "construction": [
+   "全件缝份按纸样规定为1cm；拷边采用四线包缝（ISO 514），针距12针/3cm；双针绷缝（ISO 406）针距11针/3cm，针间距5mm。",
+   "袋鼠袋制作：袋口斜边向内折1.5cm，用双针绷缝（ISO 406）压明线；将袋布对位贴于前片，上边缘及两侧折入1cm缝份，用平车（ISO 301）缉0.2cm明线及0.7cm双明线固定，袋口上下端打结加固（Bartack）。",
+   "帽部制作：缝合帽中缝，从领口经帽顶至帽口边缘，采用四线包缝（ISO 514），外压双针跨缝绷缝；在帽口距前中3cm、距边缘2.5cm处烫粘无纺衬，打10mm金属气眼或锁圆头扣眼；帽口内折2.5cm，平车（ISO 301）压明线形成穿绳通道，穿入抽绳并于后中固定防滑。",
+   "肩缝缝合：前后片肩缝对齐，夹入6mm透明TPU防拉伸肩带，用四线包缝（ISO 514）拼合，缝份倒向后片。",
+   "上袖与合侧缝：将袖山吃势均匀归入袖窿（Ease sleeve cap into armhole），四线包缝（ISO 514）上袖，袖窿处可压0.5cm双针绷缝；由袖口至下摆一次性四线包缝（ISO 514）合袖底缝与侧缝，腋下十字骨位必须对齐。",
+   "上罗纹袖口与下摆：将罗纹袖口对折（纵向对折），四线包缝（ISO 514）接成圆筒；缝合至袖口与衣身下摆时轻微拉伸罗纹，使吃势均匀，骨位倒向大身，外压0.3cm单针或双针明线。",
+   "装帽与后领包条：将帽子对位装入领圈，四线包缝（ISO 514）接合；后领夹车1cm本布人字带包缝（ISO 301），将后领接缝包裹平整，两端压住前领斜肩位并打回针加固，全件蒸汽整烫定型。"
+  ],
+  "care": [
+   "30°C以下温和机洗，请将衣物反面洗涤",
+   "请勿漂白",
+   "不可滚筒烘干，洗后整形悬挂晾干",
+   "中温熨烫（最高150°C），熨烫时避开抽绳",
+   "不可干洗，请与相近颜色衣物一起洗涤"
+  ],
+  "quality": [
+   "核对成衣各部位尺寸（胸围、衣长、袖长、肩宽、帽高）是否符合规格表公差范围，检查起毛抓绒方向全件一致向下。",
+   "检查袋鼠袋左右是否对称、无歪斜，袋口上下端打结（Bartack）是否牢固无漏针。",
+   "检验帽口抽绳气眼/扣眼是否牢固无脱散，抽绳抽拉顺畅且后中固定线已车牢，拉伸测试无断线。",
+   "检查腋下十字缝、罗纹接口及帽中缝与后中缝是否完全对齐，错位不得超过0.2cm。",
+   "全件查验无跳针、断线、开线、油污及色差，所有线头修剪干净（不超过0.3cm），通过检针机测试。"
+  ],
+  "careSymbols": [
+   "wash-30",
+   "no-bleach",
+   "no-tumble",
+   "iron-medium",
+   "no-dry-clean"
+  ],
+  "fibre": "100% 棉"
+ },
+ "ms": 15524,
+ "savedAt": "2026-11-29T01:19:33.524Z"
+}
