@@ -1,0 +1,26 @@
+{
+ "kind": "route",
+ "key": {
+  "v": "535888d46ca4d09df204975a51fa63b7e1e64175",
+  "model": "gemini-3.5-flash-lite@low",
+  "text": "a print of cartoon zebras running",
+  "garment": "dress",
+  "screen": "pattern"
+ },
+ "value": {
+  "calls": [
+   {
+    "name": "set_print",
+    "args": {
+     "part": "all",
+     "type": "motif",
+     "motif": "little zebras"
+    }
+   }
+  ],
+  "dropped": [],
+  "model": "gemini-3.5-flash-lite@low",
+  "ms": 984
+ },
+ "savedAt": "2026-11-29T10:08:05.891Z"
+}

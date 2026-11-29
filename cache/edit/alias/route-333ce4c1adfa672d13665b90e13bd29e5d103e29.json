@@ -1,0 +1,26 @@
+{
+ "kind": "route",
+ "key": {
+  "v": "535888d46ca4d09df204975a51fa63b7e1e64175",
+  "model": "gemini-3.5-flash-lite@low",
+  "text": "cute little tigers all over",
+  "garment": "dress",
+  "screen": "pattern"
+ },
+ "value": {
+  "calls": [
+   {
+    "name": "set_print",
+    "args": {
+     "part": "all",
+     "type": "motif",
+     "motif": "little tigers"
+    }
+   }
+  ],
+  "dropped": [],
+  "model": "gemini-3.5-flash-lite@low",
+  "ms": 1042
+ },
+ "savedAt": "2026-11-29T10:08:07.003Z"
+}

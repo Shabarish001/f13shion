@@ -8,7 +8,7 @@ import { routeCached } from "../../server/routes/command.ts";
 import { describeCall, motifRequest, type Call, type CommandState } from "./tools.ts";
 import { turnFromCalls, isFollowUp, viewOfAzimuth, type Turn } from "./context.ts";
 import { keepScreen, screenFor } from "../agent/stay.ts";
-import { skinOf, skinRequest } from "../spec/skins.ts";
+import { skinChoice, skinHint, skinOf, skinRequest } from "../spec/skins.ts";
 import { regionCommand } from "../region/intent.ts";
 
 const HOODIE_PARTS = ["body", "cuff", "hem", "hood", "pocket", "sleeve"];
@@ -175,6 +175,58 @@ for (const [motif, ground] of [["zebra", "off-white"], ["zebra skin", "off-white
   else fail.push(`skin "${motif}" -> ${req || "not a skin"} (ground ${skin?.ground}, want ${ground})`);
 }
 for (const m of ["flower", "skull with flames", "stars"]) { total++; if (!skinOf(m)) pass++; else fail.push(`"${m}" read as an animal skin`); }
+
+// ---- skin or animal: "zebra print" = the markings, "little zebras" = the animal; switches through the edit memory ----
+for (const [animal, plural] of [["zebra", "zebras"], ["leopard", "leopards"], ["cheetah", "cheetahs"], ["tiger", "tigers"], ["giraffe", "giraffes"], ["snake", "snakes"], ["crocodile", "crocodiles"], ["cow", "cows"], ["dalmatian", "dalmatians"]] as const) {
+  for (const [text, mode] of [[`${animal} print`, "skin"], [`${animal} skin`, "skin"], [`${animal} pattern`, "skin"], [`like a ${animal}`, "skin"],
+    [`little ${plural}`, "animal"], [`cartoon ${plural}`, "animal"], [`${plural} running`, "animal"], [`print of ${plural}`, "animal"], [`three ${plural}`, "animal"], [`I'd like little ${plural}`, "animal"], [animal, "unclear"]] as const) {
+    total++;
+    const got = skinChoice(text)?.mode;
+    if (got === mode) pass++; else fail.push(`skinChoice("${text}") = ${got}, want ${mode}`);
+  }
+}
+{
+  total++;
+  if (skinHint("zebra") === 'Zebra skin pattern — say "little zebras" for the animals.' && !skinHint("zebra skin") && !skinHint("little zebras")) pass++;
+  else fail.push(`skinHint: ${skinHint("zebra")} / ${skinHint("zebra skin")} / ${skinHint("little zebras")}`);
+  total++;
+  if (!skinOf("little zebras") && skinOf("zebra skin") && skinOf("zebra")) pass++; else fail.push("skinOf must be null for the animals, a skin for the markings and the unclear default");
+}
+const DRESS = (recent?: Turn[]): CommandState => ({ ...state("dress", "Red printed crepe dress, bodycon, spaghetti straps, sleeveless, slim fit", ["bodice", "skirt", "strap"],
+  ["bodice_front", "bodice_back", "skirt_front", "skirt_back"], recent), screen: "pattern" });
+const printMotif = (calls: Call[]) => (calls.find((c) => c.name === "set_print") as Extract<Call, { name: "set_print" }> | undefined)?.args.motif;
+for (const [text, motif] of [
+  ["make it a zebra print dress", "zebra skin"], ["the zebra print I meant like zebra pattern, not actual zebras", "zebra skin"],
+  ["I want something like zebra skin", "zebra skin"], ["little zebras all over the dress", "little zebras"], ["a print of cartoon zebras running", "little zebras"],
+  ["make it leopard print", "leopard skin"], ["cute little tigers all over", "little tigers"],
+] as const) {
+  total++;
+  const out = await routeCached(text, DRESS());
+  const got = printMotif(out.calls);
+  const line = `skin · "${text}" -> ${out.calls.map(describeCall).join(" + ") || out.reply} [${out.model}${(out as { cached?: boolean }).cached ? ", cached" : ""}]`;
+  if (got === motif) { pass++; console.log(`   ✓ ${line}`); } else fail.push(`${line}: want set_print motif "${motif}"`);
+}
+{
+  // "a zebra on the chest": the animal as a graphic, never a skin print
+  total++;
+  const out = await routeCached("put a zebra on the chest", { ...HOODIE(), screen: "sketch" });
+  if (has(out.calls, "place_graphic", (a) => /zebra/.test(String(a.prompt))) && !has(out.calls, "set_print")) pass++;
+  else fail.push(`"put a zebra on the chest" -> ${out.calls.map(describeCall).join(" + ")}: want place_graphic zebra`);
+}
+{
+  // follow-ups switch the print on the garment, through the edit memory
+  const recent: Turn[] = [];
+  const steps: [string, string][] = [["make it a zebra print dress", "zebra skin"], ["no, I mean actual zebras", "little zebras"], ["no, just the stripes", "zebra skin"], ["the animals please", "little zebras"]];
+  for (const [text, motif] of steps) {
+    total++;
+    const out = await routeCached(text, DRESS(recent));
+    const got = printMotif(out.calls);
+    const line = `skin switch · "${text}" -> ${out.calls.map(describeCall).join(" + ") || out.reply} [${out.model}]`;
+    if (got === motif && !has(out.calls, "set_print", (a) => a.part !== "all")) { pass++; console.log(`   ✓ ${line}`); } else fail.push(`${line}: want set_print all "${motif}"`);
+    const t = turnFromCalls(text, out.calls);
+    if (t) recent.push(t);
+  }
+}
 
 // standalone sentences keep their old cache key (the offline demo): never follow-ups
 for (const t of ["make the sleeves red and size L", "make the collar black", "put a bee on the chest", "add stripes in navy", "show me the pattern",

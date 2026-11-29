@@ -22,6 +22,7 @@ import * as ui from "./ui";
 import { resolveGraphic, takeGraphicNote } from "../region/ops";
 import { remember } from "../voice/memory";
 import { screenFor, SKETCH_NOTICE } from "./stay";
+import { skinHint } from "../spec/skins";
 import { pickLine as pick, planSentence, stepLabel, STOPPED, NOTHING_TO_UNDO, UNDONE_ALL } from "./words";
 
 // ---- timing of the choreography (ms) ----
@@ -221,7 +222,9 @@ async function act(c: Call, step: Step, plan: Plan, signal: AbortSignal, opts: R
         : c.name === "add_piece" || c.name === "remove_piece" ? `${before.pieces} → ${now.pieces.length} pieces`
         : c.name === "undo" ? (before.history === 0 ? "nothing to undo" : "undone")
         : c.name === "recolor" ? `${c.args.part} ${c.args.colorName || c.args.color}`
-        : c.name === "change_design" ? "redrawn" : takeGraphicNote() ?? (c.name === "place_graphic" ? "placed" : undefined);
+        : c.name === "change_design" ? "redrawn"
+        // "zebra" with no "print" or "little": the markings, and one line on how to get the animals (src/spec/skins.ts)
+        : (c.name === "set_print" && c.args.type === "motif" && c.args.motif ? skinHint(c.args.motif) : null) ?? takeGraphicNote() ?? (c.name === "place_graphic" ? "placed" : undefined);
       return { name, ok: true, note };
     }
   }
@@ -385,7 +388,7 @@ async function executePlan(title: string, calls: Call[], opts: RunOpts = {}): Pr
       const sim = results.find((r) => r.name === "simulate" && r.ok && (r.data as { status?: string } | undefined)?.status === "settled");
       if (sim) after.push(pick(lang, ["It's settled.", "Es hat sich gesetzt.", "Ya se asentó."]));
       // placements and part-only prints say exactly what went where ("Two flowers, 10–12 cm, at the bottom left of the skirt")
-      const told = results.filter((r) => r.ok && r.note && (r.name === "place_graphic" || (r.name === "set_print" && / print on the /.test(r.note))));
+      const told = results.filter((r) => r.ok && r.note && (r.name === "place_graphic" || (r.name === "set_print" && (/ print on the /.test(r.note) || / for the animals\.$/.test(r.note)))));
       for (const r of told) after.push(r.note!.replace(/[.\s]*$/, "."));
       const slow = results.filter((r) => r.ok && ["change_design", "place_graphic", "comment"].includes(r.name) && !told.includes(r));
       if (slow.length) after.push(pick(lang, ["Done, the new drawing is in.", "Fertig, die neue Zeichnung ist da.", "Listo, el nuevo dibujo está."]));

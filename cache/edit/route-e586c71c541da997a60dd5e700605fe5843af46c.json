@@ -1,0 +1,46 @@
+{
+ "kind": "route",
+ "key": {
+  "v": "535888d46ca4d09df204975a51fa63b7e1e64175",
+  "model": "gemini-3.5-flash-lite@low",
+  "text": "make it leopard print",
+  "garment": "dress",
+  "parts": [
+   "bodice",
+   "skirt",
+   "strap"
+  ],
+  "pieceIds": [
+   "bodice_back",
+   "bodice_front",
+   "skirt_back",
+   "skirt_front"
+  ],
+  "size": "M",
+  "measurements": {
+   "chest": 104,
+   "neck": 40,
+   "backLength": 78,
+   "shoulder": 46,
+   "sleeve": 64,
+   "wrist": 17.5
+  },
+  "screen": "pattern"
+ },
+ "value": {
+  "calls": [
+   {
+    "name": "set_print",
+    "args": {
+     "part": "all",
+     "type": "motif",
+     "motif": "leopard skin"
+    }
+   }
+  ],
+  "dropped": [],
+  "model": "local",
+  "ms": 1
+ },
+ "savedAt": "2026-11-29T10:08:05.929Z"
+}

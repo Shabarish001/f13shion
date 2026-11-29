@@ -1,0 +1,26 @@
+{
+ "kind": "route",
+ "key": {
+  "v": "535888d46ca4d09df204975a51fa63b7e1e64175",
+  "model": "gemini-3.5-flash-lite@low",
+  "text": "make it a zebra print dress",
+  "garment": "dress",
+  "screen": "pattern"
+ },
+ "value": {
+  "calls": [
+   {
+    "name": "set_print",
+    "args": {
+     "part": "all",
+     "type": "motif",
+     "motif": "zebra skin"
+    }
+   }
+  ],
+  "dropped": [],
+  "model": "gemini-3.5-flash-lite@low",
+  "ms": 916
+ },
+ "savedAt": "2026-11-29T10:08:00.442Z"
+}

@@ -11,6 +11,7 @@
 import type { PartName } from "../contract";
 import { canonicalMotif, describeCall, motifElements, type Call } from "./tools";
 import { colourIn, graphicCommand, placementOf, type GraphicOp } from "../region/intent";
+import { skinChoice, switchSkin } from "../spec/skins";
 
 /** One remembered edit turn: what was said, where it landed, what ran, what came of it. */
 export interface Turn {
@@ -107,6 +108,24 @@ resolve it against the LAST edit unless it names something else.
 // ---------- deterministic follow-ups (no model) ----------
 const lastEdit = (recent: Turn[]) => [...recent].reverse().find((r) => r.ok && r.calls.some((c) => c.name !== "say" && c.name !== "undo" && c.name !== "navigate"));
 
+const TO_ANIMAL = /\b(actual|real|the animals?|whole animals?|the (little|cartoon) \w+|echte\w*|die tiere|reales|los animales)\b/i;
+const TO_SKIN = /\b(just|only|nur|solo)\b[^.]*\b(stripes?|spots?|pattern|skin|print|markings|streifen|muster|rayas|manchas)\b|\b(not|no|without|keine?|sin)\s+(the\s+)?(actual\s+)?(animals?|tiere|animales)\b/i;
+/** A switch between an animal's markings and the animal itself, for the last animal print in the recent turns. */
+function skinSwitch(text: string, recent: Turn[]): Call[] | null {
+  const said = skinChoice(text);
+  const to = TO_SKIN.test(text) ? "skin" : TO_ANIMAL.test(text) || (said?.mode === "animal" && /^\s*(no|nope|nein|not|i mean|i meant|actually|nah)\b/i.test(text)) ? "animal" : null;
+  if (!to) return null;
+  for (const r of [...recent].reverse()) {
+    if (!r.ok) continue;
+    const print = [...r.calls].reverse().find((c) => c.name === "set_print" && c.args.type === "motif" && c.args.motif && skinChoice(c.args.motif)) as Extract<Call, { name: "set_print" }> | undefined;
+    if (!print) continue;
+    const motif = switchSkin(print.args.motif!, to);
+    if (!motif || motif === print.args.motif) return null;
+    return [{ name: "set_print", args: { ...print.args, motif } }];
+  }
+  return null;
+}
+
 /** The piece a placement word means, from this garment's piece ids ("back" -> "back" or "bodice_back"). */
 function pieceForPlace(text: string, pieceIds: string[], from?: string): string | null {
   const find = (re: RegExp) => pieceIds.find((id) => re.test(id)) ?? null;
@@ -167,6 +186,10 @@ export function followUpPlan(text: string, recent: Turn[] | undefined, state: { 
   const t = text.trim();
   const g = last.graphic;
   const pieceIds = state.pieceIds ?? [];
+
+  // "no, I mean actual zebras" / "no, just the stripes": the animal print on the garment switches reading
+  const sw = skinSwitch(t, recent);
+  if (sw) return sw;
 
   // "add flames" right after "a skull with flames here" (or a skull that came back without its flames)
   const motif = bareMotif(t);

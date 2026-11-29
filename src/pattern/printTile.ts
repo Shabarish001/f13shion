@@ -5,7 +5,12 @@
 import type { PartName, Print } from "../contract";
 import { store } from "../store";
 import { colorName } from "../spec/colors";
-import { skinOf, skinRequest } from "../spec/skins";
+import { skinChoice, skinOf, skinRequest } from "../spec/skins";
+
+/** The animals themselves as a print: many small ones in a staggered grid on the garment's colour (measured: "small
+ *  cartoon zebras scattered evenly" gave one big zebra on white). */
+export const animalRequest = (plural: string, ground: string) =>
+  `a textile repeat pattern: many small cartoon ${plural} arranged in a staggered grid on a solid ${ground} background, the ${ground} covering the whole square, flat vector`;
 
 /** How often each motif was asked for again in this session (a new variation each time). */
 const asked = new Map<string, number>();
@@ -41,7 +46,10 @@ export async function putF13Print(part: PartName | "all", motif: string): Promis
   // whenever the request names it
   const skin = skinOf(motif);
   const ground = part === "all" && !skin ? groundName() : null;
+  // the animals themselves ("little zebras"): small and scattered, on the garment's colour
+  const animal = !skin ? skinChoice(motif) : null;
   const base0 = skin ? skinRequest(skin, variant)
+    : animal ? animalRequest(animal.kind.plural, ground ?? colorName(store().spec.colors[parts[0]] ?? store().spec.colors.body ?? "#ffffff", "en"))
     : ground ? `${tileRequest(motif).replace(/ print, flat vector$/, " print")} on a ${ground} background, flat vector` : tileRequest(motif);
   const request = !skin && variant > 0 ? `${base0}, variation ${variant + 1}` : base0;
   store().setBusy("sketch", true);

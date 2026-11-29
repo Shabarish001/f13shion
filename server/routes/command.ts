@@ -26,6 +26,7 @@ import { applyEdits, keepUnnamed, lengthWords, setLength, toPatch, type SpecPatc
 import type { EditWant } from "../../src/sketch/fidelity.ts";
 import { briefToRequest } from "../../src/sketch/request.ts";
 import { keepScreen } from "../../src/agent/stay.ts";
+import { skinFix } from "../../src/spec/skins.ts";
 import { aimAtLook, aimsAtLook, coarseLook, FOLLOWUP_RULES, followUpPlan, isFollowUp, keepLocal, LOOK_RULES, recentKey, recentLines, type Look, type Turn } from "../../src/voice/context.ts";
 
 // "model@effort". Measured 28 Nov 2026 on src/voice/check.ts (60 commands x2, en/de/es, 7 garments):
@@ -185,7 +186,7 @@ export async function routeCommand(text: string, state: unknown, model = COMMAND
   const placed = placementPlan(text);
   if (placed) return { calls: guardParts(placed, text, st).calls, dropped: [], model: "local", ms: Date.now() - started };
   const printPlan = motifPrintPlan(text, { parts: (st.parts ?? []) as CommandState["parts"] });
-  if (printPlan) return { calls: guardParts(printPlan, text, st).calls, dropped: [], model: "local", ms: Date.now() - started };
+  if (printPlan) return { calls: guardParts(skinFix(text, printPlan), text, st).calls, dropped: [], model: "local", ms: Date.now() - started };
   // A clear follow-up of the last edit ("add flames" after a skull on the chest, "make it bigger", "on the hem too").
   const follow = followUpPlan(text, st.recent, st);
   if (follow) return { calls: guardParts(follow, text, st).calls, dropped: [], model: "local", ms: Date.now() - started };
@@ -219,7 +220,7 @@ export async function routeCommand(text: string, state: unknown, model = COMMAND
   });
   const { calls: validated, dropped } = validateCalls(raw);
   // A part the garment doesn't have: an honest answer at once (src/voice/partGuard.ts). Here too for /api/talk.
-  const calls = guardParts(aimAtLook(text, keepScreen(text, keepLocal(text, planFixups(text, honestSay(fixHomophones(text, validated), detectLang(text, "en"))), recent), st.screen), look, st), text, st).calls;
+  const calls = guardParts(skinFix(text, aimAtLook(text, keepScreen(text, keepLocal(text, planFixups(text, honestSay(fixHomophones(text, validated), detectLang(text, "en"))), recent), st.screen), look, st)), text, st).calls;
   const out: RouteOut = { calls, dropped, model, ms: Date.now() - started };
   if (!calls.length) {
     const said = msg?.content?.trim();
@@ -237,7 +238,7 @@ export async function routeCached(text: string, state: CommandState | undefined)
   const alias = { v: key.v, model: key.model, text: key.text, garment: key.garment, screen: key.screen, ...(key.recent ? { recent: key.recent } : {}), ...(key.look ? { look: key.look } : {}) };
   const answer = (await cached("route", key, () => routeCommand(text, state), (k, v) => routeNear(key, k, v as RouteOut), alias)) as RouteOut & { cached?: boolean };
   // A cached answer still goes through today's validation and homophone rules.
-  const calls = aimAtLook(text, keepScreen(text, keepLocal(text, planFixups(text, honestSay(fixHomophones(text, validateCalls(answer.calls as { name: string; args: unknown }[]).calls), detectLang(text, "en"))), state?.recent), state?.screen), state?.look, state ?? {});
+  const calls = skinFix(text, aimAtLook(text, keepScreen(text, keepLocal(text, planFixups(text, honestSay(fixHomophones(text, validateCalls(answer.calls as { name: string; args: unknown }[]).calls), detectLang(text, "en"))), state?.recent), state?.screen), state?.look, state ?? {}));
   // A part the garment doesn't have: an honest answer at once, no F13 call (src/voice/partGuard.ts).
   const guarded = guardParts(calls, text, state);
   return { ...answer, calls: guarded.calls, ms: answer.cached ? 0 : answer.ms };

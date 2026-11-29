@@ -16,6 +16,7 @@
 import type { Router } from "express";
 import multer from "multer";
 import { routeCommand } from "./command.ts";
+import { skinFix } from "../../src/spec/skins.ts";
 import { speech, voiceOf } from "./say.ts";
 import { transcribeBuffer } from "./transcribe.ts";
 import { confirmation, STOP_TALK, UNDO_ONLY, type Act } from "../../src/assistant/confirm.ts";
@@ -74,7 +75,7 @@ export function registerTalk(router: Router) {
       let calls: Call[], reply: string | undefined, model: string, routeMs: number;
       const local = UNDO_ONLY.test(text)
         ? ([{ name: "undo", args: { steps: 1 } }] as Call[])
-        : (motifPrintPlan(text, state?.parts ? { parts: state.parts } : undefined) ?? fabricOnlyPlan(text));
+        : (((p) => (p ? skinFix(text, p) : null))(motifPrintPlan(text, state?.parts ? { parts: state.parts } : undefined)) ?? fabricOnlyPlan(text));
       if (local) {
         calls = local; model = "local"; routeMs = 0;
       } else {

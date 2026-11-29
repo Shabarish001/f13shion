@@ -1,0 +1,52 @@
+{
+ "kind": "route",
+ "key": {
+  "v": "535888d46ca4d09df204975a51fa63b7e1e64175",
+  "model": "gemini-3.5-flash-lite@low",
+  "text": "put a zebra on the chest",
+  "garment": "hoodie",
+  "parts": [
+   "body",
+   "cuff",
+   "hem",
+   "hood",
+   "pocket",
+   "sleeve"
+  ],
+  "pieceIds": [
+   "back",
+   "cuff_left",
+   "cuff_right",
+   "front",
+   "hood_left",
+   "hood_right",
+   "sleeve_left",
+   "sleeve_right"
+  ],
+  "size": "M",
+  "measurements": {
+   "chest": 104,
+   "neck": 40,
+   "backLength": 78,
+   "shoulder": 46,
+   "sleeve": 64,
+   "wrist": 17.5
+  },
+  "screen": "sketch"
+ },
+ "value": {
+  "calls": [
+   {
+    "name": "place_graphic",
+    "args": {
+     "prompt": "zebra",
+     "where": "put a zebra on the chest"
+    }
+   }
+  ],
+  "dropped": [],
+  "model": "local",
+  "ms": 1
+ },
+ "savedAt": "2026-11-29T10:08:07.037Z"
+}

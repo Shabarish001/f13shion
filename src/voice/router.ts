@@ -18,6 +18,7 @@ import { useSketchUi } from "../sketch/state";
 import { toast } from "./toast";
 import { create } from "zustand";
 import { recentTurns } from "./memory";
+import { skinFix } from "../spec/skins";
 import { lookNow } from "../agent/look";
 
 export type RouteResult = "handled" | "new-design";
@@ -103,7 +104,7 @@ export function localPlan(text: string): Call[] | null {
   const t = text.trim();
   if (SIMULATE.test(t)) return [{ name: "simulate", args: { on: true } }];
   const printPlan = motifPrintPlan(t, { parts: Object.keys(store().sketch?.parts ?? {}) as PartName[] });
-  if (printPlan) return printPlan;
+  if (printPlan) return skinFix(t, printPlan);   // "zebra print" = the markings, "little zebras" = the animals
   const fabricPlan = fabricOnlyPlan(t);
   if (fabricPlan) return fabricPlan;
   const m = SHOW.exec(t);
