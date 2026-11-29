@@ -1,0 +1,9 @@
+{
+ "input": "gemini-3.1-flash-lite\nv3-concrete\nFalda plisada azul marino hasta la rodilla",
+ "value": {
+  "garment": "skirt",
+  "description": "a navy blue pleated skirt with a knee-length hem at the knee",
+  "model": "gemini-3.1-flash-lite"
+ },
+ "savedAt": "2026-11-29T00:50:25.049Z"
+}

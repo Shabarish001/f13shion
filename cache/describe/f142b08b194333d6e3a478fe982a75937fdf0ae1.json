@@ -1,0 +1,9 @@
+{
+ "input": "gemini-3.1-flash-lite\nv3-concrete\nPantalón chino beige con pinzas delanteras y bajos vueltos",
+ "value": {
+  "garment": "trousers",
+  "description": "a pair of beige chino trousers with front pleats and cuffed hems at the ankle-length full-length legs",
+  "model": "gemini-3.1-flash-lite"
+ },
+ "savedAt": "2026-11-29T00:50:25.447Z"
+}

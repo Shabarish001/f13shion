@@ -1,6 +1,7 @@
 // The one F13 Espresso client for the whole project. Every F13 call goes through draw().
 // - queue: starts spaced 550 ms (F13 allows 2 per second per key); after a 429, ~1 per second for 30 s
-// - retries: 429 waits Retry-After (up to 6 times); 502, 504 and network errors at most 3 tries
+// - retries: 429 waits Retry-After (up to 6 times); 502 generation_failed up to 6 more tries with backoff;
+//   other 502, 504 and network errors at most 3 tries
 // - 300 s timeout
 // - cache/<sha1 of the full request body>.json, served on a repeat; CACHE_ONLY=1 serves only from it
 // Owned by the Sketch subchat. Server-side only: F13 has no browser access and the key lives in .env.
@@ -15,7 +16,8 @@ export const F13_URL = "https://ls-espresso-openai-yezmxbhcwq-ew.a.run.app/v1/ch
 export const CACHE_DIR = path.resolve(import.meta.dirname, "../cache");
 
 const MIN_GAP_MS = 550;        // under 2 starts in any 1 s window (500 ms let a third slip in at the edge)
-const MAX_TRIES = 3;           // for 502 / 504 / network errors
+const MAX_TRIES = 3;           // for 504 / network errors
+const MAX_FAILED = 6;          // 502 generation_failed ("The picture could not be made"): F13 under load, worth retrying
 const MAX_429 = 6;             // 429s only delay a request; they get their own, larger budget
 const SLOW_GAP_MS = 1100;      // after a 429: one start per ~second for a while
 const SLOW_FOR_MS = 30_000;
@@ -186,7 +188,8 @@ async function drawUncached(bodyJson: string, key: string): Promise<DrawResult> 
 
   let last: F13Error | null = null;
   let rateLimited = 0;
-  for (let attempt = 1; attempt - rateLimited <= MAX_TRIES && rateLimited <= MAX_429; attempt++) {
+  let genFailed = 0;
+  for (let attempt = 1; attempt - rateLimited - genFailed <= MAX_TRIES && rateLimited <= MAX_429 && genFailed <= MAX_FAILED; attempt++) {
     await slot();
     const started = Date.now();
     let r: RawResponse;
@@ -215,6 +218,11 @@ async function drawUncached(bodyJson: string, key: string): Promise<DrawResult> 
       rateLimited++;
       const after = Number(r.headers["retry-after"]);
       holdUntil(Date.now() + (Number.isFinite(after) && after > 0 ? after * 1000 : 1000));
+      continue;
+    }
+    if (r.status === 502 && last.code === "generation_failed") {
+      genFailed++;
+      await new Promise((res) => setTimeout(res, 2000 * genFailed));
       continue;
     }
     if (r.status === 502 || r.status === 504) {

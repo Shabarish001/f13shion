@@ -1,0 +1,9 @@
+{
+ "input": "gemini-3.1-flash-lite\nv3-concrete\nMono negro de manga larga con cinturón y escote en V",
+ "value": {
+  "garment": "jumpsuit",
+  "description": "a black long-sleeved jumpsuit with a V-neckline, a waist belt, and full-length legs",
+  "model": "gemini-3.1-flash-lite"
+ },
+ "savedAt": "2026-11-29T00:50:25.400Z"
+}

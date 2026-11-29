@@ -8,6 +8,7 @@ import type { PartName, Print, Sketch } from "../contract";
 import { store, useStore } from "../store";
 import { recolorPart, setPartPrint } from "./actions";
 import { drawBackView } from "./generate";
+import { withGraphics } from "./graphics";
 import { redrawImported } from "./import";
 import { PhotoSlider } from "./PhotoSlider";
 import { colorDistance, hexToRgb, patternId, patternSvg, rgbToHex, SWATCHES } from "./prints";
@@ -70,7 +71,9 @@ export function SketchPanel() {
     if (view === "back" && front?.request && !backReady && !backBusy && !backError) drawBackView(front).catch(() => {});
   }, [view, front, backReady, backBusy, backError]);
 
-  const html = useMemo(() => (sketch ? sanitize(sketch.svg) : ""), [sketch]);
+  // Graphics placed on the pattern ("put a bee on the chest") show on the drawing too, on the matching part.
+  const pieces = useStore((s) => s.pieces);
+  const html = useMemo(() => (sketch ? sanitize(withGraphics(sketch, pieces, view)) : ""), [sketch, pieces, view]);
   const idToPart = useMemo(() => {
     const m = new Map<string, PartName>();
     for (const [part, ids] of Object.entries(sketch?.parts ?? {})) for (const id of ids ?? []) m.set(id, part as PartName);

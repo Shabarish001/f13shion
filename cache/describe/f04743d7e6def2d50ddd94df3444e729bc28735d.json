@@ -1,0 +1,9 @@
+{
+ "input": "gemini-3.1-flash-lite\nv2-positive\nSleeveless denim jumpsuit with a bib front, adjustable straps and wide legs",
+ "value": {
+  "garment": "jumpsuit",
+  "description": "a sleeveless denim jumpsuit with a bib front, adjustable straps and wide legs",
+  "model": "gemini-3.1-flash-lite"
+ },
+ "savedAt": "2026-11-29T00:37:00.892Z"
+}

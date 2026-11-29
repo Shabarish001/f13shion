@@ -1,0 +1,9 @@
+{
+ "input": "gemini-3.1-flash-lite\nv3-concrete\nBlusa de popelina blanca con cuello Peter Pan y mangas cortas abullonadas",
+ "value": {
+  "garment": "blouse",
+  "description": "a white poplin blouse with a Peter Pan collar and short puffed sleeves",
+  "model": "gemini-3.1-flash-lite"
+ },
+ "savedAt": "2026-11-29T00:50:24.940Z"
+}

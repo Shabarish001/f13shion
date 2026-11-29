@@ -1,0 +1,9 @@
+{
+ "input": "gemini-3.1-flash-lite\nRed linen midi dress with thin straps, a square neckline and a tiered ruffled skirt",
+ "value": {
+  "garment": "dress",
+  "description": "a red linen midi dress with thin straps, a square neckline and a tiered ruffled skirt",
+  "model": "gemini-3.1-flash-lite"
+ },
+ "savedAt": "2026-11-29T00:37:00.865Z"
+}

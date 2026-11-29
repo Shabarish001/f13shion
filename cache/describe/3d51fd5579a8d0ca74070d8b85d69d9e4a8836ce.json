@@ -1,0 +1,9 @@
+{
+ "input": "gemini-3.1-flash-lite\nKhaki cargo trousers with flap cargo pockets on the thighs, belt loops and drawstring ankles",
+ "value": {
+  "garment": "trousers",
+  "description": "a pair of khaki cargo trousers with flap cargo pockets on the thighs, belt loops and drawstring ankles",
+  "model": "gemini-3.1-flash-lite"
+ },
+ "savedAt": "2026-11-29T00:37:00.814Z"
+}
