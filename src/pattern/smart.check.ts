@@ -199,7 +199,9 @@ console.log("DXF (AAMA):");
   const w = (pts: [number, number][]) => Math.max(...pts.map((q) => q[0])) - Math.min(...pts.map((q) => q[0]));
   check(!!sew && sew.closed === true && sew.points.length === fl.outline.length && Math.abs(w(sew.points) - (fl.bbox[2] - fl.bbox[0]) * 10) < 0.2,
     `sew line on layer 14: closed, ${sew?.points.length} points, ${w(sew?.points ?? []).toFixed(1)} mm wide (piece ${((fl.bbox[2] - fl.bbox[0]) * 10).toFixed(1)} mm)`);
-  check(!!cut && cut.closed === true && Math.abs(w(cut.points) - w(sew.points) - 20) < 0.5, "cut line on layer 1: 1 cm (10 mm) outside the sew line each side");
+  // on the cuff (a rectangle: no mitred corner reaching further out) the cut line is exactly 10 mm outside the sew line
+  const cb = d.blocks.get("cuff_left_M")!, cs = cb.find((e) => e.type === "POLYLINE" && e.layer === "14")!, cc = cb.find((e) => e.type === "POLYLINE" && e.layer === "1")!;
+  check(!!cut && cut.closed === true && Math.abs(w(cc.points) - w(cs.points) - 20) < 0.5, `cut line on layer 1, closed: 10 mm outside the sew line each side (cuff ${w(cs.points).toFixed(0)} -> ${w(cc.points).toFixed(0)} mm)`);
   check(blk.filter((e) => e.layer === "4" && e.type === "LINE").length === fl.notches.length && blk.filter((e) => e.layer === "7").length === 1,
     `notches on layer 4 (${fl.notches.length}), grain on layer 7`);
   check(blk.some((e) => e.type === "TEXT" && e.text === "Piece Name: Front (left)") && blk.some((e) => e.text === "Size: M") && blk.some((e) => e.text === "Quantity: 1"),
