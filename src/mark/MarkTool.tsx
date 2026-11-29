@@ -120,7 +120,7 @@ function RecList({ recs }: { recs: Recommendation[] }) {
   }, []);
   if (!open.length || !rect || !rect.width) return null;
   return (
-    <div className="mk-list" style={{ left: rect.left + 12, bottom: innerHeight - rect.bottom + 12 }} aria-label="Recommendations">
+    <div className="mk-list" style={{ left: rect.left + 12, top: rect.top + 68 }} aria-label="Recommendations">
       <div className="c3-kicker">Recommendations · {open.length}</div>
       {open.map((r) => (
         <div key={r.n} className="mk-list-row">
