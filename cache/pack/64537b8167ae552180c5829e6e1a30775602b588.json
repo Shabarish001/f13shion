@@ -1,0 +1,38 @@
+{
+ "input": {
+  "v": 1,
+  "model": "gemini-4-argon",
+  "lang": "tr",
+  "strings": [
+   "Fabric per size (one garment, same marker rules)",
+   "Size",
+   "Pattern pieces at true scale",
+   "Print at 100 % (actual size): never \"fit to page\". The square must measure 10 × 10 cm.",
+   "Trim each page along its dotted frame and butt the pages together, matching the page names at the edges. Each piece is drawn once: cut it as many times as its label says.",
+   "Page map",
+   "Legend",
+   "Cut line (seam allowance included)",
+   "Sewing line",
+   "Notch: snip 0.5 cm into the seam allowance"
+  ],
+  "steps": []
+ },
+ "value": {
+  "strings": [
+   "Bedene göre kumaş (tek ürün, aynı pastal kuralları) ",
+   "Beden",
+   "Tam ölçekli kalıp parçaları",
+   "% 100 (gerçek boyutta) yazdırın: asla \"sayfaya sığdır\" seçmeyin. Kare 10 × 10 cm olmalıdır.",
+   "Her sayfayı noktalı çerçevesinden kesin ve kenarlardaki sayfa adlarını eşleştirerek sayfaları uç uca birleştirin. Her parça bir kez çizilmiştir: etiketinde yazan sayı kadar kesin.",
+   "Sayfa planı",
+   "Açıklama",
+   "Kesim hattı (dikiş payı dahil) ",
+   "Dikiş hattı",
+   "Çıt: dikiş payına 0.5 cm çıt atın"
+  ],
+  "steps": [],
+  "complete": true
+ },
+ "ms": 7191,
+ "savedAt": "2026-11-29T00:47:50.889Z"
+}

@@ -1,0 +1,28 @@
+{
+ "input": {
+  "v": 1,
+  "model": "gemini-4-argon",
+  "lang": "en",
+  "strings": [],
+  "steps": [
+   "Sew Bodice back to Bodice front (both sides)",
+   "Sew Bodice back to Sleeve; Sew Bodice front to Sleeve (both sides). Note: Ease the sleeve cap into the armhole.",
+   "Sew Bodice front to Bodice back; Close Sleeve (underarm) (both sides)",
+   "Sew Skirt front to Skirt back (both sides)",
+   "Sew Bodice front to Skirt front; Sew Bodice back to Skirt back (both sides)"
+  ]
+ },
+ "value": {
+  "strings": [],
+  "steps": [
+   "Join front and back bodice at both shoulders.",
+   "Set sleeves into armholes, easing sleeve caps.",
+   "Close bodice side seams and sleeve underarms continuously.",
+   "Close front and back skirt side seams.",
+   "Join assembled bodice to skirt at waist seam."
+  ],
+  "complete": true
+ },
+ "ms": 5467,
+ "savedAt": "2026-11-29T00:37:57.171Z"
+}

@@ -1,0 +1,77 @@
+{
+ "input": {
+  "v": 2,
+  "model": "gemini-4-argon",
+  "lang": "en",
+  "design": {
+   "brief": "Emerald silk wrap dress, V-neck, midi length, three-quarter sleeves",
+   "garment": "dress",
+   "fit": "regular",
+   "fabric": "silk",
+   "collar": "none",
+   "cuff": "none",
+   "sleeve": "three-quarter",
+   "pocket": "none",
+   "colors": {
+    "sleeve": "#1f7a5a",
+    "bodice": "#1f7a5a",
+    "skirt": "#1f7a5a",
+    "waistband": "#1f7a5a",
+    "belt": "#1f7a5a"
+   },
+   "prints": {},
+   "features": {
+    "neckline": "v-neck",
+    "length": "midi",
+    "silhouette": "wrap",
+    "closure": "wrap tie"
+   }
+  },
+  "pattern": {
+   "seamAllowanceCm": [
+    1
+   ],
+   "seamNotes": [
+    "Ease the sleeve cap into the armhole."
+   ],
+   "fabricWidthCm": 150,
+   "frontClosure": "pullover"
+  }
+ },
+ "value": {
+  "construction": [
+   "All seams 1.0 cm seam allowance unless otherwise noted. Stitch density: 14-16 stitches per 3 cm using fine sharp needle (Nm 65/9) and 150 dtex core-spun polyester thread to prevent puckering on silk.",
+   "Fuse 18 gsm lightweight non-woven tricot interfacing to the V-neck facings and waistband panels. Apply clear 6 mm mobilon tape along shoulder seams and V-neckline edges to prevent stretching during handling.",
+   "Join front and back bodice at shoulder seams using 3-thread overlock together (ISO 4915 504) plus single needle lockstitch (ISO 301). Press seams towards back.",
+   "Finish V-neckline on the one-piece pullover front and back neck using self-fabric bias binding or shaped facing. Understitch facing 1.5 mm from seam edge (ISO 301), mitre the V-neck point cleanly, and press flat using a Teflon-shoed iron.",
+   "Assemble waistband and wrap tie belt pieces with 1.0 cm seam allowance (ISO 301), turn right side out, press edges sharp. Sandwich bodice and skirt panels into the waistband seam, inserting the faux-wrap tie extensions into the side waist seams.",
+   "Close side seams from underarm through waistband and down to midi skirt hem using 1.0 cm seam allowance (ISO 301), finish raw edges separately with 3-thread baby overlock (ISO 504), and press seams open.",
+   "Close sleeve underarm seams (ISO 301, overlocked open). Ease the sleeve cap into the armhole matching all notches, stitch with single needle lockstitch (ISO 301) at 1.0 cm SA, finish raw edges together with 3-thread overlock (ISO 504), and press sleeve head over a tailor's ham.",
+   "Finish three-quarter sleeve hems and midi skirt bottom hem with a double-folded baby hem: fold 0.5 cm then 0.5 cm (ISO 301, 1.0 cm total allowance). Steam press entire garment on low heat using press cloth to avoid shine."
+  ],
+  "care": [
+   "Hand wash cold separately or professional dry clean",
+   "Use mild detergent suitable for silk",
+   "Do not bleach, do not wring or twist",
+   "Do not tumble dry, dry flat in shade",
+   "Cool iron on reverse side using press cloth"
+  ],
+  "quality": [
+   "Check for needle marks, pulled threads, or feed-dog damage along all silk seams.",
+   "Verify V-neck point is sharp, symmetrical, and lies flat without gaping on the pullover front.",
+   "Inspect sleeve cap ease to ensure smooth roll without pleats, puckers, or dimples at the armhole.",
+   "Confirm baby hems at skirt and three-quarter sleeves are uniform 0.5 cm width without roping or twisting.",
+   "Check final pressing for glazing, shine marks, or water spots on the emerald silk surface."
+  ],
+  "careSymbols": [
+   "hand-wash",
+   "no-bleach",
+   "no-tumble",
+   "iron-low",
+   "dry-clean-p"
+  ],
+  "fibre": "100% Silk"
+ },
+ "ms": 13407,
+ "savedAt": "2026-11-29T00:40:33.286Z"
+}

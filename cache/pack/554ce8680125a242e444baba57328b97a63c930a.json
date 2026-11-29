@@ -1,0 +1,38 @@
+{
+ "input": {
+  "v": 1,
+  "model": "gemini-4-argon",
+  "lang": "zh",
+  "strings": [
+   "Grain line: parallel to the selvedge",
+   "Button",
+   "Buttonhole",
+   "Placement of a piece sewn on top",
+   "Cut",
+   "Seam allowance included",
+   "grain",
+   "Page",
+   "left and right: cut in pairs, the fabric folded face to face",
+   "Full-size file for a plotter (SVG)"
+  ],
+  "steps": []
+ },
+ "value": {
+  "strings": [
+   "布纹线：与布边平行",
+   "纽扣",
+   "扣眼",
+   "贴片定位线",
+   "裁片",
+   "含缝份",
+   "布纹",
+   "页",
+   "左右对称：面料正面相对折叠，成对裁剪",
+   "绘图仪1:1原大文件 (SVG)"
+  ],
+  "steps": [],
+  "complete": true
+ },
+ "ms": 5589,
+ "savedAt": "2026-11-29T00:50:19.307Z"
+}

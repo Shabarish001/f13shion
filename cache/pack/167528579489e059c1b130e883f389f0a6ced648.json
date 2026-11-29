@@ -1,0 +1,20 @@
+{
+ "input": {
+  "v": 1,
+  "model": "gemini-4-argon",
+  "lang": "tr",
+  "strings": [
+   "Check the printer scale"
+  ],
+  "steps": []
+ },
+ "value": {
+  "strings": [
+   "Yazıcı ölçeğini kontrol edin"
+  ],
+  "steps": [],
+  "complete": true
+ },
+ "ms": 4422,
+ "savedAt": "2026-11-29T00:47:48.133Z"
+}

@@ -1,0 +1,75 @@
+{
+ "input": {
+  "v": 2,
+  "model": "gemini-4-argon",
+  "lang": "tr",
+  "design": {
+   "brief": "High-waisted wide-leg trousers in camel wool",
+   "garment": "trousers",
+   "fit": "regular",
+   "fabric": "wool",
+   "collar": "none",
+   "cuff": "none",
+   "sleeve": "none",
+   "pocket": "none",
+   "colors": {
+    "pocket": "#c19a6b",
+    "placket": "#c19a6b",
+    "waistband": "#c19a6b",
+    "leg": "#c19a6b"
+   },
+   "prints": {},
+   "features": {
+    "rise": "high",
+    "leg": "wide",
+    "pocket_style": "side-seam"
+   }
+  },
+  "pattern": {
+   "seamAllowanceCm": [
+    1
+   ],
+   "seamNotes": [
+    "Sew the fly zip into the top 18 cm first, then close the seam below it.",
+    "Waistband to the trousers: interface it, sew it on, fold it to the inside and close with a button over the 3 cm overlap."
+   ],
+   "fabricWidthCm": 150
+  }
+ },
+ "value": {
+  "construction": [
+   "Kemere, patleta ve yan cep ağızlarına dokuma yapışkan tela (75 g/m²) presleyin. Tüm beden parçalarının kenarlarına birleştirmeden önce 3 iplik overlok (ISO 504) çekin. Tüm dikiş payları 1 cm, dikiş sıklığı 3 cm'de 12-13 batım (ISO 301 düz dikiş) olacaktır.",
+   "Arka ve ön beden penslerini dikin, pens paylarını merkeze doğru yatırarak buharlı ütü ile presleyin.",
+   "Ön ağ dikişinde fermuarı ilk 18 cm'lik üst kısma patlet ve alt pat ile birlikte yerleştirip dikin, ardından fermuarın altında kalan ön ağ dikişini kapatın. Arka ağ dikişini 1 cm dikiş payı ile birleştirip dikiş paylarını ikiye açarak ütüleyin.",
+   "Yan dikiş içi cepleri ön ve arka yan dikişlere 1 cm pay ile tutturun, cep ağızlarına 0.2 cm'den çima dikişi çekin ve cep torbalarını birleştirip overlokla temizleyin.",
+   "Yan dikişleri ve iç paça dikişlerini 1 cm dikiş payı ile (ISO 301) birleştirin; cep ağzının alt ve üst noktalarını punteriz ile sağlamlaştırın. Tüm boy dikişlerini ikiye açarak ütüleyin.",
+   "Telalanmış kemeri pantolon beline 1 cm pay ile dikin, içe doğru katlayın ve iç kemer alt kenarını dıştan dikiş görünmeyecek şekilde temizleyin. 3 cm'lik binme payı üzerine 1 adet gözlü ilik (ISO 304) açın ve karşısına düğme dikin.",
+   "Paça uçlarına 3 iplik overlok (ISO 504) çekin, içe kıvırıp gizli baskı dikişi (ISO 103) ile 3 cm'de 8-9 batım olacak şekilde tamamlayın.",
+   "Son ütüde parlama yapmaması için teflon tabanlı ütü veya ütü bezi kullanarak tüm dikişleri buharla presleyin ve vakumlu paskalada soğutun."
+  ],
+  "care": [
+   "Yıkamayınız",
+   "Ağartıcı kullanmayınız",
+   "Tamburlu kurutma yapmayınız",
+   "Düşük ısıda (maksimum 110°C) ütüleyiniz",
+   "Tetrakloroetilen (Perkloretilen) ile profesyonel kuru temizleme yapılabilir"
+  ],
+  "quality": [
+   "Bel, basen, ağ yüksekliği, iç boy ve paça genişliği ölçülerini ölçü tablosuna ve toleranslara göre kontrol edin.",
+   "Fermuarın dalgalanma yapmadan düz durduğunu, patletin fermuarı tamamen örttüğünü ve rahat açılıp kapandığını doğrulayın.",
+   "Kemerdeki 3 cm'lik binme payının, ilik ve düğme hizasının simetrisini kontrol edin.",
+   "Yan dikiş ceplerinin esneme veya açılma yapmadığını ve cep ağzı punterizlerinin sağlamlığını kontrol edin.",
+   "Yün kumaş yüzeyinde ütü parlaması, iplik temizleme hatası, yağ lekesi veya dikiş büzülmesi olmadığını kontrol edin."
+  ],
+  "careSymbols": [
+   "no-wash",
+   "no-bleach",
+   "no-tumble",
+   "iron-low",
+   "dry-clean-p"
+  ],
+  "fibre": "%100 Yün"
+ },
+ "ms": 13045,
+ "savedAt": "2026-11-29T00:49:53.889Z"
+}

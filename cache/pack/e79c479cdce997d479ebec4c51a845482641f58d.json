@@ -1,0 +1,38 @@
+{
+ "input": {
+  "v": 1,
+  "model": "gemini-4-argon",
+  "lang": "tr",
+  "strings": [
+   "Grain line: parallel to the selvedge",
+   "Button",
+   "Buttonhole",
+   "Placement of a piece sewn on top",
+   "Cut",
+   "Seam allowance included",
+   "grain",
+   "Page",
+   "left and right: cut in pairs, the fabric folded face to face",
+   "Full-size file for a plotter (SVG)"
+  ],
+  "steps": []
+ },
+ "value": {
+  "strings": [
+   "Boy ipliği: kumaş kenarına paralel",
+   "Düğme",
+   "İlik",
+   "Üste dikilecek parçanın yerleşimi",
+   "Kesim",
+   "Dikiş payı dahil",
+   "boy ipliği",
+   "Sayfa",
+   "sağ ve sol: kumaş yüz yüze katlanarak çift kesilir",
+   "Plotter için tam boy dosya (SVG)"
+  ],
+  "steps": [],
+  "complete": true
+ },
+ "ms": 3965,
+ "savedAt": "2026-11-29T00:47:47.665Z"
+}

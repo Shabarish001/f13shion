@@ -5,6 +5,7 @@
 import { PATTERN_GARMENTS, type Measurements, type Piece, type Seam, type Size } from "../contract";
 import { briefToRequest } from "../sketch/generate";
 import { closureOf } from "../pattern/engine/draft";
+import { bodyOf } from "../pattern/engine/garments";
 import { SIZES, type PackInput } from "./snapshot";
 
 // ---------- the words of the pack (English source; /api/pack/text translates them) ----------
@@ -89,10 +90,35 @@ class Words {
   }
 }
 
-const MEAS: { key: keyof Omit<Measurements, "size">; ui: UIKey }[] = [
+type MeasKey = keyof Omit<Measurements, "size">;
+const MEAS: { key: MeasKey; ui: UIKey }[] = [
   { key: "chest", ui: "chest" }, { key: "neck", ui: "neck" }, { key: "backLength", ui: "backLength" },
   { key: "shoulder", ui: "shoulder" }, { key: "sleeve", ui: "sleeveLength" }, { key: "wrist", ui: "wrist" },
 ];
+/** The measurements a garment is cut from, in chart order. Tops keep the shirt's six (the saved size charts still
+ *  hit); lower and full-length garments show waist, hip, rise and inseam (labels in patternWords, "pw:" keys). */
+const MEAS_OF: Partial<Record<string, MeasKey[]>> = {
+  dress: ["chest", "waist", "hip", "backLength", "shoulder", "sleeve"],
+  skirt: ["waist", "hip", "hipDepth"],
+  trousers: ["waist", "hip", "rise", "inseam"],
+  shorts: ["waist", "hip", "rise", "inseam"],
+  jumpsuit: ["chest", "waist", "hip", "shoulder", "rise", "inseam"],
+};
+const labelOf = (k: MeasKey) => MEAS.find((m) => m.key === k)?.ui ?? `pw:${k}`;
+const half = (n: number | undefined) => (n == null ? n : Math.round(n * 2) / 2);
+/** Size rows of the garment: the grading's values, else B's derived body measurements (bodyOf). */
+function sizeRowsOf(input: PackInput): SizeRow[] {
+  const { spec } = input;
+  let keys = MEAS_OF[spec.garment] ?? MEAS.map((m) => m.key);
+  if (spec.sleeve === "none") keys = keys.filter((k) => k !== "sleeve" && k !== "wrist");
+  return keys.map((key) => ({
+    key, label: labelOf(key),
+    values: Object.fromEntries(SIZES.map((s) => {
+      const m = input.grading[s];
+      return [s, m ? (m as Measurements)[key] ?? half((bodyOf(m) as unknown as Record<string, number>)[key]) : undefined];
+    })) as Record<Size, number>,
+  }));
+}
 
 export function packModel(input: PackInput): PackModel {
   const { spec } = input;
@@ -131,9 +157,7 @@ export function packModel(input: PackInput): PackModel {
 
   const baseSize = input.measurements.size ?? "M";
   const bom = hasPattern ? patternBom(input, w, baseSize) : trimsBom(input, w);
-  const sizeRows: SizeRow[] = hasPattern
-    ? MEAS.map((m) => ({ key: m.key, label: m.ui, values: Object.fromEntries(SIZES.map((s) => [s, input.grading[s]?.[m.key]])) as Record<Size, number> }))
-    : [];
+  const sizeRows: SizeRow[] = hasPattern ? sizeRowsOf(input) : [];
   const steps = hasPattern ? sewingSteps(input.seams, input.pieces, closureOfInput(input)) : [];
   const seamNotes = hasPattern ? [...new Set(input.seams.map((s) => s.note).filter((n): n is string => Boolean(n)))] : [];
   const seamAllowanceCm = [...new Set(input.pieces.map((p) => p.seamAllowanceCm))].sort();

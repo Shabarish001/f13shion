@@ -1,0 +1,20 @@
+{
+ "input": {
+  "v": 1,
+  "model": "gemini-4-argon",
+  "lang": "zh",
+  "strings": [
+   "Check the printer scale"
+  ],
+  "steps": []
+ },
+ "value": {
+  "strings": [
+   "检查打印比例"
+  ],
+  "steps": [],
+  "complete": true
+ },
+ "ms": 2773,
+ "savedAt": "2026-11-29T00:50:19.547Z"
+}

@@ -1,0 +1,38 @@
+{
+ "input": {
+  "v": 1,
+  "model": "gemini-4-argon",
+  "lang": "tr",
+  "strings": [
+   "Waist",
+   "Hip",
+   "Hip depth",
+   "Rise",
+   "Inseam",
+   "Cutting",
+   "Cutting table",
+   "No.",
+   "Cut per garment",
+   "Width × height"
+  ],
+  "steps": []
+ },
+ "value": {
+  "strings": [
+   "Bel",
+   "Basen",
+   "Basen düşüklüğü",
+   "Ağ boyu",
+   "İç boy",
+   "Kesim",
+   "Kesim tablosu",
+   "No.",
+   "Adet",
+   "En × boy"
+  ],
+  "steps": [],
+  "complete": true
+ },
+ "ms": 5108,
+ "savedAt": "2026-11-29T00:47:48.791Z"
+}

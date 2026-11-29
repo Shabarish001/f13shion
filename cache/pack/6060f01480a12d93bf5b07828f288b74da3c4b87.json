@@ -1,0 +1,38 @@
+{
+ "input": {
+  "v": 1,
+  "model": "gemini-4-argon",
+  "lang": "zh",
+  "strings": [
+   "Fabric per size (one garment, same marker rules)",
+   "Size",
+   "Pattern pieces at true scale",
+   "Print at 100 % (actual size): never \"fit to page\". The square must measure 10 × 10 cm.",
+   "Trim each page along its dotted frame and butt the pages together, matching the page names at the edges. Each piece is drawn once: cut it as many times as its label says.",
+   "Page map",
+   "Legend",
+   "Cut line (seam allowance included)",
+   "Sewing line",
+   "Notch: snip 0.5 cm into the seam allowance"
+  ],
+  "steps": []
+ },
+ "value": {
+  "strings": [
+   "各尺码用料（单件，相同排料规则）",
+   "尺码",
+   "1:1实寸纸样裁片",
+   "按 100 %（实际尺寸）打印：切勿选择“适应页面”。方框必须为 10 × 10 cm。",
+   "沿虚线框修剪每页并拼接，对齐边缘的页码名称。每个裁片仅绘制一次：按标注次数裁剪。",
+   "拼页图",
+   "图例",
+   "裁剪线（含缝份）",
+   "缝合线",
+   "刀眼：在缝份处剪入 0.5 cm"
+  ],
+  "steps": [],
+  "complete": true
+ },
+ "ms": 5728,
+ "savedAt": "2026-11-29T00:50:16.760Z"
+}

@@ -1,0 +1,78 @@
+{
+ "input": {
+  "v": 2,
+  "model": "gemini-4-argon",
+  "lang": "en",
+  "design": {
+   "brief": "Light blue oxford shirt, button-down collar, chest pocket",
+   "garment": "shirt",
+   "fit": "regular",
+   "fabric": "oxford",
+   "collar": "button-down",
+   "cuff": "barrel-2",
+   "sleeve": "long",
+   "pocket": "chest",
+   "colors": {
+    "body": "#9dbdeb",
+    "collar": "#9dbdeb",
+    "sleeve": "#9dbdeb",
+    "cuff": "#9dbdeb",
+    "pocket": "#9dbdeb",
+    "placket": "#9dbdeb",
+    "yoke": "#9dbdeb"
+   },
+   "prints": {},
+   "features": {}
+  },
+  "pattern": {
+   "seamAllowanceCm": [
+    1
+   ],
+   "seamNotes": [
+    "Pocket is topstitched on all sides except the top, at this point (its top-left corner) on the front.",
+    "Back is 6 cm longer here: a 3 cm box pleat at centre back.",
+    "Sleeve cap is up to 3 cm longer than the armhole: ease it in.",
+    "Sleeve hem is wider than the cuff: two 2.5 cm pleats near the placket.",
+    "Buttoned, not sewn: lay left over right with the centre-front lines (3.5 cm in from these edges) on top of each other."
+   ],
+   "fabricWidthCm": 150
+  }
+ },
+ "value": {
+  "construction": [
+   "All seams 1.0 cm seam allowance unless otherwise noted. Stitch density: 15-17 stitches per 3 cm using ISO 301 lockstitch throughout.",
+   "Fuse woven cotton interlining (110 g/m2) to upper collar, outer collar stand, outer barrel cuffs, and front plackets.",
+   "Fold centre-front plackets using the 3.5 cm allowance from cut edge to CF line; topstitch left front placket at 6 mm from both folded edges.",
+   "Hem top edge of chest pocket, press side and bottom allowances under, and topstitch to left front aligning top-left corner to pattern mark; secure upper corners with triangle reinforcement stitches.",
+   "Form 3.0 cm box pleat at centre back (consuming 6.0 cm excess width), stay-stitch at upper edge, and assemble double yoke to back and fronts using clean-finished burrito method with 1.5 mm edge-stitch.",
+   "Assemble button-down collar and collar stand; work small vertical buttonholes at collar points, attach stand to neckline, and close inner stand with 1.5 mm edge-stitch.",
+   "Finish sleeve vents with gauntlets, ease sleeve cap (up to 3.0 cm excess) smoothly into armhole without puckers, and close armhole, side, and underarm seams with 5 mm twin-needle flat-felled seam (ISO 401/301).",
+   "Form two 2.5 cm pleats at sleeve hem near the placket, attach 2-button barrel cuffs, and topstitch cuff perimeter at 6 mm.",
+   "Finish bottom hem with double-turned 5 mm narrow rolled hem; work vertical buttonholes on left front placket, horizontal buttonholes on collar stand and cuffs (ISO 304), and attach buttons via lockstitch ensuring left front overlaps right front along CF lines."
+  ],
+  "care": [
+   "Machine wash warm at 40°C with similar colours",
+   "Do not bleach",
+   "Tumble dry on low heat",
+   "Warm iron up to 150°C",
+   "Professional dry clean in tetrachloroethene (P), normal process"
+  ],
+  "quality": [
+   "Verify stitch density is consistently 15-17 stitches per 3 cm on all topstitching and flat-felled seams with no skipped or broken stitches.",
+   "Check collar points for symmetry, crispness, and exact alignment with the collar point buttons on the front body without pulling.",
+   "Confirm centre-front plackets align flat when buttoned (left over right at 3.5 cm CF line) and chest pocket is square and level.",
+   "Inspect sleeve caps for smooth easing without pleats or puckers, and verify symmetrical 2.5 cm cuff pleats and 3.0 cm centre-back box pleat.",
+   "Ensure all fused components (collar, stand, cuffs, placket) are completely free from bubbling, delamination, or strike-through after pressing."
+  ],
+  "careSymbols": [
+   "wash-40",
+   "no-bleach",
+   "tumble-low",
+   "iron-medium",
+   "dry-clean-p"
+  ],
+  "fibre": "100% Cotton"
+ },
+ "ms": 9575,
+ "savedAt": "2026-11-29T00:37:54.062Z"
+}

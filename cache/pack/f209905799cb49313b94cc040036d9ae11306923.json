@@ -1,0 +1,77 @@
+{
+ "input": {
+  "v": 2,
+  "model": "gemini-4-argon",
+  "lang": "tr",
+  "design": {
+   "brief": "Emerald silk wrap dress, V-neck, midi length, three-quarter sleeves",
+   "garment": "dress",
+   "fit": "regular",
+   "fabric": "silk",
+   "collar": "none",
+   "cuff": "none",
+   "sleeve": "three-quarter",
+   "pocket": "none",
+   "colors": {
+    "sleeve": "#1f7a5a",
+    "bodice": "#1f7a5a",
+    "skirt": "#1f7a5a",
+    "waistband": "#1f7a5a",
+    "belt": "#1f7a5a"
+   },
+   "prints": {},
+   "features": {
+    "neckline": "v-neck",
+    "length": "midi",
+    "silhouette": "wrap",
+    "closure": "wrap tie"
+   }
+  },
+  "pattern": {
+   "seamAllowanceCm": [
+    1
+   ],
+   "seamNotes": [
+    "Ease the sleeve cap into the armhole."
+   ],
+   "fabricWidthCm": 150,
+   "frontClosure": "pullover"
+  }
+ },
+ "value": {
+  "construction": [
+   "Tüm dikişlerde 1 cm dikiş payı kullanın. İpek kumaş için 70/10 NM ince uçlu iğne ve 3 cm'de 14-15 dikiş adım sıklığı (ISO 301 düz dikiş) uygulayın.",
+   "V yaka pervazlarına ve bel kuşağı uçlarına ince dokuma ipek telası (25 g/m²) presleyin.",
+   "Ön beden kumaş katından tek parça olarak kesilmiştir (önden açılmaz, yalancı kruvaze görünüm). Omuz dikişlerini 1 cm payla birleştirin, 3 iplik overlok (ISO 504) çekin ve dikiş payını arkaya doğru ütüleyin.",
+   "Yaka pervazını V yaka hattına 1 cm pay ile dikin, V köşesine çıt atın, dikiş payını pervaza doğru yatırıp 0.1 cm'den gizli çima (understitch) çekin ve içe çevirip ütüleyin.",
+   "Bağlama kuşaklarını 1 cm pay ile kapatıp yüzüne çevirin ve ütüleyin. Kuşakları yan dikişlerdeki bel çıtlarına yerleştirerek ön ve arka bedeni yan dikişlerden birleştirin (ISO 301 + ISO 504).",
+   "Kol tepe hattına mola (büzgü) dikişi çekin. Kol tepesindeki molayı kol evine (armhole) yedirin, 1 cm dikiş payı ile takın ve kol evini 3 iplik overlok ile temizleyin.",
+   "Truvakar (3/4) kol ağzını ve midi etek ucunu 0.5 cm + 0.5 cm çift kat kıvırma (bebek kıvırma) ile 301 düz dikiş kullanarak temizleyin.",
+   "Son ütüyü ipek ayarında (düşük ısı), parlama yapmaması için ütü bezi kullanarak ve su lekesi bırakmamak için buharsız veya kuru buharla gerçekleştirin."
+  ],
+  "care": [
+   "Sadece elde soğuk suda (maksimum 30°C) ipek şampuanı ile yıkayınız",
+   "Ağartıcı ve çamaşır suyu kullanmayınız",
+   "Tamburlu kurutma yapmayınız, sıkmadan sererek gölgede kurutunuz",
+   "Düşük ısıda (maksimum 110°C) tersinden ve buharsız ütüleyiniz",
+   "Hassas kuru temizleme (P) yapılabilir"
+  ],
+  "quality": [
+   "İpek kumaş yüzeyinde iğne kesiği, iplik çekmesi veya dikiş büzülmesi (puckering) olmamalıdır.",
+   "V yaka köşesi simetrik, keskin ve potluk yapmadan düzgün yatmış olmalıdır.",
+   "Kol tepesi molası kol evine eşit dağılmış olmalı, kolda pili veya kasma bulunmamalıdır.",
+   "Etek ucu ve kol ağzı kıvırmaları 0.5 cm genişliğinde, eşit ve dönme yapmamış olmalıdır.",
+   "Ütü kaynaklı parlama izi, su lekesi veya renk değişimi bulunmamalıdır."
+  ],
+  "careSymbols": [
+   "hand-wash",
+   "no-bleach",
+   "no-tumble",
+   "iron-low",
+   "dry-clean-p"
+  ],
+  "fibre": "%100 İpek"
+ },
+ "ms": 17960,
+ "savedAt": "2026-11-29T00:41:33.651Z"
+}

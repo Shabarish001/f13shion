@@ -1,0 +1,24 @@
+{
+ "input": {
+  "v": 1,
+  "model": "gemini-4-argon",
+  "lang": "tr",
+  "strings": [
+   "Waist",
+   "Cutting table",
+   "Print at 100 % (actual size): never \"fit to page\"."
+  ],
+  "steps": []
+ },
+ "value": {
+  "strings": [
+   "Bel",
+   "Pastal ve Kesim Tablosu",
+   "100 % ölçekte (gerçek boyutta) yazdırın: asla \"sayfaya sığdır\" seçmeyin."
+  ],
+  "steps": [],
+  "complete": true
+ },
+ "ms": 3926,
+ "savedAt": "2026-11-29T00:46:49.843Z"
+}

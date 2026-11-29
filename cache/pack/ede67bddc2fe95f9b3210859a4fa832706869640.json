@@ -1,0 +1,38 @@
+{
+ "input": {
+  "v": 1,
+  "model": "gemini-4-argon",
+  "lang": "zh",
+  "strings": [
+   "Notches",
+   "Total pieces per garment",
+   "Marker (cutting layout)",
+   "Fabric width",
+   "Marker length",
+   "Fabric usage",
+   "Selvedge",
+   "Length",
+   "Width",
+   "One garment, single ply, fabric face up. The numbers are the cutting table's. Every grain line runs parallel to the selvedge."
+  ],
+  "steps": []
+ },
+ "value": {
+  "strings": [
+   "刀眼",
+   "每件总裁片数",
+   "排麦（排料图）",
+   "门幅",
+   "麦架长度",
+   "单耗",
+   "布边",
+   "长度",
+   "宽度",
+   "单件单层，正面朝上。数字为裁床尺寸。所有丝绺线平行于布边。"
+  ],
+  "steps": [],
+  "complete": true
+ },
+ "ms": 6285,
+ "savedAt": "2026-11-29T00:50:13.702Z"
+}

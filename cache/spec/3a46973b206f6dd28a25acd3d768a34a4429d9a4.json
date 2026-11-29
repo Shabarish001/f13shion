@@ -1,0 +1,30 @@
+{
+ "input": "gemini-3.1-flash-lite\nHigh-waisted wide-leg trousers in camel wool\nleg,placket,pocket,waistband",
+ "value": {
+  "brief": "High-waisted wide-leg trousers in camel wool",
+  "garment": "trousers",
+  "collar": "none",
+  "pocket": "none",
+  "cuff": "none",
+  "sleeve": "none",
+  "fit": "regular",
+  "fabric": "wool",
+  "colors": {
+   "pocket": "#c19a6b",
+   "placket": "#c19a6b",
+   "waistband": "#c19a6b",
+   "leg": "#c19a6b"
+  },
+  "prints": {},
+  "features": {
+   "rise": "high",
+   "leg": "wide",
+   "pocket_style": "side-seam"
+  },
+  "assumed": [
+   "features.pocket_style",
+   "fit"
+  ]
+ },
+ "savedAt": "2026-11-29T00:49:38.603Z"
+}

@@ -1,0 +1,76 @@
+{
+ "input": {
+  "v": 2,
+  "model": "gemini-4-argon",
+  "lang": "zh",
+  "design": {
+   "brief": "Black double-breasted wool coat with peak lapels",
+   "garment": "coat",
+   "fit": "regular",
+   "fabric": "wool",
+   "collar": "none",
+   "cuff": "none",
+   "sleeve": "long",
+   "pocket": "none",
+   "colors": {
+    "body": "#1c1c1c",
+    "collar": "#1c1c1c",
+    "sleeve": "#1c1c1c",
+    "pocket": "#1c1c1c",
+    "lapel": "#1c1c1c"
+   },
+   "prints": {},
+   "features": {
+    "lapel": "peak",
+    "breasted": "double"
+   }
+  },
+  "pattern": {
+   "seamAllowanceCm": [
+    1
+   ],
+   "seamNotes": [
+    "Buttoned, not sewn: lay left over right with the centre fronts (7 cm in from these edges) on top of each other.",
+    "Ease the sleeve cap into the armhole.",
+    "Upper collar to the back neckline, between the shoulder seams; the ends roll over the lapels.",
+    "Facing to the front edge, right sides together; turn it to the inside below the break point."
+   ],
+   "fabricWidthCm": 150
+  }
+ },
+ "value": {
+  "construction": [
+   "全件缝份均为1cm，采用301平缝线迹，针距控制在11-12针/3cm。前身、挂面、枪驳头、上领、袖口及下摆折边处需烫贴重磅有纺粘合衬，袖笼及肩缝处贴防拉伸直丝牵条。",
+   "缝合肩缝及侧缝，所有骨位分缝烫开（劈缝），确保表面平整无起皱。",
+   "将上领缝合至后领圈肩缝之间，分缝烫开；领端自然翻折过渡至枪驳头。",
+   "将挂面与前片正面相对沿着前止口及驳头边缘缝合（1cm缝份）；修剪驳头尖角缝份，在翻驳点以下将挂面翻至内侧，折点以上驳头翻向正面，止口边缘做错位分缝并压烫平整。",
+   "缝合袖底骨并分缝烫开；在袖山头吃势区间抽细褶，将袖山均匀吃势归拔并装入袖笼，袖笼骨位向袖子一侧倒烫。",
+   "下摆及袖口向内折转烫平，采用103单线盲缝机（挑脚机）暗线挑缝固定。",
+   "前门襟做双排扣开扣眼及钉扣处理，不车缝闭合：穿着闭合时左前片搭在右前片之上，使两条前中线（距止口边缘7cm处）完全重叠对齐；使用圆头锁眼机开凤眼，钉扣需缠脚加固。"
+  ],
+  "care": [
+   "不可水洗",
+   "不可漂白",
+   "不可翻转干燥",
+   "低温垫布熨烫（最高温度110°C）",
+   "常规四氯乙烯专业干洗"
+  ],
+  "quality": [
+   "左右枪驳头对称度公差不得超过0.3cm，驳头翻折自然，角位挺括无吐止口现象。",
+   "双排扣扣合后，左右前中线（距止口边7cm处）必须完全重合，门襟平整无吊紧或波浪起皱。",
+   "袖山吃势均匀圆顺，袖笼无死褶、无泡泡纱现象，两袖前后落水角度一致。",
+   "全件表面无极光、无烫黄，粘合衬部位无起泡或脱胶，线迹平直，每3cm针距符合11-12针标准。",
+   "凤眼锁边密实无毛边，纽扣缠脚牢固，拉力和位置符合工艺单标示。"
+  ],
+  "careSymbols": [
+   "no-wash",
+   "no-bleach",
+   "no-tumble",
+   "iron-low",
+   "dry-clean-p"
+  ],
+  "fibre": "100% 羊毛"
+ },
+ "ms": 14887,
+ "savedAt": "2026-11-29T00:53:24.564Z"
+}

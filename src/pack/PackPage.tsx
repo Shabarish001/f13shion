@@ -10,7 +10,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useStore } from "../store";
 import { chartRequest, flowRequest, packModel, UI, type PackModel, type UIKey } from "./build";
 import { CareSymbols } from "./CareSymbols";
-import { pieceSvg, svgUrl } from "./pieceSvg";
+import { CuttingSheet, PatternSheets, usePatternWords } from "./PatternPages";
+import { svgUrl } from "./pieceSvg";
 import { CostSheet, FactoryMap, ScheduleSheet, useProduction } from "./ProductionPages";
 import { loadSnapshot, snapshotOf, SIZES, type PackInput } from "./snapshot";
 import { postJson, SvgBox, useTask, type SvgOut, type Task, type TextOut } from "./tasks";
@@ -62,17 +63,21 @@ export function PackPage() {
   const [cover, retryCover] = useTask<{ image: string; model: string }>(
     input.renderImage ? null : () => postJson("/api/pack/cover", { spec: input.spec, request: model.frontRequest }), []);
 
+  // The pattern pages' own words (their own request, so the saved translations above still hit).
+  const patternWords = usePatternWords(lang, en);
+  const pwReady = en || patternWords.task?.state === "done" || patternWords.task?.state === "error";
+
   // Words in the factory's language, falling back to English per string.
   const words = useMemo(() => {
     const out = new Map<string, string>();
     model.keys.forEach((k, i) => out.set(k, (!en && text?.data?.strings[i]) || model.source[i]));
     return out;
   }, [text, model, en]);
-  const t = useCallback((k: string) => words.get(k) ?? UI[k as UIKey] ?? k, [words]);
+  const t = useCallback((k: string) => words.get(k) ?? patternWords.pw.get(k) ?? UI[k as UIKey] ?? k, [words, patternWords.pw]);
   const steps = text?.data?.steps ?? null;
 
   const ready = text?.state === "done";
-  const chartReq = ready && model.hasPattern
+  const chartReq = ready && pwReady && model.hasPattern
     ? chartRequest(t("sizeChartTitle"), model.sizeRows.slice(0, 4).map((r) => ({ label: t(r.label), values: SIZES.map((s) => r.values[s]) })))
     : null;
   const flowReq = ready && model.hasPattern && steps?.length ? flowRequest(t("sewingOrder"), steps) : null;
@@ -84,6 +89,7 @@ export function PackPage() {
 
   const tasks: [string, Task<unknown> | null, () => void][] = [
     [en ? "Sewing steps (Gemini)" : `Translation to ${langName(lang, "en")} (Gemini)`, text, retryText],
+    ...(en || !model.hasPattern ? [] : [["Pattern pages' words (Gemini)", patternWords.task, patternWords.retry]] as [string, Task<unknown> | null, () => void][]),
     ["Labelled front sketch (F13)", front, retryFront],
     ["Labelled back sketch (F13)", back, retryBack],
     ["Construction and care notes (Gemini)", notes, retryNotes],
@@ -241,6 +247,9 @@ export function PackPage() {
             </section>
           )}
 
+          {/* ---------- cutting table and marker (PatternPages.tsx) ---------- */}
+          {model.hasPattern && <CuttingSheet input={input} t={t} baseSize={model.baseSize} />}
+
           {/* ---------- sewing order ---------- */}
           {model.hasPattern && (
             <section className="sheet">
@@ -275,39 +284,12 @@ export function PackPage() {
           </section>
 
           {/* ---------- pattern pieces ---------- */}
-          {model.hasPattern && <PiecesSection input={input} t={t} />}
+          {model.hasPattern && <PatternSheets input={input} t={t} baseSize={model.baseSize} style={style} />}
 
           <footer className="print-footer">{style} · {t("v:garment")} · {model.baseSize} · {lang} · f13shion</footer>
         </main>
       )}
     </div>
-  );
-}
-
-// ---------- pieces ----------
-
-function PiecesSection({ input, t }: { input: PackInput; t: (k: string) => string }) {
-  const rows = useMemo(() => input.pieces.map((p) => ({ p, url: svgUrl(pieceSvg(p)) })), [input]);
-  return (
-    <section className="sheet">
-      <h2>{t("pieces")}</h2>
-      <table className="grid pieces-table">
-        <thead><tr><th /><th>{t("piece")}</th><th>{t("cut")}</th><th>{t("grain")}</th><th>{t("seamAllowance")}</th><th>{t("area")}</th><th>{t("trueScale")}</th></tr></thead>
-        <tbody>
-          {rows.map(({ p, url }) => (
-            <tr key={p.id}>
-              <td className="thumb"><img src={url} alt="" /></td>
-              <td>{t(`piece:${p.id}`)}</td>
-              <td className="num">× {p.cutInFabric}</td>
-              <td>{t(p.grain)}</td>
-              <td className="num">{p.seamAllowanceCm} cm</td>
-              <td className="num">{Math.round(p.areaCm2)} cm²</td>
-              <td><a href={url} download={`${p.id}.svg`}>{p.id}.svg</a></td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </section>
   );
 }
 

@@ -1,0 +1,42 @@
+# Factory pack loop (A, pack-patterns subchat)
+
+Goal: a factory can cut and sew from /pack with no questions, on B's exact patterns, in its own language.
+Each round: open the pack for shirt, dress, trousers, coat and hoodie (en / tr / pt / zh), screenshot and print to
+PDF, critique as a production manager, fix, re-check. Proofs in `docs/proof/pack-loop/`.
+Requests to B (pattern side) and Boris (production pages) are in `docs/handoffs/pack-patterns.md`.
+
+## Round 1
+
+Found (before):
+- No pattern piece could be cut from the PDF: pieces were 48 px thumbnails plus links to SVG files (links are dead on
+  paper). No marker drawing, only a metre figure in the BOM.
+- Wrong cut counts: the table printed `cutInFabric` (it counts the whole pattern), so Front (left) and Front (right)
+  each said ×2 and each cuff ×4. B's `copiesOf` gives ×1 and ×2.
+- Size chart had the shirt's six measurements for every garment: a dress or trousers had no waist, hip, rise, inseam.
+
+Fixed (new `src/pack/PatternPages.tsx`, `patternSheets.ts`, `patternPages.css`; small hooks in PackPage):
+- **Cutting table** per base size: number, piece (factory language), cut per garment (B's `copiesOf`), grain, seam
+  allowance, width × height, notch count, total pieces; per-piece plotter SVG on screen.
+- **Marker page**: B's `computeLayout` with the user's own dragged moves (now in the snapshot), drawn as on the
+  cutting table (length left to right, selvedges, 10 cm ticks), pieces numbered as in the table; fabric width,
+  marker length, usage; fabric per size XS–XL from B's pattern at each size.
+- **True-scale pattern**: print note, 10 × 10 cm test square, legend (cut line, sewing line, notch, grain,
+  placement, button, buttonhole), page map, then every piece at 1:1 on 17 × 23 cm tiles (fit A4 and Letter), named
+  A1, B1…, neighbours at each edge, corner marks. Each piece: cut line with seam allowance, dashed sewing line, notches
+  cut into the allowance square to the edge, labelled grain line, B's marks, name / cut count / size / allowance in
+  the factory's language; a piece whose label lands on another page gets its name stamped on every page it touches.
+  Identical left/right pieces are printed once as a pair ("cut in pairs, fabric folded face to face"); pieces with
+  one-sided marks (buttons vs holes, a chest pocket) stay separate. Full-size plotter SVG of the whole set on screen.
+- **Size chart per garment**: dress chest/waist/hip/back length/shoulder/sleeve, skirt waist/hip/hip depth,
+  trousers and shorts waist/hip/rise/inseam, jumpsuit both; values from the grading, else B's `bodyOf`. Tops keep
+  their six rows, so their saved F13 size charts still hit.
+- The pattern pages' words go in their own translation requests (10 strings each: one 45-string request came back
+  with a different count and the server fell back to English), so the pack's saved translations still hit.
+
+After: shirt tr 59 pages (37 tiles), dress tr 71, trousers zh 42, coat zh 78, hoodie tr 50; every page translated.
+`npm run check:demo` offline 19/19 (factory pack tr 11.2 s) after the online re-warm.
+Proofs: `r1-before-pieces-table.jpg`, `r1-shirt-tr-cutting-marker-tiles.jpg`, `r1-dress-tr.jpg`, `r1-trousers-zh.jpg`.
+
+Still open (for next rounds or others): trousers have no fly / waistband closure in the pattern and BOM; coat has
+no lining or under collar; shirt-tr cost and schedule labels sometimes stay English (Boris's text request);
+F13 sketch fails now and then in zh live (502, retry works).

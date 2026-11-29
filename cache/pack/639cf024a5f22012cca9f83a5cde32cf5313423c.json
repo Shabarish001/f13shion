@@ -1,0 +1,38 @@
+{
+ "input": {
+  "v": 1,
+  "model": "gemini-4-argon",
+  "lang": "tr",
+  "strings": [
+   "Notches",
+   "Total pieces per garment",
+   "Marker (cutting layout)",
+   "Fabric width",
+   "Marker length",
+   "Fabric usage",
+   "Selvedge",
+   "Length",
+   "Width",
+   "One garment, single ply, fabric face up. The numbers are the cutting table's. Every grain line runs parallel to the selvedge."
+  ],
+  "steps": []
+ },
+ "value": {
+  "strings": [
+   "Çıtlar",
+   "Giysi başına toplam parça",
+   "Pastal (kesim yerleşimi) ",
+   "Kumaş eni",
+   "Pastal boyu",
+   "Birim sarfiyat",
+   "Kumaş kenarı",
+   "Boy",
+   "En",
+   "Bir giysi, tek kat, kumaş yüzü yukarıda. Numaralar kesim masasına aittir. Tüm düz boy iplikleri kumaş kenarına paralel uzanır."
+  ],
+  "steps": [],
+  "complete": true
+ },
+ "ms": 5214,
+ "savedAt": "2026-11-29T00:47:48.898Z"
+}

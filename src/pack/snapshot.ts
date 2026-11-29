@@ -1,6 +1,7 @@
 // What the pack is made from: a snapshot of the store, handed from the app tab to the /pack tab.
 // factory_pack(language) saves it to localStorage and opens /pack?lang=<code>. /pack with no snapshot uses the
 // store's own state (the mock pack), and says so.
+import { edits } from "../pattern/edits";
 import type { Layout, Measurements, Piece, Seam, Size, Sketch, Spec, StoreState } from "../contract";
 
 export interface PackInput {
@@ -14,6 +15,8 @@ export interface PackInput {
   seams: Seam[];
   renderImage: string | null;
   savedAt: string;
+  /** Where the user dragged pieces in the cutting layout (B's edits().moves), so the pack's marker is theirs. */
+  moves?: Record<string, [number, number]>;
 }
 
 const KEY = "f13shion.pack";
@@ -24,6 +27,7 @@ export function snapshotOf(s: StoreState): PackInput {
     sketch: s.sketch ? { svg: s.sketch.svg, request: s.sketch.request, source: s.sketch.source } : null,
     measurements: s.measurements, grading: s.grading, layout: s.layout,
     pieces: s.pieces, seams: s.seams, renderImage: s.renderImage, savedAt: new Date().toISOString(),
+    moves: edits().moves as Record<string, [number, number]>,
   };
 }
 

@@ -1,0 +1,77 @@
+{
+ "input": {
+  "v": 2,
+  "model": "gemini-4-argon",
+  "lang": "tr",
+  "design": {
+   "brief": "Light blue oxford shirt, button-down collar, chest pocket",
+   "garment": "shirt",
+   "fit": "regular",
+   "fabric": "oxford",
+   "collar": "button-down",
+   "cuff": "barrel-2",
+   "sleeve": "long",
+   "pocket": "chest",
+   "colors": {
+    "body": "#9dbdeb",
+    "collar": "#000000",
+    "sleeve": "#c8102e",
+    "cuff": "#9dbdeb",
+    "pocket": "#9dbdeb",
+    "placket": "#9dbdeb",
+    "yoke": "#9dbdeb"
+   },
+   "prints": {},
+   "features": {}
+  },
+  "pattern": {
+   "seamAllowanceCm": [
+    1
+   ],
+   "seamNotes": [
+    "Pocket is topstitched on all sides except the top, at this point (its top-left corner) on the front.",
+    "Back is 6 cm longer here: a 3 cm box pleat at centre back.",
+    "Sleeve cap is up to 3 cm longer than the armhole: ease it in.",
+    "Sleeve hem is wider than the cuff: two 2.5 cm pleats near the placket.",
+    "Buttoned, not sewn: lay left over right with the centre-front lines (3.5 cm in from these edges) on top of each other."
+   ],
+   "fabricWidthCm": 150
+  }
+ },
+ "value": {
+  "construction": [
+   "Tüm dikişlerde dikiş payı 1 cm'dir. Düz dikişlerde (ISO 301) dikiş sıklığı 3 cm'de 15-17 vuruş olmalıdır. Gövde/manşet/cep/pat açık mavi, yaka siyah, kollar kırmızı kumaş ve uyumlu dikiş ipliği ile dikilecektir.",
+   "Üst yaka, yaka ayağı, manşetler ve ön patlara gömleklik yapışkan tela (pres sıcaklığı 150°C, 12 saniye) uygulayın.",
+   "Ön patları kenarlardan 3.5 cm içerideki ön orta çizgileri referans alınarak katlayın ve çima/gaze dikişleri ile sabitleyin. Sol ön göğüs cebinin üst kenarını kıvırıp dikin; sol üst köşesi şablondaki işarete gelecek şekilde üst kenar hariç diğer üç kenarından çima dikişi (0.15 cm) ve köşelerde üçgen takviye ile monte edin.",
+   "Arka bedende, arka ortada 6 cm'lik fazlalığı kullanarak 3 cm genişliğinde kutu pili (box pleat) kırın ve çift kat roba (burrito/tulum tekniği) ile birleştirin. Roba altına 0.15 cm çima çekin.",
+   "Omuzları içten birleştirip roba üzerinden çima çekin. Siyah düğmeli (button-down) yakayı hazırlayın, yaka uçlarına küçük ilik açın. Yaka ayağını 1 cm dikiş payı ile yakaya takıp çima dikişi ile kapatın ve ön bedende yaka ucu düğmelerini dikin.",
+   "Kırmızı kol tepe fazlalığını (kol evinden 3 cm'ye kadar daha uzun) büzgü yapmadan yedirme (mola) vererek kol evine takın. Kol evi ve yan dikişleri çift iğne sarma dikiş (ISO 401/301, 0.5 cm iğne aralığı) ile kapatın.",
+   "Kol yırtmaç patlarını hazırlayın. Kol ağzındaki fazlalığı yırtmaç patına yakın iki adet 2.5 cm'lik pili kırarak daraltın. 2 düğmeli yuvarlak köşeli manşetleri 1 cm dikiş payı ile kol ağzına takıp çima ile sabitleyin.",
+   "Etek ucunu 0.5 cm + 0.5 cm çift kıvırma (1 cm toplam dikiş payı) ile dikin. Ön pat, manşet ve yaka ayağına (ISO 304 zikzak) ilikleri açın. Sol ön pat sağ ön patın üzerine gelecek şekilde (kenardan 3.5 cm içerideki ön orta çizgileri üst üste çakışacak şekilde) düğmeleri dikip ilikleyin."
+  ],
+  "care": [
+   "Maksimum 40°C'de makinede benzer renklerle yıkayınız (kontrast renkler nedeniyle renk koruyucu mendil önerilir)",
+   "Ağartıcı / çamaşır suyu kullanmayınız",
+   "Düşük ısıda tamburlu kurutma yapılabilir",
+   "Orta ısıda (maksimum 150°C) buharlı ütüleyiniz",
+   "Tetrakloroetilen (Perkloretilen) ile kuru temizleme yapılabilir"
+  ],
+  "quality": [
+   "Renk yerleşimi kontrolü: Gövde, roba, pat, cep ve manşetler açık mavi (#9dbdeb); yaka siyah (#000000); kollar kırmızı (#c8102e) olmalı, kontrast dikişlerde iplik karışıklığı olmamalıdır.",
+   "Ölçü ve simetri kontrolü: Sol ön pat sağ ön patın üzerinde düğmelendiğinde, kenardan 3.5 cm içerideki ön orta çizgileri tam üst üste gelmelidir. Yaka uçları ve manşet boyları simetrik olmalıdır.",
+   "Pili ve mola kontrolü: Arka ortada 3 cm'lik kutu pili (6 cm pay) düzgün yatmalı; her iki kolda pat yanında ikişer adet 2.5 cm'lik pili eşit olmalı; kol tepesinde (3 cm yedirme payı) kırma veya pili oluşmamalıdır.",
+   "Cep ve dikiş kalitesi: Göğüs cebi sol üst köşe referans noktasına tam oturmuş, üst kenarı açık ve diğer kenarları düzgün çimalı olmalıdır. 3 cm'de 15-17 dikiş adımı sağlanmalı, atlama veya iplik kopuğu bulunmamalıdır.",
+   "Renk haslığı ve ütü kontrolü: Siyah yaka ve kırmızı kolların açık mavi gövdeye boya vermediği (sürtünme ve yıkama haslığı) doğrulanmalı; tela kabarması veya parlaması olmamalıdır."
+  ],
+  "careSymbols": [
+   "wash-40",
+   "no-bleach",
+   "tumble-low",
+   "iron-medium",
+   "dry-clean-p"
+  ],
+  "fibre": "%100 Pamuk"
+ },
+ "ms": 19374,
+ "savedAt": "2026-11-29T01:00:01.639Z"
+}

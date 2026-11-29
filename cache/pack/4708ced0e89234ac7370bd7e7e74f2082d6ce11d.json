@@ -1,0 +1,78 @@
+{
+ "input": {
+  "v": 2,
+  "model": "gemini-4-argon",
+  "lang": "tr",
+  "design": {
+   "brief": "Light blue oxford shirt, button-down collar, chest pocket",
+   "garment": "shirt",
+   "fit": "regular",
+   "fabric": "oxford",
+   "collar": "button-down",
+   "cuff": "barrel-2",
+   "sleeve": "long",
+   "pocket": "chest",
+   "colors": {
+    "body": "#9dbdeb",
+    "collar": "#9dbdeb",
+    "sleeve": "#9dbdeb",
+    "cuff": "#9dbdeb",
+    "pocket": "#9dbdeb",
+    "placket": "#9dbdeb",
+    "yoke": "#9dbdeb"
+   },
+   "prints": {},
+   "features": {}
+  },
+  "pattern": {
+   "seamAllowanceCm": [
+    1
+   ],
+   "seamNotes": [
+    "Pocket is topstitched on all sides except the top, at this point (its top-left corner) on the front.",
+    "Back is 6 cm longer here: a 3 cm box pleat at centre back.",
+    "Sleeve cap is up to 3 cm longer than the armhole: ease it in.",
+    "Sleeve hem is wider than the cuff: two 2.5 cm pleats near the placket.",
+    "Buttoned, not sewn: lay left over right with the centre-front lines (3.5 cm in from these edges) on top of each other."
+   ],
+   "fabricWidthCm": 150
+  }
+ },
+ "value": {
+  "construction": [
+   "Üst yaka, yaka ayağı, manşetler ve ön pat parçalarına dokuma tela yapıştırın (140°C, 12 sn). Tüm birleştirme dikişlerinde 1 cm dikiş payı ve 3 cm'de 14-16 adım (ISO 301 düz dikiş) kullanın.",
+   "Ön patları kenarlardan 3.5 cm içerideki ön orta hattına göre katlayıp ütüleyin ve 0.6 cm'den çift taraflı çima çekin; sol ön parçayı sağ ön parçanın üzerine ön orta hatları çakışacak şekilde yerleştirin (dikilmeyecek, ilik-düğme ile kapanacak).",
+   "Göğüs cebinin üst ağzını kıvırıp dikin; cebi sol ön bedendeki şablon işaretine (sol üst köşe referans noktası) yerleştirin ve üst kenar hariç diğer tüm kenarlardan 0.15 cm çima dikişi (ISO 301) ile bedene tutturun, cep ağzı köşelerine üçgen takviye/ponteriz yapın.",
+   "Arka bedendeki 6 cm'lik fazlalığı arka ortada 3 cm'lik tek bir kutu pili (box pleat) olarak katlayıp ütüleyin; arka robayı sandviç (temiz dikiş) yöntemiyle arka bedene ve omuzlardan ön bedenlere 1 cm payla birleştirip roba kenarına çima çekin.",
+   "Düğmeli yaka (button-down) uçlarına küçük ilikleri açın; yakayı ve yaka ayağını hazırlayıp çevirin, yaka ayağını yakaya 1 cm dikiş payı ile takıp içten temiz dikişle kapatın ve yaka uçlarının karşılığı olan beden noktalarına küçük yaka düğmelerini dikin.",
+   "Kol tepe hattındaki 3 cm'ye varan yedirme payını büzgü kırmadan kol evine eşit dağıtarak kolu takın; dikişi çift iğne sarma dikiş (ISO 401/301 lap seam) ile 0.6 cm genişliğinde kapatın.",
+   "Kol yırtmacını pat ile temizleyin, yan dikişleri ve kol altı dikişlerini 1 cm payla tek operasyonda çift iğne sarma dikiş ile kapatın.",
+   "Kol ağzındaki fazlalığı yırtmaç patına yakın iki adet 2.5 cm'lik pili olarak kırın; iki düğmeli yuvarlak köşeli manşetleri 1 cm payla kol ağzına takıp 0.15 cm çima çekin ve etek ucunu 1 cm içten 1 cm kıvırarak (ISO 301) dikin.",
+   "Sol ön pata, yaka ayağına ve manşetlere dikey gömlek iliklerini (ISO 304) açın; karşılıklarına dört delikli düğmeleri çapraz dikişle dikin ve son buharlı ütüyü yapın."
+  ],
+  "care": [
+   "Maksimum 40°C'de makinede benzer renklerle yıkayınız.",
+   "Ağartıcı (çamaşır suyu) kullanmayınız.",
+   "Düşük ısıda tamburlu kurutma yapılabilir.",
+   "Orta ısıda (maksimum 150°C) hafif nemliyken ütüleyiniz.",
+   "Profesyonel kuru temizleme yapılabilir (tetrakloroeten hariç normal işlem)."
+  ],
+  "quality": [
+   "Ölçü tablosuna göre göğüs, yaka çevresi, kol boyu ve arka orta boy ölçülerinin tolerans dahilinde olduğunu kontrol edin.",
+   "Yaka uçlarının simetrisini, düğmeli yaka uçlarının bedende potluk yapmadan duruşunu ve arka orta 3 cm'lik kutu pilinin dikliğini kontrol edin.",
+   "Kol tepesindeki 3 cm yedirme payının pili veya büzgü yapmadan temiz dikildiğini ve kol ağzındaki iki adet 2.5 cm pilinin her iki kolda simetrik olduğunu doğrulayın.",
+   "Göğüs cebinin şablon konumunu, terazi (düzgünlük) durumunu ve üst köşelerdeki sağlamlaştırma dikişlerini kontrol edin.",
+   "Tüm dikişlerde 3 cm'de 14-16 dikiş adım sıklığını, ön orta 3.5 cm kapanma payının hizasını, ilik-düğme eşleşmelerini ve iplik temizliğini kontrol edin."
+  ],
+  "careSymbols": [
+   "wash-40",
+   "no-bleach",
+   "tumble-low",
+   "iron-medium",
+   "dry-clean-p"
+  ],
+  "fibre": "%100 Pamuk"
+ },
+ "ms": 19018,
+ "savedAt": "2026-11-29T00:38:05.044Z"
+}

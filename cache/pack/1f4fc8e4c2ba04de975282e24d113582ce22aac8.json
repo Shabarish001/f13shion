@@ -1,0 +1,38 @@
+{
+ "input": {
+  "v": 1,
+  "model": "gemini-4-argon",
+  "lang": "zh",
+  "strings": [
+   "Waist",
+   "Hip",
+   "Hip depth",
+   "Rise",
+   "Inseam",
+   "Cutting",
+   "Cutting table",
+   "No.",
+   "Cut per garment",
+   "Width × height"
+  ],
+  "steps": []
+ },
+ "value": {
+  "strings": [
+   "腰围",
+   "臀围",
+   "臀高",
+   "直裆",
+   "内长",
+   "裁剪",
+   "裁片清单",
+   "编号",
+   "单件裁片数",
+   "宽 × 高"
+  ],
+  "steps": [],
+  "complete": true
+ },
+ "ms": 3620,
+ "savedAt": "2026-11-29T00:50:11.018Z"
+}

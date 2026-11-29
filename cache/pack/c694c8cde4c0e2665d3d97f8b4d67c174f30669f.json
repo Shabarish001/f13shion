@@ -1,0 +1,75 @@
+{
+ "input": {
+  "v": 2,
+  "model": "gemini-4-argon",
+  "lang": "zh",
+  "design": {
+   "brief": "High-waisted wide-leg trousers in camel wool",
+   "garment": "trousers",
+   "fit": "regular",
+   "fabric": "wool",
+   "collar": "none",
+   "cuff": "none",
+   "sleeve": "none",
+   "pocket": "none",
+   "colors": {
+    "pocket": "#c19a6b",
+    "placket": "#c19a6b",
+    "waistband": "#c19a6b",
+    "leg": "#c19a6b"
+   },
+   "prints": {},
+   "features": {
+    "rise": "high",
+    "leg": "wide",
+    "pocket_style": "side-seam"
+   }
+  },
+  "pattern": {
+   "seamAllowanceCm": [
+    1
+   ],
+   "seamNotes": [
+    "Sew the fly zip into the top 18 cm first, then close the seam below it.",
+    "Waistband to the trousers: interface it, sew it on, fold it to the inside and close with a button over the 3 cm overlap."
+   ],
+   "fabricWidthCm": 150
+  }
+ },
+ "value": {
+  "construction": [
+   "全件裁片止口均为1cm，缝合前所有毛边用三线包缝（ISO 504）锁边，针距每3cm 11-12针，腰头及门襟贴全粘合有纺衬。",
+   "前后裤片省道按刀眼位用平缝（ISO 301）车合，针距每3cm 12-13针，省尖倒针加固，省道向裤中心方向归烫平整。",
+   "前浪上方18cm处先装门襟拉链，车门襟J字明线及止口固定线，下方打套结（Bartack）加固，再将拉链下方的1cm前浪止口平缝（ISO 301）车合，劈缝烫开。",
+   "后浪用平缝（ISO 301）以1cm止口车合，臀部弯位加车一道加强线防止爆口，劈缝烫开。",
+   "内骨（内侧缝）与外骨（外侧缝）分别对准刀眼，以1cm止口平缝（ISO 301）车合，注意十字裆位对齐，所有侧缝劈缝烫开。",
+   "腰头面层与裤身腰口以1cm止口平缝（ISO 301）接缝，缝份向上烫倒；将腰头向内折转，底边折光包缝或压落坑线（落水线）固定，留出3cm门襟搭位。",
+   "腰头3cm搭位处开1个横向圆头锁眼（ISO 304），对应位置钉四眼树脂扣，缠脚加固。",
+   "脚口折边用挑脚机暗缝（ISO 103）挑脚，针距每3cm 6-7针，正面不可见明显针迹；全件用垫布蒸汽整烫定型，严防极光。"
+  ],
+  "care": [
+   "不可水洗",
+   "不可漂白",
+   "不可翻转干燥",
+   "垫布低温熨烫，最高底板温度110℃",
+   "专业常规干洗（四氯乙烯）"
+  ],
+  "quality": [
+   "核对高腰长、腰围、臀围、内长及阔腿脚口尺寸，公差需在工艺单规定范围内，左右裤腿长短一致。",
+   "检查前门襟18cm拉链开合是否顺畅、不起拱，门襟J字线圆顺，底部套结牢固且不露底拉链。",
+   "检查腰头3cm搭位平服度，纽扣与扣眼对位准确，扣眼无毛边散线。",
+   "检查内骨与前后浪十字裆位是否完全对齐，后浪弯位双线加固是否到位，接缝处无跳针、断线。",
+   "检查羊毛面料整烫外观，劈缝需平服，全件无极光、无压痕、无水渍，暗缝脚口正面无明显拉紧针印。"
+  ],
+  "careSymbols": [
+   "no-wash",
+   "no-bleach",
+   "no-tumble",
+   "iron-low",
+   "dry-clean-p"
+  ],
+  "fibre": "100% 羊毛"
+ },
+ "ms": 15036,
+ "savedAt": "2026-11-29T00:50:22.433Z"
+}
