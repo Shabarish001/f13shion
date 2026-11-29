@@ -49,7 +49,7 @@ export function registerTalk(router: Router) {
     let state: { canUndo?: boolean } | null = null;
     try { state = JSON.parse(String(req.body?.state ?? "null")); } catch { /* none */ }
     const hasDesign = req.body?.hasDesign === "1";
-    const hint = (["en", "de", "es"].includes(req.body?.lang) ? req.body.lang : "en") as Lang;
+    const hint = (["en", "de", "es", "pt"].includes(req.body?.lang) ? req.body.lang : "en") as Lang;
     const voice = voiceOf(req.body?.voice);
 
     let gone = false;

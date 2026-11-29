@@ -1,6 +1,6 @@
 // Voice assistant check: `npx tsx src/assistant/check.ts` (offline parts), add `--server` with `npm run dev` running
 // for /api/say timings (miss vs cache hit) and `--warm` to fill cache/say with the demo phrases.
-import { confirmation, designReady, errorPhrase, notWiredPhrase, parseLabel, pick, BUSY, WORKING } from "./confirm";
+import { confirmation, designReady, errorPhrase, notWiredPhrase, parseLabel, pick, BUSY, STOP_TALK, UNDO_ONLY, WORKING } from "./confirm";
 import { detectLang } from "./lang";
 import type { Spec } from "../contract";
 import mockSpec from "../../mocks/spec.json";
@@ -61,6 +61,26 @@ eq("label measurement", parseLabel("set_measurement · chest 108 cm"), { name: "
 eq("label→en", confirmation({ acts: ["recolor · sleeve red", "set_size · L"].map(parseLabel) }, "en"), "Sleeves red. Size L.");
 eq("label→de", confirmation({ acts: ["recolor · sleeve red"].map(parseLabel) }, "de"), "Ärmel rot.");
 
+// ---- Portuguese ----
+for (const [t, want] of [
+  ["Faça as mangas vermelhas", "pt"], ["Desfazer", "pt"], ["Coloca uma abelha no peito", "pt"], ["Tamanho G, por favor", "pt"],
+  ["Qual é o tecido?", "pt"], ["Pare de ouvir", "pt"], ["Haz las mangas rojas", "es"], ["¿Qué tela es?", "es"], ["Deja de escuchar", "es"],
+] as [string, string][]) eq(`lang ${t}`, detectLang(t), want);
+eq("pt recolor+size", confirmation({ acts: [red, sizeL] }, "pt"), "Mangas vermelhas. Tamanho L.");
+eq("pt collar navy", confirmation({ acts: [{ name: "recolor", args: { part: "collar", color: "#1f2a44", colorName: "navy" } }] }, "pt"), "Gola azul-marinho.");
+eq("pt sleeves blue (plural azuis)", confirmation({ acts: [{ name: "recolor", args: { part: "sleeve", color: "#2a5db0", colorName: "blue" } }] }, "pt"), "Mangas azuis.");
+eq("pt all black", confirmation({ acts: [{ name: "recolor", args: { part: "all", color: "#1c1c1c", colorName: "black" } }] }, "pt"), "Tudo preto.");
+eq("pt stripes all", confirmation({ acts: [{ name: "set_print", args: { part: "all", type: "stripes" } }] }, "pt"), "Tudo com listras.");
+eq("pt bee", confirmation({ acts: [{ name: "place_graphic", args: { prompt: "a small embroidered bee", pieceId: "front_left" } }] }, "pt"), "Abelha no peito: esboço, molde e 3D.");
+eq("pt measurement", confirmation({ acts: [{ name: "set_measurement", args: { name: "chest", cm: 108.5 } }] }, "pt"), "Peito: 108,5 centímetros.");
+eq("pt undo", confirmation({ acts: [{ name: "undo", args: { steps: 1 } }] }, "pt"), "Desfeito.");
+eq("pt nothing to undo", confirmation({ acts: [{ name: "undo", args: { steps: 1 } }], nothingToUndo: true }, "pt"), "Ainda não há nada para desfazer.");
+eq("pt not wired", notWiredPhrase("render (C)", "pt"), "A renderização 3D precisa da vista 3D da pessoa C, ainda não está disponível.");
+eq("pt error", errorPhrase("F13 is busy.", "pt"), "Isso não funcionou. F13 is busy.");
+eq("pt pack", confirmation({ acts: [{ name: "factory_pack", args: { language: "pt" } }] }, "pt"), "O pacote de fábrica está pronto.");
+eq("pt stop phrase", STOP_TALK.test("Pare de ouvir."), true);
+eq("pt undo-only", UNDO_ONLY.test("desfazer"), true);
+
 eq("design ready", designReady(mockSpec as Spec, "en").startsWith("Here it is: "), true);
 console.log(`\n${pass} passed, ${fail} failed`);
 
@@ -83,7 +103,7 @@ async function sayOnce(text: string) {
 /** The phrases a demo says: confirmations for the demo commands, design lines for the demo chips, fixed lines. */
 export function demoPhrases(): string[] {
   const out = new Set<string>();
-  for (const l of ["en", "de", "es"] as const) { out.add(pick(l, WORKING)); out.add(pick(l, BUSY)); }
+  for (const l of ["en", "de", "es", "pt"] as const) { out.add(pick(l, WORKING)); out.add(pick(l, BUSY)); }
   const acts = {
     red: red, sizeL, navy: { name: "recolor", args: { part: "all", color: "#1f2a44", colorName: "navy" } },
     green: { name: "recolor", args: { part: "sleeve", color: "#2e7d32", colorName: "green" } }, sizeM: { name: "set_size", args: { size: "M" } },
@@ -107,6 +127,13 @@ export function demoPhrases(): string[] {
   out.add(confirmation({ acts: [acts.red] }, "es"));
   out.add(confirmation({ acts: [acts.undo] }, "es"));
   out.add(confirmation({ acts: [acts.sizeL] }, "es"));
+  out.add(confirmation({ acts: [acts.red, acts.sizeL] }, "pt"));
+  out.add(confirmation({ acts: [acts.red] }, "pt"));
+  out.add(confirmation({ acts: [acts.undo] }, "pt"));
+  out.add(confirmation({ acts: [acts.undo], nothingToUndo: true }, "pt"));
+  out.add(confirmation({ acts: [acts.bee] }, "pt"));
+  out.add(confirmation({ acts: [acts.stripes] }, "pt"));
+  out.add(confirmation({ acts: [{ name: "factory_pack", args: { language: "pt" } }] }, "pt"));
   return [...out];
 }
 

@@ -14,7 +14,7 @@ import { runCalls, summarize, useEditLog } from "../voice/router";
 import type { Call } from "../voice/tools";
 import { useChat } from "./chat";
 import { liveAvailable, openLive, type LiveSession } from "./live";
-import { pick, STOP_TALK as STOP } from "./confirm";
+import { pick, STOP_TALK as STOP, type Phrase } from "./confirm";
 import { detectLang, type Lang } from "./lang";
 import { claimNext, currentLang, installNarrator, noteUserText, recordSay, sayBusy, speak } from "./narrator";
 import { say, startVoice, stop as stopSpeaking, unlockAudio, useSpeaker, type Voice } from "./speaker";
@@ -48,8 +48,8 @@ const PRE_ROLL_MS = 350;       // audio kept from before the start, so the first
 const MIN_THRESHOLD = 0.012;   // RMS
 const TARGET_RATE = 16_000;
 
-const BYE: [string, string, string] = ["Okay, I've stopped listening.", "Okay, ich höre jetzt nicht mehr zu.", "Vale, dejo de escuchar."];
-const HELLO: [string, string, string] = ["I'm listening.", "Ich höre zu.", "Te escucho."];
+const BYE: Phrase = ["Okay, I've stopped listening.", "Okay, ich höre jetzt nicht mehr zu.", "Vale, dejo de escuchar.", "Tudo bem, parei de ouvir."];
+const HELLO: Phrase = ["I'm listening.", "Ich höre zu.", "Te escucho.", "Estou ouvindo."];
 
 const WORKLET = `
 class Vad extends AudioWorkletProcessor {
