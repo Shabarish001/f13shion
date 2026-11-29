@@ -20,6 +20,7 @@ import { describeCall, TOOL_META, type Call, type Screen } from "../voice/tools"
 import { agent, patchPlan, patchStep, useAgent, type Plan, type Step } from "./state";
 import * as ui from "./ui";
 import { resolveGraphic, takeGraphicNote } from "../region/ops";
+import { remember } from "../voice/memory";
 import { pickLine as pick, planSentence, stepLabel, STOPPED, NOTHING_TO_UNDO, UNDONE_ALL } from "./words";
 
 // ---- timing of the choreography (ms) ----
@@ -392,6 +393,8 @@ async function executePlan(title: string, calls: Call[], opts: RunOpts = {}): Pr
     ...(failed ? { error: failed.error } : {}), ...(sayOnly ? { reply: plan.answer?.message } : {}),
   };
   useEditLog.setState((s) => ({ entries: [entry, ...s.entries].slice(0, 50) }));
+  // The edit memory (src/voice/memory.ts): what this plan did, for the next follow-up.
+  try { remember(title, calls, results); } catch (e) { console.warn("[memory]", e); }
   return results;   // queued lines run next (src/brief/submit.ts watches the queue)
 }
 

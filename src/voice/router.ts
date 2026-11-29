@@ -17,6 +17,7 @@ import { useView3D } from "../three/viewOptions";
 import { useSketchUi } from "../sketch/state";
 import { toast } from "./toast";
 import { create } from "zustand";
+import { recentTurns } from "./memory";
 
 export type RouteResult = "handled" | "new-design";
 
@@ -73,6 +74,8 @@ export function summarize(): CommandState {
       fabric: s.spec.fabric, colors: s.spec.colors, prints: Object.keys(s.spec.prints), features: s.spec.features,
     },
     canUndo: s.history.length > 0 || usePatternEdits.getState().past.length > 0,
+    // the edit memory: follow-ups ("add flames", "bigger", "on the hem too") resolve against it
+    ...(recentTurns().length ? { recent: recentTurns() } : {}),
   };
 }
 

@@ -1,0 +1,271 @@
+// Edit memory: what the last few edits did, so a follow-up means what the user means.
+//   "add a skull with flames here" (box on the chest) then "add flames"  -> the flames go on THAT skull, not all over.
+//   "red logo on the chest" then "make it bigger"                        -> resize that logo.
+//   "stripes on the sleeves" then "now on the hem too"                   -> the same stripes on the hem as well.
+//   "a flower here" (box on the front) then "also the back"             -> the same flower on the back.
+//   "no, only on the sleeve" / "instead on the collar"                   -> undo, then the same edit there.
+// Pure (no store, no network): the browser records turns (src/voice/memory.ts), sends them as state.recent, and the
+// server (server/routes/command.ts) plans the clear follow-ups here before any model, so /api/command, /api/talk and
+// the checks (src/voice/context.check.ts) all get the same answer. Ambiguous follow-ups go to the router model with the
+// recent turns in its prompt (FOLLOWUP_RULES).
+import type { PartName } from "../contract";
+import { canonicalMotif, describeCall, motifElements, type Call } from "./tools";
+import { colourIn, graphicCommand, placementOf, type GraphicOp } from "../region/intent";
+
+/** One remembered edit turn: what was said, where it landed, what ran, what came of it. */
+export interface Turn {
+  /** What the user said or typed ("add a skull with flames here"). */
+  text: string;
+  /** Where it acted: a drawn box ("chest"), a part ("sleeve"), a piece, or a placed graphic. */
+  where?: string;
+  part?: PartName | "all";
+  pieceId?: string;
+  graphic?: { label: string; prompt: string; x?: number; y?: number; widthCm?: number };
+  /** The calls that ran, as tool + args (describeCall shows them to the model). */
+  calls: Call[];
+  /** One line: "added skull with flames on the front (9 cm)". */
+  result: string;
+  ok: boolean;
+  /** Elements the user asked for that the edit did not deliver ("flames"): a follow-up can complete them. */
+  missing?: string[];
+}
+
+export const RECENT_MAX = 8;
+
+// ---------- what a sentence refers to ----------
+const PART_WORDS: [RegExp, PartName][] = [
+  [/\b(sleeves?|ärmel|mangas?)\b/i, "sleeve"], [/\b(cuffs?|manschetten?|puños?)\b/i, "cuff"], [/\b(collars?|kragen|cuellos?)\b/i, "collar"],
+  [/\b(hoods?|kapuzen?|capuchas?)\b/i, "hood"], [/\b(pockets?|taschen?|bolsillos?)\b/i, "pocket"], [/\b(hems?|saum|bajos?|dobladillo)\b/i, "hem"],
+  [/\b(waistbands?|bund|cinturillas?)\b/i, "waistband"], [/\b(yokes?|passe)\b/i, "yoke"], [/\b(plackets?|knopfleiste)\b/i, "placket"],
+  [/\b(skirts?|rock|faldas?)\b/i, "skirt"], [/\b(bodice|oberteil|corpiño)\b/i, "bodice"], [/\b(legs?|beine?|perneras?)\b/i, "leg"],
+  [/\b(lapels?|revers|solapas?)\b/i, "lapel"], [/\b(straps?|träger|tirantes?)\b/i, "strap"], [/\b(belt|gürtel|cinturón)\b/i, "belt"],
+  [/\b(lining|futter|forro)\b/i, "lining"], [/\b(body)\b/i, "body"],
+];
+/** The part a sentence names, or null. */
+export function partIn(text: string): PartName | null {
+  for (const [re, p] of PART_WORDS) if (re.test(text)) return p;
+  return null;
+}
+const WHOLE = /\b(all over|allover|everywhere|whole|entire|full|everything|the garment|the (shirt|dress|hoodie|skirt|jacket|coat|top|trousers|pants)|überall|ganze[nmrs]?|komplett|todo|toda|entero|entera|por todas partes)\b/i;
+const PLACEWORD = /\b(chest|front|back|left|right|sleeves?|pocket|collar|cuffs?|hood|hem|waistband|yoke|skirt|bodice|leg|lapel|shoulder|brust|rücken|vorne|pecho|espalda|delante|here|there|hier|da|aquí|ahí)\b/i;
+const PRINTWORD = /\b(print|pattern|muster|estampado|druck)\b/i;
+const SIMPLE = /\b(stripe[sd]?|striped|pinstripes?|checks?|checked|plaid|gingham|tartan|dots?|dotted|polka)\b/i;
+const FEATURE = /\b(pocket|flap|zip(per)?|button|slit|pleat|dart|vent|seam|hood|loop|drawstring|length|longer|shorter|tasche|reißverschluss|knöpfe|schlitz|kapuze|bolsillo|cremallera|botone|capucha)(e?s|n)?\b/i;
+const ALSO = /\b(too|also|as well|aswell|additionally|auch|ebenfalls|también|tambien)\b/i;
+const ONLY = /^\s*(no[,.!]?\s+|not there[,.!]?\s+|nein[,.!]?\s+)?(only|just|nur|solo|sólo|instead)\b|\binstead\b|\bstattdessen\b|\ben su lugar\b/i;
+const ANAPHORA = /\b(too|also|as well|again|instead|the rest|missing|same|them|those|that one|there|bigger|smaller|larger|more|less|only|now on|it too|auch|nochmal|wieder|stattdessen|größer|kleiner|también|otra vez|más grande|más pequeño)\b|^\s*(no|not|nein)\b[,.!]?|^\s*undo (that|it) and\b/i;
+/** "add flames", "with flames", "plus some stars": a bare motif, no place, no fabric print. */
+const BARE_ADD = /^\s*(?:(?:and|also|now|please|ok|okay)\s+)?(?:add|put|with|plus|include|give it|and)\s+(?:the\s+|some\s+|a\s+|an\s+|more\s+)?(?:missing\s+)?(.{2,32}?)(?:\s+(?:too|as well|please|again))?\s*[.!]?\s*$/i;
+
+/** The motif of a bare "add X" follow-up ("add flames" -> "flames"), or null. */
+export function bareMotif(text: string): string | null {
+  const t = text.trim();
+  const m = BARE_ADD.exec(t);
+  if (!m) return null;
+  if (WHOLE.test(t) || PLACEWORD.test(t) || PRINTWORD.test(t) || SIMPLE.test(t) || FEATURE.test(t)) return null;
+  const motif = m[1].replace(/^(the|some|a|an|more|missing)\s+/i, "").trim();
+  if (!motif || colourIn(motif) && motif.split(/\s+/).length <= 2 || /^(it|that|this|them|those)$/i.test(motif)) return null;
+  return motif;
+}
+
+/** A sentence that continues the last edit rather than standing alone (then the recent turns count). */
+export function isFollowUp(text: string): boolean {
+  const t = text.trim();
+  return ANAPHORA.test(t) || bareMotif(t) != null;
+}
+
+// ---------- the prompt and the cache key ----------
+/** The recent turns for the router model, oldest first, one line each. */
+export function recentLines(recent: Turn[]): string {
+  return recent.slice(-RECENT_MAX).map((r, i) => {
+    const where = r.graphic ? `graphic "${r.graphic.label}" on ${r.where ?? r.pieceId}` : r.where ?? (r.part ? `part ${r.part}` : "");
+    const missing = r.missing?.length ? ` · NOT delivered yet: ${r.missing.join(", ")}` : "";
+    return `${i + 1}. "${r.text}"${where ? ` -> target ${where}` : ""} -> ${r.calls.map(describeCall).join(" + ") || "(no edit)"} -> ${r.ok ? r.result : `failed: ${r.result}`}${missing}`;
+  }).join("\n");
+}
+
+/** What a follow-up's answer depends on: the turns' words, targets and tools. Not coordinates or notes (they vary). */
+export function recentKey(recent: Turn[]) {
+  return recent.slice(-RECENT_MAX).map((r) => ({ t: r.text.trim().toLowerCase(), w: r.where, p: r.part, g: r.graphic?.label, c: r.calls.map(describeCall), m: r.missing, ok: r.ok }));
+}
+
+export const FOLLOWUP_RULES = `Recent edits (oldest first) are listed under "recent". The new text may continue them:
+resolve it against the LAST edit unless it names something else.
+- Default target = the last touched graphic, region or part. Use part "all" ONLY when the user says all over, whole,
+  entire, everywhere or names the whole garment.
+- "add X" / "with X" with no place = add X to the last graphic or part. If an edit lists "NOT delivered yet: X", a
+  follow-up naming X completes that edit: redraw that graphic with every element (place_graphic on the same pieceId,
+  prompt naming all elements, e.g. "skull with flames"), never a print on the whole garment.
+- "there too", "also the back", "now on the hem too" = the same edit again on the new place; the old one stays.
+- "no, only on the sleeve", "instead on the collar" = undo, then the same edit on that place only.
+- "undo that and ..." = undo, then the rest.
+- "bigger", "smaller", "more", "less", "again" = the last edit, stronger or weaker.`;
+
+// ---------- deterministic follow-ups (no model) ----------
+const lastEdit = (recent: Turn[]) => [...recent].reverse().find((r) => r.ok && r.calls.some((c) => c.name !== "say" && c.name !== "undo" && c.name !== "navigate"));
+
+/** The piece a placement word means, from this garment's piece ids ("back" -> "back" or "bodice_back"). */
+function pieceForPlace(text: string, pieceIds: string[], from?: string): string | null {
+  const find = (re: RegExp) => pieceIds.find((id) => re.test(id)) ?? null;
+  const p = placementOf(text) ?? (/\bback\b|rücken|espalda/i.test(text) ? "back" : /\bsleeve|ärmel|manga/i.test(text) ? (/\bright|rechte|derech/i.test(text) ? "right sleeve" : "left sleeve")
+    : /\b(chest|front|brust|vorne|pecho|delante)\b/i.test(text) ? "chest" : /\bhood|kapuze|capucha/i.test(text) ? "hood" as const : null);
+  switch (p) {
+    case "back": return find(/^back$/) ?? find(/^bodice_back$/) ?? find(/back/);
+    case "left sleeve": return find(/^sleeve_left$/) ?? find(/sleeve/);
+    case "right sleeve": return find(/^sleeve_right$/) ?? find(/sleeve/);
+    case "pocket": return find(/^pocket/);
+    case "left chest": return find(/^front_left$/) ?? find(/^bodice_front_left$/) ?? find(/^front$/);
+    case "right chest": return find(/^front_right$/) ?? find(/^bodice_front_right$/) ?? find(/^front$/);
+    case "chest": return from && /front/.test(from) ? from : find(/^front$/) ?? find(/^front_left$/) ?? find(/^bodice_front_left$/);
+    case "hood": return find(/^hood/);
+    default: return null;
+  }
+}
+
+const opCall = (op: GraphicOp, target: string): Call => {
+  switch (op.op) {
+    case "resize": return { name: "resize_graphic", args: { target, factor: op.factor, widthCm: op.widthCm } };
+    case "move": return { name: "move_graphic", args: { target, dx: op.dx, dy: op.dy, to: op.to, centre: op.centre } };
+    case "rotate": return { name: "rotate_graphic", args: { target, deg: op.deg, absolute: op.absolute } };
+    case "remove": return { name: "remove_graphic", args: { target } };
+  }
+};
+
+/** The last graphic redrawn with one more element, at the same spot: remove it, place the whole motif there. */
+function completeGraphic(g: NonNullable<Turn["graphic"]>, pieceId: string, motif: string): Call[] {
+  const have = canonicalMotif(g.prompt);
+  const add = motif.replace(/^(the|some|a|an)\s+/i, "").trim();
+  // already in the motif (F13 drew it too faintly): ask for it big and clear
+  const prompt = new RegExp(`\\b${add.replace(/s$/, "")}`, "i").test(have) ? have.replace(new RegExp(`\\b(${add.replace(/s$/, "")}\\w*)`, "i"), "big $1") : `${have} with ${add}`;
+  return [
+    { name: "remove_graphic", args: { target: g.label } },
+    { name: "place_graphic", args: { prompt, pieceId, ...(g.x != null && g.y != null ? { x: g.x, y: g.y } : {}), ...(g.widthCm ? { widthCm: g.widthCm } : {}) } },
+  ];
+}
+
+/** Same edit, on another part or piece. */
+function sameEditOn(call: Call, part: PartName | null, pieceId: string | null): Call | null {
+  if ((call.name === "set_print" || call.name === "recolor") && part) return { ...call, args: { ...call.args, part } } as Call;
+  if (call.name === "place_graphic" && pieceId) {
+    const { prompt, widthCm } = call.args;
+    return { name: "place_graphic", args: { prompt, pieceId, ...(widthCm ? { widthCm } : {}) } };
+  }
+  return null;
+}
+
+/**
+ * The plan a clear follow-up means, from the recent turns, or null (then the router model decides, with the turns in
+ * its prompt). `state`: the garment's parts and pieces, so a new place maps onto this garment.
+ */
+export function followUpPlan(text: string, recent: Turn[] | undefined, state: { parts?: string[]; pieceIds?: string[] } = {}): Call[] | null {
+  if (!recent?.length) return null;
+  const last = lastEdit(recent);
+  if (!last) return null;
+  const t = text.trim();
+  const g = last.graphic;
+  const pieceIds = state.pieceIds ?? [];
+
+  // "add flames" right after "a skull with flames here" (or a skull that came back without its flames)
+  const motif = bareMotif(t);
+  if (motif && g && last.pieceId) return completeGraphic(g, last.pieceId, motif);
+  if (motif && last.part && last.part !== "all") {
+    const print = last.calls.find((c) => c.name === "set_print");
+    if (print) return [{ name: "set_print", args: { part: last.part, type: "motif", motif } }];
+  }
+
+  // "make it bigger", "move it up 2 cm", "rotate it", "remove it": the last graphic
+  if (g) {
+    const cmd = graphicCommand(t, [g.label], true);
+    if (cmd && !ALSO.test(t)) return cmd.ops.map((o) => opCall(o, cmd.target ?? g.label));
+  }
+
+  const edit = last.calls.find((c) => ["set_print", "recolor", "place_graphic"].includes(c.name));
+  if (!edit) return null;
+  const part = partIn(t);
+  const knownPart = part && (!state.parts?.length || state.parts.includes(part)) ? part : null;
+  const piece = edit.name === "place_graphic" ? pieceForPlace(t, pieceIds, last.pieceId) : null;
+  // "no, only on the sleeve" / "on the collar instead"
+  if (ONLY.test(t) && (knownPart || piece)) {
+    const again = sameEditOn(edit, knownPart, piece);
+    if (again) return [{ name: "undo", args: { steps: 1 } }, again];
+  }
+  // "now on the hem too", "also the back", "there too"
+  if (ALSO.test(t) && t.split(/\s+/).length <= 8) {
+    if (!knownPart && !piece && edit.name === "place_graphic" && /\b(there|here|da|dort|ahí|allí)\b/i.test(t)) return null;   // a new box: the region tool
+    const again = sameEditOn(edit, knownPart, piece);
+    if (again) return [again];
+  }
+  return null;
+}
+
+/**
+ * A guard on any plan: a bare motif ("add flames") with no place, right after a localized edit, never becomes a print
+ * on the whole garment. It goes to the last graphic or part instead.
+ */
+export function keepLocal(text: string, calls: Call[], recent: Turn[] | undefined): Call[] {
+  if (!recent?.length || WHOLE.test(text) || PLACEWORD.test(text)) return calls;
+  const last = lastEdit(recent);
+  if (!last) return calls;
+  const localized = last.graphic || (last.part && last.part !== "all");
+  if (!localized) return calls;
+  const i = calls.findIndex((c) => c.name === "set_print" && c.args.part === "all" && c.args.type === "motif");
+  if (i < 0) return calls;
+  const c = calls[i] as Extract<Call, { name: "set_print" }>;
+  const motif = c.args.motif ?? bareMotif(text) ?? text;
+  const instead: Call[] = last.graphic && last.pieceId ? completeGraphic(last.graphic, last.pieceId, motif)
+    : [{ name: "set_print", args: { ...c.args, part: last.part as PartName } }];
+  return [...calls.slice(0, i), ...instead, ...calls.slice(i + 1)];
+}
+
+/** Elements the user asked for that the placed motif does not name ("skull with flames" placed as "skull" -> ["flames"]). */
+export function missingElements(userText: string, prompt: string): string[] {
+  const have = canonicalMotif(prompt).toLowerCase();
+  return motifElements(userText).filter((e) => !have.includes(e.replace(/s$/, "")));
+}
+
+const NOT_EDITS = new Set(["say", "reply", "navigate", "describe_screen", "select_part", "select_piece", "sketch_view", "shading", "avatar", "pose", "compare_size", "compare_versions"]);
+
+/**
+ * One turn from a finished plan: the user's words, the calls that ran and where they acted. Shared by the browser
+ * memory (src/voice/memory.ts adds spots and the steps' notes) and the check. null for UI-only plans.
+ * `where`: a drawn box's words ("chest"); `lastGraphic`: what resize / move / rotate acted on.
+ */
+export function turnFromCalls(text: string, calls: Call[], o: { where?: string; ok?: boolean; pieceName?: (id: string) => string; lastGraphic?: Turn["graphic"] & { pieceId: string } } = {}): Turn | null {
+  const edits = calls.filter((c) => !NOT_EDITS.has(c.name));
+  if (!edits.length) return null;
+  const turn: Turn = { text, calls: edits, ok: o.ok ?? true, result: "" };
+  if (o.where) turn.where = o.where;
+  const name = o.pieceName ?? ((id: string) => id.replace(/_/g, " "));
+  const notes: string[] = [];
+  for (const c of edits) {
+    switch (c.name) {
+      case "place_graphic": {
+        const label = canonicalMotif(c.args.prompt).replace(/"/g, "");
+        turn.pieceId = c.args.pieceId;
+        turn.where ??= name(c.args.pieceId);
+        turn.graphic = { label, prompt: c.args.prompt, x: c.args.x, y: c.args.y, widthCm: c.args.widthCm };
+        const missing = missingElements(text, c.args.prompt);
+        turn.missing = missing.length ? missing : undefined;
+        notes.push(`added ${label} on the ${turn.where}`);
+        break;
+      }
+      case "resize_graphic": case "move_graphic": case "rotate_graphic": {
+        const g = o.lastGraphic;
+        if (g) { turn.pieceId = g.pieceId; turn.where ??= name(g.pieceId); turn.graphic = { label: g.label, prompt: g.prompt, x: g.x, y: g.y, widthCm: g.widthCm }; }
+        notes.push(`${({ resize_graphic: "resized", move_graphic: "moved", rotate_graphic: "rotated" } as Record<string, string>)[c.name]} ${c.args.target ?? g?.label ?? "graphic"}`);
+        break;
+      }
+      case "remove_graphic": break;   // the remove of a remove + place (a completed graphic) reads as the place
+      case "set_print": case "recolor": {
+        turn.part = c.args.part as PartName | "all";
+        turn.where ??= c.args.part === "all" ? "whole garment" : c.args.part;
+        notes.push(c.name === "set_print" ? `${c.args.type === "motif" ? c.args.motif : c.args.type} print on ${turn.where}` : `${c.args.colorName || c.args.color} on ${turn.where}`);
+        break;
+      }
+      default: notes.push(c.name);
+    }
+  }
+  if (!turn.missing) delete turn.missing;
+  turn.result = (notes.join("; ") || "removed graphic").slice(0, 200);
+  return turn;
+}

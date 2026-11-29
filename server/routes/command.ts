@@ -1,5 +1,7 @@
 // Edit loop and co-pilot planner (owned by the Edit loop subchat).
 //   POST /api/command { text, state }  -> { calls: [{ name, args }], reply?, model, ms, dropped? }
+//        state.recent: the last edits (src/voice/context.ts). A follow-up ("add flames", "bigger", "on the hem too")
+//        is planned from them, or the model gets them with FOLLOWUP_RULES; a standalone sentence routes as before.
 //        Gemini tool calling: one sentence -> a plan of edit and UI tool calls (src/voice/tools.ts), run visibly by
 //        src/agent/runner.ts. state carries the screen and the selection. say can't claim actions (honestSay).
 //   POST /api/command/revise { brief, request?, change, garment?, spec? }
@@ -21,6 +23,7 @@ import { guardParts } from "../../src/voice/partGuard.ts";
 import { applyEdits, keepUnnamed, lengthWords, setLength, toPatch, type SpecPatch } from "../../src/voice/surgical.ts";
 import type { EditWant } from "../../src/sketch/fidelity.ts";
 import { briefToRequest } from "../../src/sketch/request.ts";
+import { FOLLOWUP_RULES, followUpPlan, isFollowUp, keepLocal, recentKey, recentLines, type Turn } from "../../src/voice/context.ts";
 
 // "model@effort". Measured 28 Nov 2026 on src/voice/check.ts (60 commands x2, en/de/es, 7 garments):
 //   gemini-3.5-flash-lite@low  99%  p50 648 ms  p90 846 ms   <- pick (best that stays well under 1.5 s)
@@ -130,13 +133,20 @@ function routeKey(text: string, state: CommandState | undefined, model: string) 
     screen: s.screen,
     selection: REFERS_SELECTION.test(text) ? s.selection : undefined,
     versions: REFERS_VERSION.test(text) ? s.versions : undefined,
+    // The edit memory only counts for a follow-up ("add flames", "bigger", "on the hem too"): a sentence that stands
+    // alone keeps its old key, so the offline demo cache still hits.
+    ...(followsUp(text, s.recent) ? { recent: sha1(recentKey(s.recent!)), fv: sha1(FOLLOWUP_RULES) } : {}),
   };
 }
+
+/** The recent turns go to the model (and into the cache key) only when the sentence continues them. */
+const followsUp = (text: string, recent: Turn[] | undefined) => Boolean(recent?.length) && isFollowUp(text);
 
 /** A saved route answer still fits when only measurements / piece list moved, and every piece it names still exists. */
 function routeNear(now: ReturnType<typeof routeKey>, saved: unknown, value: RouteOut): boolean {
   const k = saved as Partial<ReturnType<typeof routeKey>>;
   if (k.v !== now.v || k.model !== now.model || k.text !== now.text || k.garment !== now.garment || k.size !== now.size) return false;
+  if (k.recent !== now.recent || k.fv !== now.fv) return false;
   if (JSON.stringify(k.parts ?? []) !== JSON.stringify(now.parts)) return false;
   // Relative sizes ("2 cm longer sleeves") are computed from the measurements: only reuse them unchanged.
   if ((value.calls ?? []).some((c) => c.name === "set_measurement") && JSON.stringify(k.measurements) !== JSON.stringify(now.measurements)) return false;
@@ -157,6 +167,11 @@ export async function routeCommand(text: string, state: unknown, model = COMMAND
   // the browser uses, so hands-free Talk (/api/talk) gets it too.
   const printPlan = motifPrintPlan(text, { parts: (st.parts ?? []) as CommandState["parts"] });
   if (printPlan) return { calls: guardParts(printPlan, text, st).calls, dropped: [], model: "local", ms: Date.now() - started };
+  // A clear follow-up of the last edit ("add flames" after a skull on the chest, "make it bigger", "on the hem too").
+  const follow = followUpPlan(text, st.recent, st);
+  if (follow) return { calls: guardParts(follow, text, st).calls, dropped: [], model: "local", ms: Date.now() - started };
+  const { recent, ...plainState } = (state ?? {}) as Partial<CommandState>;
+  const withMemory = followsUp(text, recent);
   // "model@effort" picks a reasoning effort (check script); the default is FAST ("none").
   const [name, effort] = model.split("@");
   const r = await ai().chat.completions.create({
@@ -165,9 +180,13 @@ export async function routeCommand(text: string, state: unknown, model = COMMAND
     temperature: 0,
     tool_choice: "required",
     tools,
-    messages: [
+    messages: withMemory ? [
       { role: "system", content: SYSTEM },
-      { role: "user", content: `state: ${JSON.stringify(state ?? {})}\n\ntext: ${text.trim()}` },
+      { role: "system", content: FOLLOWUP_RULES },
+      { role: "user", content: `state: ${JSON.stringify(plainState)}\n\nrecent:\n${recentLines(recent!)}\n\ntext: ${text.trim()}` },
+    ] : [
+      { role: "system", content: SYSTEM },
+      { role: "user", content: `state: ${JSON.stringify(state == null ? {} : plainState)}\n\ntext: ${text.trim()}` },
     ],
   }, { timeout: 10_000, maxRetries: 0 });
   const msg = r.choices[0]?.message;
@@ -179,7 +198,7 @@ export async function routeCommand(text: string, state: unknown, model = COMMAND
   });
   const { calls: validated, dropped } = validateCalls(raw);
   // A part the garment doesn't have: an honest answer at once (src/voice/partGuard.ts). Here too for /api/talk.
-  const calls = guardParts(planFixups(text, honestSay(fixHomophones(text, validated), detectLang(text, "en"))), text, st).calls;
+  const calls = guardParts(keepLocal(text, planFixups(text, honestSay(fixHomophones(text, validated), detectLang(text, "en"))), recent), text, st).calls;
   const out: RouteOut = { calls, dropped, model, ms: Date.now() - started };
   if (!calls.length) {
     const said = msg?.content?.trim();
@@ -191,11 +210,13 @@ export async function routeCommand(text: string, state: unknown, model = COMMAND
 
 /** The route's answer: cached (cache/edit/), then today's validation and homophone rules. Shared with the checks. */
 export async function routeCached(text: string, state: CommandState | undefined) {
+  const follow = followUpPlan(text, state?.recent, state ?? {});
+  if (follow) return { calls: guardParts(follow, text, state).calls, dropped: [], model: "local", ms: 0, cached: false };
   const key = routeKey(text, state, COMMAND_MODEL);
-  const alias = { v: key.v, model: key.model, text: key.text, garment: key.garment, screen: key.screen };
+  const alias = { v: key.v, model: key.model, text: key.text, garment: key.garment, screen: key.screen, ...(key.recent ? { recent: key.recent } : {}) };
   const answer = (await cached("route", key, () => routeCommand(text, state), (k, v) => routeNear(key, k, v as RouteOut), alias)) as RouteOut & { cached?: boolean };
   // A cached answer still goes through today's validation and homophone rules.
-  const calls = planFixups(text, honestSay(fixHomophones(text, validateCalls(answer.calls as { name: string; args: unknown }[]).calls), detectLang(text, "en")));
+  const calls = keepLocal(text, planFixups(text, honestSay(fixHomophones(text, validateCalls(answer.calls as { name: string; args: unknown }[]).calls), detectLang(text, "en"))), state?.recent);
   // A part the garment doesn't have: an honest answer at once, no F13 call (src/voice/partGuard.ts).
   const guarded = guardParts(calls, text, state);
   return { ...answer, calls: guarded.calls, ms: answer.cached ? 0 : answer.ms };
