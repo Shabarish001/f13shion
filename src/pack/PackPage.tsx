@@ -13,6 +13,7 @@ import { CareSymbols } from "./CareSymbols";
 import { announceReady, ConstructionSpec, CuttingSheet, Finishing, PaperPicker, PomSheet, PatternSheets, toleranceOf, usePatternWords } from "./PatternPages";
 import { svgUrl } from "./pieceSvg";
 import { CostSheet, FactoryMap, ScheduleSheet, useProduction } from "./ProductionPages";
+import { FitSheet, useFit } from "./FitPage";
 import { loadSnapshot, snapshotOf, SIZES, type PackInput } from "./snapshot";
 import { postJson, SvgBox, useTask, type SvgOut, type Task, type TextOut } from "./tasks";
 import "./pack.css";
@@ -86,6 +87,7 @@ export function PackPage() {
   const [flow, retryFlow] = useTask<SvgOut>(flowReq ? () => postJson("/api/pack/chart", { request: flowReq, alias: alias("flow") }) : null, [flowReq]);
 
   const production = useProduction(input, lang, en);
+  const fit = useFit(input, lang, en);        // the 3D studio's fit report for this design, if there is one
 
   const tasks: [string, Task<unknown> | null, () => void][] = [
     [en ? "Sewing steps (Gemini)" : `Translation to ${langName(lang, "en")} (Gemini)`, text, retryText],
@@ -96,6 +98,7 @@ export function PackPage() {
     ...(input.renderImage ? [] : [["Cover image (Gemini)", cover, retryCover]] as [string, Task<unknown> | null, () => void][]),
     ...(model.hasPattern ? [["Size chart (F13)", chart ?? waiting(text), retryChart], ["Sewing-order flowchart (F13)", flow ?? waiting(text), retryFlow]] as [string, Task<unknown> | null, () => void][] : []),
     ...production.tasks,
+    ...fit.tasks,
   ];
 
   const allDone = tasks.every(([, k]) => k?.state === "done");
@@ -257,6 +260,7 @@ export function PackPage() {
 
           {/* ---------- cutting table and marker (PatternPages.tsx) ---------- */}
           {model.hasPattern && <PomSheet input={input} t={t} baseSize={model.baseSize} />}
+          <FitSheet fit={fit} lang={lang} />
           {model.hasPattern && <CuttingSheet input={input} t={t} baseSize={model.baseSize} />}
 
           {/* ---------- sewing order ---------- */}

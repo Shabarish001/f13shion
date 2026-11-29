@@ -13,6 +13,7 @@ import { capEase, capEaseText, easeFor } from "../pattern/measure";
 import { saLabel } from "../pattern/allowance";
 import { ThreeDPanel } from "../app/ThreeDPanel";
 import { ClientReview } from "../ar/ClientReview";
+import { FitReport } from "../ar/FitReport";
 import { ChatLog } from "../assistant/Assistant";
 import { installNarrator } from "../assistant/narrator";
 import { toggleTalk, useTalk } from "../assistant/conversation";
@@ -636,11 +637,11 @@ function StudioProps() {
   const { busy } = useRenderState();
   const p = physicsOf(fabric);
   const w = weaveOf(fabric);
-  const [tab, setTab] = useState<"fabric" | "review">("fabric");
+  const [tab, setTab] = useState<"fabric" | "fit" | "review">("fabric");
   return (
     <aside className="gl-panel gl-props" aria-label="Properties">
       <div role="tablist" aria-label="Properties" className="gl-tabs2">
-        {([["fabric", "FABRIC"], ["review", "CLIENT REVIEW"]] as const).map(([t, l]) => <button key={t} type="button" role="tab" aria-selected={tab === t} onClick={() => setTab(t)}>{l}</button>)}
+        {([["fabric", "FABRIC"], ["fit", "FIT"], ["review", "CLIENT REVIEW"]] as const).map(([t, l]) => <button key={t} type="button" role="tab" aria-selected={tab === t} onClick={() => setTab(t)}>{l}</button>)}
       </div>
       {tab === "fabric" ? (
         <div className="gl-props-body">
@@ -656,6 +657,8 @@ function StudioProps() {
           <AvatarCard />
           <PhotoButtons busy={busy} disabled={!brief} />
         </div>
+      ) : tab === "fit" ? (
+        <div className="gl-review"><FitReport /></div>
       ) : (
         <div className="gl-review"><ClientReview /></div>
       )}

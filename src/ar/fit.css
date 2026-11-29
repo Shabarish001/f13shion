@@ -1,0 +1,16 @@
+/* Fit report (src/ar/FitReport.tsx) in the 3D studio's right column: the app's tokens, sharp corners. */
+.fit { display: flex; flex-direction: column; gap: 8px; padding: 12px; font-size: 13px; }
+.fit-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.fit-actions .gl-btn + .gl-btn { border-left: 1px solid var(--ln, var(--line-strong)); }
+.fit-note { margin: 0; font-size: 12px; color: var(--mu, var(--ink-2)); overflow-wrap: anywhere; }
+.fit-problem { margin: 0; color: var(--bad, #a8261d); overflow-wrap: anywhere; }
+.fit-table { width: 100%; border-collapse: collapse; background: var(--surface, #fff); font-variant-numeric: tabular-nums; }
+.fit-table th, .fit-table td { border: 1px solid var(--line, #ddd); padding: 3px 6px; text-align: right; font-weight: 400; }
+.fit-table th:first-child { text-align: left; }
+.fit-table thead th { font-weight: 600; }
+.fit-chart { margin: 0; background: #fff; border: 1px solid var(--line, #ddd); }
+.fit-chart img { display: block; width: 100%; height: auto; }
+.fit-chart .svg-msg { display: flex; align-items: center; gap: 8px; padding: 18px 10px; font-size: 12px; }
+.fit-chart .spinner { width: 14px; height: 14px; border: 2px solid var(--line, #ddd); border-top-color: var(--fg, #111); border-radius: 50%; animation: fit-spin .8s linear infinite; flex: 0 0 auto; }
+@keyframes fit-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .fit-chart .spinner { animation: none; } }

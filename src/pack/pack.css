@@ -112,6 +112,14 @@
 .pack .svg-box.whole .svg-frame { grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
 .pack .svg-box.whole .svg-frame img { min-width: 0; min-height: 0; }
 .pack .svg-box.donut .svg-frame { aspect-ratio: 640 / 400; }
+.pack .fit-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; align-items: start; }
+.pack .svg-box.fit-chart .svg-frame { aspect-ratio: 4 / 3; margin-top: 10px; }
+.pack .fit-how { font-size: 11px; color: var(--ink-2, #555); }
+.pack .fit-sign { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 14px 0 0; }
+.pack .fit-sign .wide { grid-column: 1 / -1; }
+.pack .fit-sign dt { font-size: 11px; color: var(--ink-2, #555); }
+.pack .fit-sign dd { margin: 0; height: 28px; border-bottom: 1px solid #333; }
+.pack .fit-sign .wide dd { height: 52px; }
 .pack .svg-box.gantt .svg-frame { aspect-ratio: 640 / 290; }
 .pack .cost-table .total th, .pack .cost-table .total td { font-weight: 700; border-top: 2px solid var(--ink); }
 .pack .pack-note { margin: 0 0 10px; color: var(--warn); font-size: 12.5px; }
