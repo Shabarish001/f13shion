@@ -59,7 +59,9 @@ export function personGroup(gltf: GLTF, av: Avatar, pose: Pose = {}, opts: Outfi
   // back to the rest pose (a previous bake may have moved the bones)
   for (const b of bones.values()) {
     if (!b.userData.rest) b.userData.rest = b.quaternion.clone();
+    if (!b.userData.restPos) b.userData.restPos = b.position.clone();   // (the clavicles are lengthened below)
     b.quaternion.copy(b.userData.rest);
+    b.position.copy(b.userData.restPos);
   }
   root.updateMatrixWorld(true);
   const W = (n: string) => bones.get(n)!.getWorldPosition(new THREE.Vector3());
@@ -95,6 +97,23 @@ export function personGroup(gltf: GLTF, av: Avatar, pose: Pose = {}, opts: Outfi
     const ax = d.clone().cross(new THREE.Vector3(0, -1, 0));
     if (ax.lengthSq() < 0.25) continue;
     turnWorld(c, new THREE.Quaternion().setFromAxisAngle(ax.normalize(), (9 * Math.PI) / 180));
+  }
+  // shoulders as wide as the dress form's: the pattern's shoulder and sleeves are laid on the form's arms, and the
+  // model's shoulder joints stood 1–2.5 cm further in (more in the larger sizes), so the yoke ran past the shoulder,
+  // the armhole hung straight down outside the deltoid and the shirt looked like a box. Each clavicle is lengthened
+  // until the shoulder joint is where the form's is (never shortened; at most 40 %).
+  {
+    const kk = av.arms[0].joint[1] / W(`upperarm${sideName(av.arms[0].side)}`).y;
+    for (const arm of av.arms) {
+      const s = sideName(arm.side), u = bones.get(`upperarm${s}`), c = bones.get(`clavicle${s}`);
+      if (!u || !c || u.parent !== c) continue;
+      // straight out in x: the joint's height sets the model's scale (k below), so it must not move down
+      const pu = W(`upperarm${s}`), pc = W(`clavicle${s}`), L = pu.distanceTo(pc);
+      const gap = Math.min(0.4 * L, Math.abs(arm.joint[0]) / kk - Math.abs(pu.x));
+      if (gap <= 0) continue;
+      u.position.copy(c.worldToLocal(pu.add(new THREE.Vector3(Math.sign(pu.x) * gap, 0, 0))));
+      u.updateMatrixWorld(true);
+    }
   }
   for (const arm of av.arms) {
     const s = sideName(arm.side);
