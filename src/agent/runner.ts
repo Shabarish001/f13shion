@@ -21,6 +21,7 @@ import { agent, patchPlan, patchStep, useAgent, type Plan, type Step } from "./s
 import * as ui from "./ui";
 import { resolveGraphic, takeGraphicNote } from "../region/ops";
 import { remember } from "../voice/memory";
+import { screenFor, SKETCH_NOTICE } from "./stay";
 import { pickLine as pick, planSentence, stepLabel, STOPPED, NOTHING_TO_UNDO, UNDONE_ALL } from "./words";
 
 // ---- timing of the choreography (ms) ----
@@ -252,7 +253,8 @@ function background(c: Call, step: Step, plan: Plan, opts: RunOpts, signal: Abor
     });
     // Show the finished result where it lives (unless a plan is driving the screen right now).
     if (r.ok && !agent().busy) {
-      if (c.name === "render") { ui.navigate("pattern"); void ui.settleFrames(3).then(() => spotlight(first(".gl-photo"), "✓ Photoreal render")); }
+      // the studio shows the photo itself (its Real view): stay there
+      if (c.name === "render") { if (ui.screen() !== "studio" && ui.screen() !== "pattern") ui.navigate("pattern"); void ui.settleFrames(3).then(() => spotlight(first(".gl-photo"), "✓ Photoreal render")); }
       else r.tab?.focus();
     }
     if (!opts.silent) {
@@ -330,9 +332,11 @@ async function executePlan(title: string, calls: Call[], opts: RunOpts = {}): Pr
         const meta = TOOL_META[c.name];
         if (c.name === "navigate") {
           await point(controlFor(c), step.label, signal);
-        } else if (meta.shows && store().brief && !meta.shows.includes(ui.screen()) && ui.screen() !== opts.stayOn) {
-          // Every step goes to the screen that shows its effect first, so the user watches it happen.
-          await showScreen(meta.shows[0], signal);
+        } else if (store().brief) {
+          // A step goes to the screen that shows its effect, so the user watches it happen; but an edit made on the
+          // studio or the pattern stays there (src/agent/stay.ts): the sketch updates behind, with a notice.
+          const to = screenFor(c, ui.screen(), opts.stayOn);
+          if (to) await showScreen(to, signal);
         }
         if (c.name !== "navigate") await point(controlFor(c), step.label, signal);
         if (signal.aborted) break;
@@ -341,7 +345,7 @@ async function executePlan(title: string, calls: Call[], opts: RunOpts = {}): Pr
         const r = await act(c, step, plan, signal, opts);
         results.push(r);
         if (r.ok && !r.started) await showChange(c, step.label, signal);   // pulse what changed
-        if (r.ok && SKETCH_TOO.has(c.name) && store().brief && ui.screen() !== "sketch") {
+        if (r.ok && SKETCH_NOTICE.has(c.name) && store().brief && ui.screen() !== "sketch") {
           useAgent.setState({ notice: { text: "Sketch updated", at: Date.now() } });   // no jump: "Sketch updated · View"
         }
         if (meta.kind !== "slow" && meta.kind !== "bg") appliedMs ??= Math.round(performance.now() - t0);

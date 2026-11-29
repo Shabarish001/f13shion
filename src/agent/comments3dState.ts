@@ -192,7 +192,7 @@ export async function submitDraft(text: string): Promise<void> {
   const { calls, kind } = planFor(t, piece, d.x, d.y);
   patch(n, { kind });
   try {
-    const results = await runPlan(`“${t}” · ${d.where} (3D)`, calls, { source: "text", ...(kind === "comment" || kind === "design" ? {} : { stayOn: "studio" as const }) });
+    const results = await runPlan(`“${t}” · ${d.where} (3D)`, calls, { source: "text", stayOn: "studio" });
     const bad = results.find((r) => !r.ok);
     patch(n, bad || !results.length ? { status: "failed", note: bad?.error ?? "Stopped." } : { status: "done", note: results.map((r) => r.note).filter(Boolean).join(" · ") || "done" });
   } catch (e) {
