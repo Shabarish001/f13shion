@@ -25,10 +25,11 @@ export interface EditsData {
   joins: Join[];
   moves: Record<string, Vec>;   // cutting layout: placement key -> position (dx, dy), cm
   symmetric: boolean;           // mirror point edits onto the other side of the shirt
-  followSeams: boolean;         // smart moves: the other side of a sewn seam follows, so it still matches
+  followSeams: boolean;         // smart moves: the other side of a sewn seam follows, so it still matches. Off by
+                                // default: a designer expects an edit to stay on the piece they drag (pattern review)
 }
 
-export const NO_EDITS: EditsData = { points: {}, seamOrder: {}, flipped: [], unpicked: [], joins: [], moves: {}, symmetric: true, followSeams: true };
+export const NO_EDITS: EditsData = { points: {}, seamOrder: {}, flipped: [], unpicked: [], joins: [], moves: {}, symmetric: true, followSeams: false };
 
 /** True when anything would change the pattern or layout. */
 export const hasEdits = (e: EditsData) => Object.keys(e.points).length > 0 || Object.keys(e.seamOrder).length > 0 ||

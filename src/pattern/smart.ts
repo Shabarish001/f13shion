@@ -284,6 +284,10 @@ export function followSeams(pieces: Piece[], seams: Seam[], primary: DeltaSet): 
 /** followSeams down the chain: a followed piece can change its other seams (the back follows the front's side seam,
  *  which changes the back armhole), so the pieces sewn to it follow in turn, up to `depth` pieces away. Returns only
  *  the followers' moves. */
+/** The most a follower's seam end may slide (cm). A bigger change is a redesign, not a correction: the partner
+ *  is left alone and the seam shows as mismatched, so nothing far away moves behind the designer's back. */
+export const FOLLOW_MAX_CM = 2;
+
 export function followChain(pieces: Piece[], seams: Seam[], primary: DeltaSet, depth = 3): DeltaSet {
   // Each pass compares both sides of every seam with their lengths before the move: where one side changed more
   // than the other (keeping any deliberate ease), the other piece's seam end slides by the difference. A follower
@@ -304,7 +308,7 @@ export function followChain(pieces: Piece[], seams: Seam[], primary: DeltaSet, d
         const p = byId.get(side.piece), q = byId.get(other.piece);
         if (!p || !q || !all.has(p.id) || (!self && primary.has(q.id))) continue;
         const diff = change(p, side) - change(q, other);
-        if (Math.abs(diff) < 0.05) continue;
+        if (Math.abs(diff) < 0.05 || Math.abs(diff) > FOLLOW_MAX_CM + 0.05) continue;
         const pd = all.get(p.id)!;
         const mv = (i: number) => { const v = pd.get(i); return v ? Math.hypot(v[0], v[1]) : 0; };
         const ix = walk(q.outline.length, other.start, other.end, other.dir);

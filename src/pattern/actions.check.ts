@@ -330,19 +330,23 @@ check(!hasEdits(edits()) && seamIssues(s().seams).length === 0, "clean again");
 console.log("hand edits keep seams matched:");
 s().setSpec(json("mocks/spec.json"));
 edits().resetAll();
+check(!edits().followSeams, "'Keep seams matched' is off by default: an edit stays on the piece the designer drags");
 edits().setFollowSeams(true);
 {
   const st = (seam("side_left")!.a as { start: number }).start;
-  edits().dragPoint(s().pieces, "front_left", st, 0, 3, true, s().seams);
+  edits().dragPoint(s().pieces, "front_left", st, 0, 1.5, true, s().seams);
   const bad = seamIssues(s().seams).map((x) => x.seamId);
-  check(bad.length === 0, `a point drag 3 cm down the side seam: the back follows, every seam matches (${bad.join(", ") || "none"})`);
+  check(bad.length === 0, `a point drag 1.5 cm down the side seam: the back follows, every seam matches (${bad.join(", ") || "none"})`);
   edits().undo();
   check(seamIssues(s().seams).length === 0 && !hasEdits(edits()), "undo takes the drag and its followed seam back in one step");
+  edits().dragPoint(s().pieces, "front_left", st, 0, 3, true, s().seams);
+  check(seamIssues(s().seams).some((x) => x.seamId === "side_left") && !edits().points.back,
+    "a 3 cm drag is more than a follower may slide (2 cm): the back is left alone and the mismatch shows");
+  edits().resetAll();
   edits().setFollowSeams(false);
   edits().dragPoint(s().pieces, "front_left", st, 0, 3, true, s().seams);
   check(seamIssues(s().seams).some((x) => x.seamId === "side_left"), "with 'Keep seams matched' off the mismatch shows (the editor warns, with 'Undo hand edits')");
   edits().resetAll();
-  edits().setFollowSeams(true);
   check(seamIssues(s().seams).length === 0, "'Undo hand edits' brings every seam back");
 }
 
