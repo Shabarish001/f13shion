@@ -46,6 +46,8 @@ export interface Outfit {
   slimHands?: boolean; fitLegs?: boolean | "thighs" | "hips"; base?: "pants" | "tee" | "none";
   /** The body the pattern is drafted for (cm): the torso is shaped to these girths. */
   girths?: { chest: number; neck?: number; waist: number; hip: number };
+  /** The garment has a collar stand: the base of the neck is brought down onto the dress form's (see collarNeck). */
+  collar?: boolean;
   /** Height and inseam (cm, floor to crotch) asked in the studio; a missing one keeps the model's own. */
   proportions?: { height?: number | null; inseam?: number | null };
 }
@@ -248,8 +250,10 @@ export function personGroup(gltf: GLTF, av: Avatar, pose: Pose = {}, opts: Outfi
       cover[i] = f; coverColor.set(c, 3 * i);
       kind[i] = f > -0.4 ? (c === PANTS && opts.base === "pants" ? 1 : c === SHOES ? 2 : 0) : 0;
     }
+    const neckBase = opts.collar && isBody(src) ? collarNeck(av) : null;
     for (let i = 0; i < free.length; i++) {
       pos[3 * i + 2] += dz;
+      if (neckBase && zone[i] === TORSO) pos[3 * i + 1] = neckBase(pos[3 * i], pos[3 * i + 1], pos[3 * i + 2]);
       if (!free[i]) continue;
       p.x = pos[3 * i]; p.y = pos[3 * i + 1]; p.z = pos[3 * i + 2];
       if (free[i] === HAND_L || free[i] === HAND_R) { if (slimWrist(av, p, free[i] === HAND_L ? 1 : -1)) { pos[3 * i] = p.x; pos[3 * i + 1] = p.y; pos[3 * i + 2] = p.z; } continue; }
@@ -795,6 +799,36 @@ function hullPerimeter(pts: [number, number][]): number {
  * fades out towards the armpits and down the thighs, so the arms, neck, head and lower legs are untouched.
  * Returns the lines and the scale used at each.
  */
+/**
+ * Under a collar stand, the skin at the base of the neck is brought down onto the dress form's shoulder-to-neck line.
+ * The model's trapezius rises about 3 cm higher than the form's: the stand, sewn to the form's neck ring, sat inside it
+ * and the skin showed beside the neck, front and back (and the yoke, pulled up by the stand, buzzed). Each point
+ * outside the ring (q > 1, q its elliptic radius in ring radii) may stand at most at the form's height for that q, less
+ * 0.8 cm; the neck column itself (q <= 1) keeps its shape, and towards the shoulder (q from 2.3 to 2.9) it fades out.
+ */
+function collarNeck(av: Avatar): ((x: number, y: number, z: number) => number) | null {
+  const S = av.torso.sections, last = S.length - 1, ring = S[last];
+  if (last < 4) return null;
+  // the form's line: elliptic radius (in ring radii, along x) against height, from the ring down
+  const line = S.slice(last - 4).reverse().map((s) => [s.a / ring.a, s.y] as [number, number]);
+  const yAt = (q: number) => {
+    for (let k = 1; k < line.length; k++) {
+      const [q0, y0] = line[k - 1], [q1, y1] = line[k];
+      if (q <= q1) return y0 + (y1 - y0) * (q - q0) / Math.max(1e-6, q1 - q0);
+    }
+    return line[line.length - 1][1];
+  };
+  const low = S[last - 3].y;
+  return (x, y, z) => {
+    if (y <= low) return y;
+    const q = Math.hypot(x / ring.a, (z - ring.zc) / ring.b);
+    if (q <= 1) return y;
+    const w = q <= 2.3 ? 1 : q >= 2.9 ? 0 : (2.9 - q) / 0.6;
+    const top = Math.max(low - 1, yAt(q) - 0.8);
+    return y > top ? y - (y - top) * w : y;
+  };
+}
+
 function sculptTorso(body: { pos: Float32Array; zone: Uint8Array }[], sh: number, hipJ: number, jaw: number,
   want: { chest: number; neck?: number; waist: number; hip: number }) {
   const inTorso = (z: number, y: number) => z === TORSO || ((z === LEG_L || z === LEG_R) && y > hipJ - 14);

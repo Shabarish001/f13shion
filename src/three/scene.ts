@@ -409,6 +409,8 @@ export class ShirtView {
         slimHands: false,   // the hands keep their own shape (a cuff rests on the hand, as on a real wrist)
         fitLegs: ["trousers", "shorts", "jumpsuit"].includes(g) ? true : ["skirt", "dress"].includes(g) ? "thighs" : "hips",
         base: ["skirt", "trousers", "shorts"].includes(g) ? "tee" : ["dress", "jumpsuit"].includes(g) ? "none" : "pants",
+        // a collar stand sits on the dress form's neck ring: the base of the neck is brought down to it
+        ...(input.pieces.some((p) => p.pattern === "collar_stand") ? { collar: true } : {}),
         ...(this.proportions ? { proportions: this.proportions } : {}),
         // the pattern's body (B derives waist and hip from the chest when they are not given)
         ...(input.measurements ? { girths: {
