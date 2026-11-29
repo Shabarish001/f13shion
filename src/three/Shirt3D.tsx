@@ -11,11 +11,18 @@ import { drapeReport } from "./report";
 import { registerCapture } from "../render/renderNow";
 import { attachStudio } from "./scenes/studio";
 
+/** Comment mode (src/agent/comments3d.ts): a click on the garment goes here first; return true to take it (no select). */
+export const onPick: { fn: ((view: ShirtView, clientX: number, clientY: number) => boolean) | null } = { fn: null };
+let live: ShirtView | null = null;
+/** The 3D view on screen (null when the studio isn't open). */
+export const current3D = () => live;
+
 export function Shirt3D({ onView }: { onView?: (v: ShirtView | null) => void }) {
   const host = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const el = host.current!;
     const view = new ShirtView(el, useStore.getState().grading.M);
+    live = view;
     const detach = attachSync(view);
     const unregister = registerCapture(() => view.captureProduct());
     void import("../ar/exportGlb").then((ar) => ar.registerView(view)); // QR / AR (src/ar)
@@ -49,6 +56,7 @@ export function Shirt3D({ onView }: { onView?: (v: ShirtView | null) => void }) 
     const onUp = (e: PointerEvent) => {
       if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 4) return;
       down = null;
+      if (onPick.fn?.(view, e.clientX, e.clientY)) return;
       useStore.getState().selectPiece(view.pick(e.clientX, e.clientY));      // that piece alone
     };
     const canvas = view.renderer.domElement;
@@ -73,6 +81,7 @@ export function Shirt3D({ onView }: { onView?: (v: ShirtView | null) => void }) 
       detach();
       unregister();
       onView?.(null);
+      if (live === view) live = null;
       view.dispose();
     };
   }, [onView]);

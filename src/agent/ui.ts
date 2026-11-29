@@ -88,12 +88,12 @@ export function sketchView(view: "front" | "back"): string | null {
   setSketchUi(view === "back" ? { view, backError: null } : { view });
   return null;
 }
-export async function addComment(part: PartName, text: string): Promise<string | null> {
+export async function addComment(part: PartName, text: string, fx = 0.5, fy = 0.4): Promise<string | null> {
   const s = store();
   if (!s.sketch) return "There is no sketch to comment on yet.";
   if (!s.sketch.parts?.[part]) return `The drawing has no ${part} to pin the comment on.`;
   const before = useVersions.getState().pins.length;
-  await comment(part, text, 0.5, 0.4);
+  await comment(part, text, fx, fy);
   const pin = useVersions.getState().pins.at(-1);
   if (useVersions.getState().pins.length === before || !pin) return "The comment wasn't added (the app is busy?).";
   return pin.status === "failed" ? pin.error ?? "The new version wasn't drawn." : null;

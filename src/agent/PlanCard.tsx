@@ -5,6 +5,8 @@ import { useEffect, useLayoutEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { useAgent, type Plan, type Step } from "./state";
 import { cancel, installAgent, undoAll } from "./runner";
+import { isOpenOn, useFloat } from "./floatState";
+import { screen } from "./ui";
 import "./agent.css";
 
 const ICON: Record<Step["status"], string> = { pending: "○", running: "◐", done: "✓", failed: "✕", skipped: "–" };
@@ -25,7 +27,7 @@ function StepRow({ s }: { s: Step }) {
   );
 }
 
-function PlanView({ p, latest, onAnswer }: { p: Plan; latest: boolean; onAnswer(t: string): void }) {
+export function PlanView({ p, latest, onAnswer }: { p: Plan; latest: boolean; onAnswer(t: string): void }) {
   const busy = useAgent((s) => s.busy);
   const queue = useAgent((s) => s.queue);
   const running = p.status === "running";
@@ -89,7 +91,8 @@ export function PlanCard({ onAnswer }: { onAnswer(text: string): void }) {
     const t = setInterval(place, 500);
     return () => { removeEventListener("resize", place); clearInterval(t); };
   }, [plans.length]);
-  if (!latest || !pos) return null;
+  const floating = useFloat((s) => isOpenOn(s, screen()));
+  if (!latest || !pos || floating) return null;   // the floating chat shows the plan
   const older = plans.slice(0, -1).filter((p) => p.background > 0);
   return createPortal(
     <section className="ag-card" aria-label="What the assistant is doing" aria-live="polite" data-plan={latest.id} data-status={latest.status}

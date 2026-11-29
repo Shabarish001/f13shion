@@ -310,6 +310,34 @@ try {
   ok(!(await appError()), `3D studio shows the garment${(await appError()) ? ` · ${await appError()}` : ""}`);
   await shot("studio");
 
+  // 5b. Comment on the 3D sleeve (src/agent/comments3d.ts): Comment mode, click the sleeve on the garment, "make this
+  // longer" -> a plan sets the sleeve 2 cm longer, the studio stays on screen, a numbered pin rides on the sleeve
+  {
+    const t0 = Date.now();
+    const before = await page.evaluate(() => window.__store.getState().measurements.sleeve);
+    await page.locator('[data-agent="comment-3d"]').click();
+    const pt = await page.evaluate(() => window.__c3.pointOn("^sleeve$"));
+    let msg = pt ? `clicked ${pt.pieceId}` : "no sleeve to click on the 3D garment";
+    let good = false;
+    if (pt) {
+      await page.mouse.click(pt.x, pt.y);
+      await page.waitForSelector("#c3-text", { timeout: 10_000 });
+      await page.fill("#c3-text", "make this longer");
+      await page.press("#c3-text", "Enter");
+      try {
+        await page.waitForFunction(() => window.__c3.state().items.at(-1)?.status !== "working", null, { timeout: 120_000 });
+        await page.waitForTimeout(800);
+        const r = await page.evaluate(() => ({ it: window.__c3.state().items.at(-1), sleeve: window.__store.getState().measurements.sleeve, path: location.pathname,
+          pin: [...document.querySelectorAll(".c3-pin[data-pin]")].some((e) => e.style.display !== "none") }));
+        good = r.it.status === "done" && r.it.kind === "measure" && Math.abs(r.sleeve - before - 2) < 0.01 && r.path === "/studio" && r.pin;
+        msg += ` · “make this longer” → ${r.it.kind}: ${r.it.note ?? ""} (sleeve ${before} → ${r.sleeve} cm) · on ${r.path} · pin ${r.pin ? "on the cloth" : "missing"}`;
+      } catch (e) { msg += ` · ${String(e).slice(0, 160)}`; }
+    }
+    ok(good, `comment on the 3D sleeve (${((Date.now() - t0) / 1000).toFixed(1)} s) · ${msg}`);
+    await shot("comment-3d-sleeve");
+    await page.locator('[data-agent="comment-3d"]').click().catch(() => {});   // leave comment mode
+  }
+
   // 6. Factory pack in Turkish (the header opens it in English; the factory's language is picked on the pack)
   const [packPage] = await Promise.all([ctx.waitForEvent("page", { timeout: 30_000 }), page.getByRole("button", { name: "Factory pack" }).click()]);
   await packPage.waitForSelector(".pack-lang select", { timeout: 60_000 });

@@ -42,6 +42,9 @@ import "../versions/versions.css";
 import { KeysPill } from "./KeysPill";
 import { useLastFail } from "../pipeline";
 import { PlanCard } from "../agent/PlanCard";
+import { FloatingChat } from "../agent/FloatingChat";
+import { CommentToggle, Comments3D } from "../agent/Comments3D";
+import { useC3 } from "../agent/comments3d";
 import { Spotlight } from "../agent/Spotlight";
 import { registerGo } from "../agent/ui";
 import { AskBox } from "../agent/AskBox";
@@ -664,6 +667,7 @@ function StudioScreen() {
   const physics = usePhysics();
   const fitMap = useView3D((v) => v.fitMap);
   const [more, setMore] = useState(false);
+  const c3 = useC3((s) => s.mode);
   const status = !physics.on ? "STATIC" : physics.status === "settled" ? "SETTLED" : physics.status === "failed" ? "NO PHYSICS" : physics.status === "running" ? "SETTLING…" : "";
   return (
     <div className="gl-grid gl-grid--studio">
@@ -679,9 +683,11 @@ function StudioScreen() {
             <button type="button" className="gl-btn" data-agent="shade-fabric" aria-pressed={!fitMap} onClick={() => useView3D.setState({ fitMap: false })}>FABRIC</button>
             <button type="button" className="gl-btn" aria-expanded={more} onClick={() => setMore((m) => !m)} title="Size compare, pose, runway, graphics, view on your phone">MORE</button>
           </div>
+          <div role="group" aria-label="Comment" className="gl-seg"><CommentToggle /></div>
         </div>
         <div className="gl-toolbar"><StageBar /></div>
-        <div className="gl-3d-body"><ThreeDPanel fill /></div>
+        <div className="gl-3d-body" data-agent-keep={c3 || undefined}><ThreeDPanel fill /></div>
+        <Comments3D />
         <div className="gl-foot gl-sim-foot gl-mono"><span>{physics.info || "—"}</span></div>
         <div className="gl-foot"><SwatchTray /></div>
       </section>
@@ -772,6 +778,7 @@ export function GlassApp() {
       {route !== "start" && <PageDots />}
       <ErrorToast />
       <PlanCard onAnswer={(t) => void submitText(t)} />
+      <FloatingChat mic={{ mic, press, release }} screen={route} />
       <Spotlight />
     </div>
     </MicCtx.Provider>

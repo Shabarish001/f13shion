@@ -1,0 +1,135 @@
+// The floating chat: on every screen, over the work. Drag it by its head; "–" folds it to the orb (click the orb to
+// open it again); where it sits and whether it is open are kept in this browser.
+// Inside: what the 3D is doing (arranging and sewing, settling, rendering, with seconds), the plan the co-pilot is
+// running (the plan card's PlanView), the conversation (ChatLog), a text box (queued while busy, never dropped) and
+// hold-to-talk. It reads its stores only, so it stays usable while the 3D loads or simulates.
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { useStore } from "../store";
+import { ChatLog } from "../assistant/Assistant";
+import { unlockAudio } from "../assistant/speaker";
+import { newDesign, submitText, isBusy } from "../brief/submit";
+import { usePhysics } from "../three/physics";
+import { useRenderState } from "../render/renderNow";
+import { useAgent } from "./state";
+import { PlanView } from "./PlanCard";
+import { useC3 } from "./comments3d";
+import { isOpenOn, useFloat } from "./floatState";
+import "./floating.css";
+
+const W = 340;
+
+/** Seconds since `on` became true (null while off). */
+function useSeconds(on: boolean): number | null {
+  const [t0, setT0] = useState<number | null>(null);
+  const [, tick] = useState(0);
+  useEffect(() => { setT0(on ? performance.now() : null); }, [on]);
+  useEffect(() => { if (!on) return; const i = setInterval(() => tick((n) => n + 1), 500); return () => clearInterval(i); }, [on]);
+  return t0 == null ? null : Math.floor((performance.now() - t0) / 1000);
+}
+
+/** One line on what the 3D / render / drawing is doing now. */
+function Progress() {
+  const { status, info, on } = usePhysics();
+  const render = useRenderState((s) => s.busy);
+  const drawing = useStore((s) => s.busy.sketch || s.busy.spec);
+  const sim = on && status === "running";
+  const simS = useSeconds(sim), renS = useSeconds(render), drawS = useSeconds(drawing);
+  const rows: [string, number | null][] = [];
+  if (drawing) rows.push(["drawing the design", drawS]);
+  if (sim) rows.push([/arrang|sew/i.test(info) ? "arranging and sewing" : info.startsWith("new fabric") ? "new fabric, settling" : "3D settling", simS]);
+  if (render) rows.push(["rendering the photo", renS]);
+  if (!rows.length) return null;
+  return (
+    <div className="fc-prog" role="status" aria-live="polite">
+      {rows.map(([t, s]) => <span key={t} className="fc-prog-row"><i className="fc-spin" aria-hidden />{t}… {s ?? 0} s</span>)}
+    </div>
+  );
+}
+
+export interface FloatingMic { mic: string; press(): void; release(): void }
+
+export function FloatingChat({ mic, screen }: { mic: FloatingMic; screen: string }) {
+  const { x, y } = useFloat();
+  const open = useFloat((s) => isOpenOn(s, screen));
+  const setOpen = (o: boolean) => useFloat.setState((s) => ({ open: { ...s.open, [screen]: o } }));
+  const plan = useAgent((s) => s.plans.at(-1));
+  const busy = useAgent((s) => s.busy);
+  const queue = useAgent((s) => s.queue.length);
+  const brief = useStore((s) => s.brief);
+  const c3 = useC3((s) => s.mode);
+  const box = useRef<HTMLElement>(null);
+  const [text, setText] = useState("");
+  const [size, setSize] = useState({ w: W, h: 56 });
+  // first time: bottom right, above the page dots
+  useLayoutEffect(() => {
+    if (x >= 0 && y >= 0) return;
+    useFloat.setState({ x: innerWidth - W - 20, y: Math.max(80, innerHeight - 520) });
+  }, [x, y]);
+  // keep it on screen (window resized, panel grew)
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => setSize({ w: el.offsetWidth, h: el.offsetHeight }));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [open]);
+  const left = Math.min(Math.max(4, x), innerWidth - size.w - 4), top = Math.min(Math.max(4, y), innerHeight - Math.min(size.h, innerHeight - 8) - 4);
+  useEffect(() => { const f = () => useFloat.setState((s) => ({ ...s })); addEventListener("resize", f); return () => removeEventListener("resize", f); }, []);
+
+  const drag = (e: React.PointerEvent) => {
+    if ((e.target as HTMLElement).closest("button, input")) return;
+    e.preventDefault();
+    const sx = e.clientX - left, sy = e.clientY - top;
+    const el = e.currentTarget as HTMLElement;
+    el.setPointerCapture(e.pointerId);
+    const move = (m: PointerEvent) => useFloat.setState({ x: m.clientX - sx, y: m.clientY - sy });
+    const up = () => { el.removeEventListener("pointermove", move); el.removeEventListener("pointerup", up); };
+    el.addEventListener("pointermove", move);
+    el.addEventListener("pointerup", up);
+  };
+  const send = () => {
+    const t = text.trim();
+    if (!t) return;
+    setText("");
+    if (!useStore.getState().brief) { if (!isBusy()) void newDesign(t); return; }
+    void submitText(t);
+  };
+  const talking = mic.mic !== "idle";
+
+  if (!open) {
+    return createPortal(
+      <button type="button" className={`fc-orb${busy ? " is-busy" : ""}`} style={{ left: Math.min(left + size.w - 52, innerWidth - 56), top }}
+        aria-label="Open the chat" title="Open the chat" onClick={() => setOpen(true)}>
+        <span className="fc-orb-dot" aria-hidden />{queue > 0 && <b className="fc-orb-n">{queue}</b>}
+      </button>,
+      document.body,
+    );
+  }
+  return createPortal(
+    <section ref={box} className="fc" aria-label="Chat with the assistant" style={{ left, top, width: W }} data-busy={busy || undefined}>
+      <header className="fc-head" onPointerDown={drag} title="Drag to move">
+        <span className={`fc-dot${busy ? " is-busy" : ""}`} aria-hidden />
+        <span className="fc-title">Assistant</span>
+        {c3 && <span className="fc-tag">Comment mode: click the garment</span>}
+        <button type="button" className="fc-x" aria-label="Fold the chat to the orb" title="Fold" onClick={() => setOpen(false)}>–</button>
+      </header>
+      <Progress />
+      {plan && <div className="fc-plan ag-card--inline"><PlanView p={plan} latest onAnswer={(t) => void submitText(t)} /></div>}
+      <div className="fc-log"><ChatLog max={40} /></div>
+      <form className="fc-in" onSubmit={(e) => { e.preventDefault(); send(); }}>
+        <button type="button" className={`fc-mic${talking ? " is-on" : ""}`} aria-label="Hold to talk" title="Hold to talk (or hold SPACE)"
+          onPointerDown={(e) => { e.preventDefault(); unlockAudio(); mic.press(); }} onPointerUp={mic.release} onPointerLeave={() => talking && mic.release()}>
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden>
+            <rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5 11a7 7 0 0 0 14 0M12 18v3" />
+          </svg>
+        </button>
+        <input id="fc-text" value={text} onChange={(e) => setText(e.target.value)} autoComplete="off"
+          placeholder={talking ? "Listening… let go when you are done" : brief ? (busy ? "Type the next change (it waits its turn)" : "Type a change, or hold the mic") : "Describe a garment to start"}
+          aria-label="Message to the assistant" />
+        <button type="submit" className="fc-send" disabled={!text.trim()}>Send</button>
+      </form>
+    </section>,
+    document.body,   // outside .gl, whose backdrop filters break position: fixed
+  );
+}

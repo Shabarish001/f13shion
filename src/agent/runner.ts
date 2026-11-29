@@ -36,6 +36,8 @@ export interface RunOpts {
   routeMs?: number;
   model?: string;
   t0?: number;
+  /** Don't leave this screen for steps whose effect it shows too (a 3D comment: the studio has the 3D and the pattern). */
+  stayOn?: Screen;
   /** Live: when a background job finishes, tell the model. */
   onBackgroundDone?: (r: StepResult & { step: string }) => void;
 }
@@ -192,7 +194,7 @@ async function act(c: Call, step: Step, plan: Plan, signal: AbortSignal, opts: R
       return { name, ok: true, note: r.status === "settled" ? `settled in ${(r.ms / 1000).toFixed(1)} s` : `still ${r.status} after ${(r.ms / 1000).toFixed(0)} s`, data: r };
     }
     case "comment": {
-      const e = await ui.addComment(c.args.part, c.args.text);
+      const e = await ui.addComment(c.args.part, c.args.text, c.args.fx, c.args.fy);
       return e ? err(name, e) : { name, ok: true, note: `pin on the ${c.args.part}, new version drawn` };
     }
     case "open_pack": case "factory_pack": case "render":
@@ -305,7 +307,7 @@ export async function runPlan(title: string, calls: Call[], opts: RunOpts = {}):
         const meta = TOOL_META[c.name];
         if (c.name === "navigate") {
           await point(controlFor(c), step.label, signal);
-        } else if (meta.shows && store().brief && !meta.shows.includes(ui.screen())) {
+        } else if (meta.shows && store().brief && !meta.shows.includes(ui.screen()) && ui.screen() !== opts.stayOn) {
           // Every step goes to the screen that shows its effect first, so the user watches it happen.
           await showScreen(meta.shows[0], signal);
         }
@@ -391,7 +393,7 @@ export function installAgent() {
   window.addEventListener("pointerdown", (e) => {
     if (!e.isTrusted || !agent().busy) return;
     const t = e.target as Element | null;
-    if (t?.closest(".ag-card, .gl-orbbar, .gl-reply, .gl-chat-try")) return;   // the card itself, the orb, typing the next command
+    if (t?.closest(".ag-card, .gl-orbbar, .gl-reply, .gl-chat-try, .fc, .c3-pop, [data-agent-keep]")) return;   // the card itself, the orb, typing the next command
     cancel("click");
   }, true);
   // test hook (Playwright reads it)
