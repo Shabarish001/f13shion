@@ -157,15 +157,15 @@ function VLangs() {
 
 interface Slide { eyebrow: string; title: string; line: string; visual: () => ReactNode }
 const SLIDES: Slide[] = [
-  { eyebrow: "01 · Brief", title: "Say a garment.", line: "F13 Espresso draws it as a vector, stroke by stroke.", visual: () => <VDraw /> },
-  { eyebrow: "02 · Named parts", title: "Every part has a name.", line: "Collar, cuff, sleeve: the names tie the drawing to everything that follows.", visual: () => <VParts /> },
-  { eyebrow: "03 · Pattern", title: "Names become a pattern.", line: "Each named part turns into an exact pattern piece, in cm, XS to XL.",
-    visual: () => <VShot src="/onboarding/pattern.webp" alt="The pattern screen: the oxford shirt's pieces in cm" chip="pattern · cm" /> },
-  { eyebrow: "04 · 3D", title: "Sewn onto a person.", line: "From vector to 3D, with real cloth physics.",
-    visual: () => <VShot src="/onboarding/studio.webp" alt="The 3D studio: the shirt on a person" chip="cloth physics" /> },
-  { eyebrow: "05 · Edit", title: "Edit by voice, or mark it.", line: "Change only the collar. Everything else stays as it is.",
-    visual: () => <VShot src="/onboarding/edit.webp" alt="Editing the design by voice" chip="voice · marks · versions" /> },
-  { eyebrow: "06 · Factory", title: "To the factory, in its language.", line: "Labels, size charts, costs and schedules, drawn by F13 Espresso.", visual: () => <VLangs /> },
+  { eyebrow: "01 · F13 Espresso draws", title: "Built on F13 Espresso.", line: "Say a garment. F13 Espresso draws it as a vector, and everything in f13shion starts from that drawing.", visual: () => <VDraw /> },
+  { eyebrow: "02 · F13 names the parts", title: "Named parts are the key.", line: "Every part arrives with its name. That one capability links the sketch, the pattern and the 3D garment.", visual: () => <VParts /> },
+  { eyebrow: "03 · We build the pattern", title: "Its drawing becomes a pattern.", line: "Each named part turns into an exact pattern piece, in cm, sizes XS to XL.",
+    visual: () => <VShot src="/onboarding/pattern.webp" alt="The pattern screen: the oxford shirt's pieces in cm" chip="from the named parts · cm" /> },
+  { eyebrow: "04 · We sew it in 3D", title: "From vector to 3D.", line: "The pieces are sewn onto a person with cloth physics, each one linked to its part.",
+    visual: () => <VShot src="/onboarding/studio.webp" alt="The 3D studio: the shirt on a person, next to its pattern" chip="each piece linked to its part" /> },
+  { eyebrow: "05 · We edit one part", title: "Change only the collar.", line: "By voice or with a mark: one named part is redrawn, the rest stays identical.",
+    visual: () => <VShot src="/onboarding/edit.webp" alt="V1 and V2 side by side: only the collar changed" chip="one named part redrawn" /> },
+  { eyebrow: "06 · F13 draws the factory pack", title: "From tech into fashion.", line: "Labels in the factory's language, size charts, costs and schedules: all drawn by F13 Espresso.", visual: () => <VLangs /> },
 ];
 
 export function Onboarding({ ready }: { ready: boolean }) {
@@ -230,7 +230,7 @@ export function Onboarding({ ready }: { ready: boolean }) {
           if (Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy) * 1.4) step(dx < 0 ? 1 : -1);
         }}>
         <div className="ob-top">
-          <span className="ob-kicker">How it works</span>
+          <span className="ob-kicker">f13shion × F13 Espresso</span>
           <button type="button" className="ob-skip" onClick={close}>Skip</button>
         </div>
         <div key={i} className="ob-slide" data-dir={dir} aria-roledescription="slide" aria-label={`${i + 1} of ${SLIDES.length}`}>
@@ -239,7 +239,7 @@ export function Onboarding({ ready }: { ready: boolean }) {
             <span className="ob-eyebrow">{s.eyebrow}</span>
             <h2 className="ob-title">{s.title}</h2>
             <p className="ob-line">{s.line}</p>
-            {last && <p className="ob-stats"><b>634</b> F13 Espresso drawings in 16 hours · <b>8,404</b> named parts · <b>11</b> garment types · <b>5</b> label languages</p>}
+            {last && <p className="ob-stats"><b>14</b> features run on F13 Espresso · <b>634</b> drawings in 16 hours · <b>8,404</b> named parts · <b>166</b> production charts · <b>5</b> label languages</p>}
           </div>
         </div>
         <div className="ob-foot">
