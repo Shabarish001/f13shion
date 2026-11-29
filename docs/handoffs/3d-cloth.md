@@ -104,3 +104,14 @@ listed below. Proof screenshots: `docs/proof/3d-cloth/`.
 
 - 18/19: the studio step passes. Step 14 ("make it maxi length") fails in the command router (not cached
   offline), not 3D. Note: check:demo cannot start while `npm run dev` holds Vite's lock.
+
+## Left for Boris
+
+- Darts (Pattern pro, main 88f216e): darts are opt-in because `layout.ts` hides a darted piece (its dart legs
+  push it over the distortion limit). Fix: treat each dart's two legs as a sewn seam (or close them before the
+  `distorted()` check, and add them as seam links in `cloth.ts`), then darts can default on. Not done.
+- Arms-down pose: the coat (and the dress at 20°) still time-capped or fail headlessly; arm colliders overlap the torso.
+- Item 6 (shirt realism: flat-rest bending, denser sleeves, simulated collar, hem penetration) not started;
+  flat-rest bending was tried headlessly (settles the same) but not judged visually.
+- Item 9: solver in a Web Worker not done.
+- Neck binding / wrap tie: B has no tie piece; the neck binding is `drape: false` with no seams.
