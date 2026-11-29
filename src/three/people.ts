@@ -480,7 +480,7 @@ export function fitAvatarToPerson(av: Avatar, cloud: { x: number; y: number; z: 
     const capped = s.y >= av.waistY - 2 && s.y < shoulderY - 10;   // between the waist and the chest; the hips keep it all
     const b = Math.max((z1 - z0) / 2, capped ? Math.min(pct(need, low ? 0.995 : 0.96), ((z1 - z0) / 2) * 1.08) : pct(need, low ? 0.995 : 0.96)) + room;
     // (the person's own shoulder line, a little room on the trapezius; never far inside the form's, the yoke is drafted to it)
-    if (s.y > shoulderY + 1) return { y: s.y, a: Math.max(a + 0.6, s.a * 0.8), b: Math.max(b + 0.8, s.b * 0.85), zc };
+    if (s.y > shoulderY + 1) return { y: s.y, a: Math.max(a + 0.6, s.a * 0.95), b: Math.max(b + 0.8, s.b * 0.95), zc };
     return { y: s.y, a: Math.max(a, s.a * 0.85), b: Math.max(b, s.b * 0.85), zc };
   });
   const capsules = av.capsules.map((c) => ({ ...c }));
