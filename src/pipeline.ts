@@ -1,6 +1,8 @@
 // The one place where the stages meet. Owned by A (orchestrator).
 //   runDesign(brief): words -> F13 sketch -> spec
 //   runImport(file):  user's SVG / image -> sketch + brief -> spec
+import { briefPrintMotif } from "./voice/tools";
+import { putF13Print } from "./pattern/printTile";
 import type { PartName, Sketch, Spec } from "./contract";
 import { store } from "./store";
 import { partColour } from "./sketch/colours";
@@ -76,6 +78,12 @@ async function specFor(brief: string, sketch: Sketch, hadDesign: boolean, seq: n
   } else {
     newDesign();   // B: the previous design's hand edits and extra pieces don't carry over (undo brings them back)
     store().setSpec(spec);
+    // A figurative print in the brief ("black floral crepe dress") becomes the fabric's F13 repeat tile, so the
+    // pattern, the 3D and the factory pack carry the same print the sketch shows.
+    const motif = briefPrintMotif(brief);
+    if (motif && !Object.values(store().spec.prints ?? {}).some((p) => p?.type === "f13")) {
+      void putF13Print("all", motif).catch((e) => console.warn("[print]", e));
+    }
     useConflicts.setState({ list: conflicts ?? [] });
   }
 }

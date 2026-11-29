@@ -1,0 +1,9 @@
+{
+ "input": "gemini-3.1-flash-lite\nv6-concrete\nBlack crepe gala dress, maxi, long sleeves",
+ "value": {
+  "garment": "dress",
+  "description": "a black crepe gala dress in an ankle-length maxi length with long sleeves, a long skirt longer than it is wide",
+  "model": "gemini-3.1-flash-lite"
+ },
+ "savedAt": "2026-11-29T07:35:39.855Z"
+}

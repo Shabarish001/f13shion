@@ -313,6 +313,9 @@ export function planFixups(text: string, calls0: Call[]): Call[] {
   // so the sketch would never show it. It becomes change_design (sketch, spec and pattern), unless the user speaks
   // of the pattern ("add a pocket piece to the pattern").
   const patternTalk = /\b(pattern|piece|schnitt\w*|teil|patr[oó]n|pieza)\b/i.test(text);
+  const whole = wholePrintMotif(text);
+  if (whole) calls0 = calls0.map((c): Call => (c.name === "change_design" || (c.name === "set_print" && c.args.type === "motif")
+    ? { name: "set_print", args: { part: "all", type: "motif", motif: whole } } : c));
   const calls = calls0.map((c): Call => (c.name === "add_piece" && (c.args.type === "pocket" || c.args.type === "flap" || (c.args.type === "patch" && /pocket|tasche|bolsillo/i.test(text))) && !patternTalk
     ? { name: "change_design", args: { change: text.trim() } } : c));
   const toStudio = calls.findIndex((c) => c.name === "navigate" && c.args.screen === "studio");
@@ -480,10 +483,42 @@ export function motifRequest(prompt: string): string {
 const MOTIF_PRINT = /^(?:please\s+)?(?:(?:put|add|give(?:\s+it)?|use|make)\s+)?(?:an?\s+)?(.{2,40}?)\s+print\s+(?:on|to|for)\s+(?:the\s+|its\s+)?(collar|sleeves?|cuffs?|pockets?|body|yoke|hood|skirt|waistband|placket|bodice|lapels?|legs?|straps?|belt|hem|lining)(?:\s+please)?\s*[.!]?$/i;
 const SIMPLE_PRINT = /^(striped?|stripes|pinstripe|check(ed)?|plaid|gingham|tartan|dots?|dotted|polka(\s+dots?)?)$/i;
 
-/** "<motif> print on the <part>" -> F13 repeat tile on that part, without a router round-trip. */
+// A print on the whole garment: "add a flower print to it", "floral print please", "make it floral", "leopard print".
+const WHOLE_PRINT = /^(?:please\s+)?(?:(?:can you\s+)?(?:put|add|give(?:\s+it)?|use|make(?:\s+it)?|change\s+(?:it\s+)?to|in|with)\s+)?(?:an?\s+)?(.{2,40}?)\s+print(?:ed)?(?:\s+all\s+over)?(?:\s+(?:to|on|onto|for|all\s+over)\s+(?:it|the\s+(?:whole\s+)?(?:garment|dress|shirt|skirt|fabric|design|top|piece)|everything))?(?:\s*,?\s*please)?\s*[.!]?$/i;
+const MOTIF_WORD = /^(?:please\s+)?make\s+it\s+(floral|flowery|flowered|paisley|leopard|zebra|tropical|botanical|camo|camouflage)(?:\s+please)?\s*[.!]?$/i;
+/** Motif words that mean a figurative print (an F13 tile), as opposed to stripes/checks/dots. */
+const MOTIF_IN_BRIEF = /\b(floral|flowery|flowered|flowers?|paisley|leopard|zebra|tropical|botanical|camo(?:uflage)?|toile|ditsy|animal)\b(?:\s+print)?|\b([a-z]+(?:\s+[a-z]+)?)\s+print\b/i;
+
+/** The motif of a whole-garment print request, or null ("add a flower print to it" -> "flower"). */
+export function wholePrintMotif(text: string): string | null {
+  const t = text.trim();
+  const m = WHOLE_PRINT.exec(t) ?? MOTIF_WORD.exec(t);
+  if (!m) return null;
+  const motif = m[1].trim().replace(/^(?:a|an|the)\s+/i, "");
+  if (!motif || SIMPLE_PRINT.test(motif) || /\b(on|to)\s+the\b/i.test(motif)) return null;
+  return motif;
+}
+
+/** A figurative print named in a new design's brief ("black floral crepe dress" -> "floral"), or null. */
+export function briefPrintMotif(brief: string): string | null {
+  const m = MOTIF_IN_BRIEF.exec(brief);
+  if (!m) return null;
+  const motif = (m[1] ?? m[2] ?? "").trim();
+  if (!motif || SIMPLE_PRINT.test(motif) || /^(no|without|plain|solid)$/i.test(motif)) return null;
+  if (/\b(no|without)\s+(\w+\s+)?(print|floral|flowers?)\b/i.test(brief)) return null;
+  if (/\bprint\s+(?:on|at)\s+(?:the\s+)?(?:back|front|chest|sleeves?|pocket|collar|hood|left|right)\b/i.test(brief)) return null;   // a placed graphic, not the fabric
+  return motif;
+}
+
+/** "<motif> print on the <part>" -> F13 repeat tile on that part, without a router round-trip. A whole-garment print
+ *  ("add a flower print to it") -> the tile on every fabric part. */
 export function motifPrintPlan(text: string, state?: Pick<CommandState, "parts">): Call[] | null {
   const m = MOTIF_PRINT.exec(text.trim());
-  if (!m || SIMPLE_PRINT.test(m[1].trim())) return null;
+  if (!m) {
+    const whole = wholePrintMotif(text);
+    return whole ? [{ name: "set_print", args: { part: "all", type: "motif", motif: whole } }] : null;
+  }
+  if (SIMPLE_PRINT.test(m[1].trim())) return null;
   let part = m[2].toLowerCase().replace(/s$/, "") as PartName;
   if (state?.parts?.length && !state.parts.includes(part)) {
     if (part === "body" && state.parts.includes("bodice")) part = "bodice";

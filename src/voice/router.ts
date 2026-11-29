@@ -133,10 +133,8 @@ export async function dispatch(c: Call): Promise<string | null> {
       return null;
     case "set_print":
       if (c.args.type === "motif") {
-        for (const p of c.args.part === "all" ? ["body" as PartName] : [c.args.part]) {
-          try { await putF13Print(p, c.args.motif ?? "floral"); }
-          catch (e) { store().setError(e instanceof Error ? e.message : String(e)); return null; }
-        }
+        try { await putF13Print(c.args.part === "all" ? "all" : c.args.part, c.args.motif ?? "floral"); }   // "all": one tile on every fabric part
+        catch (e) { store().setError(e instanceof Error ? e.message : String(e)); }
         return null;
       }
       for (const p of c.args.part === "all" ? allParts() : [c.args.part]) {

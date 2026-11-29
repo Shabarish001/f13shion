@@ -1,0 +1,26 @@
+{
+ "input": "gemini-3.1-flash-lite\nBlack crepe gala dress, maxi, long sleeves\nbodice,skirt,sleeve",
+ "value": {
+  "brief": "Black crepe gala dress, maxi, long sleeves",
+  "garment": "dress",
+  "collar": "none",
+  "pocket": "none",
+  "cuff": "none",
+  "sleeve": "long",
+  "fit": "regular",
+  "fabric": "crepe",
+  "colors": {
+   "sleeve": "#1c1c1c",
+   "bodice": "#1c1c1c",
+   "skirt": "#1c1c1c"
+  },
+  "prints": {},
+  "features": {
+   "length": "maxi"
+  },
+  "assumed": [
+   "fit"
+  ]
+ },
+ "savedAt": "2026-11-29T07:36:29.079Z"
+}
