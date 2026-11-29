@@ -47,7 +47,14 @@ const patch = (n: number, p: Partial<Comment3D>) => useC3.setState((s) => ({ ite
 
 // ---------- picking ----------
 const ray = new THREE.Raycaster();
-const meshes = (view: ShirtView) => view.garment.children.filter((c) => (c as THREE.Mesh).isMesh && c.visible);
+// The cloth moves its vertices every frame without refreshing the geometry's bounds, and three.js skips a mesh whose
+// (stale) bounding sphere the ray misses: refresh the bounds before every pick.
+const meshes = (view: ShirtView) => view.garment.children.filter((c) => {
+  const m = c as THREE.Mesh;
+  if (!m.isMesh || !c.visible) return false;
+  m.geometry.computeBoundingSphere(); m.geometry.computeBoundingBox();
+  return true;
+});
 
 /** The piece and the point on it (piece cm) under a client point, or null. */
 export function pickPoint(view: ShirtView, clientX: number, clientY: number): { pieceId: string; x: number; y: number } | null {
@@ -209,10 +216,20 @@ if (typeof window !== "undefined") {
       const rx = new RegExp(re);
       for (const [id, o] of view.objects) {
         if (!rx.test(o.piece.pattern) || !o.mesh.visible) continue;
-        const [x0, y0, x1, y1] = o.piece.bbox;
-        for (const [fx, fy] of [[0.5, 0.5], [0.5, 0.35], [0.5, 0.65], [0.35, 0.5], [0.65, 0.5], [0.5, 0.2], [0.5, 0.8]]) {
-          const s = screenOf(view, { n: -1 - Math.round(fx * 100 + fy * 1000), pieceId: id, x: x0 + fx * (x1 - x0), y: y0 + fy * (y1 - y0) }, false);
-          if (s && pickPoint(view, s.x, s.y)?.pieceId === id) return { x: s.x, y: s.y, pieceId: id };
+        // Try the piece's own mesh vertices (any framing, pose or arm angle), nearest the camera first.
+        const pos = o.mesh.geometry.getAttribute("position") as THREE.BufferAttribute;
+        const r = view.renderer.domElement.getBoundingClientRect();
+        const step = Math.max(1, Math.floor(pos.count / 80));
+        const cands: { x: number; y: number; d: number }[] = [];
+        for (let i = 0; i < pos.count; i += step) {
+          v.fromBufferAttribute(pos, i).applyMatrix4(o.mesh.matrixWorld);
+          const d = v.distanceTo(view.camera.position), p = v.clone().project(view.camera);
+          if (p.z > 1 || Math.abs(p.x) > 0.98 || Math.abs(p.y) > 0.98) continue;
+          cands.push({ x: r.left + ((p.x + 1) / 2) * r.width, y: r.top + ((1 - p.y) / 2) * r.height, d });
+        }
+        cands.sort((a, b) => a.d - b.d);
+        for (const c of cands.slice(0, 40)) {
+          if (pickPoint(view, c.x, c.y)?.pieceId === id) return { x: c.x, y: c.y, pieceId: id };
         }
       }
       return null;
