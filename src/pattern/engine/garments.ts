@@ -79,6 +79,11 @@ export interface GarmentOptions {
   slit: "left" | "right" | "front" | "back" | null;
   /** cm over the chest on top of the fit's ease (spec.features.ease, draft.ts easeOf). */
   extraEase: number;
+  /** Straps instead of a shoulder (sleeveless dress or jumpsuit): spaghetti (1.2 cm) or wide (3 cm), from
+   *  spec.features.straps. Halter, one-shoulder and strapless aren't drafted yet: see patternLimits(). */
+  straps: "spaghetti" | "wide" | null;
+  /** The neckline asked for was a sweetheart (drafted as such on a strapped bodice; a scoop otherwise). */
+  sweetheart: boolean;
 }
 
 const has = (t: string, re: RegExp) => re.test(t.toLowerCase());
@@ -118,7 +123,39 @@ export function garmentOptions(spec: Partial<Spec>): GarmentOptions {
     hood: g === "hoodie" ? !/none|no|without/.test(hoodT) : /yes|hood/.test(hoodT) && (g === "jacket" || g === "coat"),
     slit: (g === "skirt" || g === "dress") && /^(left|right|front|back)$/.test(f.slit ?? "") ? (f.slit as GarmentOptions["slit"]) : null,
     extraEase: easeOf(f.ease),
+    straps: strapsOf(g, spec),
+    sweetheart: /sweetheart/.test((f.neckline ?? "").toLowerCase()),
   };
+}
+
+const STRAPPED: readonly Garment[] = ["dress", "jumpsuit"];
+/** Straps the bodice is drafted with: only on a sleeveless, collarless dress or jumpsuit. */
+function strapsOf(g: Garment, spec: Partial<Spec>): GarmentOptions["straps"] {
+  const v = (spec.features?.straps ?? "").toLowerCase();
+  if (!STRAPPED.includes(g) || (spec.collar && spec.collar !== "none")) return null;
+  if ((spec.sleeve ?? "none") !== "none") return null;
+  return v === "spaghetti" ? "spaghetti" : v === "wide" ? "wide" : null;
+}
+
+/** What the spec asks for that this pattern does not draft (yet), in words for the UI, so a different garment is
+ *  never substituted silently. Empty when the pattern follows the spec. */
+export function patternLimits(spec: Partial<Spec>): string[] {
+  const g = (spec.garment ?? "shirt") as Garment;
+  const f = spec.features ?? {};
+  const out: string[] = [];
+  const st = (f.straps ?? "").toLowerCase();
+  if (st && STRAPPED.includes(g)) {
+    if (st === "halter" || st === "one-shoulder" || st === "strapless")
+      out.push(`${st === "strapless" ? "A strapless" : st === "halter" ? "A halter" : "A one-shoulder"} bodice isn't drafted yet: the pattern shows a regular sleeveless bodice.`);
+    else if ((spec.sleeve ?? "none") !== "none") out.push(`The spec has both ${st} straps and sleeves: the pattern keeps the sleeves, without straps.`);
+    else if (spec.collar && spec.collar !== "none") out.push(`The spec has both ${st} straps and a collar: the pattern keeps the collar, without straps.`);
+  }
+  const nl = (f.neckline ?? "").toLowerCase();
+  if (["halter", "off-shoulder", "cowl", "turtleneck", "mock-neck", "keyhole"].includes(nl) && g !== "shirt")
+    out.push(`The ${nl} neckline isn't drafted yet: the pattern uses the nearest neckline it has.`);
+  if (nl === "sweetheart" && STRAPPED.includes(g) && !strapsOf(g, spec))
+    out.push("The sweetheart neckline is drafted as a scoop on a full-shoulder bodice (sweetheart is drafted with straps).");
+  return out;
 }
 
 // ---------------- small geometry helpers ----------------
@@ -165,6 +202,9 @@ interface BodiceSpec {
   sleeveless: boolean;
   armDrop: number;       // extra armhole depth (jackets, coats, oversized)
   bustDart?: number;     // women's block: a side bust dart this wide (cm), 4 cm below the underarm, aimed at the bust
+  /** Strapped bodice: a low top edge (bust level in front, below the shoulder blades behind) and a strap of width w
+   *  cut on at each side, rising to the shoulder line; the shoulder seam joins the front and back straps. */
+  strap?: { w: number; sweetheart: boolean };
 }
 
 interface Bodice { front: HalfPiece; back: HalfPiece; backArm: number; frontArm: number; q: number; waistY: number }
@@ -224,6 +264,42 @@ function bodice(b: Body, o: BodiceSpec): Bodice {
     ? { ...sideKeys, hem_side: dart.down(hemSide), ...(side.length === 3 ? { waist_side: dart.down(side[1]) } : {}),
       dart_top: dart.top, dart_apex: dart.apex, dart_bot: dart.bot }
     : sideKeys;
+
+  if (o.strap) {
+    // Strapped: same block and coordinates (y from the high neck point), so the shoulder line, side seams, waist and
+    // dart are unchanged; only the top is cut away round the strap.
+    const st = o.strap;
+    const shY = (x: number) => (sy * (x - nw)) / (sx - nw);
+    const xc = nw + (sx - nw) * 0.45, xi = xc - st.w / 2, xo = xc + st.w / 2;
+    const topF = ad - 7, topB = ad - 5;                          // where the straps meet the bodice
+    const cfY = st.sweetheart ? topF + 4.5 : topF + 2, cbY = topB + 1.5;
+    const strapUp = (top: number): Pt[] => {                     // up the inner edge, across, down the outer edge (1 cm steps)
+      const n = Math.max(2, Math.ceil(top - shY(xi)));
+      const inner: Pt[] = [], outer: Pt[] = [];
+      for (let i = 0; i <= n; i++) { const t = i / n; inner.push([xi, top + (shY(xi) - top) * t]); outer.push([xo, shY(xo) + (top - shY(xo)) * t]); }
+      return [...inner, ...outer];
+    };
+    const frontTop: Pt[] = st.sweetheart
+      ? [...quad([0, cfY], [xi * 0.12, topF - 1.5], [xi * 0.55, topF - 2]).slice(0, -1), ...quad([xi * 0.55, topF - 2], [xi * 0.9, topF - 2], [xi, topF])]
+      : quad([0, cfY], [xi * 0.5, cfY - 0.5], [xi, topF]);
+    const frontUnder = quad([xo, topF], [q - 1, topF + 0.5], [q, ad]);
+    const backTop = quad([0, cbY], [xi * 0.5, cbY], [xi, topB]);
+    const backUnder = quad([xo, topB], [q - 2, topB + 0.5], [q, ad]);
+    const back: HalfPiece = {
+      poly: [...backTop.slice(0, -1), ...strapUp(topB), ...backUnder.slice(1), ...backSide, [0, o.hemY]],
+      grain: "v", notches: [],
+      keys: { cb_neck: [0, cbY], hnp: [xi, shY(xi)], sp: [xo, shY(xo)], strap_in: [xi, topB], strap_out: [xo, topB], ...sideKeys,
+        hem_cb: [0, o.hemY], ...(dart ? { dart_mate: dart.top } : {}) },
+    };
+    const edge: Pt[] = o.ext > 0 ? [[-o.ext, o.hemY], [-o.ext, cfY]] : [[0, o.hemY]];
+    const front: HalfPiece = {
+      poly: [...frontTop.slice(0, -1), ...strapUp(topF), ...frontUnder.slice(1), ...frontSide, ...edge],
+      grain: "v", notches: [],
+      keys: { hnp: [xi, shY(xi)], sp: [xo, shY(xo)], strap_in: [xi, topF], strap_out: [xo, topF], ...frontSideKeys,
+        neck_cf: o.ext > 0 ? [-o.ext, cfY] : [0, cfY], hem_cf: o.ext > 0 ? [-o.ext, o.hemY] : [0, o.hemY], cf_neck: [0, cfY] },
+    };
+    return { front, back, backArm: sum([[xo, topB], ...backUnder.slice(1)]), frontArm: sum([[xo, topF], ...frontUnder.slice(1)]), q, waistY };
+  }
 
   const back: HalfPiece = {
     poly: [[0, by], ...quad([0, by], bc, [nw, 0]).slice(1), [sx, sy], ...backArm.slice(1), ...backSide, [0, o.hemY]],
@@ -402,9 +478,10 @@ export function buildGarment(spec: Partial<Spec>, m: M, opts: { darts?: boolean 
     const wrap = g === "dress" && o.closure === "wrap";
     const ext = wrap ? 0 : !open ? -1 : o.closure === "zip" ? 0 : o.closure === "double" ? 7 : g === "blouse" ? 1.5 : 2.5;
     const hasCollar = ((g === "blouse" || g === "dress" || g === "jumpsuit") && o.collar !== "none") || ((g === "jacket" || g === "coat") && o.collar === "mandarin");
-    const sleeveless = o.sleeve === "none";
+    const strapped = !!o.straps && !isTop;
+    const sleeveless = o.sleeve === "none" || strapped;
     const sx = b.shoulder / 2 - (sleeveless ? 1.5 : 0);
-    const neck = hasCollar ? collarNeck(b) : o.hood ? neckShape(b, "round", sx) : neckShape(b, g === "t-shirt" && o.neckline === "round" ? "round" : o.neckline, sx);
+    const neck = strapped ? neckShape(b, "round", sx) : hasCollar ? collarNeck(b) : o.hood ? neckShape(b, "round", sx) : neckShape(b, g === "t-shirt" && o.neckline === "round" ? "round" : o.neckline, sx);
     const shaped = g === "dress" || g === "jumpsuit" || (g === "blouse" && o.fit !== "oversized");
     const bspec: BodiceSpec = {
       ease, hemY, ext, wrap, neck, lapel, sleeveless,
@@ -413,6 +490,7 @@ export function buildGarment(spec: Partial<Spec>, m: M, opts: { darts?: boolean 
       armDrop: kind === "jacket" ? 1.5 : kind === "coat" ? 2.5 : o.fit === "oversized" ? 2 : 0,
       // women's woven tops and dresses get a bust dart (about 2 cm at M); not oversized, not over a wrap's crossing edge
       bustDart: darts && (g === "dress" || g === "blouse") && o.fit !== "oversized" ? Math.round((2 + (b.chest - 90) * 0.05) * 10) / 10 : 0,
+      strap: strapped ? { w: o.straps === "wide" ? 3 : 1.2, sweetheart: o.sweetheart } : undefined,
     };
     const bd = bodice(b, bspec);
     armholes = { back: bd.backArm, front: bd.frontArm };
@@ -491,7 +569,7 @@ export function buildGarment(spec: Partial<Spec>, m: M, opts: { darts?: boolean 
             cuffKind === "rib" ? "Rib cuff: fold it in half lengthwise and stretch it slightly as you sew." : "Band cuff: sew it to the sleeve edge, then close the underarm and cuff in one seam.");
         }
       }
-    } else {
+    } else if (!strapped) {
       const arm = armholes.back + armholes.front;
       B.add("armhole_binding_left", "armhole_binding", "left", strip(arm + 2), { drape: false });
       B.add("armhole_binding_right", "armhole_binding", "right", strip(arm + 2), { drape: false });
@@ -499,7 +577,27 @@ export function buildGarment(spec: Partial<Spec>, m: M, opts: { darts?: boolean 
 
     // neck finish: neckband (knit, closed front), hood, collar stand and collar, jacket collar, or a bias binding
     const neckParts: [string, string, string, string?][] = [];   // [piece, from, to, via] round the neckline, right to left
-    if (!wrap && !lapel) {
+    if (strapped) {
+      // A strapped bodice is self-lined: the lining is the bodice cut again, sewn to it round the whole top edge
+      // (centre, up and down each strap, to the underarm) and turned through, so the straps come out clean.
+      const [fp] = F("left"), [bpL] = K("left"), [bpR] = K("right");
+      const fLin = fp.replace("bodice_front", "bodice_front_lining"), lining = (id: string) => id.replace(/^bodice_(front|back)/, "bodice_$1_lining");
+      if (frontSplit) {
+        B.add(lining(F("left")[0]), "bodice_front_lining", "left", bd.front, { drape: false });
+        B.add(lining(F("right")[0]), "bodice_front_lining", "right", bd.front, { drape: false, mirrorAx: 0 });
+      } else B.add(fLin, "bodice_front_lining", "center", bd.front, { drape: false, foldX: 0 });
+      if (backSplit) {
+        B.add(lining(bpL), "bodice_back_lining", "left", bd.back, { drape: false });
+        B.add(lining(bpR), "bodice_back_lining", "right", bd.back, { drape: false, mirrorAx: 0 });
+      } else B.add(lining(bpL), "bodice_back_lining", "center", bd.back, { drape: false, foldX: 0 });
+      const note = "Lining to bodice, right sides together, round the top edge and both edges of each strap; trim, turn through the strap, understitch.";
+      const tops: [string, string, string, string][] = [];
+      if (frontSplit) for (const s of SIDES) tops.push([F(s)[0], "neck_cf", "underarm", "hnp"]);
+      else tops.push([fp, "underarm_r", "underarm", "cf_neck"]);
+      if (backSplit) for (const s of SIDES) tops.push([K(s)[0], "cb_neck", "underarm", "hnp"]);
+      else tops.push([bpL, "underarm_r", "underarm", "cb_neck"]);
+      for (const [pc, a, z, v] of tops) B.seam(`lining_top_${pc.replace(/^bodice_/, "")}`, "seam", 3, S(pc, a, z, v), S(lining(pc), a, z, v), note);
+    } else if (!wrap && !lapel) {
       if (frontSplit) neckParts.push([F("right")[0], "neck_cf", "hnp"]);
       else neckParts.push([F("left")[0], "hnp_r", "cf_neck"]);
       if (backSplit) { neckParts.push([K("right")[0], "hnp", "cb_neck"], [K("left")[0], "cb_neck", "hnp"]); }
@@ -509,7 +607,9 @@ export function buildGarment(spec: Partial<Spec>, m: M, opts: { darts?: boolean 
     }
     const sides = neckParts.map(([p, a, z, v]) => S(p, a, z, v));
     const neckTotal = sides.reduce((t, x) => t + x[0].lengthCm, 0);
-    if (o.hood) {
+    if (strapped) {
+      // finished by the lining (above)
+    } else if (o.hood) {
       draftHood(B, b, bodiceRefs, frontSplit);
     } else if (lapel) {
       const [bi] = K("left");

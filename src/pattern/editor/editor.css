@@ -110,6 +110,7 @@
 .pe-mark-button { fill: none; stroke: var(--pe-ink); stroke-width: 0.12; pointer-events: none; }
 .pe-mark-hole { stroke: var(--pe-ink); stroke-width: 0.18; pointer-events: none; }
 
+.pe-limit { font-size: 12px; line-height: 1.35; max-width: 60ch; padding: 4px 8px; border-radius: 6px; background: rgba(214, 150, 40, 0.16); color: #f3d9a4; }
 .pe-soon { justify-content: center; align-items: flex-start; padding: 24px; background: var(--pe-mat); color: var(--pe-chalk); border-radius: var(--r-control, 8px); }
 .pe-soon p { margin: 0 0 8px; max-width: 46ch; line-height: 1.5; color: rgba(246, 243, 234, 0.75); }
 .pe-soon .pe-soon-title { font-size: 17px; font-weight: 500; color: var(--pe-chalk); }

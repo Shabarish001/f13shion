@@ -180,7 +180,16 @@ export function toSpec(brief: string, m: ModelSpec, parts: Sketch["parts"]): Spe
   }
   const dropIfMissing: [FeatureKey, PartName][] = [["hood", "hood"], ["lapel", "lapel"], ["pocket_style", "pocket"]];
   for (const [k, p] of dropIfMissing) if (missing(p)) delete features[k];
-  if (missing("strap") && features.straps && features.straps !== "strapless") delete features.straps;
+  // Straps the brief names stay, even when F13 indexed them into the bodice (a thin strap is rarely its own part):
+  // dropping them turned a spaghetti-strap dress into a full-shoulder one. Only straps nobody asked for go.
+  if (missing("strap") && features.straps && features.straps !== "strapless" && !STRAP_WORDS.test(fold(brief))) delete features.straps;
+  if (!features.straps && R.features.includes("straps")) {
+    const t = fold(brief);
+    if (/\bspaghetti|\bcami(sole)?\b|\bslip dress|\bthin straps?|\bspaghettitrager|\btirantes? finos?/.test(t)) features.straps = "spaghetti";
+    else if (/\b(wide|broad) straps?|\bbreite trager|\btirantes? anchos?/.test(t)) features.straps = "wide";
+  }
+  // A strapped bodice has no sleeves (the model sometimes keeps a default sleeve on a strappy dress).
+  if (features.straps && features.straps !== "strapless" && !asked.has("sleeves") && R.sleeves) { sleeve = "none"; decided("sleeve"); }
   if (has("hood") && !features.hood && R.features.includes("hood")) features.hood = "plain";
   if (garment === "hoodie" && !missing("hood") && !features.hood) { features.hood = "plain"; assumed.add("features.hood"); }
   if (sleeve === "none") { delete features.sleeve_style; delete features.cuff_style; }
@@ -346,6 +355,9 @@ const PRINT_WORDS: [(typeof PRINT_TYPES)[number], RegExp][] = [
   ["dots", /\b(polka|dots?|dotted|punkte|gepunktet|lunares)\b/],
 ];
 const isDark = (hex: string) => { const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)); return 0.299 * r + 0.587 * g + 0.114 * b < 110; };
+
+/** Brief words that name straps (folded), in en/de/es. */
+const STRAP_WORDS = /\b(straps?|strappy|spaghetti|camisole|cami|slip dress|trager\w*|tirantes?|breteles?)\b/;
 
 /** PartName -> the TERMS key that names it in a brief. */
 const PART_TERM: Partial<Record<PartName, string>> = { pocket: "pocket", sleeve: "sleeves", collar: "collar", cuff: "cuffs", hood: "hood", lining: "lining" };

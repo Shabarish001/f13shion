@@ -6,6 +6,7 @@ import { useEffect, useMemo, useRef, useState, type MouseEvent as RMouseEvent, t
 import type { Graphic, Piece, Print, Seam, SeamSide, Size } from "../../contract";
 import { useStore } from "../../store";
 import { currentExtras, generateEdited, hasPattern } from "../actions";
+import { patternLimits } from "../engine/garments";
 import { edits, falloff, hasEdits, mirrorIndex, pairOf, sideBetween, usePatternEdits } from "../edits";
 import { walk, type Pt } from "../engine/geometry";
 import { computeLayout, hasNap, layoutProblems, shelfPack, type Placement } from "../engine/layout";
@@ -647,6 +648,7 @@ export function PatternEditor() {
     return { p, side: sideBetween(p, e[0].i, e[1].i) };
   }) : [];
 
+  const limits = patternLimits(spec);
   if (!hasPattern(spec)) {
     return (
       <div className="pe pe-soon" role="status">
@@ -679,6 +681,11 @@ export function PatternEditor() {
           <button className="pe-warn" onClick={() => { setMode("pieces"); pickSeam(issues[0].seamId); }}>
             {issues.length === 1 ? "1 seam doesn't match" : `${issues.length} seams don't match`}
           </button>
+        )}
+        {limits.length > 0 && (
+          <span className="pe-limit" role="status" data-testid="pattern-limits" title={limits.join(" ")}>
+            Not in the pattern yet: {limits.join(" ")}
+          </span>
         )}
         {mode === "fabric" && problems.size > 0 && <span className="pe-bad">{problems.size} pieces overlap or hang off the fabric</span>}
         {mode === "fabric" && Object.keys(ed.moves).length > 0 && <button className="pe-ghost" onClick={() => ed.repack()}>Re-pack</button>}

@@ -13,6 +13,7 @@ import { requestSpec } from "../spec/generate";
 import { applyPatch, type SpecPatch } from "./surgical";
 import type { EditWant } from "../sketch/fidelity";
 import { newDrawing } from "./redraw";
+import { patternLimits } from "../pattern/engine/garments";
 
 async function post<T>(url: string, body: unknown, what: string): Promise<T> {
   let res: Response;
@@ -76,6 +77,14 @@ async function change_design(change: string): Promise<void> {
     } else {
       store().setSpec(applyPatch(prevSpec, rev.patch, rev.brief, Object.keys(parts) as PartName[]));
     }
+    // Honest about the pattern: the assistant only confirms a change the pattern and 3D actually got.
+    const now = store().spec;
+    const asksStraps = /\b(straps?|strappy|spaghetti|tr[äa]ger\w*|tirantes?)\b/i.test(change)
+      && !/\b(no|without|ohne|keine?|sin)\s+(\w+\s+)?(straps?|tr[äa]ger|tirantes?)\b|strapless|trägerlos/i.test(change);
+    const newLimits = patternLimits(now).filter((t) => !patternLimits(prevSpec).includes(t));
+    if (asksStraps && !(now.features.straps && now.features.straps !== "strapless")) {
+      store().setError("The drawing changed, but the straps didn't reach the spec, so the pattern and 3D are unchanged. Try \"spaghetti straps\" or \"wide straps\".");
+    } else if (newLimits.length) store().setError(newLimits.join(" "));
   } catch (e) {
     store().setError(message(e));
   } finally {

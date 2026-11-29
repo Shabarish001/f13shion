@@ -207,6 +207,12 @@ function partsAdded(patch: SpecPatch): PartName[] {
 export function applyPatch(prev: Spec, patch: SpecPatch, brief: string, parts: PartName[]): Spec {
   const out: Spec = { ...prev, ...patch.fields, brief, colors: { ...prev.colors }, prints: { ...prev.prints }, features: { ...prev.features } };
   for (const [k, v] of Object.entries(patch.features)) { if (v == null) delete out.features[k]; else out.features[k] = v; }
+  // Straps replace sleeves: a strap edit on a sleeved dress drops the sleeves (unless the patch sets them itself),
+  // so the pattern can draft the strapped bodice instead of silently keeping the old one.
+  const st = patch.features.straps;
+  if (st && st !== "strapless" && !patch.fields.sleeve && GARMENT_RULES[out.garment].features.includes("straps")) {
+    out.sleeve = "none"; out.cuff = "none"; delete out.features.sleeve_style; delete out.features.cuff_style;
+  }
   const all = patch.colors.all;
   if (all) for (const p of Object.keys(out.colors) as PartName[]) out.colors[p] = all;
   for (const [p, hex] of Object.entries(patch.colors)) if (p !== "all" && hex) out.colors[p as PartName] = hex;

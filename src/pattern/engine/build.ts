@@ -15,7 +15,7 @@ export const NAME_EN: Record<string, string> = {
   waistband: "Waistband", neckband: "Neckband", hem_band: "Hem band", hood: "Hood", facing: "Front facing", leg_front: "Front leg",
   leg_back: "Back leg", fly_facing: "Fly facing", fly_shield: "Fly shield", pocket_bag: "Pocket bag", pocket_facing: "Pocket facing",
   under_collar: "Under collar", lining_front: "Front lining", lining_back: "Back lining", lining_sleeve: "Sleeve lining",
-  tie: "Tie",
+  tie: "Tie", bodice_front_lining: "Bodice front lining", bodice_back_lining: "Bodice back lining",
 };
 const FOLD_X: Record<string, number> = { yoke: 0, back: -3, collar_stand: 0, collar: 0 };
 

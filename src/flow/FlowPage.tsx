@@ -10,6 +10,7 @@ import { CommandBar } from "../app/CommandBar";
 import { ThreeDPanel } from "../app/ThreeDPanel";
 import { describeSpecParts } from "../spec/describe";
 import { pieceLook } from "../pattern/look";
+import { patternLimits } from "../pattern/engine/garments";
 import { colorName } from "../spec/colors";
 import { newDesign, submitText, isBusy } from "../brief/submit";
 import { DESIGNS, EDITS, Conflicts } from "../app/DesignPanel";
@@ -154,6 +155,7 @@ export function FlowPage() {
             <>
               <p className="fl-note-plain">Size {s.measurements.size} · {s.pieces.length} pieces · chest {s.measurements.chest} cm · neck {s.measurements.neck} cm · sleeve {s.measurements.sleeve} cm
                 {s.layout ? ` · ${(s.layout.lengthCm / 100).toFixed(2)} m of ${s.layout.fabricWidthCm} cm fabric` : ""}</p>
+              {patternLimits(s.spec).map((t) => <p key={t} className="fl-note" role="status">{t}</p>)}
               <div className="fl-pieces">{s.pieces.map((p) => <PieceSvg key={p.id} piece={p} spec={s.spec} />)}</div>
             </>
           ) : (
