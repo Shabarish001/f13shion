@@ -1,0 +1,115 @@
+# Luc's Mac: from zero to stage
+
+We present from this Mac. Do steps 1–5 once, then step 6 before going on stage. Everything runs in the repo folder.
+
+## 1. Tools (once)
+
+```bash
+brew install node git cloudflared
+node --version          # must be 24 or newer: brew install node@24 if it is older
+```
+
+## 2. The code
+
+```bash
+git pull
+npm install
+```
+
+Run both again after anyone pushes. The Mac needs push access to the repo: the live QR publishes one small file
+(`docs/ar/live.json`) to `main`.
+
+## 3. Keys
+
+```bash
+cp .env.example .env    # only if there is no .env yet
+open -e .env
+```
+
+Fill in these two, nothing else is needed. Never commit `.env` and never paste a key into a chat.
+
+```
+ESPRESSO_API_KEY=       # F13
+GEMINI_API_KEY=
+CACHE_ONLY=0            # 0: live. 1: demo mode, everything from cache/, no network
+```
+
+## 4. Playwright, for the checks and the video (once, and again after a later `npm install`)
+
+```bash
+npm install --no-save playwright
+npx playwright install chromium
+```
+
+It is not in `package.json`; `--no-save` keeps the repo untouched.
+
+## 5. Check everything
+
+Close the running app first (the checks start their own).
+
+```bash
+npm run check:all                # demo mode, internet blocked: this is what saves us if the Wi-Fi fails
+npm run check:all -- --online    # live, with the keys (spends a little and adds files to cache/)
+open qa-report/index.html        # green and red, the error of each failure, a screenshot of every demo step
+npm run demo:video               # the backup video: qa-report/video/demo-backup.webm
+open qa-report/video
+```
+
+Each run takes a while (the 3D checks are the slow part). One part only: `npm run check:all -- --only=demo`.
+`qa-report/` is not committed: keep the video somewhere safe, on the Mac and on a stick.
+
+## 6. Start the app for the demo (no watch mode, so it never restarts on stage)
+
+Do not use `npm run dev` on stage. Open two terminals in the repo folder.
+
+Terminal 1, the API:
+
+```bash
+NODE_USE_ENV_PROXY=1 NODE_NO_WARNINGS=1 node --env-file-if-exists=.env --import tsx server/index.ts
+```
+
+Terminal 2, the app:
+
+```bash
+npx vite
+```
+
+Open <http://localhost:5173> in Chrome. The pill in the header must say **Live** (green).
+
+**Without internet:** stop terminal 1 and start it with `CACHE_ONLY=1` in front. The pill says **Demo cache**. Follow
+`docs/demo-script.md`: only those steps are in the cache.
+
+```bash
+CACHE_ONLY=1 NODE_NO_WARNINGS=1 node --env-file-if-exists=.env --import tsx server/index.ts
+```
+
+Do not `git pull` while the demo is running: the app would reload.
+
+## 7. The live QR (phones follow the stage; needs internet)
+
+Terminal 3:
+
+```bash
+npm run live
+```
+
+1. Wait for `live.json published` (GitHub Pages shows it 1–2 minutes later).
+2. In the app open **3D studio** (<http://localhost:5173/studio?live=1>), press **MORE** and check that
+   **Live to phones** says **ON AIR**. The phones only update while the 3D studio is open.
+3. Phones scan `docs/ar/qr-demo.png` (or open <https://shabarish001.github.io/f13shion/ar/>).
+4. Requests and votes: right column of 3D studio, tab **CLIENT REVIEW**.
+5. When you finish: Ctrl+C in terminal 3 and wait for `live.json published: off`.
+
+On venue Wi-Fi all phones share one address, so the relay takes one request every 30 s for the whole room.
+To raise it: `LIVE_SUGGEST_SECONDS=5 npm run live`.
+
+## If something fails
+
+| What you see | Do |
+|---|---|
+| `Found another Vite dev process` | Close the other app or `npm run dev`, then retry |
+| `Port 8787 is already in use` | `lsof -ti:8787 \| xargs kill` |
+| `Playwright is not on this machine` | Step 4 |
+| Pill red: key missing or rejected | Fix `.env`, restart terminal 1; or use demo mode |
+| "not cached yet" in demo mode | That exact request was never warmed: go live for it |
+| `cloudflared did not start` | `brew install cloudflared` |
