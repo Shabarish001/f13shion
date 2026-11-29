@@ -1,0 +1,9 @@
+{
+ "input": "gemini-3.1-flash-lite\nIvory silk blouse with a pussy-bow neck tie, ruffled front and long balloon sleeves",
+ "value": {
+  "garment": "blouse",
+  "description": "an ivory silk blouse with a pussy-bow neck tie, a ruffled front and long balloon sleeves",
+  "model": "gemini-3.1-flash-lite"
+ },
+ "savedAt": "2026-11-29T00:37:00.916Z"
+}

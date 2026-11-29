@@ -97,7 +97,13 @@ const NEGATIONS: [Suppressed, RegExp][] = [
 
 /** The parts a brief explicitly rules out ("no buttons", "sin bolsillos", "ohne Knöpfe", "collarless"...). */
 export function negatedParts(text: string): Suppressed[] {
-  return NEGATIONS.filter(([, re]) => re.test(text)).map(([p]) => p);
+  return NEGATIONS.filter(([p, re]) => re.test(text) && !(p === "pocket" && asksOtherPockets(text, re))).map(([p]) => p);
+}
+
+/** "two side pockets, no kangaroo pocket": one kind of pocket is ruled out, pockets as such are not. */
+function asksOtherPockets(text: string, re: RegExp): boolean {
+  const rest = text.replace(new RegExp(re.source, "gi"), " ");
+  return new RegExp(String.raw`\b${POCKET_N}`, "i").test(rest);
 }
 
 // Positive phrasing F13 does follow, for the deterministic fallback (Gemini is told the same rule).
@@ -110,7 +116,10 @@ const POSITIVE: [RegExp, string][] = [
 
 /** Rewrite "no X" phrases as what IS there, so F13 draws the right thing. */
 export function positivePhrasing(text: string): string {
-  return POSITIVE.reduce((s, [re, rep]) => s.replace(re, rep), text);
+  // A ruled-out kind of pocket next to pockets that stay ("no kangaroo pocket"): just drop the phrase.
+  const keepPockets = !negatedParts(text).includes("pocket") && NEGATIONS[1][1].test(text);
+  return POSITIVE.reduce((s, [re, rep]) => s.replace(re, keepPockets && rep === "a clean plain chest" ? "" : rep), text)
+    .replace(/\s*,\s*(,|$)/g, "$1").replace(/\s+/g, " ").trim();
 }
 
 // "A clean plain chest" (for "no pocket") also makes F13 leave the buttons off, while the spec still says a

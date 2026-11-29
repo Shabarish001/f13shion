@@ -1,0 +1,9 @@
+{
+ "input": "gemini-3.1-flash-lite\nv2-positive\nOlive zip-up hoodie with two side pockets, ribbed cuffs and hem, no kangaroo pocket",
+ "value": {
+  "garment": "hoodie",
+  "description": "an olive zip-up hoodie with a hood, a front zipper closure, two side pockets, and ribbed cuffs and hem",
+  "model": "gemini-3.1-flash-lite"
+ },
+ "savedAt": "2026-11-29T00:37:00.685Z"
+}

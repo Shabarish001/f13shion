@@ -1,7 +1,8 @@
 // POST /api/draw: words -> F13 drawing. Owned by the Sketch subchat.
 //   { brief, view? }    a designer brief in any language: Gemini rewrites it as an English drawing request
 //                       (cached in cache/describe/), then F13 draws it. The brief's own garment is kept.
-//   { request, view? }  an exact F13 request (edit loop, factory pack). view swaps "front view"/"back view".
+//   { request, view? }  an exact F13 request (edit loop, factory pack). view "back": the request is rewritten for the
+//                       back (backRequest: only what shows from behind, cached in cache/back/); "front" swaps the view.
 //   labels?, language?, photo?  passed to F13.
 // -> { svg, png?, cached, ms, request, description?, garment, describeMs?, describeModel? }
 // Errors -> { error } with a human message; 422 from F13 becomes "F13 couldn't draw that...".
@@ -18,12 +19,18 @@ const DESCRIBE_SYSTEM = `You turn a fashion brief (any language) into an English
 Return the garment type and a description: one English noun phrase starting with "a" or "an" that names the garment, its colour, fabric and every design detail in the brief (collar, neckline, sleeves, length, closure, pockets, cuffs, fit, print, trims).
 Keep the brief's garment. Translate, don't embellish: never add details the brief does not give. No view, no background, no person, no model.
 If the brief names no garment, pick the garment it most likely means.
+The drawing model takes words literally, so make each asked detail concrete:
+- Lengths as a body landmark: "mini" -> "mid-thigh mini length", "above the knee" -> "above-the-knee length with the hem just above the knee", "knee-length" -> "knee-length with the hem at the knee", "midi" -> "mid-calf midi length", "maxi"/"floor-length" -> "ankle-length maxi length". Cropped trousers -> "ankle-length cropped legs".
+- A jumpsuit, trousers or dungarees with no leg length in the brief -> add "full-length legs" (shorts and rompers keep short legs).
+- Say where and how a detail sits: "patch pockets" -> "patch pockets stitched onto the front", "button placket"/"button front" on a skirt or dress -> "buttons all the way down the centre front", "back slit" -> "a slit at the centre back hem", "sleeve pocket" -> "a zip pocket on the left sleeve".
+- Two colours: name which part gets which colour ("a white body with navy sleeve bands").
 The drawing model ignores negations: never write "no X", "without X" or "X-less". Describe what IS there instead:
 "no buttons" -> "a plain pullover front" (a popover/pullover style with a plain front), "no pockets" -> "a clean plain chest",
 "no collar" -> "a simple round neckline" or "a band neckline", "no sleeves" -> "sleeveless". Leave the ruled-out part out entirely.`;
 
-// Briefs with a negation ("no buttons") were rewritten by an older prompt that kept the negation, which F13
-// ignores; key them afresh. Other briefs keep their cached rewrites (and so the demo cache still hits).
+// Bump when DESCRIBE_SYSTEM changes so cached rewrites are made afresh (the demo cache is then re-warmed).
+const DESCRIBE_VERSION = "v3-concrete\n";
+// Briefs with a negation ("no buttons") were once rewritten keeping the negation, which F13 ignores; keyed apart.
 const NEGATION_KEY = "v2-positive\n";
 
 const DESCRIBE_SCHEMA = {
@@ -41,7 +48,7 @@ export async function describeBrief(brief: string): Promise<Described & { ms: nu
   const t0 = Date.now();
   const key = brief.trim().replace(/\s+/g, " ");
   try {
-    const { value, cached } = await cachedJson<Described>("describe", `${DESCRIBE_MODEL}\n${negatedParts(key).length ? NEGATION_KEY : ""}${key}`, async () => {
+    const { value, cached } = await cachedJson<Described>("describe", `${DESCRIBE_MODEL}\n${DESCRIBE_VERSION}${negatedParts(key).length ? NEGATION_KEY : ""}${key}`, async () => {
       const r = await ai().chat.completions.create({
         model: DESCRIBE_MODEL,
         temperature: 0,
@@ -62,6 +69,53 @@ export async function describeBrief(brief: string): Promise<Described & { ms: nu
   }
 }
 
+// ---------- back view ----------
+// F13 draws whatever the request names, whatever the view: "a shirt with a chest pocket, back view" gets a pocket on
+// the back; a coat with "peak lapels" or a jumpsuit with a "V-neckline" comes back as a second front view; a bow
+// blouse came back as its front. So the back request names only what can be seen from behind.
+
+/** The user waits 10-30 s on F13 for the back anyway: take the model that follows the rules best. */
+export const BACK_MODEL = process.env.AI_MODEL_SKETCH_BACK ?? MODELS.smart;
+
+const BACK_SYSTEM = `You get a drawing request for the FRONT view of a garment (a flat technical fashion sketch).
+Rewrite it as the request for the BACK view of the same garment: one English noun phrase starting with "a" or "an".
+Keep: the garment type, colour(s) and which part has which colour, fabric, fit and silhouette, length, sleeves and their shape, cuffs, collar or hood (just "a collar", "a ribbed collar", "a hood"), straps, belt, waistband, hem bands, epaulettes, and every detail that sits at the back or the sides (yoke, back pleat, vent, slit, back pockets, sleeve pockets, back straps, back zip).
+Leave out what only the front shows: the shape of the front neckline (V-neck, square, sweetheart, wrap), lapels and revers, single- or double-breasted fronts, front buttons, placket, front zip or fly, front, chest, patch, cargo-front and kangaroo pockets, prints, logos and graphics on the front, bows and ties at the neck, front ruffles, bibs.
+Turn dungaree straps into "straps that cross at the back". A collared garment keeps "a collar"; a hooded one keeps "a hood".
+Never write "no X" or "without X". No view words, no background, no person.`;
+const BACK_VERSION = "v1\n";
+
+/** The garment part of a request: "a red dress with straps, front view, laid flat" -> "a red dress with straps". */
+export function garmentPhrase(request: string): string {
+  return request.replace(/,?\s*\b(front|back) view\b.*$/i, "").replace(/,?\s*laid flat\b.*$/i, "").trim().replace(/[.,\s]+$/, "");
+}
+
+/** Front request -> the back view's F13 request (cached in cache/back/; falls back to a plain view swap). */
+export async function backRequest(frontRequest: string): Promise<{ request: string; ms: number; model: string }> {
+  const t0 = Date.now();
+  const phrase = garmentPhrase(frontRequest);
+  try {
+    const { value } = await cachedJson<string>("back", `${BACK_MODEL}\n${BACK_VERSION}${phrase}`, async () => {
+      const r = await ai().chat.completions.create({
+        model: BACK_MODEL,
+        temperature: 0,
+        messages: [{ role: "system", content: BACK_SYSTEM }, { role: "user", content: phrase }],
+        response_format: { type: "json_schema", json_schema: { name: "back_request", strict: true, schema: {
+          type: "object", additionalProperties: false, required: ["description"], properties: { description: { type: "string" } },
+        } } },
+        ...FAST,
+      } as Parameters<ReturnType<typeof ai>["chat"]["completions"]["create"]>[0], { timeout: 20_000 }) as { choices: { message: { content: string | null } }[] };
+      const d = String(JSON.parse(r.choices[0].message.content ?? "{}").description ?? "").trim().replace(/[.\s]+$/, "");
+      if (!d) throw new Error("empty back description");
+      return d;
+    });
+    return { request: requestFor(value, "back"), ms: Date.now() - t0, model: BACK_MODEL };
+  } catch (e) {
+    console.warn(`[draw] back rewrite fell back to a view swap: ${(e as Error).message}`);
+    return { request: withView(frontRequest, "back"), ms: Date.now() - t0, model: "fallback" };
+  }
+}
+
 /** Express handler body shared with tests: everything except HTTP. */
 export async function drawFromBody(body: Record<string, unknown>) {
   const view: View = body.view === "back" ? "back" : "front";
@@ -71,14 +125,19 @@ export async function drawFromBody(body: Record<string, unknown>) {
     photo: Boolean(body.photo),
   };
   if (typeof body.request === "string" && body.request.trim()) {
-    const request = body.view ? withView(body.request.trim(), view) : body.request.trim();
-    const r = await draw({ request, ...opts });
-    return { svg: r.svg, png: r.png, cached: r.cached, ms: r.ms, request, garment: detectGarment(request) };
+    const asked = body.request.trim();
+    // The back is drawn from its own request (only what shows from behind); `request` stays the front one, so a
+    // client holding it can ask for either view again.
+    const back = view === "back" ? await backRequest(withView(asked, "front")) : null;
+    const drawn = back ? back.request : body.view ? withView(asked, view) : asked;
+    const r = await draw({ request: drawn, ...opts });
+    return { svg: r.svg, png: r.png, cached: r.cached, ms: r.ms, request: drawn, garment: detectGarment(asked), ...(back ? { frontRequest: withView(asked, "front"), backMs: back.ms, backModel: back.model } : {}) };
   }
   if (typeof body.brief === "string" && body.brief.trim()) {
     const d = await describeBrief(body.brief);
     const description = withClosure(d.description, body.brief, d.garment);
-    const request = requestFor(description, view);
+    const front = requestFor(description, "front");
+    const request = view === "back" ? (await backRequest(front)).request : front;
     const r = await draw({ request, ...opts });
     return {
       svg: r.svg, png: r.png, cached: r.cached, ms: r.ms, request,

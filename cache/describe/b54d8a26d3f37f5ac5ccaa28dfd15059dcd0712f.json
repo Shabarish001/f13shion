@@ -1,0 +1,9 @@
+{
+ "input": "gemini-3.1-flash-lite\nv3-concrete\nNavy cotton shirt with a hidden placket, spread collar, barrel cuffs and a box pleat at the back",
+ "value": {
+  "garment": "shirt",
+  "description": "a navy cotton shirt with a spread collar, a hidden button placket down the centre front, long sleeves with barrel cuffs, and a box pleat at the centre back",
+  "model": "gemini-3.1-flash-lite"
+ },
+ "savedAt": "2026-11-29T00:50:25.077Z"
+}

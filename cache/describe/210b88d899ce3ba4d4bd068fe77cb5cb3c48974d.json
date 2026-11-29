@@ -1,0 +1,9 @@
+{
+ "input": "gemini-3.1-flash-lite\nBeiger Trenchcoat, zweireihig, mit Gürtel und Schulterklappen",
+ "value": {
+  "garment": "coat",
+  "description": "a beige trenchcoat with a double-breasted front closure, a waist belt, and shoulder epaulettes",
+  "model": "gemini-3.1-flash-lite"
+ },
+ "savedAt": "2026-11-29T00:37:00.887Z"
+}

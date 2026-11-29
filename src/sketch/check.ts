@@ -9,6 +9,9 @@ import type { Garment, PartName } from "../contract.ts";
 import { ALIASES, components, indexParts, nameButtons, partOf } from "./indexParts.ts";
 import { detectGarment, negatedParts, positivePhrasing, withClosure, withView } from "./request.ts";
 import { dropRuledOut, markRuledOut, ruledOut, suppressedIds } from "./suppress.ts";
+import { matchColours } from "./colours.ts";
+import { withGraphics } from "./graphics.ts";
+import { garmentPhrase } from "../../server/routes/draw.ts";
 
 const API = process.env.API ?? `http://localhost:${process.env.PORT ?? 8787}`;
 let failures = 0;
@@ -43,6 +46,34 @@ const names: [string, PartName][] = [
 ];
 for (const [n, p] of names) ok(partOf(n) === p, `partOf("${n}") = ${partOf(n)}`);
 ok(withView("a red dress, front view, laid flat", "back") === "a red dress, back view, laid flat", "withView front -> back");
+// Names seen in the sketch loop (docs/sketch-loop.md): garment + "body" is the body, not the hood; a coat's skirt is
+// its body; ankle drawstrings are not a hood; prints and panels are the body.
+const loopNames: [string, Garment, PartName][] = [
+  ["hoodie body", "hoodie", "body"], ["hoodie hood", "hoodie", "hood"], ["coat skirt", "coat", "body"], ["front ruffle", "blouse", "body"],
+  ["bib panel", "jumpsuit", "bodice"], ["star print", "t-shirt", "body"], ["crotch", "jumpsuit", "leg"], ["blouse panel", "blouse", "body"],
+  ["side panel", "skirt", "skirt"], ["front pleat", "trousers", "leg"], ["sleeve vent", "shirt", "sleeve"], ["upper bodice", "blouse", "body"],
+];
+for (const [n, g, want] of loopNames) {
+  const svg = `<svg viewBox="0 0 100 100"><g id="component-1"><g><!--${n}--><path d="M10 10L90 10L90 90Z" fill="#123456"/></g></g></svg>`;
+  const got = Object.entries(indexParts(svg, g)).find(([, ids]) => ids.includes("component-1"))?.[0];
+  ok(got === want, `indexParts "${n}" on a ${g} = ${got}`);
+}
+{
+  const svg = `<svg viewBox="0 0 100 100"><g id="component-1"><g><!--trouser leg--><path d="M10 0L90 0L90 100L10 100Z" fill="#998866"/></g></g><g id="component-2"><g><!--drawstring--><path d="M20 95L25 99Z" fill="#998866"/></g></g></svg>`;
+  const parts = indexParts(svg, "trousers");
+  ok(!parts.hood && Boolean(parts.cuff?.includes("component-2")), `ankle drawstring on trousers -> ${Object.keys(parts).join(",")}`);
+}
+ok(negatedParts("Olive zip-up hoodie with two side pockets, no kangaroo pocket").length === 0, "no kangaroo pocket + side pockets: pockets stay");
+ok(!/kangaroo|plain chest/.test(positivePhrasing("Olive hoodie with two side pockets, no kangaroo pocket")), `positivePhrasing drops "no kangaroo pocket": "${positivePhrasing("Olive hoodie with two side pockets, no kangaroo pocket")}"`);
+ok(garmentPhrase("a red dress with straps, front view, laid flat") === "a red dress with straps", "garmentPhrase strips view words");
+// Front and back in the same colours: the back's parts are repainted onto the front's main colours.
+{
+  const mk = (body: string, sleeve: string) => `<svg viewBox="0 0 100 100"><g id="component-1"><g><!--body--><path d="M30 10L70 10L70 90L30 90Z" fill="${body}"/></g></g><g id="component-2"><g><!--sleeve--><path d="M0 10L30 10L30 60L0 60Z" fill="${sleeve}"/></g></g><g id="component-3"><g><!--star print--><path d="M45 40L55 40L50 50Z" fill="#ffffff"/></g></g></svg>`;
+  const front = mk("#1a3d8f", "#1a3d8f"), back = mk("#6f8fd8", "#1b3e90");
+  const r = matchColours({ svg: back, parts: indexParts(back, "t-shirt") }, { svg: front, parts: indexParts(front, "t-shirt") });
+  ok(r.changed.join() === "body" && r.svg.includes('fill="#1a3d8f"') && r.svg.includes('fill="#1b3e90"') && r.svg.includes('fill="#ffffff"'),
+    `matchColours repaints the drifted body only, keeps the print: ${r.changed.join(",")}`);
+}
 
 // Negations: F13 ignores "no X", so we detect them, phrase them positively, and hide what it draws anyway.
 const negs: [string, string[]][] = [
@@ -80,6 +111,21 @@ ok(withClosure("a navy shirt with a plain pullover front", "Navy shirt, no butto
 ok(withClosure("a red dress", "Red dress", "dress") === "a red dress", "withClosure leaves a dress alone");
 ok(!/\bno buttons\b/i.test(positivePhrasing("black shirt, no buttons")), `positivePhrasing: "${positivePhrasing("black shirt, no buttons")}"`);
 ok(ruledOut("plain shirt", undefined, { features: { closure: "pullover" } }).includes("buttons"), "spec closure pullover rules out buttons");
+
+// Placed graphics show on the sketch: a chest graphic on front_left lands on the viewer's right on the front view,
+// is absent from the back view; a back graphic only on the back.
+{
+  const svg = readFileSync("mocks/sketch.svg", "utf8");
+  const parts = indexParts(svg, "shirt");
+  const pieces = JSON.parse(readFileSync("mocks/pieces_M.json", "utf8")).pieces as import("../contract.ts").Piece[];
+  const motif = `<svg viewBox="0 0 10 10"><g id="component-1"><circle cx="5" cy="5" r="4" fill="#e8b400"/></g></svg>`;
+  for (const p of pieces) p.graphics = p.id === "front_left" ? [{ id: "g1", svg: motif, x: 15, y: 25, widthCm: 8, rotateDeg: 0 }] : [];
+  const f = withGraphics({ svg, parts }, pieces, "front"), b = withGraphics({ svg, parts }, pieces, "back");
+  const x = Number(f.match(/data-graphic="graphic-g1" x="([\d.-]+)"/)?.[1]);
+  const xs = components(svg).flatMap((c) => (c.bbox ? [c.bbox[0], c.bbox[2]] : []));
+  ok(x > (Math.min(...xs) + Math.max(...xs)) / 2 && b === svg && !/id="component-1"[\s\S]*id="component-1"/.test(f.slice(svg.length - 10)),
+    `withGraphics: chest graphic at x=${x} on the front (viewer's right), none on the back`);
+}
 
 // 2. Drawings ---------------------------------------------------------------------------------------------------
 const BRIEFS: [string, Garment, PartName[]][] = [

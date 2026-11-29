@@ -5,6 +5,7 @@ import { store } from "../store";
 import { indexParts, nameButtons } from "./indexParts";
 import { detectGarment, type View } from "./request";
 import { dropRuledOut, markRuledOut } from "./suppress";
+import { matchColours } from "./colours";
 import { setOriginal, setPhoto, setSketchUi, sketchUi } from "./state";
 
 export { briefToRequest } from "./request";
@@ -81,7 +82,9 @@ export async function drawBackView(front: Sketch): Promise<Sketch> {
   setSketchUi({ backBusy: true, backError: null });
   try {
     const r = await postDraw({ request: front.request, view: "back" });
-    const sketch = { ...toSketch({ ...r, garment: ui.garment ?? r.garment }, front.source, store().brief), source: front.source };
+    const drawn = toSketch({ ...r, garment: ui.garment ?? r.garment }, front.source, store().brief);
+    // Same garment, same colours: F13 draws the back from its own request and can drift a shade (or more).
+    const sketch = { ...drawn, svg: matchColours(drawn, front).svg, source: front.source };
     setSketchUi({ back: { forRequest: front.request, sketch } });
     return sketch;
   } catch (e) {

@@ -36,6 +36,21 @@ export const ALIASES: Record<string, PartName | null> = {
   hem: "hem", "hem band": "hem", hemline: "hem", "bottom band": "hem", "rib hem": "hem",
   lining: "lining", "coat lining": "lining", "jacket lining": "lining",
   "bust cup": "bodice", cup: "bodice", bust: "bodice", hoodie: "hood",
+  // Names seen in the sketch loop (docs/sketch-loop.md, round 1)
+  bib: "bodice", "bib panel": "bodice", "side bib panel": "bodice", "neck insert": "bodice", "modesty panel": "bodice",
+  panel: "body", "side panel": "body", "underarm panel": "body", "side body": "body", "centre front panel": "body",
+  "wrap panel": "body", "inner wrap panel": "body", "inner flap": "body", "front flap": "body", "storm flap": "yoke",
+  "back storm flap": "yoke", neckline: "collar", "neck opening": "collar", "neckline trim": "collar",
+  crotch: "leg", "trouser panel": "leg", "inner trouser panel": "leg", "outer trouser panel": "leg", "leg panel": "leg",
+  "short leg": "leg", "short leg panel": "leg",
+  print: "body", "chest print": "body", graphic: "body", logo: "body", motif: "body", star: "body", "star print": "body",
+  pleat: "skirt", "pleat panel": "skirt", "front pleat": "skirt", "box pleat": "skirt", "pleated skirt panel": "skirt",
+  vent: "skirt", "back vent": "skirt", "centre back vent": "skirt", "center back vent": "skirt", slit: "skirt",
+  "side slit": "skirt", "back slit": "skirt", "sleeve vent": "sleeve", "sleeve placket": "sleeve", "cuff placket": "sleeve",
+  "pocket lining": "pocket", "pocket bag": "pocket", "cuff strap": "cuff", "cuff tab": "cuff", "cuff buckle": "cuff",
+  "ribbed hem": "hem", "ribbed collar": "collar", epaulette: "strap", "shoulder epaulette": "strap",
+  "shoulder tab": "strap", "crossed back strap": "strap",
+  inseam: null, outseam: null, "outer seam": null, "inner seam": null, "side edge": null, edge: null, "hem corner": null,
   seam: null, "side seam": null, "vertical seam": null, "seam binding": null, topstitching: null,
   button: null, buttons: null, "ruled out": null, buttonhole: null, "button hole": null, label: null, rivet: null, stitching: null,
   // Spanish (F13 es: cuerpo, manga, puño, cuello, puente, pala, bolsillo del pecho, botón, etiqueta, ...)
@@ -134,6 +149,8 @@ export function nameButtons(svg: string): string {
   return out;
 }
 
+const GARMENT_BODY = /^(?:[\p{L}-]+ )?(?:hoodie|sweatshirt|shirt|t-shirt|tee|blouse|top|jacket|coat|blazer|dress|jumpsuit|bomber)(?: (?:body|back|front))*(?: panel)?$/u;
+
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const ALIAS_KEYS = Object.keys(ALIASES).sort((a, b) => b.length - a.length);
 
@@ -141,6 +158,8 @@ const ALIAS_KEYS = Object.keys(ALIASES).sort((a, b) => b.length - a.length);
 export function partOf(name: string): PartName | null | undefined {
   const n = name.toLowerCase().replace(/[_]+/g, " ").replace(/\s+/g, " ").trim();
   if (n in ALIASES) return ALIASES[n];
+  // "hoodie body", "jacket back", "coat back panel": the garment itself, not its hood ("hoodie" alone is the hood).
+  if (GARMENT_BODY.test(n)) return "body";
   // Longest alias that appears as a whole word ("left pant leg" -> pant leg).
   for (const alias of ALIAS_KEYS) {
     if (new RegExp(`(^|[^\\p{L}])${escape(alias)}($|[^\\p{L}])`, "u").test(n)) return ALIASES[alias];
@@ -167,8 +186,17 @@ function forGarment(p: PartName, garment: Garment | null | undefined, name = "")
     if (garment === "t-shirt" || garment === "hoodie" || garment === "blouse") return "body";
   }
   if (garment === "dress" && p === "body") return "bodice";
+  // Only dresses and jumpsuits have a bodice; elsewhere it is the body ("upper bodice" of a blouse).
+  if (p === "bodice" && garment !== "dress" && garment !== "jumpsuit") return BOTTOMS.includes(garment) ? "waistband" : "body";
+  // A "skirt" on anything but a skirt or dress: a coat's or peplum's lower body, a trouser's pleat, a ruffle on a blouse.
+  if (p === "skirt" && garment !== "skirt" && garment !== "dress") {
+    if (garment === "trousers" || garment === "shorts" || garment === "jumpsuit") return "leg";
+    return "body";
+  }
   // On a top, a "waistband" (es: pretina) is the hem band.
   if (!BOTTOMS.includes(garment) && garment !== "dress" && garment !== "jumpsuit" && p === "waistband") return "hem";
+  // A skirt's "body" or "side panel" is the skirt.
+  if (garment === "skirt" && (p === "body" || p === "bodice")) return "skirt";
   // Trousers: "body" means the legs.
   if ((garment === "trousers" || garment === "shorts") && p === "body") return "leg";
   return p;
@@ -233,6 +261,18 @@ export function indexParts(svg: string, garment?: Garment | null): Sketch["parts
       else keep.push(id);
     }
     if (keep.length) parts.sleeve = keep; else delete parts.sleeve;
+  }
+
+  // A drawstring on trousers, shorts, skirts, dresses or jumpsuits is not a hood: it ties the waist or the hem.
+  if (garment && parts.hood?.length && !["hoodie", "jacket", "coat", "t-shirt", "shirt", "blouse"].includes(garment)) {
+    const ys = all.map((c) => c.bbox).filter(Boolean) as NonNullable<Component["bbox"]>[];
+    const top = Math.min(...ys.map((b) => b[1])), bottom = Math.max(...ys.map((b) => b[3]));
+    for (const id of parts.hood) {
+      const b = all.find((c) => c.id === id)?.bbox;
+      const low = b ? (b[1] + b[3]) / 2 > top + (bottom - top) * 0.5 : false;
+      add(low ? (garment === "dress" || garment === "skirt" ? "hem" : "cuff") : (garment === "dress" || garment === "jumpsuit" ? "belt" : "waistband"), id);
+    }
+    delete parts.hood;
   }
 
   // Fallback by position for groups without a (known) name, relative to the whole drawing's extent.
