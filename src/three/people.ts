@@ -164,7 +164,9 @@ export function personGroup(gltf: GLTF, av: Avatar, pose: Pose = {}, opts: Outfi
     // briefs for her (leg openings rising to the hip), short boxers for him
     const leg = woman ? hipY - 10 + 0.9 * Math.max(0, s - 3.5) : hipY - 13;
     let f = Math.min(top - y, y - leg);
-    if (woman && part === TORSO) f = Math.max(f, Math.min(y - (bustY - 7.5), bustY + 5.5 - y));
+    // the bra only where nothing else covers the bust (under a dress or a top it would show through any gap as a dark
+    // mark; the garment hides the bust anyway)
+    if (woman && part === TORSO && opts.base === "tee") f = Math.max(f, Math.min(y - (bustY - 7.5), bustY + 5.5 - y));
     return f;
   };
   // base clothes: one level set (positive inside) and its colour per vertex
@@ -396,7 +398,10 @@ export function fitAvatarToPerson(av: Avatar, cloud: { x: number; y: number; z: 
     const j = joints[leg.side];
     if (!j) return leg;
     const side = leg.side > 0 ? "left" : "right", zones = [leg.side > 0 ? LEG_L : LEG_R];
-    const th = radiusAround(cloud, zones, j.hip, j.knee, 5, 0.25, 0.98),   // below the seat (the torso holds the hips)
+    // below the seat (the torso holds the hips); with base trousers under a top, from the hip down and all of
+    // them inside (a shirt tail falls over the thighs)
+    const under = cloud.some((p) => p.shell);
+    const th = radiusAround(cloud, zones, j.hip, j.knee, 5, under ? 0.05 : 0.25, under ? 0.995 : 0.98),
       sh = radiusAround(cloud, zones, j.knee, j.ankle, 3.5);
     set(`thigh_${side}`, j.hip, j.knee, th);
     set(`shin_${side}`, j.knee, j.ankle, sh);
