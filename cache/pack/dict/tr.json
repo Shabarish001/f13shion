@@ -1,31 +1,4 @@
 {
- "Full-size file for a plotter (SVG)": "Çizici (plotter) için tam boy dosya (SVG)"
-}lçeğini kontrol edin",
- "Cut from": "Kumaş",
- "Cut line (seam allowance included)": "Kesim hattı (dikiş payı dahil) ",
- "Cut": "Kesim",
- "Fabric per size (one garment, same marker rules)": "Bedene göre kumaş (tek ürün, aynı pastal kuralları) ",
- "Grain line: parallel to the selvedge": "Düz boy ipliği: kumaş kenarına paralel",
- "Hem the legs: double-fold hem, topstitch or blind-stitch": "Paça baskısı: çift katlama baskı, üst dikiş veya gizli baskı",
- "Hem the skirt: narrow double-fold hem": "Etek ucu baskısı: dar çift katlama baskı",
- "Hem the sleeves: double-fold hem, topstitch close to the fold": "Kol ağzı baskısı: çift katlama baskı, kat yerinden çima",
- "Hood drawcord: twice the hood height + 30 cm, tipped ends": "Kapüşon kordonu: kapüşon yüksekliğinin iki katı + 30 cm, uçları kapsüllü",
- "Hood front, one each side of centre, 1.5 cm in from the edge, interfacing patch behind each": "Kapüşon önü, orta hattın her iki yanında birer adet, kenardan 1.5 cm içeride, arkalarında tela takviyesi",
- "Labels: main label at centre back neck (waistband for trousers and skirts), size and care label in the left side seam": "Etiketler: arka yaka ortasında ana etiket (pantolon ve eteklerde kemerde), sol yan dikişte beden ve yıkama talimatı",
- "Legend": "Açıklama",
- "Metal eyelets": "Metal kuşgözü",
- "Notch: snip 0.5 cm into the seam allowance": "Çıt: dikiş payına 0.5 cm çıt atın",
- "Page map": "Sayfa planı",
- "Page": "Sayfa",
- "Pattern pieces at true scale": "Tam ölçekli kalıp parçaları",
- "Placement of a piece sewn on top": "Üste dikilecek parça yerleşimi",
- "Print at 100 % (actual size): never \"fit to page\". The square must measure 10 × 10 cm.": "% 100 (gerçek boyutta) yazdırın: asla \"sayfaya sığdır\" seçmeyin. Kare 10 × 10 cm olmalıdır.",
- "Rib knit (1×1)": "Ribana (1×1)",
- "Seam allowance included": "Dikiş payı dahil",
- "Sewing line": "Dikiş hattı",
- "Size": "Beden",
- "Trim all threads, press, measure against the size chart within tolerance, fold and bag": "İplikleri temizleyin, ütüleyin, tolerans dahilinde ölçü tablosuna göre ölçün, katlayın ve poşetleyin",
- "Trim each page along its dotted frame and butt the pages together, matching the page names at the edges. Each piece is drawn once: cut it as many times as its label says.": "Her sayfayı noktalı çerçevesinden kesin ve kenarlardaki sayfa adlarını eşleştirerek sayfaları uç uca birleştirin. Her parça bir kez çizilmiştir: etiketinde yazan sayı kadar kesin.",
- "grain": "düz boy ipliği",
- "pair: left + right": "çift: sol + sağ"
+ "Tolerance": "Tolerans"
+}tter (SVG)": "Çizici (plotter) için tam boy dosya (SVG)"
 }

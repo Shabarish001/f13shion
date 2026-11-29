@@ -219,13 +219,37 @@ const MOTIFS: [string, RegExp][] = [
 ];
 const FILLER = /\b(a|an|the|one|small|little|tiny|cute|embroidered|embroidery|patch|motif|graphic|icon|print(ed)?|on|of|the|chest|back|sleeve|pocket|front|left|right|please)\b/gi;
 
+// Lettering ("the word PARIS", "text 'Hello'", "Schriftzug BERLIN", "las letras AMOR"): F13 must get the user's exact
+// characters, casing and all, so lettering is never lowercased or reduced to filler-free words.
+const LETTER_WORDS = "word|words|text|letters?|lettering|writing|slogan|saying|says|initials?|monogram|name|schriftzug|wort|text|buchstaben?|palabra|palabras|texto|letras?";
+const LETTERING = new RegExp(`\\b(${LETTER_WORDS})\\b`, "i");
+const PLACE_TAIL = /\s+(?:on|onto|across|over|at|to|auf|am|an|in|en|sobre|a|al)\s+(?:the|die|der|den|dem|el|la|los|las)?\s*(?:chest|back|front|sleeves?|pocket|brust|rücken|ärmel|tasche|pecho|espalda|manga|bolsillo)\b.*$/i;
+
+/** The exact text to letter, or null when the motif is not lettering. Keeps casing and inner punctuation. */
+export function letteringText(prompt: string): string | null {
+  const quoted = prompt.match(/["“”„«»‘’']([^"“”„«»‘’']{1,40})["“”„«»‘’']/);
+  if (quoted) return quoted[1].trim();
+  const kw = prompt.match(new RegExp(`\\b(?:${LETTER_WORDS})\\b[:\\s]+(.+)$`, "i"));
+  if (kw) {
+    const t = kw[1].replace(PLACE_TAIL, "").replace(/^(?:the|a|an|of)\s+/i, "").replace(/[.,!?]+$/, "").trim();
+    if (t) return t;
+  }
+  const caps = prompt.match(/(?:^|\s)([A-ZÄÖÜÉÑ][A-ZÄÖÜÉÑ0-9&'-]{2,}(?:\s+[A-ZÄÖÜÉÑ0-9&'-]{2,})*)(?=[\s.,!?]|$)/);
+  return caps ? caps[1] : null;
+}
+
 /** The motif in canonical words: "a small embroidered Bee on the chest" -> "bee". */
 export function canonicalMotif(prompt: string): string {
+  const text = letteringText(prompt);
+  if (text) return `"${text}"`;
   for (const [name, re] of MOTIFS) if (re.test(prompt)) return name;
   const core = prompt.toLowerCase().replace(/[^\p{L}\p{N}\s-]/gu, " ").replace(FILLER, " ").replace(/\s+/g, " ").trim();
   return core || prompt.toLowerCase().trim();
 }
 
 /** The F13 drawing request for a graphic. Deterministic: same motif, same request, same cache key. */
-export const motifRequest = (prompt: string) =>
-  `a small embroidered ${canonicalMotif(prompt)}, flat vector, centred, plain background`;
+export function motifRequest(prompt: string): string {
+  const text = letteringText(prompt);
+  if (text) return `the text "${text}" as embroidered lettering, exactly these characters and capitals, flat vector, centred, plain background`;
+  return `a small embroidered ${canonicalMotif(prompt)}, flat vector, centred, plain background`;
+}

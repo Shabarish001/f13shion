@@ -7,6 +7,7 @@ import { COMMAND_MODEL, REVISE_MODEL, revise, routeCommand } from "../../server/
 import type { Call, CommandState } from "./tools.ts";
 import type { Spec } from "../contract.ts";
 import { mergeSpec, specFacts } from "./merge.ts";
+import { motifRequest } from "./tools.ts";
 
 const SHIRT_PIECES = ["yoke", "back", "front_left", "front_right", "sleeve_left", "sleeve_right", "cuff_left", "cuff_right",
   "collar_stand", "collar", "pocket", "sleeve_placket_left", "sleeve_placket_right"];
@@ -115,6 +116,9 @@ export const CASES: Case[] = [
   c("en", S.shirt, "Put a B on the chest.", { name: "place_graphic", args: { pieceId: "front_left", prompt: "~bee" } }),
   c("de", S.shirt, "Setz ein B auf die Brust", { name: "place_graphic", args: { pieceId: "front_left", prompt: "~bee" } }),
   c("en", S.shirt, "put the letter B on the back", { name: "place_graphic", args: { pieceId: "back", prompt: "~B" } }),
+  // lettering keeps the user's exact text and capitals
+  c("en", S.shirt, "put the word PARIS on the back", { name: "place_graphic", args: { pieceId: "back", prompt: "~PARIS" } }),
+  c("de", S.shirt, "Schreib BERLIN auf die Brust", { name: "place_graphic", args: { pieceId: "front_left", prompt: "~BERLIN" } }),
 ];
 
 /** Colours count as right when they are close to the expected one (RGB distance), since names are fuzzy. */
@@ -227,7 +231,27 @@ async function runDrifts() {
   console.log(`== change_design drift (${REVISE_MODEL}): ${pass}/${DRIFTS.length}`);
 }
 
+// ---- motif requests (pure, no network): canonical for pictures, exact text and casing for lettering ----
+const MOTIFS: [string, string][] = [
+  ['the word "PARIS"', '"PARIS"'], ["put the word PARIS on the back", '"PARIS"'], ["the text Hello World on the chest", '"Hello World"'],
+  ["Schriftzug BERLIN", '"BERLIN"'], ["las letras AMOR en la espalda", '"AMOR"'], ["the word Paris", '"Paris"'],
+  ["a small embroidered Bee on the chest", "a small embroidered bee,"], ["eine kleine Biene", "a small embroidered bee,"],
+  ["a cute little dragon", "a small embroidered dragon,"],
+];
+function runMotifs() {
+  let pass = 0;
+  for (const [prompt, want] of MOTIFS) {
+    const got = motifRequest(prompt);
+    const ok = got.includes(want);
+    if (ok) pass++; else console.log(`   ✗ motif ${JSON.stringify(prompt)} -> ${got} (want ${want})`);
+  }
+  console.log(`== motif requests: ${pass}/${MOTIFS.length}`);
+  return pass === MOTIFS.length;
+}
+
 async function main() {
+  runMotifs();
+  if (process.env.MOTIFS_ONLY) return;
   if (process.env.DRIFT_ONLY) return runDrifts();
   const models = process.argv.slice(2).length ? process.argv.slice(2) : [COMMAND_MODEL];
   for (const m of models) {
