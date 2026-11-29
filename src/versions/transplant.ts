@@ -30,7 +30,14 @@ function mount(svg: string): { svg: SVGSVGElement; remove(): void } {
 const groups = (svg: SVGSVGElement) => [...svg.querySelectorAll<SVGGElement>('g[id^="component-"]')];
 
 function union(list: Element[]): Box | null {
-  const boxes = list.map((e) => (e as SVGGraphicsElement).getBBox()).filter((b) => b.width || b.height);
+  const boxes = list.flatMap((e) => {
+    try {
+      const b = (e as SVGGraphicsElement).getBBox();
+      return b.width || b.height ? [b] : [];
+    } catch {
+      return [];
+    }
+  });
   if (!boxes.length) return null;
   const x = Math.min(...boxes.map((b) => b.x)), y = Math.min(...boxes.map((b) => b.y));
   return { x, y, w: Math.max(...boxes.map((b) => b.x + b.width)) - x, h: Math.max(...boxes.map((b) => b.y + b.height)) - y };
@@ -128,7 +135,7 @@ function backing(svg: SVGSVGElement, changed: SVGGElement[]) {
 
 const colourOf = (list: SVGGElement[]) => {
   const shapes = list.flatMap((g) => [...g.querySelectorAll<SVGElement>(SHAPES)]);
-  const area = (e: SVGElement) => { const b = (e as unknown as SVGGraphicsElement).getBBox(); return b.width * b.height; };
+  const area = (e: SVGElement) => { try { const b = (e as unknown as SVGGraphicsElement).getBBox(); return b.width * b.height; } catch { return 0; } };
   return shapes.sort((a, b) => area(b) - area(a))[0]?.getAttribute("fill") ?? null;
 };
 const far = (a: string | null, b: string | null) => {

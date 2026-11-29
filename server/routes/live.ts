@@ -25,7 +25,9 @@ import { Router } from "express";
 import { GEMINI_BASE, geminiAuthHeaders, geminiConfigured, MISSING_KEY } from "../ai.ts";
 import { ArgSchemas, TOOL_DEFS, type Call } from "../../src/voice/tools.ts";
 import { acceptWs, connectWs, WsHandshakeError, type WsConn } from "./live-ws.ts";
-import { SAY_VOICE } from "./say.ts";
+import { SAY_VOICE, voiceOf } from "./say.ts";
+
+const LOCAL_ORIGIN = /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d{1,5})?$/;
 
 export const LIVE_MODELS = [
   process.env.AI_MODEL_LIVE ?? "gemini-3.8-live",
@@ -35,7 +37,9 @@ export const LIVE_MODELS = [
 /** Live-capable models from the API's own list (cached), so a renamed model doesn't silently break Talk. */
 let listed: { at: number; models: string[]; error?: string } | null = null;
 export async function liveModelsFromApi(): Promise<{ models: string[]; error?: string }> {
-  if (listed && Date.now() - listed.at < 30 * 60_000) return listed;
+  if (!geminiConfigured()) return { models: [], error: MISSING_KEY };
+  const ttl = listed && !listed.error ? 30 * 60_000 : 30_000;
+  if (listed && Date.now() - listed.at < ttl) return listed;
   try {
     const r = await fetch(`${GEMINI_BASE}/models?pageSize=200`, { headers: geminiAuthHeaders(), signal: AbortSignal.timeout(4000) });
     const j = (await r.json()) as { models?: { name: string; supportedGenerationMethods?: string[] }[]; error?: { message?: string } };
@@ -58,7 +62,7 @@ export async function liveModels(): Promise<string[]> {
   return [...LIVE_MODELS.filter((m) => models.includes(m)), ...rest].slice(0, 3);
 }
 const LIVE_URL = () => process.env.LIVE_URL ?? "wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent";
-const SETUP_MS = 2500;
+const SETUP_MS = 5000;
 
 // ---------------- pure mapping (unit-tested in src/assistant/live.check.ts) ----------------
 
@@ -181,11 +185,13 @@ export async function openLive(setupFor: (model: string) => object, budgetMs = S
   for (const model of models) {
     const left = deadline - Date.now();
     if (left < 300) { errors.push(`${model}: no time left`); break; }
+    const stepBudget = Math.min(2000, left);
+    const stepDeadline = Date.now() + stepBudget;
     const t0 = Date.now();
     try {
-      const conn = await connectWs(LIVE_URL(), geminiAuthHeaders(), left);
+      const conn = await connectWs(LIVE_URL(), geminiAuthHeaders(), stepBudget);
       const ok = await new Promise<void>((resolve, reject) => {
-        const timer = setTimeout(() => { conn.close(1000, "setup timeout"); reject(new Error(`no setupComplete within ${left} ms`)); }, Math.max(200, deadline - Date.now()));
+        const timer = setTimeout(() => { conn.close(1000, "setup timeout"); reject(new Error(`no setupComplete within ${stepBudget} ms`)); }, Math.max(200, stepDeadline - Date.now()));
         const onMsg = (data: Buffer) => {
           const j = parse(data);
           if (j?.setupComplete) { clearTimeout(timer); conn.off("message", onMsg); conn.off("close", onClose); resolve(); }
@@ -256,7 +262,9 @@ function session(browser: WsConn) {
     if (m?.type === "start" && !started) {
       started = true;
       try {
-        const u = await openLive((model) => liveSetup(model, m.state, typeof m.lang === "string" ? m.lang : "en", typeof m.voice === "string" ? m.voice : SAY_VOICE));
+        const lang = typeof m.lang === "string" && /^[a-z]{2,5}(?:-[A-Za-z0-9]{2,8})?$/.test(m.lang) ? m.lang : "en";
+        const voice = voiceOf(m.voice);
+        const u = await openLive((model) => liveSetup(model, m.state, lang, voice));
         if (ending || !browser.isOpen) { u.conn.close(1000, "browser gone"); return; }
         up = u.conn;
         console.log(`[live] session on ${u.model} (setup ${u.ms} ms)`);
@@ -294,7 +302,13 @@ function session(browser: WsConn) {
 
 /** http "upgrade" handler: `server.on("upgrade", liveUpgrade)` in server/index.ts. Other paths are refused. */
 export function liveUpgrade(req: http.IncomingMessage, socket: Duplex, head: Buffer) {
+  socket.on("error", () => {});
   if ((req.url ?? "").split("?")[0] !== "/api/live") { socket.destroy(); return; }
+  const origin = req.headers.origin;
+  if (origin && !LOCAL_ORIGIN.test(origin)) {
+    socket.end("HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n");
+    return;
+  }
   const ws = acceptWs(req, socket, head);
   if (ws) session(ws);
 }

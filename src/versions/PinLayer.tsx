@@ -25,7 +25,8 @@ export function PinLayer({ root }: { root: RefObject<HTMLElement | null> }) {
   const brief = useStore((s) => s.brief);
   const busy = useStore((s) => s.busy.sketch || s.busy.spec);
   const backView = useSketchUi((s) => s.view === "back");
-  const { pins, mode, open } = useVersions();
+  const { pins, mode, open, current } = useVersions();
+  const visiblePins = pins.filter((p) => current == null || p.on <= current || p.made === current);
   const [find] = useState(() => () => findLive(root.current)());
   const { boxes, host, svg } = usePartBoxes(root, find, sketch);
   const [hover, setHover] = useState<PartName | null>(null);
@@ -72,7 +73,7 @@ export function PinLayer({ root }: { root: RefObject<HTMLElement | null> }) {
       {capture && hb && !draft && <PartOutline box={hb} label={partLabel(hover!)} />}
       {draft && boxes[draft.part] && <PartOutline box={boxes[draft.part]!} label={partLabel(draft.part)} />}
       {draft && (() => { const pos = at(draft); return pos ? <span className="vr-pin vr-pin--draft" style={{ left: pos.x - 13, top: pos.y - 13 }} aria-hidden>{(pins.at(-1)?.n ?? 0) + 1}</span> : null; })()}
-      {pins.map((p) => {
+      {visiblePins.map((p) => {
         const pos = at(p);
         if (!pos) return null;
         return (
@@ -83,7 +84,7 @@ export function PinLayer({ root }: { root: RefObject<HTMLElement | null> }) {
         );
       })}
       {open != null && (() => {
-        const p = pins.find((x) => x.n === open);
+        const p = visiblePins.find((x) => x.n === open);
         const pos = p && at(p);
         return p && pos ? <PinCard pin={p} x={pos.x} y={pos.y} root={root} /> : null;
       })()}

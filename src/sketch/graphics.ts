@@ -23,7 +23,13 @@ export function graphicView(p: Pick<Piece, "pattern">): "front" | "back" | "both
 
 /** A graphic's own SVG made safe to nest: its ids renamed so they never look like the drawing's parts. */
 function nested(svg: string, gid: string, x: number, y: number, w: number, h: number): string {
-  const inner = svg.replace(/<\?xml[^>]*>/, "").replace(/\bid="component-(\d+)"/g, `id="${gid}-$1"`).replace(/\bdata-component-id="[^"]*"/g, "");
+  const pref = (id: string) => (id.startsWith(`${gid}-`) ? id : `${gid}-${id}`);
+  const inner = svg
+    .replace(/<\?xml[^>]*>/, "")
+    .replace(/\bid="([^"]+)"/g, (_m, id: string) => `id="${pref(id)}"`)
+    .replace(/\burl\(#([^)]+)\)/g, (_m, id: string) => `url(#${pref(id)})`)
+    .replace(/\b((?:xlink:)?href)="#([^"]+)"/g, (_m, attr: string, id: string) => `${attr}="#${pref(id)}"`)
+    .replace(/\bdata-component-id="[^"]*"/g, "");
   const vb = inner.match(/<svg\b[^>]*\bviewBox="([^"]+)"/)?.[1]
     ?? (() => { const wv = inner.match(/<svg\b[^>]*\bwidth="([\d.]+)/)?.[1], hv = inner.match(/<svg\b[^>]*\bheight="([\d.]+)/)?.[1]; return wv && hv ? `0 0 ${wv} ${hv}` : "0 0 1024 1024"; })();
   return inner.replace(/<svg\b[^>]*>/, `<svg data-graphic="${gid}" x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${w.toFixed(1)}" height="${h.toFixed(1)}" viewBox="${vb}" preserveAspectRatio="xMidYMid meet" overflow="visible">`);

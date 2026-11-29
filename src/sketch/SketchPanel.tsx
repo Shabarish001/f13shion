@@ -46,6 +46,7 @@ function useElapsed(on: boolean) {
 export function SketchPanel() {
   const front = useStore((s) => s.sketch);
   const drawing = useStore((s) => s.busy.sketch);
+  const specBusy = useStore((s) => s.busy.spec);
   const colors = useStore((s) => s.spec.colors);
   const prints = useStore((s) => s.spec.prints);
   const brief = useStore((s) => s.brief);
@@ -110,10 +111,6 @@ export function SketchPanel() {
     [sketch, ruledIds, coveredIds],
   );
 
-  // The spec colours when this design arrived. Only a colour changed since then repaints a part, so a new
-  // drawing isn't repainted with the previous design's colours while its own spec is still on the way.
-  const baseline = useMemo(() => (front ? store().spec.colors : {}), [front]);
-
   // A new design starts with every part visible and no menu open.
   useEffect(() => { setHidden([]); setMenu(null); setHover(null); }, [front]);
   useEffect(() => { setMenu(null); }, [view]);
@@ -126,9 +123,12 @@ export function SketchPanel() {
     svg.setAttribute("aria-label", `${view === "back" ? "Back" : "Front"} view sketch`);
 
     svg.querySelector("defs#f13-prints")?.remove();
+    const rawDefs = Object.entries(prints).map(([part, p]) => patternSvg(part as PartName, p as Print)).join("");
     const defs = document.createElementNS("http://www.w3.org/2000/svg", "defs");
     defs.id = "f13-prints";
-    defs.innerHTML = Object.entries(prints).map(([part, p]) => patternSvg(part as PartName, p as Print)).join("");
+    defs.innerHTML = rawDefs
+      ? sanitize(`<svg xmlns="http://www.w3.org/2000/svg">${rawDefs}</svg>`).replace(/^<svg\b[^>]*\/>$|^<svg\b[^>]*>|<\/svg>$/gi, "")
+      : "";
     svg.prepend(defs);
 
     const nowShown: Partial<Record<PartName, string>> = {};
@@ -139,8 +139,8 @@ export function SketchPanel() {
       // The part's average drawn colour, to decide whether the spec colour is a real change.
       const rgbs = shapes.map((el) => hexToRgb(el.getAttribute("data-orig-fill")!)).filter(Boolean) as number[][];
       const avg = rgbs.length ? rgbToHex([0, 1, 2].map((i) => rgbs.reduce((s, c) => s + c[i], 0) / rgbs.length)) : null;
-      const want = colors[part];
-      const recolor = want && want !== baseline[part] && (!avg || colorDistance(want, avg) > RECOLOR_THRESHOLD) ? want : null;
+      const want = !specBusy ? colors[part] : undefined;
+      const recolor = want && (!avg || colorDistance(want, avg) > RECOLOR_THRESHOLD) ? want : null;
       const fill = prints[part] ? `url(#${patternId(part)})` : recolor;
       const shownColor = recolor ?? avg;
       if (shownColor) nowShown[part] = shownColor;
@@ -209,7 +209,7 @@ export function SketchPanel() {
         }
       } catch { /* not rendered yet */ }
     } else if (orig) svg.setAttribute("viewBox", orig);
-  }, [html, sketch, view, baseline, colors, prints, hidden, hover, menu, fit, ruledIds, coveredIds, idToPart]);
+  }, [html, sketch, view, specBusy, colors, prints, hidden, hover, menu, fit, ruledIds, coveredIds, idToPart]);
 
   // Selected piece (from here, the pattern or the 3D) -> outline its part in the drawing.
   useSelectionHighlight(host, sketch, view, html);
@@ -417,6 +417,11 @@ function PartMenu(props: {
             {t ?? "plain"}
           </button>
         ))}
+        {print === "f13" && (
+          <button key="f13" type="button" className="chip on" aria-pressed={true} onClick={() => {}}>
+            motif
+          </button>
+        )}
       </div>
       <div className="part-menu-row">
         <button className="chip" onClick={props.onHide}>Hide</button>
@@ -444,7 +449,7 @@ const CSS_TEXT = `
 .sk-host svg { width: 100%; height: 100%; display: block; }
 .sk-host g[data-part] { cursor: pointer; outline: none; }
 .sk-host g.hl path, .sk-host g.hl circle, .sk-host g.hl rect, .sk-host g.hl polygon, .sk-host g.hl ellipse { stroke: var(--accent, #22443a); stroke-width: 3; stroke-dasharray: 6 4; paint-order: stroke; }
-.sk-host g[data-part]:focus-visible path, .sk-host g[data-part]:focus-visible circle { stroke: var(--accent, #22443a); stroke-width: 4; stroke-dasharray: 6 4; paint-order: stroke; }
+.sk-host g[data-part]:focus-visible path, .sk-host g[data-part]:focus-visible circle, .sk-host g[data-part]:focus-visible rect, .sk-host g[data-part]:focus-visible polygon, .sk-host g[data-part]:focus-visible ellipse { stroke: var(--accent, #22443a); stroke-width: 4; stroke-dasharray: 6 4; paint-order: stroke; }
 .sk-host g[data-part]:focus { outline: none; }
 .sk-empty { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; text-align: center; color: var(--ink-2, #555); padding: 16px; }
 .sk-progress { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-weight: 500; color: var(--ink, #1b1d1b); pointer-events: none; }

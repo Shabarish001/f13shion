@@ -1,8 +1,9 @@
 // The version strip (V1 · V2 · V3 · Compare in the sketch toolbar) and the read-only views it opens: one older
 // version, or two side by side. "Use this version" makes a version the live design again (one undo step).
 import DOMPurify from "dompurify";
-import { useLayoutEffect, useMemo, useRef, type ReactNode } from "react";
-import type { PartName, Sketch } from "../contract";
+import { useId, useLayoutEffect, useMemo, useRef, type ReactNode } from "react";
+import type { PartName, Print, Sketch, Spec } from "../contract";
+import { colorDistance, hexToRgb, patternId, patternSvg, rgbToHex } from "../sketch/prints";
 import { useStore } from "../store";
 import { usePartBoxes } from "./boxes";
 import { closeCompare, compare, partLabel, restoreVersion, useVersions, view, type Version } from "./store";
@@ -80,7 +81,7 @@ function VersionCard({ v, live, side, other }: { v: Version; live: boolean; side
         <span className="vr-cap-what">{v.comment ? <>Comment {v.comment.pin} · <b>{partLabel(v.comment.part)}</b>: {v.comment.text}</> : v.label}</span>
         <span className="gl-mono vr-cap-t">{clock(v.at)}</span>
       </figcaption>
-      <VersionSvg sketch={v.sketch} pin={v.comment ? v.comment : null} label={`Version ${v.n} sketch`} />
+      <VersionSvg sketch={v.sketch} spec={v.spec} pin={v.comment ? v.comment : null} label={`Version ${v.n} sketch`} />
       <div className="vr-fig-foot">
         {side && other && versions.length > 2 && (
           <label className="gl-label">SHOW
@@ -100,21 +101,55 @@ function VersionCard({ v, live, side, other }: { v: Version; live: boolean; side
 
 const order = (side: "a" | "b", n: number, o: number): [number, number] => (side === "a" ? [n, o] : [o, n]);
 
+const VER_SHAPES = "path,circle,rect,polygon,ellipse,polyline,line";
+const VER_RECOLOR_THRESHOLD = 40;
+
 /** A version's drawing, read-only, zoomed to fit, with the pin of the comment that made it. */
-export function VersionSvg({ sketch, pin, label }: { sketch: Sketch; pin: { pin: number; part: PartName } | null; label: string }) {
+export function VersionSvg({ sketch, spec, pin, label }: { sketch: Sketch; spec?: Spec; pin: { pin: number; part: PartName } | null; label: string }) {
   const box = useRef<HTMLDivElement>(null);
+  const uid = useId().replace(/:/g, "");
   const html = useMemo(() => DOMPurify.sanitize(sketch.svg, { USE_PROFILES: { svg: true, svgFilters: true } }), [sketch]);
   useLayoutEffect(() => {
     const svg = box.current?.querySelector("svg");
     if (!svg) return;
     svg.setAttribute("role", "img");
     svg.setAttribute("aria-label", label);
+    if (spec) {
+      svg.querySelector("defs#f13-prints")?.remove();
+      const rawDefs = Object.entries(spec.prints ?? {})
+        .map(([part, p]) => (p ? patternSvg(part as PartName, p as Print) : ""))
+        .join("");
+      if (rawDefs) {
+        const defs = document.createElementNS("http://www.w3.org/2000/svg", "defs");
+        defs.id = "f13-prints";
+        defs.innerHTML = DOMPurify.sanitize(`<svg xmlns="http://www.w3.org/2000/svg">${rawDefs}</svg>`, { USE_PROFILES: { svg: true, svgFilters: true } })
+          .replace(/^<svg\b[^>]*\/>$|^<svg\b[^>]*>|<\/svg>$/gi, "");
+        defs.querySelectorAll("pattern").forEach((el) => { if (el.id) el.id = `${uid}-${el.id}`; });
+        svg.prepend(defs);
+      }
+      for (const [part, ids] of Object.entries(sketch.parts) as [PartName, string[]][]) {
+        const groups = (ids ?? []).map((id) => svg.querySelector<SVGGElement>(`#${CSS.escape(id)}`)).filter(Boolean) as SVGGElement[];
+        const shapes = groups.flatMap((g) => [...g.querySelectorAll<SVGElement>(VER_SHAPES)]);
+        for (const el of shapes) if (!el.hasAttribute("data-orig-fill")) el.setAttribute("data-orig-fill", el.getAttribute("fill") ?? "");
+        const rgbs = shapes.map((el) => hexToRgb(el.getAttribute("data-orig-fill")!)).filter(Boolean) as number[][];
+        const avg = rgbs.length ? rgbToHex([0, 1, 2].map((i) => rgbs.reduce((s, c) => s + c[i], 0) / rgbs.length)) : null;
+        const want = spec.colors?.[part];
+        const recolor = want && (!avg || colorDistance(want, avg) > VER_RECOLOR_THRESHOLD) ? want : null;
+        const fill = spec.prints?.[part] ? `url(#${uid}-${patternId(part)})` : recolor;
+        for (const el of shapes) {
+          const orig = el.getAttribute("data-orig-fill");
+          if (fill && orig !== "none") el.setAttribute("fill", fill);
+          else if (orig) el.setAttribute("fill", orig);
+          else el.removeAttribute("fill");
+        }
+      }
+    }
     try {
       const b = (svg as SVGSVGElement).getBBox();
       const m = Math.max(b.width, b.height) * 0.03;
       if (b.width > 0) svg.setAttribute("viewBox", `${b.x - m} ${b.y - m} ${b.width + 2 * m} ${b.height + 2 * m}`);
     } catch { /* not laid out */ }
-  }, [html, label]);
+  }, [html, label, sketch, spec, uid]);
   const { boxes } = usePartBoxes(box, () => box.current?.querySelector("svg") ?? null, sketch);
   const pb = pin ? boxes[pin.part] : null;
   const fx = useVersions((s) => (pin ? s.pins.find((p) => p.n === pin.pin) : null));

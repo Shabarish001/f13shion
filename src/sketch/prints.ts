@@ -12,10 +12,15 @@ export function defaultPrint(type: Print["type"], base: string): Print {
   return { type, colors: [base, accent], widthCm: type === "stripes" ? 0.8 : type === "check" ? 2 : 0.6 };
 }
 
+const SAFE_HEX = /^#[0-9a-fA-F]{3,8}$/;
+const safeHex = (c: unknown, fallback = "#ffffff") => (typeof c === "string" && SAFE_HEX.test(c.trim()) ? c.trim() : fallback);
+
 /** One <pattern> element (as a string) for a part's print. */
 export function patternSvg(part: PartName, p: Print): string {
-  const [a, b = contrast(a)] = p.colors;
-  const w = Math.max(2, p.widthCm * PX_PER_CM);
+  const a = safeHex(p.colors?.[0], "#ffffff");
+  const b = safeHex(p.colors?.[1], contrast(a));
+  const widthCm = Number.isFinite(p.widthCm) ? Math.min(50, Math.max(0.1, p.widthCm)) : 1;
+  const w = Math.max(2, widthCm * PX_PER_CM);
   const id = patternId(part);
   switch (p.type) {
     case "stripes":
@@ -30,7 +35,7 @@ export function patternSvg(part: PartName, p: Print): string {
         + `<rect width="${w * 3}" height="${w * 3}" fill="${a}"/><circle cx="${w * 1.5}" cy="${w * 1.5}" r="${w / 2}" fill="${b}"/></pattern>`;
     case "f13": {
       // F13's own repeat tile, as a vector image, over the part's colour (B, contract v2.4)
-      const h = w / svgAspect(p.svg ?? "");
+      const h = w / (svgAspect(p.svg ?? "") || 1);
       return `<pattern id="${id}" patternUnits="userSpaceOnUse" width="${w}" height="${h}">`
         + `<rect width="${w}" height="${h}" fill="${a}"/>`
         + (p.svg ? `<image href="${svgDataUrl(p.svg)}" width="${w}" height="${h}" preserveAspectRatio="none"/>` : "") + `</pattern>`;

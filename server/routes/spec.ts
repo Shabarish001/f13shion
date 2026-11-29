@@ -3,7 +3,7 @@
 // structured outputs. Validated with zod; one retry on failure; then the last good spec (or the defaults)
 // with a warning (the pipeline keeps the current design and shows the warning).
 import { createHash } from "node:crypto";
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, rename, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { Router } from "express";
 import { CACHE_DIR, cachedJson } from "../f13.ts";
@@ -130,15 +130,12 @@ async function askModelOnce(brief: string, parts: Sketch["parts"], model: string
   return parseModelAnswer(brief, content, parts);
 }
 
-let lastGood: Spec | null = null;
-
 export async function generateSpecServer(brief: string, parts: Sketch["parts"], model = SPEC_MODEL) {
   const t0 = Date.now();
   let lastErr: unknown;
   for (let attempt = 1; attempt <= 2; attempt++) {
     try {
       const spec = await askModel(brief, parts, model);
-      lastGood = spec;
       return { spec, model, ms: Date.now() - t0, attempts: attempt };
     } catch (e) {
       lastErr = e;
@@ -147,9 +144,9 @@ export async function generateSpecServer(brief: string, parts: Sketch["parts"], 
   }
   console.warn("[spec] giving up:", lastErr);
   return {
-    spec: lastGood ?? defaultSpec(brief),
+    spec: defaultSpec(brief),
     model, ms: Date.now() - t0, attempts: 2,
-    warning: "Couldn't read the design details just now, so the previous spec is kept. Try again in a moment.",
+    warning: "Couldn't read the design details just now, so default details are shown. Try again in a moment.",
   };
 }
 
@@ -165,10 +162,13 @@ export function specCacheInput(brief: string, parts: Sketch["parts"], model = SP
   return `${model}\n${brief.trim()}\n${names.join(",")}`;
 }
 
+let tmpSeq = 0;
 async function writeSpecCache(input: string, spec: Spec) {
   const file = path.join(CACHE_DIR, "spec", `${createHash("sha1").update(input).digest("hex")}.json`);
   await mkdir(path.dirname(file), { recursive: true });
-  await writeFile(file, JSON.stringify({ input, value: spec, savedAt: new Date().toISOString() }, null, 1));
+  const tmp = `${file}.${process.pid}.${++tmpSeq}.tmp`;
+  await writeFile(tmp, JSON.stringify({ input, value: spec, savedAt: new Date().toISOString() }, null, 1));
+  await rename(tmp, file);
 }
 
 /** The /api/spec answer plus where the brief and the drawing disagree (response only, not the contract). */

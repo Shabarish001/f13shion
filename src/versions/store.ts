@@ -112,7 +112,7 @@ export async function comment(part: PartName, text: string, fx: number, fy: numb
     return;
   }
   // one undo step, with whatever is put back after the redraw
-  s.beginStep();
+  s.beginStep(true);
   try {
     await s.change_design(change);
   } finally {
@@ -135,9 +135,14 @@ function resized(pin: Pin): boolean {
   const change = resizeOf(pin.part, pin.text, cm);
   const drawn = change && resize(sketch, pin.part, change, s.spec.garment);
   if (!drawn) return false;
-  s.beginStep();
-  const v = addVersion({ brief: s.brief, sketch: drawn, spec: s.spec, only: pin.part, comment: { pin: pin.n, part: pin.part, text: pin.text }, label: `Comment ${pin.n}` });
-  s.setSketch(drawn);
+  const note = commentToChange(pin.part, pin.text);
+  const nextBrief = s.brief ? `${s.brief}; ${note}` : note;
+  const nextReq = drawn.request ? `${drawn.request}, ${note}` : drawn.request;
+  const nextSketch = nextReq !== drawn.request ? { ...drawn, request: nextReq } : drawn;
+  s.beginStep(true);
+  const v = addVersion({ brief: nextBrief, sketch: nextSketch, spec: s.spec, only: pin.part, comment: { pin: pin.n, part: pin.part, text: pin.text }, label: `Comment ${pin.n}` });
+  s.setBrief(nextBrief);
+  s.setSketch(nextSketch);
   store().endStep();
   updatePin(pin.n, { status: "done", made: v });
   setVs({ compare: [pin.on, v], viewing: null });
@@ -167,7 +172,7 @@ export function restoreVersion(n: number) {
   const v = vs().versions.find((x) => x.n === n);
   const s = store();
   if (!v || s.busy.sketch || s.busy.spec) return;
-  s.beginStep();
+  s.beginStep(true);
   s.setBrief(v.brief);
   s.setSketch(v.sketch);
   s.setSpec(v.spec);
@@ -211,7 +216,7 @@ function addVersion(v: Omit<Version, "n" | "at">): number {
 }
 
 /** The live design becomes V1 if nothing is recorded yet (a design that existed before this module watched). */
-function ensureV1() {
+export function ensureV1() {
   const s = store();
   if (vs().versions.length || !s.sketch || !s.brief) return; // the placeholder sketch is not a version
   addVersion({ brief: s.brief, sketch: s.sketch, spec: s.spec, comment: null, label: "First drawing" });
@@ -277,6 +282,10 @@ useStore.subscribe((s, prev) => {
   }
   if (busy || step) return;
   // Idle changes: undo / "Use this version" bring back an older drawing; recolours update the current version.
+  if (!vs().versions.length && s.sketch && s.brief) {
+    ensureV1();
+    return;
+  }
   if (s.sketch !== prev.sketch) {
     const match = vs().versions.find((v) => v.sketch === s.sketch);
     setVs({ current: match?.n ?? null, viewing: null });

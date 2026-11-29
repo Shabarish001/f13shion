@@ -206,37 +206,59 @@ router.post("/transcribe/warm", (_req, res) => {
   }
 });
 
+export class TranscribeError extends Error {
+  constructor(message: string, public status: number, public detail?: string) {
+    super(message);
+    this.name = "TranscribeError";
+  }
+}
+
+export async function transcribeBuffer(buf: Buffer, filename: string, mimeType: string): Promise<{ text: string; model: string; ms: number }> {
+  if (buf.length < 1000) {
+    throw new TranscribeError("No audio received. Hold the mic button while you speak.", 400);
+  }
+  const format = formatOf(mimeType, filename);
+  if (!format) {
+    throw new TranscribeError(`Audio format ${mimeType} isn't supported. Send WAV or MP3.`, 415);
+  }
+  const started = Date.now();
+  try {
+    const speechMs = format === "wav" ? voicedMs(buf) : null;
+    const { text, via } = await transcribeClip({ data: buf.toString("base64"), format }, speechMs);
+    const ms = Date.now() - started;
+    console.log(`[transcribe] ${via} ${buf.length} B (${speechMs ?? "?"} ms voiced) in ${ms} ms: ${JSON.stringify(text)}`);
+    return { text, model: via, ms };
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : String(e);
+    console.warn(`[transcribe] failed after ${Date.now() - started} ms:`, msg);
+    const timedOut = /timed? ?out|abort/i.test(msg);
+    const noKey = /No Gemini key|API key not valid|PERMISSION_DENIED|UNAUTHENTICATED|401|403/i.test(msg);
+    throw new TranscribeError(
+      timedOut
+        ? "Transcription took too long. Try again, or type your design."
+        : noKey
+          ? "Voice needs a Gemini key on the server (GEMINI_API_KEY in .env). You can still type your design."
+          : "Transcription failed. Try again, or type your design.",
+      timedOut ? 504 : noKey ? 503 : 502,
+      msg.slice(0, 300),
+    );
+  }
+}
+
 router.post("/transcribe", upload.single("audio"), async (req, res) => {
   const file = req.file;
   if (!file || file.size < 1000) {
     res.status(400).json({ error: "No audio received. Hold the mic button while you speak." });
     return;
   }
-  const format = formatOf(file.mimetype, file.originalname);
-  if (!format) {
-    res.status(415).json({ error: `Audio format ${file.mimetype} isn't supported. Send WAV or MP3.` });
-    return;
-  }
-  const started = Date.now();
   try {
-    const speechMs = format === "wav" ? voicedMs(file.buffer) : null;
-    const { text, via } = await transcribeClip({ data: file.buffer.toString("base64"), format }, speechMs);
-    const ms = Date.now() - started;
-    console.log(`[transcribe] ${via} ${file.size} B (${speechMs ?? "?"} ms voiced) in ${ms} ms: ${JSON.stringify(text)}`);
-    res.json({ text, model: via, ms });
+    res.json(await transcribeBuffer(file.buffer, file.originalname, file.mimetype));
   } catch (e) {
-    const msg = e instanceof Error ? e.message : String(e);
-    console.warn(`[transcribe] failed after ${Date.now() - started} ms:`, msg);
-    const timedOut = /timed? ?out|abort/i.test(msg);
-    const noKey = /No Gemini key|API key not valid|PERMISSION_DENIED|UNAUTHENTICATED|401|403/i.test(msg);
-    res.status(timedOut ? 504 : noKey ? 503 : 502).json({
-      error: timedOut
-        ? "Transcription took too long. Try again, or type your design."
-        : noKey
-          ? "Voice needs a Gemini key on the server (GEMINI_API_KEY in .env). You can still type your design."
-          : "Transcription failed. Try again, or type your design.",
-      detail: msg.slice(0, 300),
-    });
+    if (e instanceof TranscribeError) {
+      res.status(e.status).json(e.detail ? { error: e.message, detail: e.detail } : { error: e.message });
+      return;
+    }
+    res.status(502).json({ error: "Transcription failed. Try again, or type your design." });
   }
 });
 

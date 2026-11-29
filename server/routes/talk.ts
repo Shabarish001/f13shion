@@ -17,21 +17,22 @@ import type { Router } from "express";
 import multer from "multer";
 import { routeCommand } from "./command.ts";
 import { speech, voiceOf } from "./say.ts";
+import { transcribeBuffer } from "./transcribe.ts";
 import { confirmation, STOP_TALK, UNDO_ONLY, type Act } from "../../src/assistant/confirm.ts";
 import { planSentence } from "../../src/agent/words.ts";
 import { detectLang, type Lang } from "../../src/assistant/lang.ts";
 import type { Call } from "../../src/voice/tools.ts";
 
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 20 * 1024 * 1024 } });
-const PORT = Number(process.env.PORT ?? 8787);
 
-/** Transcribe through our own /api/transcribe (same process, loopback), so its two-prompt logic stays in one place. */
+/** Transcribe in-process via transcribeBuffer(), so the two-prompt logic stays in one place without loopback HTTP. */
 async function transcribeLocal(wav: Buffer): Promise<{ text: string; error?: string }> {
-  const form = new FormData();
-  form.append("audio", new Blob([new Uint8Array(wav)], { type: "audio/wav" }), "speech.wav");
-  const r = await fetch(`http://127.0.0.1:${PORT}/api/transcribe`, { method: "POST", body: form });
-  const j = (await r.json().catch(() => ({}))) as { text?: string; error?: string };
-  return r.ok ? { text: (j.text ?? "").trim() } : { text: "", error: j.error ?? `Transcription failed (${r.status}).` };
+  try {
+    const { text } = await transcribeBuffer(wav, "speech.wav", "audio/wav");
+    return { text: text.trim() };
+  } catch (e) {
+    return { text: "", error: e instanceof Error ? e.message : "Transcription failed." };
+  }
 }
 
 /** What to say right away: the answer, or the plan sentence (src/agent/words.ts), the same one the browser's runner

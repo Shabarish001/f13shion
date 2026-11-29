@@ -32,6 +32,7 @@ let frameCount = 0;
 let recording = false;
 let startedAt = 0;
 let pressId = 0; // bumps on every press/release so a slow permission prompt can't start a released press
+let draining: Promise<Recording | null> | null = null;
 
 function micErrorMessage(e: unknown): string {
   const name = e instanceof DOMException ? e.name : "";
@@ -59,7 +60,15 @@ async function open(): Promise<Mic> {
   }
   const ctx = new AudioContext();
   const url = URL.createObjectURL(new Blob([WORKLET], { type: "text/javascript" }));
-  try { await ctx.audioWorklet.addModule(url); } finally { URL.revokeObjectURL(url); }
+  try {
+    await ctx.audioWorklet.addModule(url);
+  } catch (e) {
+    stream.getTracks().forEach((t) => t.stop());
+    void ctx.close();
+    throw e;
+  } finally {
+    URL.revokeObjectURL(url);
+  }
   const source = ctx.createMediaStreamSource(stream);
   const node = new AudioWorkletNode(ctx, "pcm-capture", { numberOfInputs: 1, numberOfOutputs: 0 });
   const analyser = ctx.createAnalyser();
@@ -112,6 +121,7 @@ export function level(): number {
 
 /** Start recording. Resolves true once recording, false if the press was released first. Throws MicError. */
 export async function startRecording(): Promise<boolean> {
+  if (draining) await draining;
   if (recording) return true;
   const id = ++pressId;
   const m = await getMic();
@@ -128,22 +138,26 @@ export async function startRecording(): Promise<boolean> {
 export interface Recording { wav: Blob; ms: number; speech: boolean }
 
 /** Stop recording. Resolves the audio as WAV, or null if nothing (or too little) was recorded. */
-export async function stopRecording(): Promise<Recording | null> {
-  pressId++;
-  scheduleClose();
-  if (!recording || !mic) { recording = false; return null; }
-  const m = mic;
-  const ms = performance.now() - startedAt;
-  // Let the last audio block (~3-10 ms) arrive before closing the gate.
-  await new Promise((r) => setTimeout(r, 60));
-  recording = false;
-  m.node.port.postMessage(false);
-  const pcm = concat(frames, frameCount);
-  frames = [];
-  frameCount = 0;
-  if (ms < MIN_RECORDING_MS || pcm.length === 0) return null;
-  const mono = resample(pcm, m.ctx.sampleRate, TARGET_RATE);
-  return { wav: encodeWav(mono, TARGET_RATE), ms, speech: peakRms(mono, TARGET_RATE) >= SPEECH_RMS };
+export function stopRecording(): Promise<Recording | null> {
+  const run = (async (): Promise<Recording | null> => {
+    pressId++;
+    scheduleClose();
+    if (!recording || !mic) { recording = false; return null; }
+    const m = mic;
+    const ms = performance.now() - startedAt;
+    // Let the last audio block (~3-10 ms) arrive before closing the gate.
+    await new Promise((r) => setTimeout(r, 60));
+    recording = false;
+    m.node.port.postMessage(false);
+    const pcm = concat(frames, frameCount);
+    frames = [];
+    frameCount = 0;
+    if (ms < MIN_RECORDING_MS || pcm.length === 0) return null;
+    const mono = resample(pcm, m.ctx.sampleRate, TARGET_RATE);
+    return { wav: encodeWav(mono, TARGET_RATE), ms, speech: peakRms(mono, TARGET_RATE) >= SPEECH_RMS };
+  })().finally(() => { if (draining === run) draining = null; });
+  draining = run;
+  return run;
 }
 
 /** Throw the current recording away (Escape while holding). */

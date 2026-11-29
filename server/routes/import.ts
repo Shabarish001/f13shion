@@ -9,7 +9,7 @@ import { ai, MODELS } from "../ai.ts";
 import { cachedJson, draw, F13Error } from "../f13.ts";
 import type { Garment } from "../../src/contract.ts";
 import { GARMENTS, requestFor } from "../../src/sketch/request.ts";
-import { sendError } from "./draw.ts";
+import { backRequest, sendError } from "./draw.ts";
 
 /** Import runs once and the user then waits ~15 s on F13 anyway, so take the strongest vision model.
  *  Measured 28 Nov: gemini-4-neon ~10 s, most accurate details (read handwritten notes, "no pockets");
@@ -96,7 +96,7 @@ router.post("/import", async (req, res) => {
       description: v.description, confidence: v.confidence, visionMs, visionCached, visionModel: v.model,
     };
     if (redraw) {
-      const request = requestFor(v.description, view === "back" ? "back" : "front");
+      const request = view === "back" ? (await backRequest(v.description)).request : requestFor(v.description, "front");
       const r = await draw({ request });
       out.sketch = { svg: r.svg, request, cached: r.cached, ms: r.ms };
     }

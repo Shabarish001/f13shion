@@ -6,11 +6,12 @@
 // - cache/<sha1 of the full request body>.json, served on a repeat; CACHE_ONLY=1 serves only from it
 // Owned by the Sketch subchat. Server-side only: F13 has no browser access and the key lives in .env.
 import { createHash } from "node:crypto";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import http from "node:http";
 import https from "node:https";
 import path from "node:path";
 import tls from "node:tls";
+import { noteDraw } from "./liveCheck.ts";
 
 export const F13_URL = "https://ls-espresso-openai-yezmxbhcwq-ew.a.run.app/v1/chat/completions";
 export const CACHE_DIR = path.resolve(import.meta.dirname, "../cache");
@@ -63,13 +64,20 @@ export function requestBody(o: DrawOptions) {
 const cacheKey = (bodyJson: string) => createHash("sha1").update(bodyJson).digest("hex");
 const cachePath = (key: string) => path.join(CACHE_DIR, `${key}.json`);
 
+let tmpSeq = 0;
+async function atomicWriteFile(file: string, data: string) {
+  const tmp = `${file}.${process.pid}.${++tmpSeq}.tmp`;
+  await writeFile(tmp, data);
+  await rename(tmp, file);
+}
+
 async function readCache(key: string): Promise<CacheEntry | null> {
   try { return JSON.parse(await readFile(cachePath(key), "utf8")); } catch { return null; }
 }
 
 async function writeCache(key: string, entry: CacheEntry) {
   await mkdir(CACHE_DIR, { recursive: true });
-  await writeFile(cachePath(key), JSON.stringify(entry, null, 1));
+  await atomicWriteFile(cachePath(key), JSON.stringify(entry, null, 1));
 }
 
 /**
@@ -82,13 +90,21 @@ export async function peekJson<T>(dir: string, input: string): Promise<T | null>
   try { return JSON.parse(await readFile(file, "utf8")).value as T; } catch { return null; }
 }
 
+const inflightJson = new Map<string, Promise<unknown>>();
+
 export async function cachedJson<T>(dir: string, input: string, compute: () => Promise<T>): Promise<{ value: T; cached: boolean }> {
   const file = path.join(CACHE_DIR, dir, `${createHash("sha1").update(input).digest("hex")}.json`);
   try { return { value: JSON.parse(await readFile(file, "utf8")).value as T, cached: true }; } catch { /* miss */ }
-  const value = await compute();
-  await mkdir(path.dirname(file), { recursive: true });
-  await writeFile(file, JSON.stringify({ input: input.length > 400 ? `${input.slice(0, 400)}…` : input, value, savedAt: new Date().toISOString() }, null, 1));
-  return { value, cached: false };
+  const existing = inflightJson.get(file) as Promise<T> | undefined;
+  if (existing) return { value: await existing, cached: true };
+  const p = (async () => {
+    const value = await compute();
+    await mkdir(path.dirname(file), { recursive: true });
+    await atomicWriteFile(file, JSON.stringify({ input: input.length > 400 ? `${input.slice(0, 400)}…` : input, value, savedAt: new Date().toISOString() }, null, 1));
+    return value;
+  })().finally(() => inflightJson.delete(file));
+  inflightJson.set(file, p);
+  return { value: await p, cached: false };
 }
 
 // ---------- rate-limited queue ----------
@@ -209,11 +225,21 @@ async function drawUncached(bodyJson: string, key: string): Promise<DrawResult> 
     const ms = Date.now() - started;
 
     if (r.status === 200) {
-      const j = JSON.parse(r.text);
+      let j: { choices?: { message?: { content?: string } }[]; generated_image?: { image?: { b64_json?: string } } };
+      try {
+        j = JSON.parse(r.text);
+      } catch {
+        noteDraw(502);
+        throw new F13Error("F13 returned invalid JSON", 502, "bad_json");
+      }
       const svg: string | undefined = j.choices?.[0]?.message?.content;
-      if (!svg || !svg.includes("<svg")) throw new F13Error("F13 answered without an SVG", 502, "no_svg");
+      if (!svg || !svg.includes("<svg")) {
+        noteDraw(502);
+        throw new F13Error("F13 answered without an SVG", 502, "no_svg");
+      }
       const png: string | undefined = j.generated_image?.image?.b64_json;
       await writeCache(key, { body: JSON.parse(bodyJson), svg, png, ms, savedAt: new Date().toISOString() });
+      noteDraw(200);
       console.log(`[f13] ${key.slice(0, 8)} drawn in ${ms} ms (try ${attempt})`);
       return { svg, png, cached: false, ms, key };
     }
@@ -235,7 +261,9 @@ async function drawUncached(bodyJson: string, key: string): Promise<DrawResult> 
       await new Promise((res) => setTimeout(res, 1000 * attempt));
       continue;
     }
+    noteDraw(last.status);
     throw last;                 // 4xx and anything else: no retry
   }
+  noteDraw(last?.status ?? 502);
   throw last ?? new F13Error("F13 failed", 502);
 }

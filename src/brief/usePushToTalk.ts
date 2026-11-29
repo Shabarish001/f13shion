@@ -85,16 +85,13 @@ export function usePushToTalk(onText: (text: string) => void, meter: React.RefOb
   }, []);
 
   useEffect(() => {
-    const typing = (el: Element | null) =>
-      !!el && (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement ||
-        el instanceof HTMLSelectElement || (el as HTMLElement).isContentEditable);
+    const INTERACTIVE = 'input, textarea, select, [contenteditable], button, a[href], summary, [role="button"], [role="radio"], [role="tab"], [role="menuitem"], [tabindex]';
+    const interactive = (el: Element | null) =>
+      !!el && !el.hasAttribute("data-ptt") && (el.matches(INTERACTIVE) || (el as HTMLElement).isContentEditable);
     const down = (e: KeyboardEvent) => {
       if (e.key === "Escape" && held.current) { e.preventDefault(); cancel(); return; }
-      if (e.code !== "Space" || e.repeat || e.ctrlKey || e.metaKey || e.altKey || typing(document.activeElement)) return;
+      if (e.code !== "Space" || e.repeat || e.ctrlKey || e.metaKey || e.altKey || interactive(document.activeElement)) return;
       e.preventDefault();
-      // A focused chip/send button would fire a click on space keyup; drop its focus first.
-      const el = document.activeElement;
-      if (el instanceof HTMLButtonElement && !el.classList.contains("brief-mic")) el.blur();
       press();
     };
     const up = (e: KeyboardEvent) => {
@@ -110,6 +107,7 @@ export function usePushToTalk(onText: (text: string) => void, meter: React.RefOb
       window.removeEventListener("keydown", down);
       window.removeEventListener("keyup", up);
       window.removeEventListener("blur", blur);
+      if (held.current) cancel();
     };
   }, [press, release, cancel]);
 

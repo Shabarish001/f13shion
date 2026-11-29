@@ -131,6 +131,7 @@ export class WsConn extends EventEmitter {
 
 /** Accept a browser WebSocket from an http "upgrade" event. Returns null (and answers 400) if it isn't one. */
 export function acceptWs(req: http.IncomingMessage, socket: Duplex, head: Buffer): WsConn | null {
+  socket.on("error", () => {});
   const key = req.headers["sec-websocket-key"];
   if (typeof key !== "string" || String(req.headers.upgrade).toLowerCase() !== "websocket") {
     socket.end("HTTP/1.1 400 Bad Request\r\nConnection: close\r\n\r\n");
@@ -158,10 +159,21 @@ export function connectWs(url: string, headers: Record<string, string> = {}, tim
 
   return new Promise<WsConn>((resolve, reject) => {
     let done = false;
-    const fail = (e: Error, s?: Duplex) => { if (!done) { done = true; s?.destroy(); reject(e); } };
+    let activeSock: Duplex | null = null;
+    let proxyReq: http.ClientRequest | null = null;
+    const fail = (e: Error, s?: Duplex) => {
+      if (!done) {
+        done = true;
+        clearTimeout(timer);
+        (s ?? activeSock)?.destroy();
+        proxyReq?.destroy();
+        reject(e);
+      }
+    };
     const timer = setTimeout(() => fail(new Error(`WebSocket handshake timed out after ${timeoutMs} ms`)), timeoutMs);
 
     const handshake = (sock: Duplex) => {
+      activeSock = sock;
       const key = randomBytes(16).toString("base64");
       const extra = Object.entries(headers).map(([k, v]) => `${k}: ${v}\r\n`).join("");
       sock.write(
@@ -178,13 +190,14 @@ export function connectWs(url: string, headers: Record<string, string> = {}, tim
         const status = Number(/^HTTP\/1\.[01] (\d{3})/.exec(head)?.[1] ?? 0);
         const accept = /sec-websocket-accept:\s*(\S+)/i.exec(head)?.[1];
         clearTimeout(timer);
+        if (done) { sock.destroy(); return; }
         if (status !== 101) return fail(new WsHandshakeError(`upgrade answered ${status || "garbage"}`, status, buf.subarray(end + 4).toString().slice(0, 300)), sock);
         if (accept !== acceptKey(key)) return fail(new WsHandshakeError("bad Sec-WebSocket-Accept", status), sock);
         done = true;
         resolve(new WsConn(sock, true, buf.subarray(end + 4)));
       };
       sock.on("data", onData);
-      sock.once("error", (e) => fail(e));
+      sock.once("error", (e) => fail(e, sock));
     };
 
     if (proxyUrl && !noProxy) {
@@ -192,19 +205,24 @@ export function connectWs(url: string, headers: Record<string, string> = {}, tim
       const auth = proxy.username
         ? { "Proxy-Authorization": `Basic ${Buffer.from(`${decodeURIComponent(proxy.username)}:${decodeURIComponent(proxy.password)}`).toString("base64")}` }
         : {};
-      const req = http.request({ host: proxy.hostname, port: Number(proxy.port || 80), method: "CONNECT", path: `${u.hostname}:${port}`, headers: { Host: `${u.hostname}:${port}`, ...auth } });
-      req.once("connect", (res, raw) => {
+      proxyReq = http.request({ host: proxy.hostname, port: Number(proxy.port || 80), method: "CONNECT", path: `${u.hostname}:${port}`, headers: { Host: `${u.hostname}:${port}`, ...auth } });
+      proxyReq.once("connect", (res, raw) => {
+        activeSock = raw;
+        if (done) { raw.destroy(); return; }
         if (res.statusCode !== 200) return fail(new WsHandshakeError(`proxy CONNECT ${res.statusCode}`, res.statusCode ?? 0), raw);
-        const s = tls.connect({ socket: raw, servername: u.hostname, ALPNProtocols: ["http/1.1"] }, () => handshake(s));
+        const s = tls.connect({ socket: raw, servername: u.hostname, ALPNProtocols: ["http/1.1"] }, () => { if (done) { s.destroy(); return; } handshake(s); });
+        activeSock = s;
         s.once("error", (e) => fail(e, s));
       });
-      req.once("error", (e) => fail(e));
-      req.end();
+      proxyReq.once("error", (e) => fail(e));
+      proxyReq.end();
     } else if (secure) {
-      const s = tls.connect({ host: u.hostname, port, servername: u.hostname, ALPNProtocols: ["http/1.1"] }, () => handshake(s));
+      const s = tls.connect({ host: u.hostname, port, servername: u.hostname, ALPNProtocols: ["http/1.1"] }, () => { if (done) { s.destroy(); return; } handshake(s); });
+      activeSock = s;
       s.once("error", (e) => fail(e, s));
     } else {
-      const s = net.connect({ host: u.hostname, port }, () => handshake(s));
+      const s = net.connect({ host: u.hostname, port }, () => { if (done) { s.destroy(); return; } handshake(s); });
+      activeSock = s;
       s.once("error", (e) => fail(e, s));
     }
   });

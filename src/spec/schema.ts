@@ -280,9 +280,11 @@ export function toSpec(brief: string, m: ModelSpec, parts: Sketch["parts"]): Spe
   }
   for (const pr of printsIn) {
     const targets = pr.parts.length ? pr.parts : MAIN_PARTS;
+    const prColors = pr.colors.map((c) => norm(c) ?? c);
+    const widthCm = Number.isFinite(pr.widthCm) && pr.widthCm > 50 ? 50 : pr.widthCm;
     for (const p of targets) {
       if (!present.has(p)) continue;
-      prints[p] = { type: pr.type, colors: pr.colors.map((c) => norm(c) ?? c), widthCm: pr.widthCm };
+      prints[p] = { type: pr.type, colors: prColors.length ? prColors : [colors[p] ?? main], widthCm };
     }
   }
 
@@ -371,6 +373,11 @@ export function specConflicts(brief: string, spec: Spec, parts: Sketch["parts"])
   return out;
 }
 
+function asksOtherPockets(t: string, nouns: string, before: RegExp, suffix: RegExp): boolean {
+  const rest = t.replace(new RegExp(before.source, "gu"), " ").replace(new RegExp(suffix.source, "gu"), " ");
+  return new RegExp(`(?:^|[^\\p{L}])(?:${nouns})(?:$|[^\\p{L}])`, "u").test(rest);
+}
+
 /** What a brief explicitly rules out, in en/de/es: "no buttons", "without a chest pocket", "buttonless",
  *  "ohne Knöpfe", "kein Kragen", "kragenlos", "ärmellos", "sin botones", "sin bolsillo", "unlined". */
 export function negations(brief: string): Set<string> {
@@ -379,7 +386,10 @@ export function negations(brief: string): Set<string> {
   for (const [key, [nouns, stems]] of Object.entries(TERMS)) {
     const before = new RegExp(`(?:^|[^\\p{L}])${NEG}\\s+(?:[\\p{L}-]+\\s+){0,2}?(?:${nouns})(?:$|[^\\p{L}])`, "u");
     const suffix = new RegExp(`(?:${stems})(?:less|los)`, "u");
-    if (before.test(t) || suffix.test(t)) out.add(key);
+    if (before.test(t) || suffix.test(t)) {
+      if (key === "pocket" && asksOtherPockets(t, nouns, before, suffix)) continue;
+      out.add(key);
+    }
   }
   if (/\b(unlined|ungefuttert|sin forro)\b/.test(t)) out.add("lining");
   return out;

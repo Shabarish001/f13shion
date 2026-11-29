@@ -11,7 +11,7 @@
 // runs while the user is already waiting 10-30 s on F13. Both switchable by env var.
 import { Router } from "express";
 import { createHash } from "node:crypto";
-import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readdir, readFile, rename, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { ai, FAST } from "../ai.ts";
 import { CANNOT, claimsAction, fixHomophones, honestSay, planFixups, TOOL_DEFS, validateCalls, type Call, type CommandState } from "../../src/voice/tools.ts";
@@ -104,8 +104,13 @@ async function cached<T extends object>(kind: string, key: unknown, make: () => 
   const value = await make();
   await mkdir(path.join(EDIT_CACHE_DIR, "alias"), { recursive: true });
   const rec = (k: unknown) => JSON.stringify({ kind, key: k, value, savedAt: new Date().toISOString() }, null, 1);
-  await writeFile(file, rec(key));
-  if (aliasFile) await writeFile(aliasFile, rec(alias));
+  const atomic = async (dest: string, body: string) => {
+    const tmp = `${dest}.${process.pid}.${Date.now()}.tmp`;
+    await writeFile(tmp, body);
+    await rename(tmp, dest);
+  };
+  await atomic(file, rec(key));
+  if (aliasFile) await atomic(aliasFile, rec(alias));
   return value as T & { cached?: boolean };
 }
 
@@ -158,7 +163,7 @@ export async function routeCommand(text: string, state: unknown, model = COMMAND
       { role: "system", content: SYSTEM },
       { role: "user", content: `state: ${JSON.stringify(state ?? {})}\n\ntext: ${text.trim()}` },
     ],
-  });
+  }, { timeout: 10_000, maxRetries: 0 });
   const msg = r.choices[0]?.message;
   const raw = (msg?.tool_calls ?? []).flatMap((tc) => {
     if (tc.type !== "function") return [];
@@ -267,7 +272,7 @@ export async function revise(
       { role: "system", content: REVISE_SYSTEM },
       { role: "user", content: JSON.stringify({ garment, brief: i.brief ?? "", spec: i.spec ?? null, request: request0, change: i.change.trim() }) },
     ],
-  });
+  }, { timeout: 20_000, maxRetries: 0 });
   const out = JSON.parse(r.choices[0]?.message?.content ?? "{}");
   if (!Array.isArray(out.edits) || !Array.isArray(out.set)) throw new Error("bad revision");
   const { patch, dropped } = toPatch(garment, out.set, out.colors ?? []);

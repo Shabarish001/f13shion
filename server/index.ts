@@ -2,7 +2,7 @@
 import express from "express";
 import { execSync } from "node:child_process";
 import { geminiConfigured, MISSING_KEY } from "./ai.ts";
-import { checkKeys, liveState, noteDraw, startKeyChecks } from "./liveCheck.ts";
+import { checkKeys, liveState, startKeyChecks } from "./liveCheck.ts";
 import draw from "./routes/draw.ts";
 import spec from "./routes/spec.ts";
 import transcribe from "./routes/transcribe.ts";
@@ -13,8 +13,19 @@ import say from "./routes/say.ts";
 import live, { liveUpgrade } from "./routes/live.ts";
 import render from "./routes/render.ts";
 
+const LOCAL_ORIGIN = /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d{1,5})?$/;
+
 const app = express();
-app.use(express.json({ limit: "20mb" }));
+app.use("/api", (req, res, next) => {
+  const origin = req.headers.origin;
+  if (origin && !LOCAL_ORIGIN.test(origin)) {
+    res.status(403).json({ error: "Forbidden origin" });
+    return;
+  }
+  next();
+});
+app.use(["/api/import", "/api/render"], express.json({ limit: "20mb" }));
+app.use(express.json({ limit: "1mb" }));
 
 // The commit this server was started from, so the page can tell when an old server is still running.
 const COMMIT = (() => { try { return execSync("git rev-parse --short HEAD", { stdio: ["ignore", "pipe", "ignore"] }).toString().trim(); } catch { return "unknown"; } })();
@@ -37,8 +48,6 @@ app.get("/api/health", (_req, res) => {
   });
 });
 
-// Real drawing results feed the header pill: amber "F13 failing" after 2 failures in a row (see liveCheck.ts).
-app.use(["/api/draw", "/api/import"], (req, res, next) => { if (req.method === "POST") res.on("finish", () => noteDraw(res.statusCode)); next(); });
 app.use("/api", draw);       // POST /api/draw        Sketch subchat
 app.use("/api", spec);       // POST /api/spec        Spec subchat
 app.use("/api", transcribe); // POST /api/transcribe  Brief subchat
@@ -50,9 +59,10 @@ app.use("/api", live);       // GET /api/live/status  Voice assistant subchat (W
 app.use("/api", render);     // POST /api/render      Person C (3D)
 
 const port = Number(process.env.PORT ?? 8787);
-const server = app.listen(port, (err?: Error) => {
+const host = process.env.HOST ?? "127.0.0.1";
+const server = app.listen(port, host, (err?: Error) => {
   if (err) return; // Express 5 also calls back on errors; server.on("error") below explains them
-  console.log(`[server] http://localhost:${port}`);
+  console.log(`[server] http://${host}:${port}`);
   startKeyChecks();
   const proxied = Boolean(process.env.HTTPS_PROXY || process.env.https_proxy);
   if (!geminiConfigured()) console.warn(`[server] WARNING ${MISSING_KEY} Voice, recipe, edits and import need it.`);
