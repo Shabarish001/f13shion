@@ -151,7 +151,7 @@ the reference for the TypeScript engine).
 | [Render](https://render.com) | Hosts the app and API (`render.yaml` blueprint, Frankfurt, health check `/api/health`) |
 | [Vercel](https://vercel.com) | Hosts the page on a CDN, forwards `/api` to Render (`vercel.json`) |
 | GitHub Pages | Hosts the static phone review page (`docs/ar/`) |
-| Aikido | Security scan of the repository; its findings were fixed in PR #4 (`security/aikido-fixes`) |
+| Aikido | Security scan of the repository; its findings were fixed in PR #4 (`security/aikido-fixes`): 105 issues down to 14, screenshots in `docs/proof/aikido/` |
 | Claude Code | AI coding assistant used by the team while building |
 
 ## Environment variables

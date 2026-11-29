@@ -381,6 +381,23 @@ own. Answers are saved in `cache/research-*.json`, so demo mode replays them.
 
 Built in two days at the **Big Berlin Hack** by **Luc** (app and design), **Juan** (pattern) and **Boris** (3D).
 
+## Security
+
+We scanned the repository with **Aikido** during the hack and fixed what it found ([PR #4](https://github.com/Shabarish001/f13shion/pull/4): an `eval` in a test script, missing security headers, now set by Helmet, and false-positive "secrets" in cached answers). The scan went from **105 open issues to 14**, with 113 marked solved.
+
+<table>
+<tr>
+<td width="50%"><img src="docs/proof/aikido/before.jpg" alt="Aikido before the fixes: 105 issues, including a critical eval and missing Express security headers"></td>
+<td width="50%"><img src="docs/proof/aikido/after.jpg" alt="Aikido after the fixes: 14 issues, 113 issues solved"></td>
+</tr>
+<tr>
+<td align="center"><sub>Before: 105 issues</sub></td>
+<td align="center"><sub>After: 14 issues, 113 solved</sub></td>
+</tr>
+</table>
+
+The 14 left are open: request size and rate limits on the voice routes, the review relay having no login, outbound requests to fixed service addresses and a file read in a test script. Keys never leave the server, and `RATE_LIMIT` caps AI calls per visitor on the public deployment.
+
 ## License
 
 [MIT](LICENSE). The code is open source. The F13 Espresso, Gemini, Gradium and Tavily answers saved in `cache/` and the media in `docs/` are outputs of those services, included so the demo runs offline; each service's own terms apply to them.
