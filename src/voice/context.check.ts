@@ -123,7 +123,8 @@ const LOOKS: { name: string; text: string; st: CommandState; check: Check }[] = 
   { name: "pattern, back piece selected", text: "put the logo on this piece", st: { ...SHIRT(), screen: "pattern", look: { screen: "pattern", piece: "back" } },
     check: want("place_graphic", (a) => a.pieceId === "back", "place_graphic on back") },
   { name: "explicit place beats the look", text: "put a bee on the chest", st: { ...HOODIE(), screen: "studio", look: { screen: "studio", view: "back" } },
-    check: want("place_graphic", (a) => a.pieceId === "front", "place_graphic on front (the text says chest)") },
+    // the text's place goes as pieceId "front" or as the place words (src/region/plan.ts resolves them in the browser)
+    check: want("place_graphic", (a) => a.pieceId === "front" || (!a.pieceId && /chest/.test(String(a.where))), "place_graphic on the chest (the text says chest), not the back") },
 ];
 for (const l of LOOKS) {
   total++;

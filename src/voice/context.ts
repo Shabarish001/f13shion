@@ -356,7 +356,7 @@ export function aimAtLook(text: string, calls: Call[], look: Look | undefined, s
   const part = lookPart(l, state.parts ?? []);
   const deictic = DEICTIC.test(text);
   return calls.map((c): Call => {
-    if (c.name === "place_graphic" && piece && c.args.x == null) return { ...c, args: { ...c.args, pieceId: piece } };
+    if (c.name === "place_graphic" && piece && c.args.x == null && !(c.args as { where?: string }).where) return { ...c, args: { ...c.args, pieceId: piece } };
     if ((c.name === "recolor" || c.name === "set_print") && part && deictic) return { ...c, args: { ...c.args, part } } as Call;
     return c;
   });
