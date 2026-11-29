@@ -190,8 +190,17 @@ body:has(.gl) .edit-toast.mo-leaving, .gl > .gl-error.mo-leaving { animation: mo
 /* ---------- pattern: pieces travel, outlines morph, seams flash when they land ---------- */
 .gl [data-mo-morph] .pe-piece:not(.is-moving) { transition: transform var(--mo-d4) var(--mo-ease-panel); }
 .gl [data-mo-morph] .pe-piece:not(.is-moving) > path { transition: d var(--mo-d4) var(--mo-ease-panel); }
-.gl [data-mo-morph="land"] .pe-seam-line { animation: mo-seam 700ms var(--mo-ease) 380ms backwards; }
-@keyframes mo-seam { 0% { stroke: var(--mo-ink); stroke-width: .9; opacity: 1; } 100% { } }
+/* the clipped texture follows the outline; the small marks (grain, notches, label) step aside while the piece travels */
+.gl [data-mo-morph] .pe-mat clipPath > path { transition: d var(--mo-d4) var(--mo-ease-panel); }
+.gl [data-mo-morph] .pe-piece:not(.is-moving) > image, .gl [data-mo-morph] .pe-piece:not(.is-moving) .pe-f13-print > rect {
+  transition: x var(--mo-d4) var(--mo-ease-panel), y var(--mo-d4) var(--mo-ease-panel), width var(--mo-d4) var(--mo-ease-panel), height var(--mo-d4) var(--mo-ease-panel); }
+.gl [data-mo-morph="land"] .pe-piece :is(.pe-grain, .pe-notch, .pe-label) { animation: mo-marks 640ms var(--mo-ease) backwards; }
+@keyframes mo-marks { 0% { opacity: 1; } 12%, 70% { opacity: 0; } 100% { opacity: 1; } }
+/* seams cannot travel (they are drawn from points): hidden while the pieces fly, they flash in ink as the pieces land */
+.gl [data-mo-morph="land"] .pe-seam { animation: mo-seam 1100ms linear; }
+@keyframes mo-seam { 0%, 46% { opacity: 0; } 52%, 100% { opacity: 1; } }
+.gl [data-mo-morph="land"] .pe-seam-line { animation: mo-seam-ink 1100ms linear; }
+@keyframes mo-seam-ink { 0%, 48% { stroke: var(--mo-ink); stroke-width: .8; } 100% { } }
 .gl .pe-piece { transition: opacity var(--mo-d2) var(--mo-ease); }
 .gl .pe-piece .pe-allow { transition: fill var(--mo-d1) var(--mo-ease), stroke var(--mo-d1) var(--mo-ease); }
 .gl .pe-handles { animation: mo-fade-in var(--mo-d2) var(--mo-ease) backwards; }
@@ -238,7 +247,9 @@ body:has(.gl) .edit-toast.mo-leaving, .gl > .gl-error.mo-leaving { animation: mo
   @keyframes mo-unwipe { to { opacity: 0; } }
   .mo-ping { animation: mo-unping 900ms var(--mo-ease) forwards; }
   @keyframes mo-unping { 0%, 70% { opacity: 1; } 100% { opacity: 0; } }
-  .gl [data-mo-morph] .pe-piece, .gl [data-mo-morph] .pe-piece > path { transition: none !important; }
+  .gl [data-mo-morph] .pe-piece, .gl [data-mo-morph] .pe-piece > path, .gl [data-mo-morph] .pe-mat clipPath > path,
+  .gl [data-mo-morph] .pe-piece > image, .gl [data-mo-morph] .pe-f13-print > rect { transition: none !important; }
+  .gl [data-mo-morph] .pe-piece :is(.pe-grain, .pe-notch, .pe-label), .gl [data-mo-morph] .pe-seam, .gl [data-mo-morph] .pe-seam-line { animation: none !important; }
   .mo-sim i, .mo-sim::after { transition: none; }
   .gl-orb-halo { transform: none; }
 }

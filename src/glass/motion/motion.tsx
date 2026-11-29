@@ -262,7 +262,7 @@ export function SketchMotion({ root, orb }: { root: RefObject<HTMLElement | null
       stage.append(w);
       setTimeout(() => w.remove(), 560);
       const parts = changedParts(before, sketch);
-      if (parts.length) ping(stage, svg, parts, 420);
+      if (parts.length) ping(stage, svg, parts, 470);   // after the wipe line has passed
       return;
     }
     // a new drawing: each part's ink is drawn, then its fill comes up
@@ -314,7 +314,7 @@ export function usePatternMorph(ref: RefObject<HTMLElement | null>) {
     if (!el) return;
     let t = 0, lastPointer = 0, down = false;
     const onDown = () => { down = true; lastPointer = performance.now(); };
-    const onUp = () => { down = false; lastPointer = performance.now(); };
+    const onUp = () => { if (down) lastPointer = performance.now(); down = false; };   // only a press that started on the pattern
     el.addEventListener("pointerdown", onDown, true);
     window.addEventListener("pointerup", onUp, true);
     const off = useStore.subscribe((s, p) => {
@@ -326,7 +326,29 @@ export function usePatternMorph(ref: RefObject<HTMLElement | null>) {
       clearTimeout(t);
       t = window.setTimeout(() => el.removeAttribute("data-mo-morph"), 1200);
     });
-    return () => { off(); clearTimeout(t); el.removeEventListener("pointerdown", onDown, true); window.removeEventListener("pointerup", onUp, true); };
+    // The editor re-fits its view to the rebuilt pieces: during a rebuild the viewBox glides there too (the user's own
+    // zoom and pan stay direct). React only writes the attribute when its value changes, so the frames in between are ours.
+    let tween = 0, mine = "";
+    const vb = new MutationObserver((recs) => {
+      for (const r of recs) {
+        const svg = r.target as SVGSVGElement;
+        const cur = svg.getAttribute("viewBox") ?? "";
+        if (cur === mine || el.getAttribute("data-mo-morph") !== "land" || !svg.classList.contains("pe-mat")) continue;
+        const from = (mine || r.oldValue || "").trim().split(/[\s,]+/).map(Number), to = cur.trim().split(/[\s,]+/).map(Number);
+        if (from.length !== 4 || to.length !== 4 || [...from, ...to].some((n) => !Number.isFinite(n))) continue;
+        cancelAnimationFrame(tween);
+        const t0 = performance.now();
+        const step = (t: number) => {
+          const k = Math.min(1, (t - t0) / 480), e = 1 - (1 - k) ** 4;
+          mine = k < 1 ? from.map((a, i) => (a + (to[i] - a) * e).toFixed(3)).join(" ") : cur;
+          svg.setAttribute("viewBox", mine);
+          if (k < 1) tween = requestAnimationFrame(step);
+        };
+        step(t0);
+      }
+    });
+    vb.observe(el, { attributes: true, attributeFilter: ["viewBox"], attributeOldValue: true, subtree: true });
+    return () => { off(); vb.disconnect(); cancelAnimationFrame(tween); clearTimeout(t); el.removeEventListener("pointerdown", onDown, true); window.removeEventListener("pointerup", onUp, true); };
   }, [ref]);
 }
 

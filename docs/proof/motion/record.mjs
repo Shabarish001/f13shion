@@ -18,7 +18,7 @@ const TAG = process.env.TAG ?? "after";
 const REDUCED = process.env.REDUCED === "1";
 const SLOW = Number(process.env.SLOW ?? 0);   // ms added to every POST /api/* (the demo cache answers at once; loaders need time to show)
 const W = 1440, H = 900;
-const scenes = process.argv.slice(2).length ? process.argv.slice(2) : ["draw", "nav", "edit", "comment", "repaint", "pattern", "studio", "pack", "voice", "copilot", "buttons"];
+const scenes = process.argv.slice(2).length ? process.argv.slice(2) : ["draw", "nav", "edit", "comment", "redraw", "repaint", "pattern", "studio", "pack", "voice", "copilot", "buttons"];
 
 const browser = await chromium.launch({ args: ["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream"] });
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -77,6 +77,13 @@ const SCENES = {
     await wait(1200);
     await page.getByRole("button", { name: "Close compare" }).click().catch(() => {}); await wait(2500);
   },
+  async redraw(page) {
+    await fresh(page, "Wrap dress"); await wait(800);
+    await page.fill("#gl-reply", "make it maxi length"); await wait(200);
+    await page.press("#gl-reply", "Enter");
+    await settle(page, 180_000).catch(() => {}); await wait(2500);
+    await page.locator('[data-agent="undo"]').click(); await wait(2500);
+  },
   async repaint(page) {
     await fresh(page); await wait(800);
     await page.locator(".gl-chip", { hasText: "make the collar black" }).click();
@@ -104,6 +111,8 @@ const SCENES = {
     await wait(3000);
     await tab.mouse.wheel(0, 1400); await wait(1200);
     await tab.close();
+    const v = tab.video();
+    if (v) { await v.saveAs(path.join(OUT, `${TAG}-pack-tab${REDUCED ? "-reduced" : ""}.webm`)); await v.delete(); }
   },
   async voice(page) {
     await fresh(page); await wait(600);
