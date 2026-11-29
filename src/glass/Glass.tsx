@@ -44,7 +44,7 @@ import { useLastFail } from "../pipeline";
 import { PlanCard } from "../agent/PlanCard";
 import { FloatingChat } from "../agent/FloatingChat";
 import { CommentToggle, Comments3D } from "../agent/Comments3D";
-import { useC3 } from "../agent/comments3d";
+import { useC3 } from "../agent/comments3dState";
 import { Spotlight } from "../agent/Spotlight";
 import { registerGo } from "../agent/ui";
 import { AskBox } from "../agent/AskBox";

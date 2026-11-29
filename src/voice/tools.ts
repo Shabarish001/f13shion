@@ -59,7 +59,7 @@ export const ArgSchemas = {
   compare_size: z.object({ size: z.enum([...SIZES, "none"]) }),
   avatar: z.object({ body: z.enum(["auto", "man", "woman"]) }),
   pose: z.object({ pose: z.enum(POSES) }),
-  // fx / fy: where on the part (fraction of its box) the pin goes, e.g. from a click on the 3D garment (src/agent/comments3d.ts)
+  // fx / fy: where on the part (fraction of its box) the pin goes, e.g. from a click on the 3D garment (src/agent/comments3dState.ts)
   comment: z.object({ part: z.enum(PARTS), text: z.string().min(1), fx: z.number().min(0).max(1).optional(), fy: z.number().min(0).max(1).optional() }),
   compare_versions: z.object({ a: z.number().int().min(0), b: z.number().int().min(0) }),   // 0 = "no such version": the runner says so
   use_version: z.object({ n: z.number().int().min(0) }),

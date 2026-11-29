@@ -13,7 +13,7 @@ import { usePhysics } from "../three/physics";
 import { useRenderState } from "../render/renderNow";
 import { useAgent } from "./state";
 import { PlanView } from "./PlanCard";
-import { useC3 } from "./comments3d";
+import { useC3 } from "./comments3dState";
 import { navigate } from "./ui";
 import { isOpenOn, useFloat } from "./floatState";
 import "./floating.css";

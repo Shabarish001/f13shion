@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useStore } from "../store";
 import { current3D } from "../three/Shirt3D";
-import { closeDraft, deleteComment, resolveComment, screenOf, setCommentMode, submitDraft, useC3, type Comment3D } from "./comments3d";
+import { closeDraft, deleteComment, resolveComment, screenOf, setCommentMode, submitDraft, useC3, type Comment3D } from "./comments3dState";
 import "./floating.css";
 
 const KIND: Record<string, string> = { measure: "measurement", graphic: "graphic", recolor: "colour", comment: "comment → new version", design: "redraw" };
