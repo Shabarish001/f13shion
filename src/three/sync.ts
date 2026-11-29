@@ -9,6 +9,7 @@ import { useStore } from "../store";
 import type { ShirtView } from "./scene";
 import { onTextureChange } from "./texture";
 import { proxyPattern } from "./proxyPatterns";
+import { applyFabric } from "./physics";
 
 export type DrapeSource = "exact" | "approximate";
 
@@ -61,7 +62,8 @@ export function attachSync(view: ShirtView): () => void {
     if (geom || s.measurements.chest !== prev.measurements.chest) view.update({ ...shown, spec: s.spec, changed, measurements: s.measurements });
     if (tex) view.update({ ...shown, spec: s.spec, changed: [], texturesOnly: true });
     // a new fabric moves differently: drop the cloth again with its physics
-    if (!geom && s.spec.fabric !== prev.spec.fabric) view.redrape();
+    // (the cloth on screen takes the new physics as it hangs; only without one is it dropped again)
+    if (!geom && s.spec.fabric !== prev.spec.fabric && !applyFabric(s.spec.fabric)) view.redrape();
     if (s.selectedPieceIds !== prev.selectedPieceIds) view.setSelected(s.selectedPieceIds);
     // the realistic photo shows one design: a new design (or size) makes it stale, for the panel and the pack
     if ((s.spec !== prev.spec || s.version !== prev.version) && s.renderImage && s.renderImage === prev.renderImage) {

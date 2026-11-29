@@ -12,7 +12,9 @@ import { ArButton } from "../ar/ArButton";
 import { ViewControls } from "../ar/ViewControls";
 import { useView3D } from "../three/viewOptions";
 import { POSES, type PoseName } from "../three/scene";
-import { CHEST_PULL, FIT_LOOSE, chestPull } from "../three/fitmap";
+import { SewingToggle } from "../three/Sewing2D";
+import { CHEST_PULL, chestPull } from "../three/fitmap";
+import { FitLegend } from "../three/FitLegend";
 import type { Size } from "../contract";
 
 const SOURCE_LABEL: Record<RenderSource, string> = {
@@ -84,6 +86,7 @@ export function ThreeDPanel({ onView, fill }: { onView?: (v: ShirtView | null) =
         <div style={tools}>
           <button aria-pressed={opts.fitMap} onClick={() => useView3D.setState({ fitMap: !opts.fitMap })}
             style={{ ...toolBtn, ...(opts.fitMap ? toolOn : {}) }} title="Colour the cloth by how tight or loose it sits">Fit map</button>
+          <SewingToggle style={toolBtn} on={toolOn} />
           <select aria-label="Compare with another size" value={opts.compare ?? ""} style={toolBtn}
             onChange={(e) => useView3D.setState({ compare: (e.target.value || null) as Size | null })}>
             <option value="">Compare size…</option>
@@ -103,12 +106,7 @@ export function ThreeDPanel({ onView, fill }: { onView?: (v: ShirtView | null) =
         </div>
       )}
       {drapes && opts.fitMap && (
-        <div style={legend} aria-label="Fit map legend">
-          <span>Loose</span>
-          <span style={{ width: 120, height: 10, borderRadius: 5, background: "linear-gradient(90deg, #2f6bd0, #dcd8d0, #d93a26)" }} />
-          <span>Tight</span>
-          <span style={{ color: "#777" }}>(tight: pressed on the body or stretched · loose: {FIT_LOOSE} cm or more of ease)</span>
-        </div>
+        <FitLegend view={view} style={legend} btn={toolBtn} on={toolOn} />
       )}
       {drapes && opts.fitMap && pull !== null && pull > CHEST_PULL && (
         <div role="status" style={easeNote}>
@@ -120,7 +118,7 @@ export function ThreeDPanel({ onView, fill }: { onView?: (v: ShirtView | null) =
         <span style={ghostNote}><span style={{ display: "inline-block", width: 10, height: 10, background: "#ff6a1a", opacity: 0.6, marginRight: 6, borderRadius: 2 }} />{opts.compare} over {size}</span>
       )}
       {drapes && <label style={physicsBox} title={physics.info}>
-        <input type="checkbox" checked={physics.on} onChange={(e) => setPhysics(e.target.checked)} /> Physics {physics.on ? (physics.status === "running" ? "· settling…" : physics.status === "failed" ? `· failed, showing the ${garment} without physics` : physics.status === "settled" && physics.info.startsWith("time-capped") ? "· time-capped (still moving a little)" : physics.status === "settled" && physics.eased ? `· ${physics.eased} seam${physics.eased > 1 ? "s" : ""} eased (lengths differ)` : "") : "off"}
+        <input type="checkbox" checked={physics.on} onChange={(e) => setPhysics(e.target.checked)} /> Physics {physics.on ? (physics.status === "running" ? (physics.info.startsWith("arranging") ? "· arranging and sewing…" : "· settling…") : physics.status === "failed" ? `· failed, showing the ${garment} without physics` : physics.status === "settled" && physics.info.startsWith("time-capped") ? "· time-capped (still moving a little)" : physics.status === "settled" && physics.eased ? `· ${physics.eased} seam${physics.eased > 1 ? "s" : ""} eased (lengths differ)` : "") : "off"}
       </label>}
       {failed && !busy && !renderImage && drapes && (
         <div role="alert" style={failNote}>

@@ -6,6 +6,8 @@ import { physicsOf } from "./fabric";
 import type { ShirtView } from "./scene";
 import { isSide, sidePoint, walkSide } from "./seams";
 import { boundaryPoint } from "./report";
+import { useSewing } from "./sewingView";
+import type { PieceObject } from "./scene";
 
 export const usePhysics = create<{ on: boolean; status: ClothStatus | "off"; info: string; eased: number }>(() => ({
   on: true, status: "off", info: "", eased: 0,
@@ -13,7 +15,17 @@ export const usePhysics = create<{ on: boolean; status: ClothStatus | "off"; inf
 
 export function setPhysics(on: boolean) { usePhysics.setState({ on }); }
 
+/** A new fabric on the cloth on screen: true when it took it live (no new drop needed). */
+export function applyFabric(fabric: string | undefined): boolean {
+  if (!current || current.status === "failed") return false;
+  current.setPhysics(physicsOf(fabric));
+  if (usePhysics.getState().on) usePhysics.setState({ status: "running", info: "new fabric: settling" });
+  return true;
+}
+
 let current: Cloth | null = null;
+/** Ends a running intro at once (scripted demos step the cloth themselves). */
+let skipIntro: (() => void) | null = null;
 /** The cloth of the last drape (null before the first, or after a failure fell back to the wrapped shirt). */
 export const currentCloth = () => current;
 
@@ -21,8 +33,30 @@ export function attachPhysics(view: ShirtView): () => void {
   let cloth: Cloth | null = null;
   let frames = 0, msSum = 0, t0 = 0;
 
-  const start = () => {
+  // Arrange-then-sew (CLO3D): the first drape of a garment starts with its pieces flat around the body, the
+  // sewing lines showing, then they fly in and sew (INTRO_S), then the physics.
+  let intro: { t: number; from: Map<PieceObject, Float32Array>; showWas: boolean } | null = null;
+  let introKey = "";
+  /** The cloth before a rebuild: unchanged pieces start the new drape from where they hung. */
+  let before: Cloth | null = null;
+  const start = (changed?: string[]) => {
     cloth = current = null;
+    if (intro) { useSewing.setState({ show: intro.showWas }); intro = null; }   // a rebuild mid-intro
+    const key = view.spec?.garment ?? "";
+    if (usePhysics.getState().on && arrangeIntro.on && key !== introKey) {
+      const from = new Map<PieceObject, Float32Array>();
+      for (const o of view.objects.values()) if (o.mesh.visible) from.set(o, arranged(o));
+      if (from.size) {
+        introKey = key;
+        intro = { t: 0, from, showWas: useSewing.getState().show };
+        useSewing.setState({ show: true });
+        for (const [o, a] of from) view.setPositions(o, a);
+        view.finishFrame();
+        usePhysics.setState({ status: "running", info: "arranging the pieces and sewing", eased: 0 });
+        return;
+      }
+    }
+    intro = null;
     if (!usePhysics.getState().on) { view.showRest(); usePhysics.setState({ status: "off", info: "" }); return; }
     const objs = [...view.objects.values()];
     // the collar is interfaced: it keeps its folded shape (no sim) and stays sewn to the stand by the seam weld
@@ -37,6 +71,12 @@ export function attachPhysics(view: ShirtView): () => void {
     }
     try {
       cloth = current = new Cloth(view.avatar, sim, view.seams, attached, clothPins, physicsOf(view.spec?.fabric));
+      // a 2D edit of some pieces: the others keep their drape (only the edited ones are re-wrapped and dropped)
+      const kept = before && changed && changed.length < sim.length ? sim.filter((o) => !changed.includes(o.piece.id)) : [];
+      let seeded = 0;
+      for (const o of kept) { const p = before!.positionsOf(o.piece.id); if (p && cloth.seed(o.piece.id, p)) seeded++; }
+      if (seeded) console.info(`[3d] cloth: ${seeded} unchanged piece(s) keep their drape`);
+      before = null;
       frames = 0; msSum = 0; t0 = performance.now(); debt = 0;
       (window as unknown as { __cloth?: Cloth }).__cloth = cloth;
       usePhysics.setState({ status: "running", info: `${cloth.n} particles`, eased: 0 });
@@ -47,10 +87,14 @@ export function attachPhysics(view: ShirtView): () => void {
     }
   };
 
-  view.onRebuilt = () => start();
+  view.onRebuilt = (changed) => start(changed);
+  // scripted demos and checks: play the arrange-then-sew intro again on the garment shown
+  (window as unknown as { __arrange?: () => void }).__arrange = () => { introKey = ""; view.showRest(); start(); };
+  skipIntro = () => { if (intro) { const was = intro.showWas; intro = null; useSewing.setState({ show: was }); start(); } };
   // the pieces are about to change (and blend to their new shape): the old cloth stops now
   // (integration fix: say so, so the panel shows "settling…" and checks don't read the old drape's "settled")
   view.onRebuildStart = () => {
+    if (cloth && cloth.status !== "failed") before = cloth;
     cloth = current = null;
     if (usePhysics.getState().on) usePhysics.setState({ status: "running", info: "blending to the new shape", eased: 0 });
   };
@@ -64,6 +108,18 @@ export function attachPhysics(view: ShirtView): () => void {
   // On a slow or throttled frame, run up to 4 cloth frames (within ~30 ms); on a fast display, skip frames.
   let debt = 0;
   view.onFrame = (dt) => {
+    if (intro) {
+      intro.t += dt;
+      const k = Math.max(0, Math.min(1, (intro.t - INTRO_HOLD_S) / INTRO_S)), e = k * k * (3 - 2 * k);
+      for (const [o, a] of intro.from) {
+        const R = o.rest, out = new Float32Array(R.length);
+        for (let i = 0; i < R.length; i++) out[i] = a[i] + (R[i] - a[i]) * e;
+        view.setPositions(o, out);
+      }
+      view.finishFrame();
+      if (k >= 1) { const was = intro.showWas; intro = null; useSewing.setState({ show: was }); start(); }
+      return;
+    }
     if (!cloth || cloth.status !== "running") return;
     // simulated time follows wall time: whole 60 Hz cloth frames only, the fraction carries over
     debt = Math.min(debt + dt * 60, 4);
@@ -109,8 +165,38 @@ export function attachPhysics(view: ShirtView): () => void {
   };
 }
 
+/** The arrange-then-sew intro (on by default; checks and scripted demos turn it off to start from the drape). */
+export const arrangeIntro = { on: true };
+const INTRO_HOLD_S = 0.6;   // pieces lie flat around the body, sewing lines showing
+const INTRO_S = 1.5;        // then they fly in and sew
+
+/**
+ * A piece laid flat (as cut) beside the body, facing out where it will sit: centred on its wrapped centroid
+ * pushed ~25 cm out, its flat x along the direction its x runs on the body, its flat y downwards.
+ */
+function arranged(o: PieceObject): Float32Array {
+  const R = o.rest, f = o.flat.flat, nv = R.length / 3;
+  let cx = 0, cy = 0, cz = 0, fx = 0, fy = 0;
+  for (let i = 0; i < nv; i++) { cx += R[3 * i]; cy += R[3 * i + 1]; cz += R[3 * i + 2]; fx += f[2 * i]; fy += f[2 * i + 1]; }
+  cx /= nv; cy /= nv; cz /= nv; fx /= nv; fy /= nv;
+  // how the flat x runs in 3D (least squares), kept horizontal
+  let tx = 0, tz = 0, ss = 0;
+  for (let i = 0; i < nv; i++) { const dx = f[2 * i] - fx; tx += dx * (R[3 * i] - cx); tz += dx * (R[3 * i + 2] - cz); ss += dx * dx; }
+  const dl = Math.hypot(cx, cz), ox = dl > 1 ? cx / dl : 0, oz = dl > 1 ? cz / dl : 1;
+  const tl = Math.hypot(tx, tz);
+  if (ss < 1e-6 || tl < 1e-6) { tx = oz; tz = -ox; } else { tx /= tl; tz /= tl; }
+  const out = new Float32Array(R.length), push = 25;
+  const bx = cx + ox * push, bz = cz + oz * push;
+  for (let i = 0; i < nv; i++) {
+    const x = f[2 * i] - fx, y = f[2 * i + 1] - fy;
+    out[3 * i] = bx + tx * x; out[3 * i + 1] = cy - y; out[3 * i + 2] = bz + tz * x;
+  }
+  return out;
+}
+
 /** Runs up to n cloth frames now, without waiting for the screen (scripted /dev/3d demos on a slow headless GPU). */
 export function runFrames(view: ShirtView, n: number) {
+  skipIntro?.();
   const c = current;
   if (!c) return;
   for (let i = 0; i < n && c.status === "running"; i++) c.step();

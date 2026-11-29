@@ -3,13 +3,39 @@
 // smoothed) or pressed on the body (no room left between them). Loose: it stands well off the body (ease).
 // From the positions on screen: the physics drape, or the wrap without physics.
 import * as THREE from "three";
+import { create } from "zustand";
 import { type Avatar, sectionAt } from "./avatar";
 import type { FlatMesh } from "./mesh";
+import { usePhysics } from "./physics";
+
+/**
+ * Two maps, as in CLO3D: "fit" (how far the cloth stands off the body: red = pressed on it, yellow = snug,
+ * green = room, blue = loose) and "strain" (how much the cloth is stretched over its pattern length, 0-20 %).
+ * Painted once the cloth has settled (a moving cloth is grey: its strain says nothing yet).
+ */
+export type FitMode = "fit" | "strain";
+export const useFitMode = create<{ mode: FitMode }>(() => ({ mode: "fit" }));
+export const STRAIN_MAX = 0.2;
+/** Fit scale stops: distance off the body (cm) → colour. */
+export const FIT_STOPS: [number, string][] = [[0.5, "#d92b1f"], [1.5, "#f2c230"], [4, "#47b552"], [9, "#2f6bd0"]];
+/** Strain scale stops: stretch (fraction) → colour. */
+export const STRAIN_STOPS: [number, string][] = [[0, "#2f4fd0"], [0.05, "#3fb8c8"], [0.1, "#7cc443"], [0.15, "#f2c230"], [0.2, "#d92b1f"]];
+const SETTLING = new THREE.Color(0xc9c6c0);
+
+function ramp(stops: [number, string][], v: number, out: THREE.Color): THREE.Color {
+  if (v <= stops[0][0]) return out.set(stops[0][1]);
+  for (let i = 1; i < stops.length; i++) {
+    if (v <= stops[i][0]) {
+      const t = (v - stops[i - 1][0]) / (stops[i][0] - stops[i - 1][0]);
+      return out.set(stops[i - 1][1]).lerp(new THREE.Color(stops[i][1]), t);
+    }
+  }
+  return out.set(stops[stops.length - 1][1]);
+}
 
 export const FIT_TIGHT = 0.04;    // strain +4% (or more) is full red
 export const FIT_CONTACT = 1.5;   // cm off the body: from here in, the cloth presses (full red at 0.5 cm, the cloth's margin)
 export const FIT_LOOSE = 8;       // cm off the body: full blue (from 3 cm)
-const NEUTRAL = new THREE.Color(0xdcd8d0), TIGHT = new THREE.Color(0xd93a26), LOOSE = new THREE.Color(0x2f6bd0);
 
 const edgeCache = new WeakMap<FlatMesh, { e: Int32Array; rest: Float32Array }>();
 
@@ -71,28 +97,55 @@ export function bodyGap(av: Avatar, x: number, y: number, z: number): number {
   return best;
 }
 
-/** Writes the fit colours of a piece into its geometry's colour attribute. */
+/** Per-vertex readings of the last paint, for the hover readout. */
+export interface FitValues { strain: Float32Array; gap: Float32Array }
+
+/** Writes the fit or strain colours of a piece into its geometry's colour attribute (grey while settling). */
 export function paintFit(geo: THREE.BufferGeometry, flat: FlatMesh, av: Avatar) {
   const pos = geo.getAttribute("position").array as Float32Array;
-  const s = vertexStrain(flat, pos), nv = s.length;
+  const nv = pos.length / 3;
   let col = geo.getAttribute("color") as THREE.BufferAttribute | undefined;
   if (!col || col.count !== nv) { col = new THREE.BufferAttribute(new Float32Array(nv * 3), 3); geo.setAttribute("color", col); }
-  // fit per vertex: +1 tight … 0 fits … -1 loose, smoothed (contact flickers from one vertex to the next)
-  let f: Float32Array = new Float32Array(nv);
-  for (let i = 0; i < nv; i++) {
-    const gap = bodyGap(av, pos[3 * i], pos[3 * i + 1], pos[3 * i + 2]);
-    const tight = Math.min(1, Math.max(0, s[i] / FIT_TIGHT, (FIT_CONTACT - gap) / (FIT_CONTACT - 0.5)));
-    const loose = Math.min(1, Math.max(0, (gap - 3) / (FIT_LOOSE - 3)));
-    f[i] = tight >= loose ? tight : -loose;
+  const A = col.array as Float32Array, c = new THREE.Color();
+  const ph = usePhysics.getState();
+  if (ph.on && ph.status === "running") {
+    for (let i = 0; i < nv; i++) { A[3 * i] = SETTLING.r; A[3 * i + 1] = SETTLING.g; A[3 * i + 2] = SETTLING.b; }
+    geo.userData.fit = null;
+    col.needsUpdate = true;
+    return;
   }
-  f = smooth(flat, f, 3);
-  const c = new THREE.Color(), A = col.array as Float32Array;
+  const strain = smooth(flat, vertexStrain(flat, pos), 1);
+  let gap: Float32Array = new Float32Array(nv);
+  for (let i = 0; i < nv; i++) gap[i] = bodyGap(av, pos[3 * i], pos[3 * i + 1], pos[3 * i + 2]);
+  gap = smooth(flat, gap, 2);   // contact flickers from one vertex to the next
+  geo.userData.fit = { strain, gap } satisfies FitValues;
+  const strainMode = useFitMode.getState().mode === "strain";
   for (let i = 0; i < nv; i++) {
-    if (f[i] >= 0) c.copy(NEUTRAL).lerp(TIGHT, Math.min(1, f[i]));
-    else c.copy(NEUTRAL).lerp(LOOSE, Math.min(1, -f[i]));
+    if (strainMode) ramp(STRAIN_STOPS, Math.max(0, strain[i]), c);
+    // resting on the body is not tight: red only where it touches AND is stretched (pressure), else snug yellow
+    else ramp(FIT_STOPS, gap[i] < 1 && strain[i] < 0.02 ? Math.max(gap[i], 1.2) : gap[i], c);
     A[3 * i] = c.r; A[3 * i + 1] = c.g; A[3 * i + 2] = c.b;
   }
   col.needsUpdate = true;
+}
+
+/** The readings under a screen point: piece, strain and distance off the body, or null off the garment. */
+export function fitReadout(view: { camera: THREE.Camera; renderer: THREE.WebGLRenderer; objects: Map<string, { piece: { id: string; name?: string }; mesh: THREE.Mesh }> },
+  clientX: number, clientY: number): { piece: string; strain: number; gap: number } | null {
+  const r = view.renderer.domElement.getBoundingClientRect();
+  const ray = new THREE.Raycaster();
+  ray.setFromCamera(new THREE.Vector2(((clientX - r.left) / r.width) * 2 - 1, -((clientY - r.top) / r.height) * 2 + 1), view.camera);
+  const meshes = [...view.objects.values()].filter((o) => o.mesh.visible).map((o) => o.mesh);
+  const hit = ray.intersectObjects(meshes, false)[0];
+  const fit = hit?.object && (hit.object as THREE.Mesh).geometry.userData.fit as FitValues | null;
+  if (!hit || !hit.face || !fit) return null;
+  const { a, b, c } = hit.face;
+  // nearest of the three vertices (the readings are smoothed already)
+  const P = (hit.object as THREE.Mesh).geometry.getAttribute("position");
+  let best = a, bd = Infinity;
+  for (const v of [a, b, c]) { const d = hit.point.distanceToSquared(new THREE.Vector3().fromBufferAttribute(P, v)); if (d < bd) { bd = d; best = v; } }
+  const o = [...view.objects.values()].find((x) => x.mesh === hit.object);
+  return { piece: o?.piece.name ?? o?.piece.id ?? "", strain: fit.strain[best], gap: fit.gap[best] };
 }
 
 export function fitMaterial(): THREE.MeshStandardMaterial {

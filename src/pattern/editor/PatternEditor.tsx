@@ -17,6 +17,7 @@ import { alongOutline, capEase, capEaseText, easeText, seamPair } from "../measu
 import { drawPieceTexture, svgAspect, svgDataUrl } from "../texture";
 import { analyse, applyDeltas, type DeltaSet, type SeamChange, bendSpan, densify, smoothSpan, type Span, fullMove, moveCorner, moveProblem, moveSpan, seamChanges, seamEnds, snap, type Shape } from "../smart";
 import { seamName } from "./seamNames";
+import { Sewing2D } from "../../three/Sewing2D";   // "Sewing" toggle: CLO-style numbered seam connectors (3D cloth)
 import "./editor.css";
 
 type Mode = "pieces" | "fabric";
@@ -744,6 +745,8 @@ export function PatternEditor() {
             </g>
           );
         }))}
+
+        {mode === "pieces" && <Sewing2D seams={seams} byId={byId} offset={offset} shape={shape} />}
 
         {mode === "pieces" && joinEdges.map(({ p, side }, n) => {
           const o = offset.get(p.id)!;

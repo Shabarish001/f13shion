@@ -539,6 +539,25 @@ export class Cloth {
     this.wake();
   }
 
+  /** A new fabric: the same cloth moves on with the new physics (no new drop from the wrap). */
+  setPhysics(phys: FabricPhysics) {
+    this.phys = phys;
+    for (let i = 0; i < this.bendK.length; i++) if (this.bendK[i] !== Math.fround(BEND_STIFF)) this.bendK[i] = phys.bend;
+    this.wake();
+  }
+
+  /**
+   * Starts piece `id` from positions it already had (an unchanged piece of a 2D edit keeps its drape instead of
+   * being dropped again from the wrap). Seam targets are measured again from there.
+   */
+  seed(id: string, pos: Float32Array): boolean {
+    const off = this.offsets.get(id), o = this.objs.find((x) => x.piece.id === id);
+    if (off === undefined || !o || pos.length !== o.rest.length) return false;
+    this.pos.set(pos, off * 3); this.prev.set(pos, off * 3);
+    for (const l of this.seams) l.d0 = this.linkLen(l);
+    return true;
+  }
+
   /** Starts a settled cloth moving again (seams already sewn). */
   wake() {
     if (this.status === "failed") return;

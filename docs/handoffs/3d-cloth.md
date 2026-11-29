@@ -36,3 +36,71 @@ listed below. Proof screenshots: `docs/proof/3d-cloth/`.
   sometimes the dress) fail headlessly ("sleeve_left fell", or an overstretch at the side seam under the arm).
   Same on main before my change. In the browser the dress and trousers show "time-capped" for the same reason.
   The real fix is in the arm colliders for that pose (or wrapping in the A pose and animating down).
+
+## 3. Sewing lines ("Sewing" toggle, CLO's signature)
+
+- New `src/three/sewingView.ts` (no three.js): `useSewing` store (`show`, thread style), `sewnSeams()` (seams of
+  type "seam"; buttoned closures are not sewing) and one colour per seam (`seamCss`/`seamHsl`), shared by 2D and 3D.
+- 3D (`stitch.ts`): each seam's two sides as coloured ribbons on the cloth plus connectors between matched points
+  every ~4 cm (long while pieces are apart, invisible once sewn). `Stitches.lines` is now a `THREE.Group` (scene.ts
+  adds/disposes it as before, no change needed there).
+- 2D: `src/three/Sewing2D.tsx` draws both sides in the seam colour with a numbered badge each and a dashed
+  connector. Hook in `PatternEditor.tsx`: one import + one line under the seam lines (`mode === "pieces"` only).
+- Toggle: "Sewing" button in `ThreeDPanel.tsx` tools (component `SewingToggle`). Glass studio may want it too.
+- Proof: `3-shirt-sewing.png` (3D), `3-sewing-2d.png` (2D).
+
+## 4. Real topstitch thread, only where topstitched
+
+- `stitch.ts` rewritten: no more 1-px dashed line inside every edge. Thread goes on free edges (hems, neckline,
+  front edges, collar and cuff edges), the top front's placket edge (closure side a; the under front's is hidden),
+  the yoke / cuff / collar stand / neckband / waistband seams on that piece's side, and pockets. Side seams,
+  armholes, underarms get none.
+- Each stitch is an instanced box (`InstancedMesh`), thread colour tone-on-tone (fabric colour from the texture,
+  darker) or `useSewing.thread.color`, width `widthMm` (0.9), length `stitchMm` (3), optional second row (`double`).
+- `src/ar/exportGlb.ts drawStitches` used `stitches.lines.geometry`: switched to `stitches.dashSegments()`.
+- Proof: `4-thread-hem.png`.
+
+## 5. Arrange-then-sew intro
+
+- `physics.ts`: the first drape of each garment starts with every piece laid flat ~25 cm out from where it sits
+  (facing out, as cut), sewing lines on, holds 0.6 s, flies in and sews over 1.5 s, then the physics starts (and
+  "Sewing" goes back to what it was). `arrangeIntro.on` turns it off; `runFrames()` (scripted demos) skips it;
+  `window.__arrange()` replays it. Status text: "arranging and sewing…". Covers "hide the cloth for 0.5 s".
+- Proof: `5-intro-0.png` (pieces arranged, connectors), `5-intro-1.png` (sewn).
+
+## 7. Fit / strain map split
+
+- `fitmap.ts`: `useFitMode` ("fit" | "strain"). Fit = distance to the body (red pressed AND stretched, yellow
+  touching, green room, blue 9 cm+). Strain = stretch over the flat length, 0-20 % scale. Grey while the cloth
+  is still running. Per-vertex readings kept in `geometry.userData.fit` for `fitReadout()` (hover).
+- `src/three/FitLegend.tsx` replaces the legend in `ThreeDPanel.tsx`: Fit/Strain buttons, scale with numbers,
+  readout under the pointer; repaints when the cloth settles or the mode changes.
+- Proof: `7-shirt-fit.png`, `7-shirt-strain.png`.
+
+## Checks in this container
+
+- `npx tsx src/three/check.ts --quick`: 140/140. `npm run check:3d` (browser): most shirts "did not settle" in
+  60 s wall: the same on old main here (SwiftShader runs the cloth at ~0.1x real time), so not a regression.
+- `npm run check:chain`: designs time out in 30 s here (CACHE_ONLY, no F13 key), not 3D related.
+
+## 8. Edits keep the drape
+
+- `physics.ts`: `onRebuildStart` keeps the cloth that was on screen; when a rebuild changed only some pieces
+  (`onRebuilt(changed)`), the new cloth starts the unchanged ones from where they hung (`Cloth.seed`). Console:
+  "[3d] cloth: N unchanged piece(s) keep their drape".
+- Fabric: `sync.ts` calls `applyFabric()`: the cloth on screen takes the new physics as it hangs
+  (`Cloth.setPhysics`) instead of `view.redrape()` (only without a live cloth). Verified: same cloth continues
+  (t 1.83 → 1.87 s) after oxford → denim.
+- For Glass (not mine): the fabric chips should set `spec.fabric` directly (review fix 1); the 3D then follows.
+
+## 9. Performance (small part)
+
+- `scene.ts` (your file, 4 lines): no `preserveDrawingBuffer` (every capture renders right before reading),
+  pixel ratio ≤ 1.5, VSM shadow map 1024 with radius 7 / 8 blur samples (was 2048 / 14 / 20). Revert freely.
+- Not done: the solver in a Web Worker (Cloth reads PieceObject meshes and the avatar; it needs a plain-data
+  split first). Next on my list.
+
+## Offline demo (`npm run check:demo`)
+
+- 18/19: the studio step passes. Step 14 ("make it maxi length") fails in the command router (not cached
+  offline), not 3D. Note: check:demo cannot start while `npm run dev` holds Vite's lock.

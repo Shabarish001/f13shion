@@ -538,7 +538,8 @@ function drawStitches(canvas: HTMLCanvasElement, o: PieceObject, view: ShirtView
   const geo = new THREE.BufferGeometry();
   geo.setAttribute("position", new THREE.BufferAttribute(flat, 3));
   const stitches = new Stitches([{ ...o, mesh: new THREE.Mesh(geo) }], view.seams);
-  const dashes = stitches.lines.geometry.getAttribute("position") as THREE.BufferAttribute;
+  const seg = stitches.dashSegments();   // thread dashes as point pairs (C, 3D cloth: stitch.ts)
+  const dashes = { count: seg.length / 3, getX: (i: number) => seg[3 * i], getY: (i: number) => seg[3 * i + 1] };
   const [x0, y0, x1, y1] = o.piece.bbox;
   const sx = canvas.width / (x1 - x0), sy = canvas.height / (y1 - y0);
   const g = canvas.getContext("2d")!;
