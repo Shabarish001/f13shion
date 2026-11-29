@@ -169,3 +169,8 @@ dress tie, hoodie kangaroo pocket and rib hem, coat lining and under collar, tro
 check:demo online 19/19; offline 18/19: the factory pack (tr) passes in 15.1 s, step 14 (router chip on the dress)
 fails as before, outside the pack.
 Proofs: `r6-shirt-trousers-tr-pom-cutting-fusing.jpg`, `r6-hoodie-trousers-tr-construction-spec.jpg`.
+
+Also fixed in round 6: the phrase dictionaries (`cache/pack/dict/*.json`, the offline fallback for translations) were
+being corrupted by parallel `/pack/text` requests (interleaved read-modify-write left trailing JSON). `learn()` now
+writes one at a time per language through a temp file + rename; tr/pt/zh/en/es rebuilt from the cached translations.
+After rebasing on main: check:demo 19/19 offline, factory pack (tr) 12.1 s.
