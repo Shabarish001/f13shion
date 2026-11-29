@@ -81,7 +81,7 @@
     .options button { position: relative; display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px; padding: 8px 16px; border: 2px solid var(--ink); border-radius: 14px; background: var(--card); color: var(--ink); font: inherit; text-align: left; overflow: hidden; cursor: pointer; }
     .options button:disabled { border-color: var(--line); cursor: default; }
     .options button.mine, .options button.won { border-color: var(--ink); }
-    .options i { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: #dbe2fa; transition: width .4s ease-out; }
+    .options i { position: absolute; inset: 0; background: #dbe2fa; transform: scaleX(0); transform-origin: left; transition: transform .4s ease-out; }
     .options span { position: relative; flex: 1; overflow-wrap: anywhere; }
     .options img { position: relative; width: 64px; height: 64px; object-fit: contain; background: #fff; border-radius: 8px; flex: 0 0 auto; }
     .options b { position: relative; font-variant-numeric: tabular-nums; }
@@ -466,7 +466,7 @@
           button.disabled = !poll.open || voted !== null || voting;
           button.classList.toggle("mine", voted === i);
           button.classList.toggle("won", poll.winner === i);
-          button.querySelector("i").style.width = (total ? (100 * poll.votes[i]) / total : 0) + "%";
+          button.querySelector("i").style.transform = "scaleX(" + (total ? poll.votes[i] / total : 0) + ")";
           text(button.querySelector("span"), (voted === i ? "✓ " : "") + poll.options[i]);
           text(button.querySelector("b"), String(poll.votes[i]));
         });
