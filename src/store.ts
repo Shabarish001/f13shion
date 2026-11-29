@@ -14,6 +14,7 @@ import mockGrading from "../mocks/grading.json";
 import mockLayout from "../mocks/layout.json";
 import { openPack } from "./pack/snapshot";
 import { installPatternSync, patternActions, type PatternActions } from "./pattern/actions";
+import { nextUndoSeq } from "./pattern/edits";
 
 const { size: _size, ...mMeasurements } = mockPieces.measurements;
 
@@ -47,7 +48,7 @@ export interface Setters {
 }
 
 /** Undo history (A, edit loop): snapshots of the design before each step. Not part of the contract. */
-export interface Snapshot { brief: string; sketch: Sketch | null; spec: Spec; measurements: Measurements; pieces?: Piece[] }
+export interface Snapshot { brief: string; sketch: Sketch | null; spec: Spec; measurements: Measurements; pieces?: Piece[]; seq?: number }
 export interface History {
   history: Snapshot[];
   /** Group everything until endStep() into one undo step. `withPieces` also snapshots B's pieces (graphics). */
@@ -122,7 +123,7 @@ const COALESCE_MS = 600;
 const hist = { hold: 0, restoring: false, busyStep: false, lastAuto: 0, stableBrief: initialState.brief };
 
 function pushSnapshot(s: StoreState, withPieces: boolean) {
-  const snap: Snapshot = { brief: s.brief, sketch: s.sketch, spec: s.spec, measurements: s.measurements, ...(withPieces ? { pieces: s.pieces } : {}) };
+  const snap: Snapshot = { brief: s.brief, sketch: s.sketch, spec: s.spec, measurements: s.measurements, ...(withPieces ? { pieces: s.pieces } : {}), seq: nextUndoSeq() };
   useStore.setState((cur) => ({ history: [...cur.history, snap].slice(-HISTORY_MAX) }));
 }
 

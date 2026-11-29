@@ -226,12 +226,21 @@ export function mirrorDeltas(pieces: Piece[], pieceId: string, d: Deltas, symmet
     out.set(id, m);
   };
   const pair = symmetric ? pairOf(piece, pieces) : null;
+  // A move on a centre piece (moveSpan / bendSpan across its whole hem) may already move both halves symmetrically;
+  // don't add each side's move onto its twin again (which would double everything off-centre and leave a V-cleft at CB).
+  const selfSym = pair === piece && [...d.entries()].every(([k, v]) => {
+    const j = mirrorIndex(piece, piece, k);
+    if (j === null) return false;
+    if (j === k) return Math.abs(v[0]) < 0.02;
+    const w = d.get(j);
+    return !!w && Math.abs(w[0] + v[0]) < 0.05 && Math.abs(w[1] - v[1]) < 0.05;
+  });
   for (const [k, v] of d) {
     if (pair === piece) {
       const j = mirrorIndex(piece, piece, k);
       if (j === k) { put(piece.id, k, [0, v[1]]); continue; }   // on the centre line: stays on it
       put(piece.id, k, v);
-      if (j !== null) put(piece.id, j, [-v[0], v[1]]);
+      if (!selfSym && j !== null) put(piece.id, j, [-v[0], v[1]]);
     } else {
       put(piece.id, k, v);
       if (pair) { const j = mirrorIndex(piece, pair, k); if (j !== null) put(pair.id, j, [-v[0], v[1]]); }

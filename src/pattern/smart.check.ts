@@ -62,6 +62,11 @@ check(Math.abs((s().seams.find((x) => x.id === "side_left")!.a as { lengthCm: nu
 edits().undo();
 const mv2 = fullMove(s().pieces, s().seams, "front_left", moveSpan(shapeOf("front_left"), hem!.k, [0, 2]), true, false);
 check(!mv2.has("back"), "without seam follow the back is untouched");
+// Moving a whole symmetric edge of a centre piece (the back hem) moves every point on it 1× (no 2× doubling or V-cleft).
+const bhSh = shapeOf("back");
+const bh = bhSh.spans.reduce((b, sp) => (sp.normal[1] > (b?.normal[1] ?? -1) ? sp : b), null as null | (typeof bhSh.spans)[number])!;
+const mvBack = fullMove(s().pieces, s().seams, "back", moveSpan(bhSh, bh.k, [0, 2]), true, false).get("back")!;
+check(bh.idx.every((i) => Math.abs((mvBack.get(i)?.[1] ?? 0) - 2) < 0.01), "centre-piece symmetric hem move shifts every hem point by 2 cm (no doubling)");
 
 // Corners stay put when one corner moves; a straight edge stays straight.
 const sh = shapeOf("front_left");

@@ -142,9 +142,13 @@ export function applyEdits(pattern: Pattern, e: EditsData): Pattern {
 
 // ---- the edits store ----
 
-type Snapshot = Omit<EditsData, "symmetric" | "followSeams">;
-const snapshot = (e: EditsData): Snapshot =>
-  ({ points: e.points, seamOrder: e.seamOrder, flipped: e.flipped, unpicked: e.unpicked, joins: e.joins, moves: e.moves, sa: e.sa ?? {}, shape: e.shape ?? [] });
+let undoSeq = 0;
+/** Shared monotonic sequence number so UI undo can revert whichever store changed last. */
+export const nextUndoSeq = () => ++undoSeq;
+
+type Snapshot = Omit<EditsData, "symmetric" | "followSeams"> & { seq?: number };
+const snapshot = (e: EditsData, seq?: number): Snapshot =>
+  ({ points: e.points, seamOrder: e.seamOrder, flipped: e.flipped, unpicked: e.unpicked, joins: e.joins, moves: e.moves, sa: e.sa ?? {}, shape: e.shape ?? [], ...(seq !== undefined ? { seq } : {}) });
 
 export interface EditsActions {
   /** Undo and redo history of every hand edit (most recent last). */
@@ -218,7 +222,7 @@ function renumberMap(st: Pick<EditsData, "points" | "sa" | "joins">, id: string,
 export const usePatternEdits = create<EditsData & EditsActions>()((rawSet, get) => {
   // Every change to the edit data goes through here, so it can be undone.
   const set = (patch: Partial<EditsData>) =>
-    rawSet({ ...patch, past: [...get().past.slice(-79), snapshot(get())], future: [] });
+    rawSet({ ...patch, past: [...get().past.slice(-79), snapshot(get(), nextUndoSeq())], future: [] });
   /** Applies outline ops one after another to the pattern as shown (each op's point count taken as it is then),
    *  renumbers the point moves, allowances and joins they touch, and records them. One undo step. */
   const shapeEdit = (ops: DistributiveOmit<ShapeOp, "n">[], pat: Pattern) => {
@@ -254,7 +258,7 @@ export const usePatternEdits = create<EditsData & EditsActions>()((rawSet, get) 
   redo: () => {
     const { past, future } = get();
     if (!future.length) return;
-    rawSet({ ...future[future.length - 1], future: future.slice(0, -1), past: [...past, snapshot(get())] });
+    rawSet({ ...future[future.length - 1], future: future.slice(0, -1), past: [...past, snapshot(get(), nextUndoSeq())] });
   },
 
   applyMove: (pieces, move) => {
@@ -291,19 +295,25 @@ export const usePatternEdits = create<EditsData & EditsActions>()((rawSet, get) 
       m.set(k, [o[0] + d[0], o[1] + d[1]]);
       primary.set(p.id, m);
     };
-    const deltas = falloff(piece.outline, i, dx, dy, single ? 0 : 2.5);
     const pair = get().symmetric ? pairOf(piece, pieces) : null;
+    const onCentre = pair === piece && mirrorIndex(piece, piece, i) === i;
+    const deltas = falloff(piece.outline, i, onCentre ? 0 : dx, dy, single ? 0 : 2.5);
     if (pair === piece) {
-      // A centre piece mirrors onto itself: each point gets its own move plus the mirror of its twin's move.
-      const total = new Map<number, Vec>();
-      const put = (k: number, d: Vec) => { const o = total.get(k) ?? [0, 0]; total.set(k, [o[0] + d[0], o[1] + d[1]]); };
-      for (const [k, d] of deltas) {
-        const j = mirrorIndex(piece, piece, k);
-        if (j === k) { put(k, [0, d[1]]); continue; }   // on the centre line: stays on it
-        put(k, d);
-        if (j !== null) put(j, [-d[0], d[1]]);
+      if (onCentre) {
+        // Dragging on the centre line: falloff already reaches both sides evenly, so apply once without doubling.
+        for (const [k, d] of deltas) add(piece, k, mirrorIndex(piece, piece, k) === k ? [0, d[1]] : d);
+      } else {
+        // A centre piece mirrors onto itself: each point gets its own move plus the mirror of its twin's move.
+        const total = new Map<number, Vec>();
+        const put = (k: number, d: Vec) => { const o = total.get(k) ?? [0, 0]; total.set(k, [o[0] + d[0], o[1] + d[1]]); };
+        for (const [k, d] of deltas) {
+          const j = mirrorIndex(piece, piece, k);
+          if (j === k) { put(k, [0, d[1]]); continue; }   // on the centre line: stays on it
+          put(k, d);
+          if (j !== null) put(j, [-d[0], d[1]]);
+        }
+        for (const [k, d] of total) add(piece, k, d);
       }
-      for (const [k, d] of total) add(piece, k, d);
     } else {
       for (const [k, d] of deltas) {
         add(piece, k, d);
