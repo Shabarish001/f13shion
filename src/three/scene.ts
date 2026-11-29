@@ -46,7 +46,7 @@ const HIGHLIGHT = new THREE.Color(0xff9a1f);
 export type PoseName = "a" | "down" | "turn";
 export const POSES: Record<PoseName, { label: string; armDeg: number; turn: number }> = {
   a: { label: "A pose", armDeg: 45, turn: 0 },
-  down: { label: "Arms down", armDeg: 16, turn: 0 },
+  down: { label: "Arms down", armDeg: 20, turn: 0 },   // the hands clear the hips
   turn: { label: "Three quarters", armDeg: 24, turn: -0.6 },
 };
 const HOVER = new THREE.Color(0xffffff);

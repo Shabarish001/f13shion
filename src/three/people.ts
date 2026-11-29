@@ -365,7 +365,7 @@ export function fitAvatarToPerson(av: Avatar, cloud: { x: number; y: number; z: 
     const b = Math.max((z1 - z0) / 2, pct(need, 0.96)) + ROOM;
     // over the shoulders the yoke and the collar stand are drafted to the dress form's slope: there the section keeps
     // the form's girth, only grown where the person is bigger, and never by more than 1.5 cm
-    if (s.y > shoulderY + 1) return { y: s.y, a: Math.max(a, s.a), b: Math.max(b, s.b), zc };
+    if (s.y > shoulderY + 1) return { y: s.y, a: Math.max(a + 0.6, s.a), b: Math.max(b + 0.8, s.b), zc };   // (a little more room on the trapezius)
     return { y: s.y, a: Math.max(a, s.a * 0.85), b: Math.max(b, s.b * 0.85), zc };
   });
   const capsules = av.capsules.map((c) => ({ ...c }));
@@ -421,18 +421,20 @@ export function fitAvatarToPerson(av: Avatar, cloud: { x: number; y: number; z: 
   // the bust (or a man's pecs) where it stands out of the elliptic sections: a rounded shape over each side, so the
   // fabric spans the bust and falls from it instead of the whole torso being blown up to its depth
   const torso: Avatar["torso"] = { kind: "loft", sections };
-  for (const side of [1, -1]) {
+  // (and the same behind: the shoulder blades, where the back of a bodice would otherwise show skin)
+  for (const [side, front] of [[1, true], [-1, true], [1, false], [-1, false]] as const) {
+    const [ylo, yhi] = front ? [shoulderY - 24, shoulderY - 6] : [shoulderY - 18, shoulderY + 3];
     const out = cloud.filter((p) => {
-      if (p.zone !== TORSO || Math.sign(p.x) !== side || p.y > shoulderY - 6 || p.y < shoulderY - 24 || p.z <= 0) return false;
+      if (p.zone !== TORSO || Math.sign(p.x) !== side || p.y > yhi || p.y < ylo || (p.z > 0) !== front) return false;
       const s = sectionAt(torso, p.y);
       return !!s && (p.x / s.a) ** 2 + ((p.z - s.zc) / s.b) ** 2 > 1;
     });
     if (out.length < 6) continue;
-    const apex = out.reduce((m, p) => (p.z > m.z ? p : m));
-    const R = 7, c: V3 = [apex.x, apex.y - 1, apex.z - R];
+    const apex = out.reduce((m, p) => ((front ? p.z > m.z : p.z < m.z) ? p : m));
+    const R = 7, c: V3 = [apex.x, apex.y - 1, apex.z + (front ? -R : R)];
     const near = out.filter((p) => Math.hypot(p.x - apex.x, p.y - apex.y, p.z - apex.z) < 9);   // that breast, not the armpit
     const r = Math.min(R + 3, Math.max(R, ...near.map((p) => Math.hypot(p.x - c[0], p.y - c[1], p.z - c[2])))) + ROOM;
-    capsules.push({ kind: "capsule", name: `bust_${side > 0 ? "left" : "right"}`, a: [c[0], c[1] + 1, c[2]], b: [c[0], c[1] - 1, c[2]], ra: r, rb: r });
+    capsules.push({ kind: "capsule", name: `${front ? "bust" : "blade"}_${side > 0 ? "left" : "right"}`, a: [c[0], c[1] + 1, c[2]], b: [c[0], c[1] - 1, c[2]], ra: r, rb: r });
   }
   return { ...av, torso, capsules, arms, legs };
 }
