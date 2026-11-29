@@ -212,6 +212,8 @@ function Header({ route, onGaps, gapCount }: { route: Route; onGaps(): void; gap
   const packing = usePacking((p) => p.on);
   const setPacking = (on: boolean) => usePacking.setState({ on });
   const [menu, setMenu] = useState(false);
+  const [packed, setPacked] = useState(false);   // pressed → done: "Opened ✓" for a moment (motion.md)
+  useEffect(() => { if (!packed) return; const t = setTimeout(() => setPacked(false), 1600); return () => clearTimeout(t); }, [packed]);
   const nv = useVersions((v) => v.versions.length);
   const cur = useVersions((v) => v.current);
   const specParts = describeSpecParts(spec);
@@ -226,7 +228,7 @@ function Header({ route, onGaps, gapCount }: { route: Route; onGaps(): void; gap
   }, [menu]);
   const pack = async () => {
     setPacking(true);
-    try { await useStore.getState().factory_pack("en"); }
+    try { await useStore.getState().factory_pack("en"); setPacked(true); }
     catch (e) { useStore.getState().setError(e instanceof Error ? e.message : String(e)); }
     finally { setPacking(false); }
   };
@@ -241,7 +243,7 @@ function Header({ route, onGaps, gapCount }: { route: Route; onGaps(): void; gap
         <button type="button" className="gl-hbtn gl-hbtn--icon" aria-pressed={!muted} onClick={() => { unlockAudio(); useSpeaker.getState().setMuted(!muted); }}
           aria-label={muted ? "Voice off" : "Voice on"} title={muted ? "Talk-back is off: click to hear the answers" : "Talk-back is on: the app answers out loud"}><SpeakerIcon off={muted} /></button>
         <button type="button" className="gl-hbtn gl-hbtn--inv" data-agent="pack" data-busy={packing || undefined} disabled={!brief || packing} onClick={pack}
-          title={brief ? "Open the tech pack for the factory in a new tab (choose the factory's language there)" : "Start a design first"}>{packing ? "Opening…" : "Factory pack"}</button>
+          title={brief ? "Open the tech pack for the factory in a new tab (choose the factory's language there)" : "Start a design first"}>{packing ? "Opening…" : packed ? <span className="mo-done" aria-label="Factory pack (opened)">Opened</span> : "Factory pack"}</button>
         <KeysPill />
       </div>
       <div className="gl-menu">

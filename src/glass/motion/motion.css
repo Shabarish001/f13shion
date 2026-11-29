@@ -254,3 +254,55 @@ body:has(.gl) .edit-toast.mo-leaving, .gl > .gl-error.mo-leaving { animation: mo
 .gl .vr-compare .vr-outline { animation: mo-outline-in 700ms var(--mo-ease-panel) 260ms backwards; }
 @keyframes mo-outline-in { from { opacity: 0; transform: scale(1.14); } }
 @media (prefers-reduced-motion: reduce) { .gl .vr-compare .vr-outline { animation: mo-fade-in var(--mo-d3) var(--mo-ease) 200ms backwards; } }
+
+/* ---------- co-pilot (mounted on body, outside .gl): plan card, steps, spotlight, ghost cursor ---------- */
+@keyframes mo-card-in { from { opacity: 0; transform: translateY(8px) scale(.985); } }
+body .ag-card, body .fc { animation: mo-card-in var(--mo-d3) var(--mo-ease-panel) backwards; transform-origin: 50% 100%; }
+body .ag-step { animation: mo-rise-in var(--mo-d2) var(--mo-ease) backwards; }
+body .ag-step:nth-child(2) { animation-delay: 40ms; } body .ag-step:nth-child(3) { animation-delay: 80ms; }
+body .ag-step:nth-child(4) { animation-delay: 120ms; } body .ag-step:nth-child(5) { animation-delay: 160ms; }
+body .ag-step:nth-child(n+6) { animation-delay: 200ms; }
+body .ag-step { transition: opacity var(--mo-d2) var(--mo-ease); }
+/* pending: a hollow square; running: the square fills and turns; done: the tick lands */
+body .ag-step--pending .ag-step-i, body .ag-step--running .ag-step-i { font-size: 0; position: relative; align-self: stretch; min-height: 18px; animation: none; }
+body .ag-step--pending .ag-step-i::before, body .ag-step--running .ag-step-i::before { content: ""; position: absolute; left: 3px; top: 7px; width: 8px; height: 8px;
+  box-sizing: border-box; border: 1.3px solid currentColor; }
+body .ag-step--running .ag-step-i::before { background: var(--fg); border-color: var(--fg); animation: mo-step-run 1.4s var(--mo-ease-inout) infinite; }
+@keyframes mo-step-run { 0%, 100% { transform: none; } 50% { transform: rotate(90deg) scale(.7); opacity: .55; } }
+body .ag-step--done .ag-step-i, body .ag-step--failed .ag-step-i { display: inline-block; animation: mo-land var(--mo-d3) var(--mo-ease-land) backwards; }
+body .ag-step--running .ag-step-l { animation: mo-breathe var(--mo-loop) var(--mo-ease-inout) infinite; }
+body .ag-dot--running { animation: mo-breathe 1.6s var(--mo-ease-inout) infinite; }
+body .ag-dot { transition: background-color var(--mo-d2) var(--mo-ease); }
+body .ag-bar { height: 2px; background: rgba(26,20,35,.1); }
+body .ag-bar i { animation: ag-slide 1.6s var(--mo-ease-inout) infinite; }
+body .ag-say, body .ag-opts, body .ag-foot, body .ag-queue { animation: mo-fade-in var(--mo-d2) var(--mo-ease) backwards; }
+body .ag-opt, body .ag-undo, body .ag-x, body .fc-x, body .fc-send, body .fc-mic { transition: background-color var(--mo-d1) var(--mo-ease), color var(--mo-d1) var(--mo-ease), transform var(--mo-d1) var(--mo-ease); }
+body :is(.ag-opt, .ag-undo, .ag-x, .fc-x, .fc-send, .fc-mic):active:not(:disabled) { transform: scale(.96); transition-duration: var(--mo-d0); }
+/* the spotlight contracts onto its target, then breathes; the ghost cursor glides with the soft ease */
+body .ag-spot { transition: transform var(--mo-d3) var(--mo-ease-panel), width var(--mo-d3) var(--mo-ease-panel), height var(--mo-d3) var(--mo-ease-panel);
+  animation: mo-spot-in var(--mo-d3) var(--mo-ease-panel) backwards, mo-spot-breathe var(--mo-loop) var(--mo-ease-inout) var(--mo-d3) infinite; }
+@keyframes mo-spot-in { from { scale: 1.25; opacity: 0; } }
+@keyframes mo-spot-breathe { 50% { box-shadow: 0 0 0 8px rgba(255,106,26,.1), 0 0 30px rgba(255,106,26,.22); } }
+body .ag-spot-label { animation: mo-rise-in var(--mo-d2) var(--mo-ease) 120ms backwards; }
+body .ag-cursor { transition: transform 420ms var(--mo-ease-panel), opacity var(--mo-d2) var(--mo-ease); }
+/* floating chat bubbles, 3D comment pins */
+body .fc-plan, body .fc-prog { animation: mo-fade-in var(--mo-d2) var(--mo-ease) backwards; }
+body .c3-pin { animation: mo-c3-drop var(--mo-d3) var(--mo-ease-land) backwards; }
+@keyframes mo-c3-drop { from { translate: 0 -14px; scale: .6; opacity: 0; } }
+body .fc-orb { transition: transform var(--mo-d2) var(--mo-ease-land); }
+body .fc-orb:hover { transform: scale(1.06); } body .fc-orb:active { transform: scale(.94); transition-duration: var(--mo-d0); }
+
+@media (prefers-reduced-motion: reduce) {
+  body .ag-card, body .fc, body .ag-step, body .ag-step--done .ag-step-i, body .ag-step--failed .ag-step-i, body .ag-step--running .ag-step-l,
+  body .ag-dot--running, body .ag-step--running .ag-step-i::before, body .ag-spot, body .ag-spot-label, body .c3-pin, body .ag-bar i { animation: none !important; }
+  body .ag-card, body .fc { animation: mo-fade-in var(--mo-d3) var(--mo-ease) backwards !important; }
+  body .ag-spot, body .ag-cursor { transition: none; }
+  body :is(.ag-opt, .ag-undo, .ag-x, .fc-x, .fc-send, .fc-mic):active, body .fc-orb:hover, body .fc-orb:active { transform: none; }
+}
+
+/* pressed → done: the label lands with a tick, then the button is itself again */
+.mo-done { display: inline-flex; align-items: center; gap: 7px; animation: mo-fade-in var(--mo-d2) var(--mo-ease) backwards; }
+.mo-done::before { content: ""; width: 8px; height: 4px; margin-top: -3px; border: solid currentColor; border-width: 0 0 1.6px 1.6px; transform: rotate(-45deg);
+  animation: mo-tick-in var(--mo-d3) var(--mo-ease-land) 60ms backwards; }
+@keyframes mo-tick-in { from { opacity: 0; transform: rotate(-45deg) scale(.2); } }
+@media (prefers-reduced-motion: reduce) { .mo-done, .mo-done::before { animation: none; } }
