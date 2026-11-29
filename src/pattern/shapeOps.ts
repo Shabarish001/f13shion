@@ -73,6 +73,7 @@ export function deleteVertex(pat: Pat, pieceId: string, i: number): OpResult | n
 function cum(o: Pt[]): number[] { const c = [0]; for (let k = 1; k <= o.length; k++) c.push(c[k - 1] + dist(o[k - 1], o[k % o.length])); return c; }
 function atArc(o: Pt[], c: number[], s: number): { seg: number; t: number } {
   const P = c[o.length];
+  if (!(P > 1e-9)) return { seg: 0, t: 0 };
   s = ((s % P) + P) % P;
   let k = 0;
   while (k < o.length - 1 && c[k + 1] < s) k++;

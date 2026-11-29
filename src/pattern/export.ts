@@ -88,7 +88,7 @@ export function exportMarkerSvg(size: Size = store().measurements.size, fabricWi
     ...mk.placements.map((pl) => {
       const pc = byId.get(pl.pieceId)!;
       const [x0, y0, x1, y1] = pc.bbox;
-      return `<path d="${pathOf(pc, pl.dx, pl.dy + head)}" fill="${pieceLook(pc, spec).color}" fill-opacity="0.55" stroke="#333" stroke-width="0.12"/>` +
+      return `<path d="${pathOf(pc, pl.dx, pl.dy + head)}" fill="${esc(pieceLook(pc, spec).color)}" fill-opacity="0.55" stroke="#333" stroke-width="0.12"/>` +
         `<text x="${f((x0 + x1) / 2 + pl.dx)}" y="${f((y0 + y1) / 2 + pl.dy + head)}" font-size="${f(Math.min(2, (x1 - x0) / 6))}" text-anchor="middle">${esc(pc.name)}</text>`;
     }),
   ];

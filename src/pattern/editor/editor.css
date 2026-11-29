@@ -14,7 +14,10 @@
   height: calc(100% - 32px);
   min-height: 320px;
   font-variant-numeric: tabular-nums;
+  user-select: none;
+  -webkit-user-select: none;
 }
+.pe input { user-select: text; -webkit-user-select: text; }
 
 /* Chrome around the mat follows the app tokens (src/app/app.css): 28 px controls, 8 px corners, the sewing line
    under a pressed segment. The mat and its pieces keep their own colours: they are the moment. */

@@ -15,7 +15,7 @@ import { cutLine, edgeSa, grainArrow, maxSa, notchSlit, seamSegments } from "../
 import { pieceMarks, type Mark } from "../marks";
 import { alongOutline, capEase, capEaseText, easeText, seamPair } from "../measure";
 import { drawPieceTexture, pieceLook, svgAspect, svgDataUrl } from "../texture";
-import { analyse, applyDeltas, type DeltaSet, type SeamChange, bendSpan, densify, smoothSpan, type Span, fullMove, moveCorner, moveProblem, moveSpan, seamChanges, seamEnds, snap, type Shape } from "../smart";
+import { analyse, applyDeltas, type DeltaSet, type SeamChange, bendSpan, densify, smoothSpan, type Span, fullMove, moveCorner, moveProblem, moveSpan, seamChanges, seamEnds, shapeProblem, snap, type Shape } from "../smart";
 import { seamName } from "./seamNames";
 import { Sewing2D } from "../../three/Sewing2D";   // "Sewing" toggle: CLO-style numbered seam connectors (3D cloth)
 import "./editor.css";
@@ -101,13 +101,30 @@ export function PatternEditor() {
   const issueOf = useMemo(() => new Map(issues.map((x) => [x.seamId, x])), [issues]);
   const marks = useMemo(() => pieceMarks(pieces, seams, spec.collar, spec.features?.closure, spec.cuff), [pieces, seams, spec.collar, spec.features?.closure, spec.cuff]);
 
-  // Pieces board: packed once per set of pieces and size, so hand edits don't make pieces jump around.
+  // Pieces board: packed once per set of pieces and size, so hand edits don't make pieces jump around (unless a piece outgrew its spot and overlaps).
+  const overlapsBoard = (pls: Placement[]) => {
+    const bs = pls.map((pl) => {
+      const p = byId.get(pl.pieceId);
+      if (!p) return null;
+      const sa = maxSa(p);
+      return [p.bbox[0] - sa + pl.dx, p.bbox[1] - sa + pl.dy, p.bbox[2] + sa + pl.dx, p.bbox[3] + sa + pl.dy] as const;
+    }).filter((x): x is readonly [number, number, number, number] => Boolean(x));
+    for (let i = 0; i < bs.length; i++) for (let j = i + 1; j < bs.length; j++) {
+      const a = bs[i], b = bs[j];
+      if (a[0] < b[2] - 0.1 && b[0] < a[2] - 0.1 && a[1] < b[3] - 0.1 && b[1] < a[3] - 0.1) return true;
+    }
+    return false;
+  };
   const boardKey = pieces.map((p) => p.id).join() + JSON.stringify(measurements) + spec.collar + spec.pocket + spec.sleeve + spec.cuff + spec.fit + spec.garment + JSON.stringify(spec.features);
-  if (!boardRef.current || boardRef.current.key !== boardKey) {
+  if (!boardRef.current || boardRef.current.key !== boardKey || (!pDrag && !sDrag && overlapsBoard(boardRef.current.placements))) {
     const b = shelfPack(pieces.map((p) => ({ key: p.id, pieceId: p.id, copy: 0, poly: p.outline, sa: maxSa(p) })), BOARD_W, 5);
     boardRef.current = { key: boardKey, ...b };
   }
   const board = boardRef.current;
+  const boardW = Math.max(BOARD_W, ...board.placements.map((pl) => {
+    const p = byId.get(pl.pieceId);
+    return p ? p.bbox[2] + maxSa(p) + pl.dx : 0;
+  }));
   const offset = useMemo(() => new Map(board.placements.map((pl) => [pl.pieceId, pl])), [board]);
   const marker = useMemo(() => computeLayout(pieces, fabricW, ed.moves), [pieces, fabricW, ed.moves]);
   const problems = useMemo(() => layoutProblems(marker, pieces), [marker, pieces]);
@@ -179,7 +196,7 @@ export function PatternEditor() {
   }, [pieces, spec.colors, spec.prints]);
 
   const content: Box = mode === "pieces"
-    ? { x: -4, y: -4, w: BOARD_W + 8, h: board.height + 8 }
+    ? { x: -4, y: -4, w: boardW + 8, h: board.height + 8 }
     : { x: -6, y: -14, w: fabricW + 12, h: marker.lengthCm + 20 };
   const view = userView ?? content;
   useEffect(() => { setUserView(null); setHoverSeam(null); }, [mode]);   // seam lines unmount without a pointerleave
@@ -311,7 +328,10 @@ export function PatternEditor() {
   };
   const onHandleUp = () => {
     if (pDrag && Math.hypot(pDrag.dx, pDrag.dy) >= 0.05) {
-      edits().dragPoint(pieces, pDrag.pieceId, pDrag.i, Math.round(pDrag.dx * 100) / 100, Math.round(pDrag.dy * 100) / 100, pDrag.single, seams);
+      const p = byId.get(pDrag.pieceId);
+      const why = p ? shapeProblem(shape(p), p.outline) : null;
+      if (why) setRefused(why + " The piece was left as it was.");
+      else edits().dragPoint(pieces, pDrag.pieceId, pDrag.i, Math.round(pDrag.dx * 100) / 100, Math.round(pDrag.dy * 100) / 100, pDrag.single, seams);
     }
     setPDrag(null);
   };
@@ -653,7 +673,7 @@ export function PatternEditor() {
         </span>
         {hasEdits(ed) && <button className="pe-ghost" onClick={() => ed.resetAll()}>Clear hand edits</button>}
         {mode === "pieces" && dartable && (
-          <label className="pe-check" title="Bust darts (dress, blouse) and back waist darts (skirt, trousers), drafted for you. The 3D leaves darted pieces out until it sews darts.">
+          <label className="pe-check" title="Bust darts (dress, blouse) and back waist darts (skirt, trousers), drafted for you.">
             <input type="checkbox" checked={darts} onChange={(e) => { setDarts(e.target.checked); setDartsShown(e.target.checked); }} /> Darts
           </label>
         )}
@@ -705,7 +725,7 @@ export function PatternEditor() {
           const outline = shape(p);
           const [x0, y0, x1, y1] = p.bbox;
           const first = pl.copy === 0;
-          const fs = Math.max(1, Math.min(2.4, (x1 - x0) / 9));
+          const fs = Math.min(Math.max(1.2, 10 * cmPerPx), Math.max(1, (x1 - x0) / 5.5));
           const moving = mDrag && mDrag.key === pl.key;
           const dx = gather ? centre.x - (x0 + x1) / 2 : moving ? mDrag.dx0 + mDrag.dx : pl.dx;
           const dy = gather ? centre.y - (y0 + y1) / 2 : moving ? mDrag.dy0 + mDrag.dy : pl.dy;
@@ -743,8 +763,10 @@ export function PatternEditor() {
                 return (
                   <image key={g.id} href={svgDataUrl(g.svg)} x={live.x - w / 2} y={live.y - h / 2} width={w} height={h}
                     transform={`rotate(${g.rotateDeg} ${live.x} ${live.y})`}
+                    tabIndex={mode === "pieces" ? 0 : -1} role="button" aria-label={`Graphic on ${p.name}`}
                     className={"pe-graphic" + (graphicSel?.id === g.id ? " is-selected" : "")}
                     onPointerDown={(e) => onGraphicDown(e, p.id, g)} onPointerMove={onGraphicMove} onPointerUp={onGraphicUp}
+                    onKeyDown={(e) => { if (mode === "pieces" && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); e.stopPropagation(); setGraphicSel({ pieceId: p.id, id: g.id }); setSelSeam(null); selectPiece(p.id); } }}
                     onClick={(e) => e.stopPropagation()} />
                 );
               })}
@@ -762,7 +784,9 @@ export function PatternEditor() {
           const [mx, my] = pts[Math.floor(pts.length / 2)];
           return (
             <g key={`${s.id}-${k}`} className={"pe-seam" + (on ? " is-lit" : "") + (bad ? " is-bad" : "") + (s.type === "closure" ? " is-closure" : "")}
+              tabIndex={k === 0 ? 0 : -1} role="button" aria-label={`${seamName(s)}, step ${s.order}`}
               onPointerEnter={() => setHoverSeam(s.id)} onPointerLeave={() => setHoverSeam(null)}
+              onKeyDown={(e) => { if (!join && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); e.stopPropagation(); setSelSeam(s.id); selectPiece(side.piece); setGraphicSel(null); } }}
               onClick={(e) => { e.stopPropagation(); if (join) return; setSelSeam(s.id); selectPiece(side.piece); setGraphicSel(null); }}>
               <polyline points={pts.map(([x, y]) => `${x + o.dx},${y + o.dy}`).join(" ")} className="pe-seam-hit" />
               <polyline points={pts.map(([x, y]) => `${x + o.dx},${y + o.dy}`).join(" ")} className="pe-seam-line" />
@@ -792,9 +816,17 @@ export function PatternEditor() {
               {smartShape.spans.map((sp) => (
                 <polyline key={`e${sp.k}`} points={sp.idx.map((i) => `${live[i][0]},${live[i][1]}`).join(" ")}
                   className={"pe-edge" + (hoverSpan === sp.k || dragging("edge", sp.k) || dragging("bend", sp.k) ? " is-hot" : "")}
-                  strokeWidth={12 * cmPerPx}
+                  strokeWidth={12 * cmPerPx} tabIndex={0} role="button" aria-label={`Edge ${sp.k + 1} of ${selected.name}, ${fmt(sp.len)} cm`}
                   onPointerEnter={() => setHoverSpan(sp.k)} onPointerLeave={() => setHoverSpan(null)}
                   onPointerDown={(e) => onSmartDown(e, selected.id, "edge", sp.k)} onPointerMove={onSmartMove} onPointerUp={onSmartUp}
+                  onKeyDown={(e) => {
+                    if (e.key !== "Enter" && e.key !== " ") return;
+                    e.preventDefault(); e.stopPropagation();
+                    const at = sp.idx[Math.floor(sp.idx.length / 2)];
+                    const hit = seams.find((s) => [s.a, s.b].some((x) => isSide(x) && x.piece === selected.id && walk(live.length, x.start, x.end, x.dir).includes(at)));
+                    setSelSeam(hit ? hit.id : null); setActiveKey(null);
+                    setSelEdge({ pieceId: selected.id, k: sp.k });
+                  }}
                   onDoubleClick={(e) => addPointAt(e, selected.id)} />
               ))}
               {smartShape.spans.filter((sp) => sp.len >= 3).map((sp) => {   // any edge 3 cm or longer can be bent (points are added first)
@@ -812,7 +844,9 @@ export function PatternEditor() {
                 const [x, y] = live[i];
                 return (
                   <rect key={`c${k}`} x={x - hs} y={y - hs} width={2 * hs} height={2 * hs} rx={hs * 0.3}
+                    tabIndex={0} role="button" aria-label={`Corner ${k + 1} of ${selected.name}`}
                     className={"pe-corner" + (dragging("corner", k) ? " is-active" : "") + (activeKey?.k === k && activeKey.pieceId === selected.id ? " is-chosen" : "")}
+                    onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.stopPropagation(); setActiveKey({ pieceId: selected.id, k }); } }}
                     onPointerDown={(e) => onSmartDown(e, selected.id, "corner", k)} onPointerMove={onSmartMove} onPointerUp={onSmartUp} />
                 );
               })}
@@ -914,7 +948,7 @@ export function PatternEditor() {
           <div className="pe-row">
             <strong>Dart</strong>
             <span>Click an edge of a piece to cut a dart there: {fmt(DART_W)} cm wide, {fmt(DART_LEN)} cm long, square to the edge{ed.symmetric ? ", mirrored on the other side" : ""}.</span>
-            <span className="pe-hint">A dart in a sewn edge splits that seam round it. The 3D leaves a darted piece out until it sews darts. Esc stops.</span>
+            <span className="pe-hint">A dart in a sewn edge splits that seam round it. Esc stops.</span>
             <button className="pe-ghost" onClick={() => setDartMode(false)}>Done</button>
           </div>
         ) : lastDart && lastDart.past === ed.past.length ? (   // only while the dart is still the last edit
@@ -1066,7 +1100,7 @@ function SeamInfo({ seam, byId, issue }: { seam: Seam; byId: Map<string, Piece>;
   return (
     <div className="pe-row">
       <strong>{seamName(seam)}</strong>
-      <span>Sewing step {seam.order}{seam.type === "closure" ? ", buttoned, not sewn" : ""}</span>
+      <span>Sewing step {seam.order}{seam.type === "closure" ? (/^Zip/i.test(seam.note ?? "") ? ", zipped, not sewn" : ", buttoned, not sewn") : ""}</span>
       {lengths(seam, byId)}
       <Mismatch issue={issue} />
       {seam.note && <span className="pe-note">{seam.note}</span>}

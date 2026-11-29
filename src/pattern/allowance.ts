@@ -43,7 +43,20 @@ export function pointNormal(o: Pt[], i: number): Pt {
 
 /** The cut line: each segment pushed out by its own allowance; neighbours meet at their mitre. */
 export function cutLine(p: Piece): Pt[] {
-  const o = p.outline as Pt[], n = o.length, sa = edgeSa(p);
+  const o0 = p.outline as Pt[], sa0 = edgeSa(p);
+  if (o0.length < 3) return o0.slice();
+  const hasDup = o0.some((pt, i) => Math.hypot(o0[(i + 1) % o0.length][0] - pt[0], o0[(i + 1) % o0.length][1] - pt[1]) < 1e-6);
+  let o = o0, sa = sa0;
+  if (hasDup) {
+    const fO: Pt[] = [], fSa: number[] = [];
+    for (let i = 0; i < o0.length; i++) {
+      const next = o0[(i + 1) % o0.length];
+      if (Math.hypot(next[0] - o0[i][0], next[1] - o0[i][1]) >= 1e-6) { fO.push(o0[i]); fSa.push(sa0[i]); }
+    }
+    if (fO.length < 3) return o0.slice();
+    o = fO; sa = fSa;
+  }
+  const n = o.length;
   const sign = Math.sign(signedArea(o)) || 1;
   const out: Pt[] = [];
   for (let i = 0; i < n; i++) {

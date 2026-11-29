@@ -9,7 +9,7 @@
 //   13 drill holes: a point 1 cm inside each dart's point
 // Pure: pieces and seams in, text out.
 import type { Piece, Seam } from "../contract";
-import { cutLine, grainArrow, notchSlit } from "./allowance";
+import { cutLine, grainArrow, notchSlit, saLabel } from "./allowance";
 import type { Mark } from "./marks";
 import { isSide } from "./engine/seamCheck";
 import { copiesOf } from "./engine/layout";
@@ -18,7 +18,16 @@ import type { Pt } from "./engine/geometry";
 export interface DxfOptions { size: string; style?: string; quantity?: (p: Piece) => number; marks?: Map<string, Mark[]> }
 
 const mm = (cm: number) => (Math.round(cm * 100) / 10).toFixed(1);   // cm -> mm, 0.1 mm
-const safe = (t: string) => t.replace(/[\r\n]+/g, " ").slice(0, 250);
+// AC1009 (R12) requires 7-bit ASCII text: transliterate diacritics and symbols rather than emitting raw UTF-8 bytes.
+const safe = (t: string) => t
+  .replace(/ä/g, "ae").replace(/ö/g, "oe").replace(/ü/g, "ue")
+  .replace(/Ä/g, "Ae").replace(/Ö/g, "Oe").replace(/Ü/g, "Ue")
+  .replace(/ß/g, "ss").replace(/×/g, "x").replace(/[–—−]/g, "-").replace(/½/g, "1/2")
+  .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+  .replace(/[^\x20-\x7e]/g, " ")
+  .replace(/[\r\n]+/g, " ")
+  .trim()
+  .slice(0, 250);
 
 /** The whole pattern at one size (or several patterns, one per size) as one AAMA DXF file. */
 export function dxfAama(sets: { size: string; pieces: Piece[]; seams: Seam[]; marks?: Map<string, Mark[]> }[], o: Omit<DxfOptions, "size" | "marks"> = {}): string {
@@ -102,7 +111,7 @@ export function dxfAama(sets: { size: string; pieces: Piece[]; seams: Seam[]; ma
       const cx = (p.bbox[0] + p.bbox[2]) / 2, cy = (p.bbox[1] + p.bbox[3]) / 2;
       const h = Math.max(0.6, Math.min(1.2, (p.bbox[2] - p.bbox[0]) / 14));
       const lines = [`Piece Name: ${p.name}`, `Size: ${set.size}`, `Quantity: ${o.quantity?.(p) ?? copiesOf(p, set.pieces)}`,
-        ...(o.style ? [`Style Name: ${o.style}`] : []), `Grain: ${p.grain}`, `Seam allowance: ${p.seamAllowanceCm} cm`];
+        ...(o.style ? [`Style Name: ${o.style}`] : []), `Grain: ${p.grain}`, `Seam allowance: ${saLabel(p)}`];
       lines.forEach((t, k) => text("1", [cx - (p.bbox[2] - p.bbox[0]) * 0.3, cy + (k - lines.length / 2) * h * 1.6], h, t, flipY, ox));
       g(0, "ENDBLK"); g(8, "1");
       inserts.push({ name, x: cursorX + (rx - x0), y: -rowY - (y1 - ry) });
