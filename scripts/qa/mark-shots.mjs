@@ -139,6 +139,8 @@ try {
       overlay: [...window.__shirt3d.objects.values()].some((o) => o.mesh.children.some((c) => c.userData.mark)) }));
     ok(pm.dabs > 0 && pm.from === "pattern" && pm.overlay, `pattern right-drag: ${pm.dabs} dabs, shown on the 3D cloth: ${pm.overlay}`);
     await shot("6-mark-from-pattern");
+    const wide = await page.evaluate(() => window.__mark.plan("wider here"));
+    ok(wide?.kind === "ease" && wide.ease > 0, `“wider here” on the front is ease on the garment (+${wide?.ease} cm), not the body's chest`);
     await page.keyboard.press("Escape");
   }
   ok(!errors.length, `no page errors${errors.length ? ": " + errors.join(" | ").slice(0, 300) : ""}`);

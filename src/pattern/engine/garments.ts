@@ -10,7 +10,7 @@
 // from the chest and the back length with standard proportions (bodyOf).
 import type { Garment, Measurements, Piece, Seam, Spec } from "../../contract";
 import { Builder, toPieces } from "./build";
-import { necklineOf, type HalfPiece, type Neckline } from "./draft";
+import { easeOf, necklineOf, type HalfPiece, type Neckline } from "./draft";
 import { cubic, dist, quad, type Pt } from "./geometry";
 
 type M = Omit<Measurements, "size">;
@@ -77,6 +77,8 @@ export interface GarmentOptions {
   hood: boolean;
   /** A slit at the hem of a skirt or dress: on the wearer's left or right side seam, or centre back / front. */
   slit: "left" | "right" | "front" | "back" | null;
+  /** cm over the chest on top of the fit's ease (spec.features.ease, draft.ts easeOf). */
+  extraEase: number;
 }
 
 const has = (t: string, re: RegExp) => re.test(t.toLowerCase());
@@ -115,6 +117,7 @@ export function garmentOptions(spec: Partial<Spec>): GarmentOptions {
     neckline: necklineOf(f.neckline), length, silhouette, leg, rise, closure,
     hood: g === "hoodie" ? !/none|no|without/.test(hoodT) : /yes|hood/.test(hoodT) && (g === "jacket" || g === "coat"),
     slit: (g === "skirt" || g === "dress") && /^(left|right|front|back)$/.test(f.slit ?? "") ? (f.slit as GarmentOptions["slit"]) : null,
+    extraEase: easeOf(f.ease),
   };
 }
 
@@ -387,7 +390,7 @@ export function buildGarment(spec: Partial<Spec>, m: M, opts: { darts?: boolean 
   let armholes = { back: 0, front: 0 };
   if (withBodice) {
     const kind = g === "t-shirt" ? "knit" : g === "hoodie" ? "hoodie" : g === "jacket" ? "jacket" : g === "coat" ? "coat" : "woven";
-    const ease = EASE[kind][o.fit];
+    const ease = EASE[kind][o.fit] + (o.extraEase ?? 0);
     const lengthOf: Partial<Record<Garment, number>> = {
       "t-shirt": 0.9, blouse: 0.84, hoodie: 0.88, jacket: 0.95,
       coat: o.length === "maxi" ? 1.6 : o.length === "midi" ? 1.45 : o.length === "short" || o.length === "mini" ? 1.05 : 1.3,

@@ -49,6 +49,16 @@ export interface DraftOptions {
   fit: Spec["fit"];
   neckline: Neckline;        // used only when there is no collar
   closure: Closure;          // pullover: one front cut on the fold, no placket, no closure seam
+  /** cm over the chest on top of the fit's ease: spec.features.ease ("+2 cm"), the 3D's "Add 2 cm ease". The body
+   *  (measurements) stays as it is, so the 3D's person doesn't grow with the garment. */
+  extraEase?: number;
+}
+
+/** spec.features.ease ("+2 cm", "4", "-1 cm") in cm, clamped to -8..20; 0 when absent. */
+export function easeOf(text: string | undefined): number {
+  const m = /(-?\d+(?:[.,]\d+)?)/.exec(text ?? "");
+  const v = m ? parseFloat(m[1].replace(",", ".")) : 0;
+  return Number.isFinite(v) ? Math.max(-8, Math.min(20, v)) : 0;
 }
 
 /** spec.features.neckline in any wording ("V-neck", "scoop neck", "crew"...) to a shape we can draft; round by default. */
@@ -78,6 +88,7 @@ export const draftOptions = (spec: Partial<Spec>): DraftOptions => ({
   fit: spec.fit ?? "regular",
   neckline: spec.collar === "none" ? necklineOf(spec.features?.neckline) : "round",
   closure: closureOf(spec.features?.closure),
+  extraEase: easeOf(spec.features?.ease),
 });
 
 export interface HalfPiece {
@@ -92,7 +103,7 @@ export interface HalfPiece {
 export type Draft = Record<string, HalfPiece>;
 
 export function draft(m: Omit<Measurements, "size">, o: DraftOptions): Draft {
-  const q = (m.chest + (EASE[o.fit] ?? 12)) / 4;   // quarter chest with ease
+  const q = (m.chest + (EASE[o.fit] ?? 12) + (o.extraEase ?? 0)) / 4;   // quarter chest with ease (+ any extra ease)
   const sleeveless = o.sleeve === "none";
   const sx = m.shoulder / 2 - (sleeveless ? 1.5 : 0), sy = 4.5;   // shoulder point; cut in when sleeveless
   const ad = m.chest / 4 + 1;                      // armhole depth

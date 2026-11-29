@@ -152,7 +152,7 @@ const REMOVE = /\b(remove|delete|take (off|away)|get rid of|drop|without|quita\w
 const ADD = /\b(add|put|place|a[ñn]ade\w*|agrega\w*|pon(er|le)?|hinzuf[üu]g\w*|f[üu]g\w* hinzu)\b/i;
 const POCKET = /\b(pockets?|bolsillos?|taschen?|brusttasche)\b/i;
 
-export interface Planned { calls: Call[]; kind: C3Kind | "remove" | "add"; pieceId: string; x: number; y: number; where: string }
+export interface Planned { calls: Call[]; kind: C3Kind | "remove" | "add" | "ease"; pieceId: string; x: number; y: number; where: string; ease?: number }
 
 /** The plan for a change asked on a mark. Measurement, pocket and colour edits never need the network. */
 export function planMark(text: string, dabs: Dab[], s = store()): Planned | null {
@@ -177,6 +177,13 @@ export function planMark(text: string, dabs: Dab[], s = store()): Planned | null
   // longer / shorter / wider / tighter: the first marked piece whose dimension it is (a sleeve before its cuff)
   for (const e of pieces) {
     const m = measureCall(t, e.p, s.measurements as unknown as Record<string, number>);
+    // wider / tighter across the body is ease on the garment: the chest measurement is the BODY's, and the 3D's
+    // person grows with it (src/mark/ease.ts)
+    const ma = m?.args as { name?: string; cm?: number } | undefined;
+    if (m && ma?.name === "chest") {
+      const d = Number(ma.cm) - s.measurements.chest;
+      return { pieceId: e.p.id, x: e.g.x, y: e.g.y, where: whereOf(e.p, e.g.y), calls: [], kind: "ease", ease: d };
+    }
     if (m) return { pieceId: e.p.id, x: e.g.x, y: e.g.y, where: whereOf(e.p, e.g.y), calls: [m], kind: "measure" };
   }
   const r = planFor(t, main.p, main.g.x, main.g.y);
@@ -194,6 +201,13 @@ async function run(text: string, dabs: Dab[]): Promise<{ ok: boolean; note?: str
   await free();
   const plan = planMark(text, dabs);
   if (!plan) return { ok: false, note: "That zone isn't on the garment any more." };
+  if (plan.kind === "ease") {
+    const { addEase } = await import("./ease");
+    const r = addEase(plan.ease ?? 0);
+    useMark.setState({ flashDabs: dabs, flashUntil: performance.now() + FLASH_MS });
+    lightPieces(dabs);
+    return { ok: true, note: `chest ease ${r.from > 0 ? "+" : ""}${r.from} → ${r.to > 0 ? "+" : ""}${r.to} cm on the pattern` };
+  }
   const { runPlan } = await import("../agent/runner");
   const local = plan.kind !== "comment" && plan.kind !== "design";
   const results = await runPlan(`“${text}” · ${plan.where}`, plan.calls, { source: "text", ...(local ? { stayOn: "studio" as const } : {}) });

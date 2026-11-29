@@ -16,6 +16,7 @@ import { useView3D } from "../three/viewOptions";
 import { POSES, type PoseName } from "../three/scene";
 import { SewingToggle } from "../three/Sewing2D";
 import { CHEST_PULL, chestPull } from "../three/fitmap";
+import { addEase, easeFor } from "../mark/ease";   // ease on the garment, not the body (src/mark/ease.ts)
 import { FitLegend } from "../three/FitLegend";
 import type { Size } from "../contract";
 
@@ -120,8 +121,8 @@ export function ThreeDPanel({ onView, fill, chrome = "full" }: { onView?: (v: Sh
       )}
       {drapes && opts.fitMap && pull !== null && pull > CHEST_PULL && (
         <div role="status" style={easeNote}>
-          <span>Chest pulls{buttons ? " at the buttons" : ""} (+{Math.round(pull * 100)}%). Add 2 cm ease?</span>
-          <button style={toolBtn} onClick={() => { const s = useStore.getState(); s.set_measurement("chest", s.measurements.chest + 2); }}>Add 2 cm</button>
+          <span>Chest pulls{buttons ? " at the buttons" : ""} (+{Math.round(pull * 100)}%). Add {easeFor(pull)} cm ease?</span>
+          <button style={toolBtn} data-agent="add-ease" onClick={() => addEase(easeFor(pull))}>Add {easeFor(pull)} cm</button>
         </div>
       )}
       {drapes && opts.compare && opts.compare !== size && (
