@@ -91,7 +91,8 @@ function start(): () => void {
     }, () => { sent = null; dirty = true; status("no-relay"); });
   }, CHECK_MS);
 
-  const requests = window.setInterval(() => void refreshRequests().catch(() => {}), 2000);
+  useAudience.setState({ live: true });
+  const requests = window.setInterval(() => void refreshRequests().catch(() => useAudience.setState({ viewers: 0 })), 2000);
 
   const offs = [
     useStore.subscribe((s, p) => {
@@ -108,6 +109,7 @@ function start(): () => void {
     clearTimeout(timer);
     clearInterval(check);
     clearInterval(requests);
+    useAudience.setState({ live: false, viewers: 0 });
     for (const off of offs) off();
   };
 }

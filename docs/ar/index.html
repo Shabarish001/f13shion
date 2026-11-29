@@ -61,6 +61,7 @@
     .options button.mine, .options button.won { border-color: var(--ink); }
     .options i { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: #dbe2fa; transition: width .4s ease-out; }
     .options span { position: relative; flex: 1; overflow-wrap: anywhere; }
+    .options img { position: relative; width: 64px; height: 64px; object-fit: contain; background: #fff; border-radius: 8px; flex: 0 0 auto; }
     .options b { position: relative; font-variant-numeric: tabular-nums; }
     .changes { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
     .changes li { display: flex; gap: 12px; justify-content: space-between; padding: 10px 2px; border-bottom: 1px solid var(--line); }
@@ -298,7 +299,7 @@
         found
           .then(function (url) {
             if (!url) return 15000;
-            return ask(url + "/live/version").then(function (v) {
+            return ask(url + "/live/version?c=" + voter).then(function (v) {
               live.url = url;
               live.failures = 0;
               live.latest = v.version;
@@ -424,7 +425,9 @@
           text($("voteSaid"), "");
           $("options").replaceChildren.apply($("options"), poll.options.map(function (option, i) {
             var li = el("li", {}), button = el("button", { type: "button" });
-            button.append(el("i", { ariaHidden: "true" }), el("span", { textContent: option }), el("b", {}));
+            button.append(el("i", { ariaHidden: "true" }));
+            if (poll.images && poll.images[i]) button.append(el("img", { src: live.url + poll.images[i], alt: "" }));
+            button.append(el("span", { textContent: option }), el("b", {}));
             button.addEventListener("click", function () { cast(poll.id, i); });
             li.append(button);
             return li;

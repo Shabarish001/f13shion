@@ -3,10 +3,11 @@
 // service, reads no file of the project and keeps one .glb and a few short lists in memory.
 //
 //   127.0.0.1:8799  the only thing the tunnel shows the world: GET /live/version, GET /live/garment.glb,
-//                   POST /live/suggest (a change request; it only waits in a list) and POST /live/vote
+//                   POST /live/suggest (a change request; it only waits in a list), POST /live/vote and
+//                   GET /live/option/<vote>/<n> (the picture of an option)
 //   127.0.0.1:8798  this laptop only, never tunnelled: POST /live/garment (the app sends the garment), GET /live/version,
 //                   GET /live/suggestions, POST /live/suggestions/done (skipped), POST /live/changes (approved and
-//                   applied), POST /live/poll and POST /live/poll/end (the vote)
+//                   applied), POST /live/poll, /live/poll/add (a vote given in person) and /live/poll/end
 //
 // Two ports on purpose: whatever arrives through the tunnel also comes from 127.0.0.1, so the way to be sure a
 // stranger cannot upload is to have no upload on the port the tunnel points at.
@@ -48,6 +49,7 @@ const versionInfo = () => ({
   votes: allVotes,                      // all votes since this relay started
   approved,                             // all changes approved since this relay started
   changes: changes.slice(-8).reverse(), // the latest of them, newest first
+  viewers: viewers(),                   // phones that asked in the last 10 seconds
 });
 const pathOf = (req: IncomingMessage) => (req.url ?? "").split("?")[0];
 const mayRead = (origin: string) => origin === PAGES_ORIGIN || LOCAL_ORIGIN.test(origin);
@@ -78,10 +80,21 @@ const waiting: { id: string; text: string; at: string }[] = [];
 const lastFrom = new Map<string, number>();
 let asked = 0;
 
+// who is looking: the page names itself when it asks for the version; no name, not counted
+const seen = new Map<string, number>();
+const SEEN_MS = 10_000;
+function viewers(): number {
+  const old = Date.now() - SEEN_MS;
+  for (const [id, at] of seen) if (at < old) seen.delete(id);
+  return seen.size;
+}
+/** Pictures of the options of the vote on screen. */
+let pictures: ({ type: string; bytes: Buffer } | null)[] = [];
+
 const changes: { text: string; at: string }[] = [];                      // approved and applied by the designer
 let approved = 0;
 
-let poll: { id: string; options: string[]; votes: number[]; open: boolean; winner: number | null } | null = null;
+let poll: { id: string; options: string[]; images: (string | null)[]; votes: number[]; open: boolean; winner: number | null } | null = null;
 const voted = new Map<string, number>();         // phone -> its option, this vote
 const votesFrom = new Map<string, number>();     // address -> votes, this vote
 let polls = 0, allVotes = 0;
@@ -177,7 +190,8 @@ function publicSide(req: IncomingMessage, res: ServerResponse) {
   const path = pathOf(req), method = req.method ?? "";
   const taking = path === "/live/suggest" ? suggest : path === "/live/vote" ? vote : null;
   const asking = taking && (method === "POST" || method === "OPTIONS") ? taking : null;
-  const reading = (path === "/live/version" || path === "/live/garment.glb") && ["GET", "HEAD", "OPTIONS"].includes(method);
+  const option = /^\/live\/option\/([a-z0-9-]+)\/([0-5])$/.exec(path);
+  const reading = (path === "/live/version" || path === "/live/garment.glb" || !!option) && ["GET", "HEAD", "OPTIONS"].includes(method);
   if (!asking && !reading) return answer(res, 404, "Not found");
   const origin = req.headers.origin;
   res.setHeader("Vary", "Origin, Accept-Encoding");
@@ -187,7 +201,20 @@ function publicSide(req: IncomingMessage, res: ServerResponse) {
   }
   if (asking) return void asking(req, res).catch((e) => { console.error("[live] request failed", e); if (!res.writableEnded) answer(res, 500, "Failed"); });
   if (method === "OPTIONS") return answer(res, 204, undefined, { "Access-Control-Allow-Methods": "GET, HEAD", "Access-Control-Allow-Headers": "If-None-Match" });
-  if (path === "/live/version") return json(res, versionInfo());
+  if (path === "/live/version") {
+    const name = new URL(req.url ?? "", "http://x").searchParams.get("c");
+    if (name && /^[A-Za-z0-9-]{8,64}$/.test(name) && (seen.size < VOTERS_MAX || seen.has(name))) seen.set(name, Date.now());
+    return json(res, versionInfo());
+  }
+  if (option) {
+    const picture = poll?.id === option[1] ? pictures[Number(option[2])] : null;
+    if (!picture) return answer(res, 404, "No picture", { "Cache-Control": "no-store" });
+    // a drawing is only ever a picture: opened on its own, nothing in it may run
+    return answer(res, 200, method === "HEAD" ? undefined : picture.bytes, {
+      "Content-Type": picture.type, "Cache-Control": "max-age=3600",
+      "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; sandbox",
+    });
+  }
   if (!garment) return answer(res, 404, "No garment yet", { "Cache-Control": "no-store" });
   const small = /\bgzip\b/.test(String(req.headers["accept-encoding"] ?? ""));
   const etag = `"${garment.version}${small ? "-gz" : ""}"`;
@@ -207,6 +234,15 @@ const drop = (id: unknown) => {
   if (at >= 0) waiting.splice(at, 1);
 };
 
+/** A data URL of a small picture, or null. */
+function pictureOf(url: unknown): { type: string; bytes: Buffer } | null {
+  const m = typeof url === "string" ? /^data:(image\/(?:svg\+xml|png|jpeg|webp))(?:;charset=[\w-]+)?(;base64)?,(.*)$/s.exec(url) : null;
+  if (!m || m[3].length > 400_000) return null;
+  try {
+    return { type: m[1], bytes: m[2] ? Buffer.from(m[3], "base64") : Buffer.from(decodeURIComponent(m[3]), "utf8") };
+  } catch { return null; }
+}
+
 /** What the app may tell the relay; each returns why it cannot be done, or nothing. */
 const decisions: Record<string, (j: Record<string, unknown>) => string | void> = {
   "/live/suggestions/done": ({ id }) => drop(id),                       // skipped
@@ -219,13 +255,25 @@ const decisions: Record<string, (j: Record<string, unknown>) => string | void> =
     approved++;
     console.log(`[live] approved: "${change}"`);
   },
-  "/live/poll": ({ options }) => {
-    const list = Array.isArray(options) ? options.map(line).filter(Boolean) : [];
-    if (list.length < 2 || list.length > 3) return "Send { options } with 2 or 3 texts";
-    poll = { id: `v${Date.now().toString(36)}-${++polls}`, options: list, votes: list.map(() => 0), open: true, winner: null };
+  "/live/poll": ({ options, votes }) => {
+    const given = (Array.isArray(options) ? options : []).map((o) => (typeof o === "string" ? { text: o } : Object(o) as { text?: unknown; image?: unknown }))
+      .map((o) => ({ text: line(o.text), picture: pictureOf((o as { image?: unknown }).image) })).filter((o) => o.text);
+    const list = given.map((o) => o.text);
+    if (list.length < 2 || list.length > 6) return "Send { options } with 2 to 6 texts";
+    const had = list.map((_, i) => { const n = Array.isArray(votes) ? Number(votes[i]) : 0; return Number.isInteger(n) && n > 0 && n < 100_000 ? n : 0; });
+    const id = `v${Date.now().toString(36)}-${++polls}`;
+    pictures = given.map((o) => o.picture);
+    poll = { id, options: list, images: pictures.map((p, i) => (p ? `/live/option/${id}/${i}` : null)), votes: had, open: true, winner: null };
+    allVotes += had.reduce((a, b) => a + b, 0);
     voted.clear();
     votesFrom.clear();
     console.log(`[live] vote: ${list.map((o) => `"${o}"`).join(" or ")}`);
+  },
+  "/live/poll/add": ({ id, option }) => {                              // a show of hands, counted by the designer
+    if (!poll || !poll.open || id !== poll.id) return "That vote is closed";
+    if (typeof option !== "number" || poll.votes[option] === undefined) return "Send { option }";
+    poll.votes[option]++;
+    allVotes++;
   },
   "/live/poll/end": ({ id, winner }) => {
     if (!poll || id !== poll.id) return "That vote is gone";
@@ -249,7 +297,7 @@ function uploadSide(req: IncomingMessage, res: ServerResponse) {
   const decision = req.method === "POST" ? decisions[path] : undefined;
   if (decision) {
     if (req.headers["content-type"] !== "application/json") return answer(res, 415, "Send JSON");
-    return void readBody(req, 2048).then((body) => {
+    return void readBody(req, path === "/live/poll" ? 3_000_000 : 2048).then((body) => {
       let j: Record<string, unknown>;
       try { j = Object(JSON.parse(String(body))) as Record<string, unknown>; } catch { return answer(res, 400, "Send JSON"); }
       const problem = decision(j);

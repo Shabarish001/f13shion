@@ -1,7 +1,11 @@
-// The review room on the designer's laptop. Change requests and votes arrive through the relay (server/live.ts);
-// nothing reaches the garment until the designer approves. An approved drawing calls the app's own place_graphic;
-// any other change goes through submitText, the command bar's own send, so everything the app understands (colour,
-// size, collar, sleeves, pocket, print...) works. The 3D shows it and the live relay sends it to every phone.
+// The review room on the designer's laptop: what clients ask for (from their phones, or noted down by the designer),
+// and the vote between variants. Nothing reaches the garment until the designer approves. An approved drawing calls
+// the app's own place_graphic; any other change goes through submitText, the command bar's own send. Everything works
+// with live off; while live, the relay (server/live.ts) brings the phones' requests and votes and shows them the rest.
+//
+// Another part of the app can put variants to the vote (a collection sheet, say):
+//   startVote([{ text: "Navy stripes", image: svgOrPngDataUrl, change: "make it navy with stripes" }, …])   // 2 to 6
+// "Apply winner" then sends the winner's `change` (or its text) down the normal edit path.
 import { create } from "zustand";
 import { isBusy, submitText } from "../brief/submit";
 import { useStore } from "../store";
@@ -10,57 +14,157 @@ import { routeText, useEditLog } from "../voice/router";
 
 export const RELAY = `http://127.0.0.1:${import.meta.env.VITE_LIVE_UPLOAD_PORT ?? 8798}`;
 
-export interface AudienceRequest { id: string; text: string; at: string }
-export interface Vote { id: string; options: string[]; votes: number[]; open: boolean; winner: number | null }
+export interface AudienceRequest { id: string; text: string; at: string; from: "phone" | "note" }
+export interface VoteOption { text: string; image?: string; change?: string }
+export interface Vote { id: string; options: VoteOption[]; votes: number[]; open: boolean; winner: number | null; shared: boolean }
 
 export const useAudience = create<{
-  waiting: AudienceRequest[];
-  vote: Vote | null;               // the vote on the phones, or the last one
-  approved: number;                // changes approved since the relay started
-  votes: number;                   // votes since then
+  waiting: AudienceRequest[];      // oldest first
+  vote: Vote | null;               // the vote on screen (and on the phones), or the last one
+  approved: number;                // changes approved in this window
+  viewers: number;                 // phones looking at the live page right now
   applying: string | null;         // the id of the request or vote being applied: one change at a time
   problem: string;
   latest: string | null;           // the last approved drawing that is on the garment
-}>(() => ({ waiting: [], vote: null, approved: 0, votes: 0, applying: null, problem: "", latest: null }));
+  live: boolean;                   // set by live.ts while the live mode is on
+}>(() => ({ waiting: [], vote: null, approved: 0, viewers: 0, applying: null, problem: "", latest: null, live: false }));
+const room = () => useAudience.getState();
+const set = useAudience.setState;
+
+// ---------- requests ----------
 
 const decided = new Set<string>();       // answered here; the relay may still list them for a moment
+let noted = 0;
 
-/** What the relay says about the room (its answer to /live/version and to every decision). */
-function take(room: { poll?: Vote | null; approved?: number; votes?: number }) {
-  if (room.approved === undefined) return;       // a relay started before this feature
-  useAudience.setState({ vote: room.poll ?? null, approved: room.approved, votes: room.votes ?? 0 });
+const inOrder = (list: AudienceRequest[]) => [...list].sort((a, b) => a.at.localeCompare(b.at));
+
+/** What a client said to the designer, in person or on the phone: it joins the same list. */
+export function addNote(text: string) {
+  const line = text.trim().replace(/\s+/g, " ").slice(0, 60);
+  if (!line) return;
+  set((s) => ({ problem: "", waiting: [...s.waiting, { id: `note-${Date.now().toString(36)}-${++noted}`, text: line, at: new Date().toISOString(), from: "note" }] }));
 }
+
+const forget = (id: string) => {
+  decided.add(id);
+  set((s) => ({ waiting: s.waiting.filter((w) => w.id !== id) }));
+};
+
+export function skip(request: AudienceRequest) {
+  set({ problem: "" });
+  forget(request.id);
+  if (request.from === "phone") void tell("/live/suggestions/done", { id: request.id });
+}
+
+// ---------- the relay, while live ----------
+
+interface RelayPoll { id: string; options: string[]; votes: number[]; open: boolean; winner: number | null }
+interface Room { poll?: RelayPoll | null; approved?: number; viewers?: number }
+
+/** What this window knows about a vote's options beyond their words (pictures, the change to make). */
+const details = new Map<string, VoteOption[]>();
 
 export async function refreshRequests() {
   const ask = async (path: string) => {
     const r = await fetch(`${RELAY}${path}`, { signal: AbortSignal.timeout(2000) });
     return r.ok ? r.json() : null;
   };
-  const [list, room] = await Promise.all([ask("/live/suggestions"), ask("/live/version")]);
-  if (list) useAudience.setState({ waiting: (list.waiting as AudienceRequest[]).filter((w) => !decided.has(w.id)) });
-  if (room) take(room);
+  const [list, now] = await Promise.all([ask("/live/suggestions"), ask("/live/version")]);
+  if (list) {
+    const phones = (list.waiting as Omit<AudienceRequest, "from">[]).filter((w) => !decided.has(w.id)).map((w) => ({ ...w, from: "phone" as const }));
+    set((s) => ({ waiting: inOrder([...s.waiting.filter((w) => w.from === "note"), ...phones]) }));
+  }
+  if (now) take(now as Room);
 }
 
-async function tell(path: string, body: object): Promise<boolean> {
+function take(now: Room) {
+  if (now.viewers === undefined) return;       // a relay started before this panel
+  set({ viewers: now.viewers });
+  const mine = room().vote, theirs = now.poll;
+  if (mine && (!mine.shared || (!theirs && mine.open))) { void share(mine); return; }     // the phones don't have it yet
+  if (!theirs || (mine && mine.id !== theirs.id)) return;
+  const options = details.get(theirs.id) ?? theirs.options.map((text) => ({ text }));
+  set({ vote: { id: theirs.id, options, votes: theirs.votes, open: theirs.open, winner: theirs.winner, shared: true } });
+}
+
+let sharing = false;
+/** Puts a vote on the phones, with the votes it already has. */
+async function share(vote: Vote) {
+  if (sharing || !room().live) return;
+  sharing = true;
   try {
-    const r = await fetch(`${RELAY}${path}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal: AbortSignal.timeout(3000) });
-    if (!r.ok) return false;
-    take(await r.json());
-    return true;
-  } catch {
-    return false;
+    const now = await send("/live/poll", { options: vote.options.map(({ text, image }) => ({ text, image })), votes: vote.votes });
+    const poll = now?.poll;
+    if (!poll || room().vote?.id !== vote.id) return;
+    details.set(poll.id, vote.options);
+    set({ vote: { ...vote, id: poll.id, open: vote.open, shared: true } });
+    if (!vote.open) await send("/live/poll/end", { id: poll.id, winner: vote.winner });
+  } finally {
+    sharing = false;
   }
 }
 
-const forget = (id: string) => {
-  decided.add(id);
-  useAudience.setState((s) => ({ waiting: s.waiting.filter((w) => w.id !== id) }));
-};
+async function send(path: string, body: object): Promise<Room | null> {
+  try {
+    const r = await fetch(`${RELAY}${path}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal: AbortSignal.timeout(5000) });
+    return r.ok ? ((await r.json()) as Room) : null;
+  } catch {
+    return null;
+  }
+}
 
-export function skip(request: AudienceRequest) {
-  useAudience.setState({ problem: "" });
-  forget(request.id);
-  void tell("/live/suggestions/done", { id: request.id });
+/** Tells the relay, when live; false only when it should have heard and did not. */
+async function tell(path: string, body: object): Promise<boolean> {
+  if (!room().live) return true;
+  const now = await send(path, body);
+  if (now) take(now);
+  return now !== null;
+}
+
+// ---------- the vote ----------
+
+/** A picture the panel and the phones can show small: an SVG or a data URL; big photos are scaled down. */
+async function thumbnail(image: string): Promise<string> {
+  const url = image.trim().startsWith("<") ? `data:image/svg+xml;charset=utf-8,${encodeURIComponent(image)}` : image;
+  if (url.length < 150_000 || !url.startsWith("data:")) return url;
+  const picture = new Image();
+  picture.src = url;
+  await picture.decode();
+  const k = Math.min(1, 360 / Math.max(picture.naturalWidth || 360, picture.naturalHeight || 360));
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.max(1, Math.round((picture.naturalWidth || 360) * k));
+  canvas.height = Math.max(1, Math.round((picture.naturalHeight || 360) * k));
+  const g = canvas.getContext("2d")!;
+  g.fillStyle = "#fff";
+  g.fillRect(0, 0, canvas.width, canvas.height);
+  g.drawImage(picture, 0, 0, canvas.width, canvas.height);
+  return canvas.toDataURL("image/jpeg", 0.85);
+}
+
+export async function startVote(options: (string | VoteOption)[]): Promise<boolean> {
+  const list = await Promise.all(options.map((o) => (typeof o === "string" ? { text: o } : o))
+    .filter((o) => o.text.trim()).slice(0, 6)
+    .map(async (o) => ({ ...o, text: o.text.trim().slice(0, 60), image: o.image ? await thumbnail(o.image).catch(() => undefined) : undefined })));
+  if (list.length < 2) { set({ problem: "A vote needs 2 to 6 options." }); return false; }
+  const vote: Vote = { id: `local-${Date.now().toString(36)}`, options: list, votes: list.map(() => 0), open: true, winner: null, shared: false };
+  set({ vote, problem: "" });
+  await share(vote);
+  return true;
+}
+
+/** A vote given to the designer in person (a show of hands). */
+export function addVote(option: number) {
+  const { vote, live } = room();
+  if (!vote?.open) return;
+  if (vote.shared && live) void tell("/live/poll/add", { id: vote.id, option });
+  else set({ vote: { ...vote, votes: vote.votes.map((n, i) => (i === option ? n + 1 : n)) } });
+}
+
+export function closeVote() {
+  const vote = room().vote;
+  if (!vote) return;
+  set({ vote: { ...vote, open: false } });
+  if (vote.shared) void tell("/live/poll/end", { id: vote.id });
 }
 
 // ---------- a drawing: "add a dragon on the back" ----------
@@ -104,7 +208,7 @@ async function draw({ motif, zone }: { motif: string; zone: Zone }): Promise<str
   const previous = theirs.get(piece);
   if (previous && graphics().includes(previous)) useStore.getState().removeGraphic(piece, previous);
   theirs.set(piece, added);
-  useAudience.setState({ latest: motif });
+  set({ latest: motif });
   return null;
 }
 
@@ -137,47 +241,40 @@ async function edit(text: string): Promise<string | null> {
 // ---------- the designer decides ----------
 
 async function apply(id: string, text: string, done: () => Promise<boolean>) {
-  useAudience.setState({ applying: id, problem: "" });
+  set({ applying: id, problem: "" });
   try {
     const drawing = asDrawing(text);
     const problem = await (drawing ? draw(drawing) : edit(text));
-    if (problem) useAudience.setState({ problem });
-    else if (!(await done())) useAudience.setState({ problem: "Applied, but the relay did not hear it: the phones' list is behind." });
+    if (problem) set({ problem });
+    else {
+      set((s) => ({ approved: s.approved + 1 }));
+      if (!(await done())) set({ problem: "Applied, but the relay did not hear it: the phones' list is behind." });
+    }
   } catch (e) {
-    useAudience.setState({ problem: `Not applied: ${e instanceof Error ? e.message : String(e)}` });
+    set({ problem: `Not applied: ${e instanceof Error ? e.message : String(e)}` });
   } finally {
-    useAudience.setState({ applying: null });
+    set({ applying: null });
   }
 }
 
 export async function approve(request: AudienceRequest) {
-  if (useAudience.getState().applying) return;
+  if (room().applying) return;
   await apply(request.id, request.text, () => {
     forget(request.id);
     return tell("/live/changes", { id: request.id, text: request.text });
   });
 }
 
-export async function startVote(options: string[]): Promise<boolean> {
-  useAudience.setState({ problem: "" });
-  const started = await tell("/live/poll", { options });
-  if (!started) useAudience.setState({ problem: "The vote did not start. Is `npm run live` the latest version?" });
-  return started;
-}
-
-export function closeVote() {
-  const vote = useAudience.getState().vote;
-  if (vote) void tell("/live/poll/end", { id: vote.id });
-}
-
 /** The option the room chose becomes an approved change. Voting stops first, so the result stands. */
 export async function applyWinner(option: number) {
-  const { vote, applying } = useAudience.getState();
-  if (!vote || applying || vote.options[option] === undefined) return;
-  const text = vote.options[option];
-  await tell("/live/poll/end", { id: vote.id });
-  await apply(vote.id, text, async () => {
-    await tell("/live/poll/end", { id: vote.id, winner: option });
-    return tell("/live/changes", { text });
+  const { vote, applying } = room();
+  const chosen = vote?.options[option];
+  if (!vote || !chosen || applying) return;
+  closeVote();
+  await apply(vote.id, chosen.change ?? chosen.text, async () => {
+    const now = room().vote;
+    if (now) set({ vote: { ...now, open: false, winner: option } });
+    const heard = now?.shared ? await tell("/live/poll/end", { id: now.id, winner: option }) : true;
+    return (await tell("/live/changes", { text: chosen.text })) && heard;
   });
 }

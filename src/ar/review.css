@@ -1,0 +1,36 @@
+/* Client review (src/ar/ClientReview.tsx) in the Glass 3D studio: sharp corners, dark hairlines, the app's tokens. */
+.gl-props:has(.cr) { overflow-y: auto; }
+.cr { border-bottom: 1px solid var(--ln, var(--line-strong)); font-size: 13px; flex: 0 0 auto; }
+.cr-head { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-bottom: 1px solid var(--line, #ddd); }
+.cr-title { flex: 1; display: flex; align-items: center; gap: 8px; padding: 0; border: 0; background: none; text-align: left; cursor: pointer; }
+.cr-title span:last-child { display: flex; flex-direction: column; }
+.cr-title small { font-size: 12px; color: var(--mu, var(--ink-2)); }
+.cr-body { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px 12px; }
+.cr h3 { margin: 0; font-weight: 500; }
+.cr-problem { margin: 0; color: var(--bad, #a8261d); overflow-wrap: anywhere; }
+.cr-empty { margin: 0; color: var(--mu, var(--ink-3)); }
+.cr-list, .cr-options { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.cr-list li { border: 1px solid var(--line, #ddd); background: var(--surface, #fff); padding: 6px 8px; }
+.cr-list p { margin: 2px 0 6px; overflow-wrap: anywhere; }
+.cr-meta { display: flex; justify-content: space-between; font-size: 10.5px; letter-spacing: .06em; color: var(--mu, var(--ink-3)); }
+.cr-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.cr-actions .gl-btn + .gl-btn { border-left: 1px solid var(--ln, var(--line-strong)); }
+.cr input { width: 100%; min-width: 0; height: 28px; padding: 0 8px; border: 1px solid var(--ln, var(--line-strong)); background: var(--surface, #fff); color: inherit; }
+.cr-note { display: flex; flex-direction: column; gap: 4px; }
+.cr-note div { display: flex; gap: 6px; }
+.cr-vote, .cr-vote form { display: flex; flex-direction: column; gap: 6px; }
+.cr-vote { border-top: 1px solid var(--line, #ddd); padding-top: 8px; }
+.cr-options li { display: flex; align-items: center; gap: 6px; }
+.cr-options img { width: 38px; height: 38px; object-fit: contain; background: #fff; border: 1px solid var(--line, #ddd); flex: 0 0 auto; }
+.cr-bar { position: relative; flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; min-height: 30px; padding: 2px 8px; border: 1px solid var(--line, #ddd); background: var(--surface, #fff); overflow: hidden; }
+.cr-bar i { position: absolute; left: 0; top: 0; bottom: 0; background: #d6dbe4; transition: width .5s var(--ease, ease-out); }
+.cr-bar span { position: relative; flex: 1; overflow-wrap: anywhere; }
+.cr-bar b { position: relative; font-variant-numeric: tabular-nums; }
+.cr-options li.won .cr-bar { border-color: var(--fg, var(--ink)); }
+@media (prefers-reduced-motion: reduce) { .cr-bar i { transition: none; } }
+.cr-share { border: 1px solid var(--ln, #999); padding: 0; background: #fff; color: #0b0c0e; max-width: 96vw; max-height: 96vh; }
+.cr-share::backdrop { background: rgba(11, 12, 14, .7); }
+.cr-share > div { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 20px 28px; text-align: center; }
+.cr-share h2 { margin: 0; font-size: 28px; text-transform: none; letter-spacing: 0; color: #0b0c0e; }
+.cr-share p { margin: 0; font-size: 15px; }
+.cr-qr { width: min(64vh, 82vw); aspect-ratio: 1; }

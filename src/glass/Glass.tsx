@@ -8,6 +8,7 @@ import { useStore } from "../store";
 import { SketchPanel } from "../sketch/SketchPanel";
 import { PatternEditor } from "../pattern/editor/PatternEditor";
 import { ThreeDPanel } from "../app/ThreeDPanel";
+import { ClientReview } from "../ar/ClientReview";
 import { ChatLog } from "../assistant/Assistant";
 import { installNarrator } from "../assistant/narrator";
 import { toggleTalk, useTalk } from "../assistant/conversation";
@@ -442,6 +443,7 @@ function StudioProps() {
   const [tab, setTab] = useState<"fabric" | "trims" | "stitch">("fabric");
   return (
     <aside className="gl-panel gl-props" aria-label="Properties">
+      <ClientReview />
       <div role="tablist" aria-label="Object browser" className="gl-tabs2">
         {(["fabric", "trims", "stitch"] as const).map((t) => <button key={t} type="button" role="tab" aria-selected={tab === t} onClick={() => setTab(t)}>{t.toUpperCase()}</button>)}
       </div>
