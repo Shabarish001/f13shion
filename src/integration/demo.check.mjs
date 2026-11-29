@@ -374,6 +374,13 @@ try {
       if (!pt) break;
       await page.mouse.click(pt.x, pt.y);
       opened = await page.waitForSelector("#c3-text", { timeout: 4_000 }).then(() => true, () => false);
+      // the box opened on another piece (the click hit the body next to the sleeve): close it and aim again
+      const on = opened ? await page.evaluate(() => window.__c3.state().draft?.pieceId ?? null) : null;
+      if (opened && on && on !== pt.pieceId) {
+        await page.keyboard.press("Escape");
+        await page.waitForTimeout(300);
+        opened = false;
+      }
     }
     let msg = pt ? `clicked ${pt.pieceId}` : "no sleeve to click on the 3D garment";
     let good = false;

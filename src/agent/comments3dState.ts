@@ -228,8 +228,13 @@ if (typeof window !== "undefined") {
           cands.push({ x: r.left + ((p.x + 1) / 2) * r.width, y: r.top + ((1 - p.y) / 2) * r.height, d });
         }
         cands.sort((a, b) => a.d - b.d);
+        // Well inside the piece: the point and its neighbours 8 px around all hit it, so a cloth that still moves a
+        // little (or a sleeve close to the body) can't turn the click into another piece. An edge point is the fallback.
+        const hits = (x: number, y: number) => pickPoint(view, x, y)?.pieceId === id;
+        const inner = cands.slice(0, 80).find((c) => hits(c.x, c.y) && [[8, 0], [-8, 0], [0, 8], [0, -8]].every(([dx, dy]) => hits(c.x + dx, c.y + dy)));
+        if (inner) return { x: inner.x, y: inner.y, pieceId: id };
         for (const c of cands.slice(0, 40)) {
-          if (pickPoint(view, c.x, c.y)?.pieceId === id) return { x: c.x, y: c.y, pieceId: id };
+          if (hits(c.x, c.y)) return { x: c.x, y: c.y, pieceId: id };
         }
       }
       return null;
