@@ -30,21 +30,26 @@ export async function putF13Print(part: PartName | "all", motif: string): Promis
   const parts = part === "all" ? fabricParts() : [part];
   const ground = part === "all" ? groundName() : null;
   const request = ground ? `${tileRequest(motif).replace(/ print, flat vector$/, " print")} on a ${ground} background, flat vector` : tileRequest(motif);
-  let res: Response;
+  store().setBusy("sketch", true);
   try {
-    res = await fetch("/api/draw", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ request }) });
-  } catch {
-    throw new Error("Can't reach the server to draw the print.");
+    let res: Response;
+    try {
+      res = await fetch("/api/draw", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ request }) });
+    } catch {
+      throw new Error("Can't reach the server to draw the print.");
+    }
+    const j = (await res.json().catch(() => ({}))) as { svg?: string; error?: string };
+    if (!res.ok || !j.svg) throw new Error(j.error ?? `F13 couldn't draw the ${motif} print (${res.status}).`);
+    const { spec, setSpec } = store();
+    const prints = { ...spec.prints };
+    for (const p of parts) {
+      const base = spec.colors[p] ?? spec.colors.body ?? "#ffffff";
+      prints[p] = { type: "f13", colors: [base], widthCm: TILE_CM, svg: j.svg, motif: motif.trim() } as Print;
+    }
+    setSpec({ ...spec, prints });
+  } finally {
+    store().setBusy("sketch", false);
   }
-  const j = (await res.json().catch(() => ({}))) as { svg?: string; error?: string };
-  if (!res.ok || !j.svg) throw new Error(j.error ?? `F13 couldn't draw the ${motif} print (${res.status}).`);
-  const { spec, setSpec } = store();
-  const prints = { ...spec.prints };
-  for (const p of parts) {
-    const base = spec.colors[p] ?? spec.colors.body ?? "#ffffff";
-    prints[p] = { type: "f13", colors: [base], widthCm: TILE_CM, svg: j.svg, motif: motif.trim() } as Print;
-  }
-  setSpec({ ...spec, prints });
 }
 
 /** The garment's main colour in words, for the tile's ground ("black"). */

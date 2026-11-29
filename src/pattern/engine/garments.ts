@@ -290,7 +290,7 @@ interface Dart { w: number; len: number }
 
 /** A V cut into the waist edge a -> b at its middle, pointing into the piece: [left leg, apex, right leg]. */
 function waistDart(a: Pt, b: Pt, d: Dart): [Pt, Pt, Pt] {
-  const L = dist(a, b), ux = (b[0] - a[0]) / L, uy = (b[1] - a[1]) / L;
+  const L = dist(a, b) || 1e-9, ux = (b[0] - a[0]) / L, uy = (b[1] - a[1]) / L;
   const c: Pt = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
   return [[c[0] - (ux * d.w) / 2, c[1] - (uy * d.w) / 2], [c[0] - uy * d.len, c[1] + ux * d.len], [c[0] + (ux * d.w) / 2, c[1] + (uy * d.w) / 2]];
 }
@@ -523,6 +523,17 @@ export function buildGarment(spec: Partial<Spec>, m: M, opts: { darts?: boolean 
       B.add("collar", "collar", "center", collar, { foldX: 0 });
       B.seam("collar_back", "seam", 6, S("collar", "neck_end_r", "neck_end", "cb_neck"), backNeck,
         "Upper collar to the back neckline, between the shoulder seams; the ends roll over the lapels.");
+      if (g === "coat") {
+        // Coat under-collar (bias-cut / felted under-leaf rolled slightly shorter inside the upper collar)
+        const uc: HalfPiece = {
+          poly: [[0, 6.8], ...quad([0, 6.8], [half * 0.6, 6.9], [half, 6.1]).slice(1), [half + 2.8, 6.4], [half + 7.1, -0.7],
+            ...quad([half + 7.1, -0.7], [half * 0.6, 0.2], [0, 0.2]).slice(1)],
+          grain: "h", notches: [], keys: { cb_neck: [0, 6.8], neck_end: [half, 6.1] },
+        };
+        B.add("under_collar", "under_collar", "center", uc, { foldX: 0, drape: false });
+        B.place("under_collar", "under_collar", "collar", [0, 0], 6,
+          "Under-collar (cut on bias/melton): stitch to upper collar along outer edge with a 2 mm turn of cloth.");
+      }
       // facings: the front edge from the lapel tip to the hem, 8 cm wide
       const [fl] = F("left");
       const fp = B.pieces.get(fl)!.src;
@@ -536,6 +547,34 @@ export function buildGarment(spec: Partial<Spec>, m: M, opts: { darts?: boolean 
       for (const s of SIDES) {
         B.seam(`facing_${s}`, "seam", 8, S(`front_${s}`, "lapel_tip", "hem_cf", "edge_break"), S(`facing_${s}`, "lapel_tip", "hem_cf", "edge_break"),
           "Facing to the front edge, right sides together; turn it to the inside below the break point.");
+      }
+      if (g === "coat") {
+        // Coat body & sleeve linings (pattern & lining BOM; kept out of 3D shell drape)
+        const bp = B.pieces.get(bi)!.keys;
+        const ad = fp.keys.underarm[1], by = bp.cb_neck[1], sy = bp.sp[1];
+        const linF: HalfPiece = {
+          poly: [[8, 8], [bd.q, ad], [bd.q, hemY - 2], [8, hemY - 2]],
+          grain: "v", notches: [], keys: {},
+        };
+        const linB: HalfPiece = {
+          poly: [[0, by + 2], [sx, sy + 1], [bd.q, ad], [bd.q, hemY - 2], [0, hemY - 2]],
+          grain: "v", notches: [], keys: {},
+        };
+        B.add("lining_front_left", "lining_front", "left", linF, { drape: false });
+        B.add("lining_front_right", "lining_front", "right", linF, { drape: false, mirrorAx: 0 });
+        B.add("lining_back", "lining_back", "center", linB, { foldX: 0, drape: false });
+        B.place("lining_front_left", "lining_front_left", "front_left", [8, 8], 9, "Join front lining to facing inside edge and bag out hem.");
+        B.place("lining_front_right", "lining_front_right", "front_right", [-bd.q, 8], 9, "Join front lining to facing inside edge and bag out hem.");
+        B.place("lining_back", "lining_back", "back", [-bd.q, by + 2], 9, "Sew centre-back pleat in back lining and join to front linings.");
+        if (!sleeveless && B.pieces.has("sleeve_left")) {
+          const sl = B.pieces.get("sleeve_left")!;
+          const [sx0, sy0, sx1, sy1] = [Math.min(...sl.outline.map((p) => p[0])), Math.min(...sl.outline.map((p) => p[1])), Math.max(...sl.outline.map((p) => p[0])), Math.max(...sl.outline.map((p) => p[1]))];
+          const linS: HalfPiece = { poly: [[sx0, sy0], [sx1, sy0], [sx1 * 0.85 + sx0 * 0.15, sy1 - 2], [sx0 * 0.85 + sx1 * 0.15, sy1 - 2]], grain: "v", notches: [], keys: {} };
+          B.add("lining_sleeve_left", "lining_sleeve", "left", linS, { drape: false });
+          B.add("lining_sleeve_right", "lining_sleeve", "right", linS, { drape: false, mirrorAx: (sx0 + sx1) / 2 });
+          B.place("lining_sleeve_left", "lining_sleeve_left", "sleeve_left", [sx0, sy0], 9, "Bag sleeve lining to sleeve hem and tack at armhole.");
+          B.place("lining_sleeve_right", "lining_sleeve_right", "sleeve_right", [sx0, sy0], 9, "Bag sleeve lining to sleeve hem and tack at armhole.");
+        }
       }
     } else if (hasCollar) {
       const half = neckTotal / 2 - 1.5;
@@ -569,8 +608,10 @@ export function buildGarment(spec: Partial<Spec>, m: M, opts: { darts?: boolean 
       B.add("neck_binding", "neck_binding", "center", strip(total + 2), { drape: false });
     }
 
-    // pockets
-    if (o.pocket !== "none") {
+    // pockets (inspect structured spec.features only, never free-text spec.brief)
+    const pf = `${spec.features?.pocket_style ?? ""} ${spec.features?.pockets ?? ""} ${spec.features?.pocket ?? ""}`.toLowerCase();
+    const featPocket = !/\b(no|none|without|ohne|sin|sem)\b/.test(pf) && /\b(kangaroo|känguru|patch|flap|welt|jet|chest)\b/.test(pf);
+    if (o.pocket !== "none" || featPocket) {
       const [fl] = F("left"), [fr] = F("right");
       const fp = B.pieces.get(fl)!;
       const hemYf = fp.keys.hem_side[1];
@@ -586,12 +627,28 @@ export function buildGarment(spec: Partial<Spec>, m: M, opts: { darts?: boolean 
         B.add("pocket_right", "pocket", "right", pk, { drape: false, mirrorAx: w / 2 });
         B.place("pocket_left", "pocket_left", fl, at, 1, "Patch pocket: topstitch on three sides.");
         B.place("pocket_right", "pocket_right", fr, [-(at[0] + w), at[1]], 1, "Patch pocket: topstitch on three sides.");
+        if (o.pocket === "two-flap" || /\bflap\b/.test(pf)) {
+          const fw = w + 1;
+          const flap: HalfPiece = { poly: [[0, 0], [fw, 0], [fw, 4.5], [fw / 2, 5.5], [0, 4.5]], grain: "v", notches: [], keys: {} };
+          B.add("pocket_flap_left", "pocket_flap", "left", flap, { drape: false });
+          B.add("pocket_flap_right", "pocket_flap", "right", flap, { drape: false, mirrorAx: fw / 2 });
+          B.place("pocket_flap_left", "pocket_flap_left", fl, [at[0] - 0.5, at[1] - 1], 1, "Pocket flap: sew along its top edge 1 cm above the pocket.");
+          B.place("pocket_flap_right", "pocket_flap_right", fr, [-(at[0] + fw - 0.5), at[1] - 1], 1, "Pocket flap: sew along its top edge 1 cm above the pocket.");
+        }
       } else if (isTop || g === "jumpsuit") {
         const pk: HalfPiece = { poly: [[0, 0], [12, 0], [12, 12.5], [6, 14], [0, 12.5]], grain: "v", notches: [], keys: {} };
         B.add("pocket", "pocket", "left", pk, { drape: false });
         const ad = fp.keys.underarm[1];
         B.place("pocket", "pocket", fl, [bd.q * 0.35, ad - 7], 1, "Chest pocket: topstitch on three sides.");
       }
+    }
+    if (g === "hoodie") {
+      // Ribbed waist hem band (2× folded height 7 cm), cut from rib knit like the cuffs
+      const hemParts = frontSplit
+        ? [S(F("right")[0], "hem_cf", "hem_side"), S(K("left")[0], "hem_side_r", "hem_side", "hem_cb"), S(F("left")[0], "hem_side", "hem_cf")]
+        : [S(F("left")[0], "hem_side_r", "hem_side", "hem_cf"), S(K("left")[0], "hem_side_r", "hem_side", "hem_cb")];
+      band(B, "hem_band", "hem_band", hemParts, { h: 7, over: 0, scale: 0.93, order: 7, drape: false,
+        note: "Rib hem band: fold in half lengthwise, sew to the bottom hem stretching evenly to fit." });
     }
   }
 
@@ -710,7 +767,7 @@ export function buildGarment(spec: Partial<Spec>, m: M, opts: { darts?: boolean 
       B.seam(`inseam_${s}`, "seam", 7, S(`leg_front_${s}`, "crotch", "hem_in"), S(`leg_back_${s}`, "crotch", "hem_in"));
     }
     B.seam("crotch_front", "seam", 8, S("leg_front_left", "waist_c", "crotch"), S("leg_front_right", "waist_c", "crotch"),
-      g === "jumpsuit" ? "Centre-front crotch seam." : "Sew the fly zip into the top 18 cm first, then close the seam below it.");
+      g === "jumpsuit" ? "Centre-front crotch seam." : `Sew the fly zip into the top ${Math.round(flyL)} cm first, then close the seam below it.`);
     B.seam("crotch_back", "seam", 8, S("leg_back_left", "waist_c", "crotch"), S("leg_back_right", "waist_c", "crotch"));
     if (g === "jumpsuit" && bodiceRefs) {
       // legs hang from the bodice: front halves to front legs, back to back legs
