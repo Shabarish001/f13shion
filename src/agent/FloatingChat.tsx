@@ -16,6 +16,8 @@ import { PlanView } from "./PlanCard";
 import { useC3 } from "./comments3dState";
 import { navigate } from "./ui";
 import { isOpenOn, useFloat } from "./floatState";
+import { Orb, useOrbMode } from "../glass/Orb";
+import { toggleTalk, useTalk } from "../assistant/conversation";
 import "./floating.css";
 
 const W = 340;
@@ -116,7 +118,8 @@ export function FloatingChat({ mic, screen }: { mic: FloatingMic; screen: string
   const box = useRef<HTMLElement>(null);
   const [text, setText] = useState("");
   const [size, setSize] = useState({ w: W, h: 56 });
-  const stored = useFloat((s) => (area.key ? s.pos?.[area.key] : undefined));
+  const stored = useFloat((s) => s.pos?.[area.key || "window"]);
+  const orbStored = useFloat((s) => s.pos?.[`orb-${area.key || "window"}`]);
   // first time on the screens without a work area: bottom right, above the page dots
   useLayoutEffect(() => {
     if (area.key || (x >= 0 && y >= 0)) return;
@@ -133,12 +136,12 @@ export function FloatingChat({ mic, screen }: { mic: FloatingMic; screen: string
   // in a narrow area (the split studio's canvas) at most half its height, so the garment stays visible
   const maxH = Math.max(160, (area.b - area.t) * (area.key && area.r - area.l < 760 ? 0.5 : 1));
   const h = Math.min(size.h, maxH);
-  const want = area.key
-    ? stored ?? { x: area.dock === "bottom-center" ? (area.l + area.r - size.w) / 2 : area.l, y: area.b - h }
-    : { x, y };
-  // always inside the free area (a panel moved, a drawer opened, the window shrank)
-  const left = Math.min(Math.max(area.l, want.x), Math.max(area.l, area.r - size.w));
-  const top = Math.min(Math.max(area.t, want.y), Math.max(area.t, area.b - h));
+  // Where it sits: where you dragged it (anywhere on screen, kept per layout), else the free area's default corner.
+  const want = stored ?? (area.key
+    ? { x: area.dock === "bottom-center" ? (area.l + area.r - size.w) / 2 : area.l, y: area.b - h }
+    : { x, y });
+  const left = Math.min(Math.max(4, want.x), Math.max(4, innerWidth - size.w - 4));
+  const top = Math.min(Math.max(4, want.y), Math.max(4, innerHeight - h - 4));
   useEffect(() => { const f = () => useFloat.setState((s) => ({ ...s })); addEventListener("resize", f); return () => removeEventListener("resize", f); }, []);
 
   const drag = (e: React.PointerEvent) => {
@@ -147,10 +150,10 @@ export function FloatingChat({ mic, screen }: { mic: FloatingMic; screen: string
     const sx = e.clientX - left, sy = e.clientY - top;
     const el = e.currentTarget as HTMLElement;
     el.setPointerCapture(e.pointerId);
-    const key = area.key;
+    const key = area.key || "window";
     const move = (m: PointerEvent) => {
       const p = { x: m.clientX - sx, y: m.clientY - sy };
-      useFloat.setState((s) => (key ? { pos: { ...s.pos, [key]: p } } : p));
+      useFloat.setState((s) => ({ pos: { ...s.pos, [key]: p } }));
     };
     const up = () => { el.removeEventListener("pointermove", move); el.removeEventListener("pointerup", up); };
     el.addEventListener("pointermove", move);
@@ -165,18 +168,48 @@ export function FloatingChat({ mic, screen }: { mic: FloatingMic; screen: string
   };
   const talking = mic.mic !== "idle";
 
-  // folded: the orb sits in the free area's bottom-right corner (centre in immersive), never where the open chat's top was
-  const orbAt = area.key
-    ? { left: area.dock === "bottom-center" ? (area.l + area.r) / 2 - 24 : area.r - 48, top: area.b - 48 }
-    : { left: Math.min(left + size.w - 52, innerWidth - 56), top };
+  // folded: the wireframe orb (and its Talk switch) in the free area's corner by default; drag it anywhere
+  const ORB_W = 118, ORB_H = 52;
+  const orbDefault = area.key
+    ? { x: area.dock === "bottom-center" ? (area.l + area.r - ORB_W) / 2 : area.r - ORB_W, y: area.b - ORB_H }
+    : { x: innerWidth - ORB_W - 20, y: innerHeight - ORB_H - 80 };
+  const ow = orbStored ?? orbDefault;
+  const orbAt = { left: Math.min(Math.max(4, ow.x), innerWidth - ORB_W - 4), top: Math.min(Math.max(4, ow.y), innerHeight - ORB_H - 4) };
+  const orbMode = useOrbMode(mic.mic);
+  const phase = useTalk((t) => t.phase);
+  // drag the orb anywhere; a press without a move opens the chat
+  const orbDown = (e: React.PointerEvent) => {
+    if ((e.target as HTMLElement).closest(".fc-pill-talk")) return;
+    const el = e.currentTarget as HTMLElement;
+    const sx = e.clientX - orbAt.left, sy = e.clientY - orbAt.top, x0 = e.clientX, y0 = e.clientY;
+    let moved = false;
+    el.setPointerCapture(e.pointerId);
+    const key = `orb-${area.key || "window"}`;
+    const move = (m: PointerEvent) => {
+      if (!moved && Math.hypot(m.clientX - x0, m.clientY - y0) < 5) return;
+      moved = true;
+      useFloat.setState((s) => ({ pos: { ...s.pos, [key]: { x: m.clientX - sx, y: m.clientY - sy } } }));
+    };
+    const up = () => { el.removeEventListener("pointermove", move); el.removeEventListener("pointerup", up); if (!moved) setOpen(true); };
+    el.addEventListener("pointermove", move);
+    el.addEventListener("pointerup", up);
+  };
+  const talkBtn = (
+    <button type="button" className="fc-pill-talk" aria-pressed={phase !== "off"} title="Talk hands-free: just speak, the assistant answers"
+      onClick={() => { unlockAudio(); void toggleTalk(); }}>{phase === "off" ? "Talk" : "Stop"}</button>
+  );
   if (!open) {
     return createPortal(
       <>
-      <button type="button" className={`fc-orb${busy ? " is-busy" : ""}`} style={orbAt}
-        aria-label="Open the chat" title="Open the chat" onClick={() => setOpen(true)}>
-        <span className="fc-orb-dot" aria-hidden />{queue > 0 && <b className="fc-orb-n">{queue}</b>}
-      </button>
-      <div className="fc-note-float" style={{ left: Math.max(8, Math.min(orbAt.left + 58, innerWidth - 230)), top: orbAt.top + 4 }}><SketchNotice screen={screen} /></div>
+      <div className={`fc-pill${busy ? " is-busy" : ""}`} style={orbAt} data-agent="orb">
+        <button type="button" className="fc-pill-orb" aria-label="Open the chat (drag to move)" title="Open the chat · drag to move"
+          onPointerDown={orbDown} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setOpen(true); } }}>
+          <Orb mode={busy && orbMode === "idle" ? "thinking" : orbMode} size={30} />
+          {queue > 0 && <b className="fc-orb-n">{queue}</b>}
+        </button>
+        {talkBtn}
+      </div>
+      <div className="fc-note-float" style={{ left: Math.max(8, Math.min(orbAt.left - 232, innerWidth - 230)), top: orbAt.top + 4 }}><SketchNotice screen={screen} /></div>
       </>,
       document.body,
     );
@@ -184,9 +217,10 @@ export function FloatingChat({ mic, screen }: { mic: FloatingMic; screen: string
   return createPortal(
     <section ref={box} className="fc" aria-label="Chat with the assistant" style={{ left, top, width: W, maxHeight: maxH }} data-busy={busy || undefined}>
       <header className="fc-head" onPointerDown={drag} title="Drag to move">
-        <span className={`fc-dot${busy ? " is-busy" : ""}`} aria-hidden />
+        <Orb mode={busy && orbMode === "idle" ? "thinking" : orbMode} size={20} />
         <span className="fc-title">Assistant</span>
         {c3 && <span className="fc-tag">Comment mode: click the garment</span>}
+        {talkBtn}
         <button type="button" className="fc-x" aria-label="Fold the chat to the orb" title="Fold" onClick={() => setOpen(false)}>–</button>
       </header>
       <Progress />

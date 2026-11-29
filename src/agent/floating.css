@@ -87,3 +87,24 @@
 .fc-note .fc-note-x { padding: 2px 7px; }
 .fc-note-float { position: fixed; z-index: 62; width: 220px; }
 .fc-note-float .fc-note { border: 1px solid var(--ln); box-shadow: var(--sh); }
+
+/* ---------- the folded Assistant: the brand's wireframe orb with a Talk switch, a frosted pill you can drag anywhere ---------- */
+.fc-pill { position: fixed; z-index: 62; display: flex; align-items: center; gap: 4px; height: 52px; padding: 4px 6px 4px 4px; border-radius: 999px;
+  background: rgba(255,252,249,.82); backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.9), inset 0 0 0 1px rgba(26,20,35,.10), 0 16px 40px -12px rgba(26,20,35,.45);
+  animation: fc-in .18s ease-out; touch-action: none; }
+.fc-pill-orb { position: relative; width: 44px; height: 44px; border: 0; border-radius: 50%; cursor: grab; display: grid; place-items: center; color: var(--fg);
+  background: radial-gradient(circle at 35% 28%, #fff 0, #f6efea 55%, #e7dcd5 100%); box-shadow: inset 0 0 0 1px rgba(26,20,35,.08); transition: transform .15s ease; }
+.fc-pill-orb:hover { transform: scale(1.05); }
+.fc-pill-orb:active { cursor: grabbing; }
+.fc-pill-orb:focus-visible, .fc-pill-talk:focus-visible { outline: 2px solid var(--fg); outline-offset: 2px; }
+.fc-pill.is-busy .fc-pill-orb { box-shadow: inset 0 0 0 1px rgba(26,20,35,.08), 0 0 0 3px rgba(255,106,26,.35); }
+.fc-pill-talk { height: 34px; padding: 0 14px; border: 0; border-radius: 999px; cursor: pointer; background: var(--fg); color: var(--invfg);
+  font: 600 10.5px/1 var(--mono); letter-spacing: .1em; text-transform: uppercase; }
+.fc-pill-talk:hover { background: #2d2338; }
+.fc-pill-talk[aria-pressed="true"] { background: var(--hot); }
+.fc-head .fc-pill-talk { height: 24px; padding: 0 10px; font-size: 10px; margin-left: auto; }
+.fc-head .fc-pill-talk + .fc-x { margin-left: 0; }
+.fc-pill .gl-orb-ring, .fc-pill .gl-orb-halo, .fc .gl-orb-ring, .fc .gl-orb-halo { border-radius: 50%; }
+.fc-pill .fc-orb-n { position: absolute; top: -3px; right: -3px; }
+@media (prefers-reduced-motion: reduce) { .fc-pill { animation: none; } .fc-pill-orb { transition: none; } }

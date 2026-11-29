@@ -261,3 +261,14 @@ folded orb sits in the board's bottom-right corner (studio: canvas corner; immer
 starts folded on the pattern screen (the docked ask box is there); extra stats only above 1600 px; the inspector
 heading has its hint on its own line. Shots: `r11-after-pattern-{selected-1440,selected-1280,2000}.jpg`.
 check:demo offline 38/38.
+
+## Round 12: the Assistant orb, free to move; the MORE row
+
+- The folded Assistant is the brand's wireframe orb (idle / listening / thinking / speaking, same as the orb bar,
+  now in `src/glass/Orb.tsx`) in a frosted round pill with a **Talk** switch (hands-free live conversation), instead
+  of a flat black dot. The open chat's header has the small orb and the same Talk switch.
+- Drag it anywhere: the orb and the open chat are no longer locked to the free area. A press without a move opens
+  the chat; a drag moves it (kept per layout, clamped to the window). The free area is only where it starts.
+- C's MORE tools (sewing, compare size, pose, graphics, view on your phone) are a row under the dock, no longer
+  behind it.
+Shots: `r12-{orb-pill,orb-dragged-more-row,assistant-open}.jpg`. check:demo offline 38/38.

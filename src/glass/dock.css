@@ -138,3 +138,10 @@
 .gl-seam-tag { position: absolute; z-index: 6; left: 12px; bottom: 12px; padding: 6px 10px; font-size: 10px; letter-spacing: .06em;
   background: var(--pn); backdrop-filter: var(--blur); border: 1px solid var(--edge); }
 .is-immersive .gl-seam-tag { bottom: 74px; }
+
+/* C's extra 3D tools (MORE): a row under the dock, never over it */
+.gl-3d .gl-3d-body div[style*="top: 52px"][style*="flex-direction: column"] { top: 64px !important; left: 12px !important; right: auto !important; max-width: calc(100% - 230px); }
+.gl-3d .gl-3d-body button[style*="right: 12px"][style*="top: 52px"] { top: 64px !important; right: 12px !important; }
+.gl-3d .gl-3d-body label[style*="right: 12px"][style*="top: 90px"] { top: 100px !important; right: 12px !important; }
+.gl-3d .gl-3d-body div[style*="right: 200px"][style*="top: 10px"] { top: 64px !important; left: 12px !important; right: 230px !important; }
+.gl-3d .gl-3d-body div[style*="right: 200px"][style*="top: 10px"] > * { margin: 0 -1px -1px 0; height: 32px !important; background: var(--pn) !important; }
