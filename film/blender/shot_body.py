@@ -30,18 +30,50 @@ def emissive(name, hexc, strength):
     return m
 
 def panel(name, hexc):
+    """Frosted translucent panel: mostly clear in the middle so the chrome shows through, whiter at the grazing edges."""
     m = bpy.data.materials.new(name); m.use_nodes = True; N = m.node_tree.nodes; L = m.node_tree.links
-    b = N['Principled BSDF']; b.inputs['Base Color'].default_value = (*srgb(hexc), 1); b.inputs['Roughness'].default_value = 0.5
-    b.inputs['Emission Color'].default_value = (*srgb(hexc), 1); b.inputs['Emission Strength'].default_value = 0.35
+    b = N['Principled BSDF']; b.inputs['Base Color'].default_value = (*srgb(hexc), 1); b.inputs['Roughness'].default_value = 0.35
+    b.inputs['Emission Color'].default_value = (*srgb(hexc), 1); b.inputs['Emission Strength'].default_value = 0.25
+    lw = N.new('ShaderNodeLayerWeight'); lw.inputs['Blend'].default_value = 0.35
+    edge = N.new('ShaderNodeMapRange'); edge.inputs[1].default_value = 0.0; edge.inputs[2].default_value = 1.0
+    edge.inputs[3].default_value = 0.10; edge.inputs[4].default_value = 0.80; L.new(lw.outputs['Facing'], edge.inputs[0])
+    sv = N.new('ShaderNodeValue'); sv.name = 'ShowV'; sv.outputs[0].default_value = 0.0
+    mul = N.new('ShaderNodeMath'); mul.operation = 'MULTIPLY'; L.new(edge.outputs[0], mul.inputs[0]); L.new(sv.outputs[0], mul.inputs[1])
     tr = N.new('ShaderNodeBsdfTransparent'); mx = N.new('ShaderNodeMixShader'); mx.name = 'Show'
-    L.new(tr.outputs[0], mx.inputs[1]); L.new(b.outputs[0], mx.inputs[2]); L.new(mx.outputs[0], N['Material Output'].inputs[0])
-    mx.inputs[0].default_value = 0.0
+    L.new(mul.outputs[0], mx.inputs[0]); L.new(tr.outputs[0], mx.inputs[1]); L.new(b.outputs[0], mx.inputs[2]); L.new(mx.outputs[0], N['Material Output'].inputs[0])
     m.blend_method = 'BLEND'; m.shadow_method = 'NONE'; m.show_transparent_back = False; m.surface_render_method = 'BLENDED'
     return m
 
+# strokes and fills hug the body: body panels cast toward the centre axis, sleeves snap to the nearest arm surface
+from mathutils.bvhtree import BVHTree
+from mathutils import Vector
+_bvh = BVHTree.FromObject(body, bpy.context.evaluated_depsgraph_get())
+_bm = body.evaluated_get(bpy.context.evaluated_depsgraph_get()).data
+_AV = [v.co.copy() for v in _bm.vertices]
+_AP = [list(pl.vertices) for pl in _bm.polygons if all(abs(_AV[i].x) > 0.25 and _AV[i].z > 0.95 for i in pl.vertices)]
+_arm = BVHTree.FromPolygons(_AV, _AP)                 # arms only: sleeve strokes can never land on the torso
+_TP = [list(pl.vertices) for pl in _bm.polygons if not all(abs(_AV[i].x) > 0.25 and _AV[i].z > 0.95 for i in pl.vertices)]
+_torso = BVHTree.FromPolygons(_AV, _TP)               # torso only: body-panel strokes never land on the arms
+ARM_D = Vector((0.62, -0.42, -0.70)).normalized()
+def hug(q, sleeve, off):
+    """Body panels: cast toward the body's centre axis (hem clamped to the hip line). Sleeves: cast toward the upper-arm
+    axis of their side (so no point jumps from arm to torso)."""
+    q = q.copy()
+    if sleeve:
+        loc, nor, _, _ = _arm.find_nearest(q)
+        return loc + nor * off if loc is not None else q
+    q.z = max(q.z, 0.93); tgt = Vector((0.0, -0.02, q.z))
+    d = tgt - q
+    if d.length > 1e-4:
+        dn = d.normalized(); hit = _torso.ray_cast(q - dn * 0.3, dn, 1.5)
+        if hit[0] is not None: return hit[0] + hit[1] * off
+    loc, nor, _, _ = _torso.find_nearest(q)
+    return loc + nor * off if loc is not None else q
+
+LM = {k: hug(v, False, 0.006) for k, v in LM.items()}   # click points sit on the hugged strokes
 line_mat = emissive('Line', '#0b0c0e', 1.0)   # ink lines (site accent is ink)
 # piece order and timing: (key, draw start, draw end, fill start, fill colour)
-PIECES = [('front', 30, 135, DROP, '#FFFFFF'), ('sleeveL', 135, 195, DROP + 2, '#FFFFFF'), ('sleeveR', 150, 210, DROP + 4, '#FFFFFF'), ('back', 165, 228, DROP + 6, '#FFFFFF')]
+PIECES = [('front', 30, 135, DROP, '#FFFFFF'), ('sleeveL', 135, 195, DROP + 2, '#FFFFFF'), ('sleeveR', 150, 210, DROP + 4, '#FFFFFF'), ('back', None, None, DROP + 6, '#FFFFFF')]
 me = tee.data
 for key, d0, d1, f0, col in PIECES:
     start, n = tee['lay_' + key]
@@ -50,16 +82,18 @@ for key, d0, d1, f0, col in PIECES:
     kill = [v for v in bm.verts if v.index not in vs]
     bmesh.ops.delete(bm, geom=kill, context='VERTS')
     # fill panel = the piece's faces
+    for v in bm.verts: v.co = hug(v.co, key.startswith('sleeve'), 0.004)
     pm = bpy.data.meshes.new('Fill_' + key); bm.to_mesh(pm)
     po = bpy.data.objects.new('Fill_' + key, pm); sc.collection.objects.link(po)
     pmat = panel('Panel_' + key, col); pm.materials.clear(); pm.materials.append(pmat)
     for poly in pm.polygons: poly.material_index = 0; poly.use_smooth = True
-    s = pmat.node_tree.nodes['Show'].inputs[0]
+    s = pmat.node_tree.nodes['ShowV'].outputs[0]
     s.default_value = 0.0; s.keyframe_insert('default_value', frame=f0)
     po.hide_render = True; po.keyframe_insert('hide_render', frame=f0)
     po.hide_render = False; po.keyframe_insert('hide_render', frame=f0 + 1)
-    s.default_value = 0.5; s.keyframe_insert('default_value', frame=f0 + 5)
+    s.default_value = 1.0; s.keyframe_insert('default_value', frame=f0 + 5)
     # outline = the piece's boundary loop, walked in order and smoothed, as one cyclic spline that draws on
+    if d0 is None: bm.free(); continue
     edges = [e for e in bm.edges if e.is_boundary]
     adj = {}
     for e in edges:
@@ -78,6 +112,7 @@ for key, d0, d1, f0, col in PIECES:
     pts = [pos[i].copy() for i in loop]
     for _ in range(8):
         pts = [pts[i] * 0.5 + (pts[i - 1] + pts[(i + 1) % len(pts)]) * 0.25 for i in range(len(pts))]
+    pts = [hug(q, key.startswith('sleeve'), 0.006) for q in pts]
     pts = pts + [pts[0].copy()]          # closed by a repeated point: 4.2 ignores bevel factors on cyclic splines
     cu = bpy.data.curves.new('Line_' + key, 'CURVE'); cu.dimensions = '3D'
     sp = cu.splines.new('POLY'); sp.points.add(len(pts) - 1)
@@ -92,11 +127,11 @@ for key, d0, d1, f0, col in PIECES:
 bpy.data.objects.remove(tee, do_unlink=True)
 
 cam = camera(lens=50)
-# slow push-in across the build, then a punch-in on the drop
-key_cam(cam, 1, (-0.70, -3.10, 1.42), (0.0, 0.0, 1.22), lens=50)
-key_cam(cam, DROP - 1, (-0.28, -2.55, 1.36), (0.0, 0.0, 1.20), lens=52)
-key_cam(cam, DROP + 5, (-0.20, -2.05, 1.33), (0.0, 0.0, 1.18), lens=56)
-key_cam(cam, END, (0.05, -1.95, 1.32), (0.0, 0.0, 1.18), lens=56)
+# slow orbit (left -> right) with a push across the build; punch-in on the drop, head kept in frame
+key_cam(cam, 1, (-1.15, -3.05, 1.40), (0.0, 0.0, 1.22), lens=48)
+key_cam(cam, DROP - 1, (-0.35, -2.70, 1.36), (0.0, 0.0, 1.22), lens=50)
+key_cam(cam, DROP + 4, (-0.28, -2.45, 1.40), (0.0, 0.0, 1.30), lens=46)
+key_cam(cam, END, (0.20, -2.40, 1.40), (0.0, 0.0, 1.30), lens=46)
 for fc in cam.animation_data.action.fcurves:
     for k in fc.keyframe_points: k.interpolation = 'BEZIER'; k.handle_left_type = k.handle_right_type = 'AUTO_CLAMPED'
 cinematic(cam, focus=(0.0, -0.15, 1.25), fstop=2.2)
