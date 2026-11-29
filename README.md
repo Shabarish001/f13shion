@@ -89,7 +89,9 @@ pattern piece and a 3D mesh. From there, the sketch, the pattern and the garment
 
 **Factory pack.** One click, the factory's language, and F13 Espresso draws the labelled sketches and every chart:
 size chart, sewing order from the pattern's seams, cost, production schedule. Charts take 1.5–3 s each, so the pack
-fills in while you watch.
+fills in while you watch. **Real suppliers:** a live Tavily web search lists fabric shops with the € per metre their
+page states and garment factories in the factory's country, each with its link; the one you pick goes into the cost
+and onto the cover, with its source.
 
 **Client review.** A QR code opens the garment in 3D on any phone. Clients ask for changes and vote; nothing changes
 until the designer approves, and an approved change is redrawn and reaches every phone.
@@ -197,11 +199,20 @@ Two days of building on F13 Espresso left us with a wish list, offered with than
 The full story, with the gallery and the method, is in the
 **[report for the F13 team (PDF)](docs/f13shion-F13-Espresso-report.pdf)**.
 
+## Built with the Big Berlin Hack partners
+
+| Partner | What it does in f13shion | Code |
+| --- | --- | --- |
+| **F13 Espresso** | Draws every drawing as editable SVG: the sketch, redraws after edits, motifs and prints, the factory pack's charts | `server/f13.ts`, `server/routes/draw.ts`, `server/routes/pack.ts` |
+| **Google DeepMind · Gemini** | The conversation: Gemini Live, the command router, brief to spec, edits, image import, pack text, the AI photo | `server/ai.ts`, `server/routes/live.ts`, `server/routes/` |
+| **Gradium** | Voice: speech to text for dictation and spoken commands, and the app's spoken answers (Gemini takes over if Gradium fails) | `server/gradium.ts`, `server/routes/transcribe.ts`, `server/routes/say.ts` |
+| **Tavily** | Live web search in the factory pack: real fabric suppliers with their € per metre, and real garment factories in a country | `server/tavily.ts`, `server/routes/research.ts`, `src/pack/Sourcing.tsx` |
+
 ## Run it
 
 ```bash
 npm install
-cp .env.example .env      # your own keys: ESPRESSO_API_KEY (F13) and GEMINI_API_KEY
+cp .env.example .env      # your own keys: ESPRESSO_API_KEY (F13) and GEMINI_API_KEY; optional GRADIUM_API_KEY, TAVILY_API_KEY
 npm run dev               # http://localhost:5173
 ```
 
@@ -234,7 +245,8 @@ On Windows, run npm scripts through bash (`npm_config_script_shell=bash`), or st
 Checks: `npm run check:pattern` (pattern engine), `npm run check:3d` (drape), `npm run check:demo` (the demo, offline),
 `npm run check:all` (everything).
 
-`.env` is ignored by git and must never be committed.
+`.env` is ignored by git and must never be committed. Without `GRADIUM_API_KEY` voice runs on Gemini; without
+`TAVILY_API_KEY` the factory pack's web search buttons are hidden and prices are typed as before.
 
 </details>
 
@@ -246,10 +258,11 @@ Checks: `npm run check:pattern` (pattern engine), `npm run check:3d` (drape), `n
  ┌──────────────────────────────────────────────┐          ┌───────────────────────────┐        ┌───────────────┐
  │ src/brief, src/voice, src/agent  talk & edit │ ───────► │ routes/command, talk, say │ ─────► │ Gemini        │
  │ src/sketch, src/versions   the F13 drawing   │ ───────► │ routes/draw  (f13.ts)     │ ─────► │ F13 Espresso  │
- │ src/pattern/engine         pattern in cm     │          │ routes/spec, import       │        └───────────────┘
- │ src/three                  3D cloth physics  │          │ routes/pack               │
- │ src/region, src/mark       point, mark, edit │          │ cache/  one file per      │
- │ src/pack                   factory pack      │ ───────► │         unique answer     │
+ │ src/pattern/engine         pattern in cm     │          │ gradium.ts  voice in, out │ ─────► │ Gradium       │
+ │ src/three                  3D cloth physics  │          │ routes/research           │ ─────► │ Tavily        │
+ │ src/region, src/mark       point, mark, edit │          │ routes/spec, import, pack │        └───────────────┘
+ │ src/pack                   factory pack      │ ───────► │ cache/  one file per      │
+ │                                              │          │         unique answer     │
  │ src/ar                     live client review│ ◄──────► │ live.ts  review relay     │
  └──────────────────────────────────────────────┘          └───────────────────────────┘
 ```
@@ -263,9 +276,9 @@ Checks: `npm run check:pattern` (pattern engine), `npm run check:3d` (drape), `n
 
 | Folder | What's in it |
 | --- | --- |
-| `server/` | The API: F13 Espresso client (`f13.ts`), Gemini client (`ai.ts`), one route per task, the review relay |
+| `server/` | The API: F13 Espresso client (`f13.ts`), Gemini client (`ai.ts`), Gradium voice (`gradium.ts`), Tavily search (`tavily.ts`), one route per task, the review relay |
 | `src/` | The app: brief and voice, sketch and versions, pattern engine, 3D, region and mark tools, factory pack, client review |
-| `cache/` | One file per unique F13 Espresso or Gemini answer |
+| `cache/` | One file per unique F13 Espresso, Gemini or Tavily answer |
 | `docs/` | Demo script, deploy notes, proofs (`docs/proof/`), the phone page (`docs/ar/`), README media, the F13 report |
 | `patterns/` | The first pattern generator, in Python (reference for the TypeScript engine) |
 | `experiments/espresso/` | The first tests of the F13 Espresso API: 24 requests, results, timings |
@@ -276,7 +289,8 @@ Checks: `npm run check:pattern` (pattern engine), `npm run check:3d` (drape), `n
 
 ## Models
 
-Two AI services, both called only from the server (`server/`): no key ever reaches the browser.
+Four services, all called only from the server (`server/`): no key ever reaches the browser. F13 Espresso and Gemini
+are the main path; Gradium is the voice and Tavily the web search.
 
 **F13 Espresso** (`espresso`, client in `server/f13.ts`) draws everything that is a drawing, as editable SVG vectors:
 the garment sketch (front and back, with named parts), the redraw after an edit, the motifs and prints that go onto
@@ -310,10 +324,18 @@ The defaults without a model name of their own can also be changed by family (`s
 (`gemini-3.1-flash-lite`), `AI_MODEL_SMART` and `AI_MODEL_VISION` (`gemini-3.8-flash`), `AI_MODEL_AUDIO`
 (`gemini-3.5-flash-lite`), `AI_MODEL_BEST` (`gemini-4-neon`). A task's own variable wins.
 
-Optional: with `GRADIUM_API_KEY` set, speech to text and text to speech go through Gradium (`server/gradium.ts`), with
-Gemini as the fallback.
-
 </details>
+
+**Gradium** (`server/gradium.ts`) is the voice when `GRADIUM_API_KEY` is set: speech to text for dictation and spoken
+commands (`/api/transcribe`, with the app's command words boosted) and text to speech for the spoken answers
+(`/api/say`, `/api/talk`). If Gradium fails or is slow, the Gemini models above take over; `VOICE_PROVIDER=gemini`
+forces the Gemini path.
+
+**Tavily** (`server/tavily.ts`, `POST /api/research`) searches the live web for the factory pack. On the cost sheet,
+"Find real <fabric> suppliers" lists shops with the € per metre their page states, and "Use" puts that price into the
+cost of one garment, with the source link and date printed on the page. Next to the factory map, "Find <garment>
+factories in <country>" lists real manufacturers, and the one picked is printed on the cover. Nothing is filled in on its
+own. Answers are saved in `cache/research-*.json`, so demo mode replays them.
 
 ## Honest limits
 
@@ -323,6 +345,8 @@ Gemini as the fallback.
 - **What the pattern engine drafts.** 11 garment types. Some details are not drafted yet (halter, one-shoulder and
   strapless bodices, straps with sleeves or a collar), and the pattern editor says so instead of guessing.
 - **3D.** Cloth physics runs in the browser; when a garment cannot settle, the app falls back to a static drape.
+- **Web prices are what the page says.** Tavily finds real shops and factories; a price is the one a page stated when
+  it was searched, and only what the designer picks goes into the pack.
 - **Not production-validated.** Patterns, size charts and costs are generated and checked by our tests, not yet by a
   pattern maker or a factory.
 

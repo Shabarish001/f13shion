@@ -13,6 +13,8 @@ import pack from "./routes/pack.ts";
 import say from "./routes/say.ts";
 import live, { liveUpgrade } from "./routes/live.ts";
 import render from "./routes/render.ts";
+import research from "./routes/research.ts";
+import { tavilyConfigured } from "./tavily.ts";
 import { allowedOrigin } from "./origins.ts";
 import { rateLimit } from "./limit.ts";
 import { existsSync } from "node:fs";
@@ -65,6 +67,7 @@ app.get("/api/health", (_req, res) => {
       espresso: Boolean(process.env.ESPRESSO_API_KEY),
       gemini: geminiConfigured(),
       astra: Boolean(process.env.ASTRA_API_KEY),
+      tavily: tavilyConfigured(),
     },
     cacheOnly: process.env.CACHE_ONLY === "1",
     // Does each key really work right now (a tiny real call at start and every 5 min)? See server/liveCheck.ts.
@@ -81,6 +84,7 @@ app.use("/api", pack);       // POST /api/pack        Factory pack subchat
 app.use("/api", say);        // POST /api/say, /api/talk  Voice assistant subchat
 app.use("/api", live);       // GET /api/live/status  Voice assistant subchat (WS /api/live below)
 app.use("/api", render);     // POST /api/render      Person C (3D)
+app.use("/api", research);   // POST /api/research    Factory pack sourcing (Tavily web search)
 
 // Deployed (SERVE_APP=1, render.yaml) or npm start: this server also serves the built app (npm run build -> dist/), so
 // the app and its API share one address. In development Vite serves the app and this stays off.

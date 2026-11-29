@@ -193,7 +193,7 @@ export function PackPage() {
               <div><dt>{t("date")}</dt><dd>{date}</dd></div>
               <div><dt>{t("language")}</dt><dd>{langName(lang)} ({lang})</dd></div>
             </dl>
-            <FactoryMap production={production} />
+            <FactoryMap input={input} production={production} />
             {!model.hasPattern && <p className="notice" role="note"><strong>{t("patternOnly")}:</strong> {t("noPattern")}</p>}
             <p className="units">{t("units")}</p>
           </section>

@@ -6,6 +6,7 @@ import {
   valueOf, WORD_KEYS, WORDS, type Field, type Typed, type Word,
 } from "./production";
 import { translateChunked } from "./PatternPages";
+import { FabricSourcing, FactorySourcing } from "./Sourcing";
 import type { PackInput } from "./snapshot";
 import { postJson, SvgBox, useTask, type SvgOut, type Task, type TextOut } from "./tasks";
 
@@ -117,6 +118,7 @@ export function CostSheet({ input, production, lang }: { input: PackInput; produ
         ["perMetre", "Fabric, € per metre"], ["perButton", "€ per button"], ["labour", "Labour, €"],
         ["packaging", "Packaging, €"], ["shipping", "Shipping, €"],
       ]} />
+      <FabricSourcing input={input} production={production} />
       {!translated && <p className="pack-note no-print" role="status">Some labels could not be translated and are shown in English.</p>}
       {parts.length ? (
         <>
@@ -177,7 +179,7 @@ export function ScheduleSheet({ production }: { production: Production }) {
 }
 
 /** On the cover, once the user has chosen the factory's city and country. */
-export function FactoryMap({ production }: { production: Production }) {
+export function FactoryMap({ input, production }: { input: PackInput; production: Production }) {
   const { w, typed, map, retryMap } = production;
   const request = mapRequest(typed);
   return (
@@ -185,6 +187,7 @@ export function FactoryMap({ production }: { production: Production }) {
       {request && <Chart title={`${w("mapTitle")}: ${valueOf(typed, "city").trim()}, ${valueOf(typed, "country").trim()}`}
         task={map} retry={retryMap} wait="F13 is drawing the map (about 5 s)…" className="map whole" />}
       <Form production={production} label="Factory location" action="Mark the factory" fields={[["city", "Factory city", "text"], ["country", "Country", "text"]]} />
+      <FactorySourcing input={input} production={production} />
     </div>
   );
 }
