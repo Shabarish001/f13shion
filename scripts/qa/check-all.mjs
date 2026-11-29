@@ -3,7 +3,7 @@
 //
 //   npm run check:all                       # offline: demo mode (CACHE_ONLY=1), the internet blocked
 //   npm run check:all -- --online           # with the internet and the keys in .env (spends a little, fills cache/)
-//   npm run check:all -- --only=demo,pack   # some of them
+//   npm run check:all -- --only=demo,pack   # some of them; the report keeps the last result of the others
 //   npm run check:all -- --full             # the full 3D sweeps (much slower)
 //
 // The report: qa-report/offline/index.html (or online/), logs beside it. qa-report/ is not committed.
@@ -22,7 +22,11 @@ const only = args.find((a) => a.startsWith("--only="))?.slice(7).split(",");
 const mode = ONLINE ? "online" : "offline";
 const report = path.join(root, "qa-report");
 const out = path.join(report, mode);
-rmSync(out, { recursive: true, force: true });
+const summaryFile = path.join(out, "summary.json");
+// running only some checks again: the others keep their last result
+const before = only && existsSync(summaryFile) ? JSON.parse(readFileSync(summaryFile, "utf8")) : null;
+if (!before) rmSync(out, { recursive: true, force: true });
+else for (const id of only) rmSync(path.join(out, id), { recursive: true, force: true });
 mkdirSync(path.join(out, "logs"), { recursive: true });
 
 const git = (...a) => { try { return execFileSync("git", a, { cwd: root, encoding: "utf8" }).trim(); } catch { return ""; } };
@@ -35,7 +39,7 @@ const net = ONLINE ? onlineEnv : offlineEnv;
 // Who fixes what (ENCARGO 15).
 const OWNER = { c1: "Boris · 3D (chat 1)", c3: "Boris · phone page (chat 3)", luc: "Luc · sketch, voice, app, pack", juan: "Juan · pattern" };
 
-const CHECKS = [
+const ALL = [
   { id: "build", title: "Build: types and bundle", owner: "who pushed last", cmd: "npm run build" },
   { id: "pattern", title: "Pattern engine", owner: OWNER.juan, cmd: "npm run check:pattern" },
   { id: "region", title: "Region edits on the sketch", owner: OWNER.luc, cmd: "npm run check:region" },
@@ -45,12 +49,13 @@ const CHECKS = [
   { id: "fidelity", title: "An edit changes only what was asked", owner: OWNER.luc, env: () => net,
     cmd: "npx tsx --env-file-if-exists=.env src/integration/fidelity.check.ts" },
   { id: "chain", title: "Sketch, spec, pattern and 3D agree", owner: `${OWNER.luc} / ${OWNER.juan}`, browser: true, servers: true,
-    cmd: "npx tsx src/integration/chain.check.ts", env: () => ({ BASE }) },
+    cmd: "npx tsx src/integration/chain.check.ts", env: () => ({ BASE: `${BASE}/classic` }) },   // it needs the 3D on the start page
   { id: "drape", title: `3D drapes in the browser (${FULL ? "every combination" : "covering set"})`, owner: OWNER.c1, browser: true, servers: true,
     cmd: `node src/three/drape.check.mjs${FULL ? " --full" : ""}`, env: () => ({ BASE }), minutes: FULL ? 90 : 30 },
   { id: "pack", title: "Factory pack in several languages", owner: OWNER.luc, browser: true, servers: true,
     cmd: `npx tsx src/pack/check.ts pt tr${ONLINE ? " es zh" : ""} --dress`, env: () => ({ PACK_URL: BASE, PACK_OUT: path.join(out, "pack") }) },
-].filter((c) => !only || only.includes(c.id));
+];
+const CHECKS = ALL.filter((c) => !only || only.includes(c.id));
 
 const clean = (s) => s.replace(/\u001b\[[0-9;]*m/g, "");
 function killTree(p) {
@@ -109,12 +114,14 @@ for (const check of CHECKS) {
   writeFileSync(path.join(out, "logs", `${check.id}.log`), r.log);
   const ok = r.code === 0;
   const hint = !ok && /Found another Vite dev process/.test(r.log) ? "Another dev server of this folder is running: close `npm run dev` and run this again." : "";
-  results.push({ ...check, ok, seconds: r.seconds, problems: ok ? [] : problems(r.log), hint, steps: check.id === "demo" ? demoSteps(r.log) : [] });
+  results.push({ ...check, commit, ok, seconds: r.seconds, problems: ok ? [] : problems(r.log), hint, steps: check.id === "demo" ? demoSteps(r.log) : [] });
   console.log(`${ok ? "PASS" : "FAIL"} (${r.seconds.toFixed(0)} s)${hint ? ` ${hint}` : ""}`);
 }
 servers?.stop();
 if (serverLog) writeFileSync(path.join(out, "logs", "servers.log"), clean(serverLog));
 
+for (const old of before?.results ?? []) if (!results.some((r) => r.id === old.id)) results.push({ commit: before.commit, ...old });
+results.sort((a, b) => ALL.findIndex((c) => c.id === a.id) - ALL.findIndex((c) => c.id === b.id));
 const changed = git("status", "--short", "--untracked-files=all", "--", "cache").split("\n").filter(Boolean).length;
 const failed = results.filter((r) => !r.ok);
 const stamp = new Date().toLocaleString("en-GB");
@@ -130,7 +137,7 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;margin:6px 0 0;font-size:12px;ba
 figure.bad{border-color:#d9534f}figure img{width:100%;display:block}figcaption{font-size:12px;margin-top:6px;overflow-wrap:anywhere}</style>${body}</html>`;
 
 const rows = results.map((r) => `<tr class="${r.ok ? "ok" : "bad"}"><td class="tag">${r.ok ? "PASS" : "FAIL"}</td>
-<td><b>${esc(r.title)}</b> <code>${esc(r.id)}</code>${r.hint ? `<br><b>${esc(r.hint)}</b>` : ""}${r.problems.length ? `<pre>${esc(r.problems.join("\n"))}</pre>` : ""}</td>
+<td><b>${esc(r.title)}</b> <code>${esc(r.id)}</code>${r.commit && r.commit !== commit ? ` <small>(run on ${esc(r.commit.split(" ")[0])})</small>` : ""}${r.hint ? `<br><b>${esc(r.hint)}</b>` : ""}${r.problems.length ? `<pre>${esc(r.problems.join("\n"))}</pre>` : ""}</td>
 <td>${r.ok ? "" : esc(r.id === "demo" ? [...new Set(r.steps.filter((s) => !s.ok).map((s) => s.owner))].join(", ") || "see the log" : r.owner)}</td>
 <td>${r.seconds.toFixed(0)} s</td><td><a href="logs/${r.id}.log">log</a></td></tr>`).join("");
 const demo = results.find((r) => r.id === "demo");
@@ -141,7 +148,7 @@ writeFileSync(path.join(out, "index.html"), page(`f13shion checks · ${mode}`,
   `<h1>f13shion · all checks · ${mode.toUpperCase()}: ${failed.length ? `${failed.length} of ${results.length} FAIL` : `all ${results.length} pass`}</h1>
 <p class="meta">${esc(commit)} · ${esc(stamp)} · ${ONLINE ? "internet and keys" : "demo mode (CACHE_ONLY=1), internet blocked"} · ${process.platform}${changed ? ` · this run left ${changed} changed files under cache/` : ""}</p>
 <table><tr><th></th><th>Check</th><th>Whose (if it fails)</th><th>Time</th><th></th></tr>${rows}</table>${steps}`));
-writeFileSync(path.join(out, "summary.json"), JSON.stringify({ mode, commit, stamp, results: results.map(({ env: _env, ...r }) => r) }, null, 1));
+writeFileSync(summaryFile, JSON.stringify({ mode, commit, stamp, results: results.map(({ env: _env, ...r }) => r) }, null, 1));
 
 const index = ["offline", "online"].flatMap((m) => {
   const f = path.join(report, m, "summary.json");
