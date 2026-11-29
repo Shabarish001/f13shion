@@ -7,7 +7,8 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { Piece, Size } from "../contract";
 import { generateEdited } from "../pattern/actions";
-import { maxSa } from "../pattern/allowance";
+import { edgeSa, maxSa } from "../pattern/allowance";
+import { hasNap } from "../pattern/engine/layout";
 import {
   copies, legendSvg, mapSvg, markerOf, markerSvg, marksOf, pieceArt, testSquareSvg, tilePlan, tileName, tileSvg, TILE,
 } from "./patternSheets";
@@ -15,7 +16,7 @@ import { pieceSvg, svgUrl } from "./pieceSvg";
 import "./patternPages.css";
 import { gradeSteps, measure, pomTable } from "./pom";
 import { SIZES, type PackInput } from "./snapshot";
-import { interfacedIds, isKnit, isRib } from "./build";
+import { interfacedIds, isKnit, isLining, isRib } from "./build";
 import { postJson, useTask, type Task, type TextOut } from "./tasks";
 
 export const PATTERN_WORDS = {
@@ -204,7 +205,7 @@ export function PaperPicker() {
     try { localStorage.setItem("f13shion.paper", paper); } catch { /* private mode */ }
     let el = document.getElementById("pack-paper") as HTMLStyleElement | null;
     if (!el) { el = document.createElement("style"); el.id = "pack-paper"; document.head.appendChild(el); }
-    el.textContent = paper === "Letter" ? "@page { size: letter; margin: 12mm 12mm 16mm; } @media print { .pack .cover { height: 232mm !important; } }" : "";
+    el.textContent = paper === "Letter" ? "@page { size: letter; margin: 12mm 12mm 16mm; } @media print { .pack .cover { height: 232mm !important; } .pack .tile-map, .pack .tile-map svg { height: 72mm !important; } }" : "";
   }, [paper]);
   return (
     <label className="pack-paper">
@@ -222,9 +223,10 @@ export function CuttingSheet({ input, t, baseSize }: { input: PackInput; t: T; b
   const rows = useMemo(() => pieces.map((p, i) => ({ p, no: i + 1, n: copies(p, pieces), url: svgUrl(pieceSvg(p)) })), [pieces]);
   const number = useMemo(() => new Map(rows.map((r) => [r.p.id, r.no])), [rows]);
   const width = input.layout?.fabricWidthCm ?? 150;
-  // rib pieces of a knit are cut from rib knit: they stay out of the main-fabric marker
-  const main = useMemo(() => pieces.filter((p) => !isRib(input, p)), [pieces, input]);
-  const mk = useMemo(() => markerOf(main, width, input.moves ?? {}), [main, width, input.moves]);
+  // rib and lining/pocketing pieces are cut from separate fabric, so leave them out of the main-fabric marker
+  const main = useMemo(() => pieces.filter((p) => !isRib(input, p) && !isLining(p)), [pieces, input]);
+  const layoutOpts = useMemo(() => ({ allowFlip: !hasNap(input.spec.fabric, input.spec.prints) }), [input.spec.fabric, input.spec.prints]);
+  const mk = useMemo(() => markerOf(main, width, input.moves ?? {}, layoutOpts), [main, width, input.moves, layoutOpts]);
   const svg = useMemo(() => markerSvg(mk, main, number, { selvedge: t("pw:selvedge"), length: t("pw:length"), width: t("pw:width") }), [mk, main, number, t]);
   const perSize = useMemo(() => fabricPerSize(input, width), [input, width]);
   const total = rows.reduce((a, r) => a + r.n, 0);
@@ -248,7 +250,7 @@ export function CuttingSheet({ input, t, baseSize }: { input: PackInput; t: T; b
               <td>{t(p.grain)}</td>
               <td className="num">{saText(p, t)}</td>
               <td className="num">{r1(p.bbox[2] - p.bbox[0])} × {r1(p.bbox[3] - p.bbox[1])} cm</td>
-              <td>{isRib(input, p) ? t("pw:rib") : t("pw:main")}{interfaced.has(p.id) ? ` + ${t("pw:fusible")}` : ""}</td>
+              <td>{isRib(input, p) ? t("pw:rib") : isLining(p) ? t("v:lining") : t("pw:main")}{interfaced.has(p.id) ? ` + ${t("pw:fusible")}` : ""}</td>
               <td className="num">{p.notches.length}</td>
               <td className="no-print"><a href={url} download={`${p.id}-${baseSize}.svg`}>{p.id}.svg</a></td>
             </tr>
@@ -301,16 +303,17 @@ function fabricPerSize(input: PackInput, width: number): Partial<Record<Size, { 
     const base = input.measurements.size;
     const ids = input.pieces.map((p) => p.id).sort().join();
     const out: Partial<Record<Size, { lengthCm: number; usage: number }>> = {};
+    const opts = { allowFlip: !hasNap(input.spec.fabric, input.spec.prints) };
     for (const s of SIZES) {
       const m = input.grading[s];
       if (!m) continue;
-      if (s === base) { const mk = markerOf(input.pieces.filter((p) => !isRib(input, p)), width, input.moves ?? {}); out[s] = mk; continue; }
-      const { pieces } = generateEdited(input.spec, m);
+      if (s === base) { const mk = markerOf(input.pieces.filter((p) => !isRib(input, p) && !isLining(p)), width, input.moves ?? {}, opts); out[s] = mk; continue; }
+      const { pieces } = generateEdited(input.spec, m, input.edits, input.extras);
       if (!pieces.length) return null;
-      const mk = markerOf(pieces.filter((p) => !isRib(input, p)), width);
+      const mk = markerOf(pieces.filter((p) => !isRib(input, p) && !isLining(p)), width, {}, opts);
       out[s] = { lengthCm: mk.lengthCm, usage: mk.usage };
     }
-    const atBase = input.grading[base] ? generateEdited(input.spec, input.grading[base]!).pieces.map((p) => p.id).sort().join() : ids;
+    const atBase = input.grading[base] ? generateEdited(input.spec, input.grading[base]!, input.edits, input.extras).pieces.map((p) => p.id).sort().join() : ids;
     return atBase === ids ? out : null;
   } catch { return null; }
 }
@@ -385,7 +388,8 @@ function printedPieces(pieces: Piece[], marks: ReturnType<typeof marksOf>): { p:
   for (const p of pieces) {
     if (skip.has(p.id)) continue;
     const twin = p.side === "left" ? pieces.find((q) => q.pattern === p.pattern && q.side === "right" && !skip.has(q.id) &&
-      q.outline.length === p.outline.length && sig(q) === sig(p) && q.seamAllowanceCm === p.seamAllowanceCm && maxSa(q) === maxSa(p) && q.notches.length === p.notches.length &&
+      q.outline.length === p.outline.length && sig(q) === sig(p) && q.seamAllowanceCm === p.seamAllowanceCm && maxSa(q) === maxSa(p) &&
+      JSON.stringify(edgeSa(q)) === JSON.stringify(edgeSa(p)) && !p.graphics.length && !q.graphics.length && q.notches.length === p.notches.length &&
       size(q).every((v, i) => Math.abs(v - size(p)[i]) < Math.max(0.3, size(p)[i] * 0.005))) : undefined;
     if (twin) skip.add(twin.id);
     out.push({ p, pair: twin ?? null });
@@ -395,9 +399,10 @@ function printedPieces(pieces: Piece[], marks: ReturnType<typeof marksOf>): { p:
 
 /** The whole pattern on one sheet at true scale, for a plotter. */
 function wholeSvg(plan: ReturnType<typeof tilePlan>, art: Map<string, string>, caption: string) {
+  const escXml = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
   const body = [...plan.at].map(([id, [dx, dy]]) => `<g transform="translate(${dx} ${dy})">${art.get(id) ?? ""}</g>`).join("");
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${plan.width}cm" height="${plan.height}cm" viewBox="0 0 ${plan.width} ${plan.height}" font-family="Helvetica, Arial, sans-serif">` +
-    `<title>${caption.replace(/[&<>"]/g, "")}</title><rect width="100%" height="100%" fill="#fff"/>${body}</svg>`;
+    `<title>${escXml(caption)}</title><rect width="100%" height="100%" fill="#fff"/>${body}</svg>`;
 }
 
 export type { Piece };
@@ -433,7 +438,7 @@ export function PomSheet({ input, t, baseSize }: { input: PackInput; t: T; baseS
         if (s === baseSize) { bySize[s] = measure(input.pieces, input.seams); continue; }
         const m = input.grading[s];
         if (!m) continue;
-        const { pieces, seams } = generateEdited(input.spec, m);
+        const { pieces, seams } = generateEdited(input.spec, m, input.edits, input.extras);
         if (pieces.length) bySize[s] = measure(pieces, seams);
       } catch { /* that size stays empty */ }
     }

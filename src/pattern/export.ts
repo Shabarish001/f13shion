@@ -7,7 +7,7 @@ import { generateEdited } from "./actions";
 import { cutLine, grainArrow, maxSa, notchSlit, saLabel } from "./allowance";
 import { edits } from "./edits";
 import { dxfAama } from "./dxf";
-import { copiesOf, computeLayout } from "./engine/layout";
+import { copiesOf, computeLayout, hasNap } from "./engine/layout";
 import { marksSvg, pieceMarks } from "./marks";
 import { partOf, pieceLook, svgAspect, svgDataUrl } from "./texture";
 
@@ -79,7 +79,7 @@ export function exportMarkerSvg(size: Size = store().measurements.size, fabricWi
   const pieces = piecesAt(size);
   const spec = store().spec;
   // the user's own arrangement applies at the size it was made for; other sizes are packed automatically
-  const mk = computeLayout(pieces, fabricWidthCm, size === store().measurements.size ? edits().moves : {});
+  const mk = computeLayout(pieces, fabricWidthCm, size === store().measurements.size ? edits().moves : {}, { allowFlip: !hasNap(spec.fabric, spec.prints) });
   const byId = new Map(pieces.map((p) => [p.id, p]));
   const head = 5;
   const body = [
@@ -88,8 +88,10 @@ export function exportMarkerSvg(size: Size = store().measurements.size, fabricWi
     ...mk.placements.map((pl) => {
       const pc = byId.get(pl.pieceId)!;
       const [x0, y0, x1, y1] = pc.bbox;
-      return `<path d="${pathOf(pc, pl.dx, pl.dy + head)}" fill="${esc(pieceLook(pc, spec).color)}" fill-opacity="0.55" stroke="#333" stroke-width="0.12"/>` +
-        `<text x="${f((x0 + x1) / 2 + pl.dx)}" y="${f((y0 + y1) / 2 + pl.dy + head)}" font-size="${f(Math.min(2, (x1 - x0) / 6))}" text-anchor="middle">${esc(pc.name)}</text>`;
+      const cx = (x0 + x1) / 2 + pl.dx, cy = (y0 + y1) / 2 + pl.dy + head;
+      const shape = `<path d="${pathOf(pc, pl.dx, pl.dy + head)}" fill="${esc(pieceLook(pc, spec).color)}" fill-opacity="0.55" stroke="#333" stroke-width="0.12"/>`;
+      return (pl.rot === 180 ? `<g transform="rotate(180 ${f(cx)} ${f(cy)})">${shape}</g>` : shape) +
+        `<text x="${f(cx)}" y="${f(cy)}" font-size="${f(Math.min(2, (x1 - x0) / 6))}" text-anchor="middle">${esc(pc.name)}</text>`;
     }),
   ];
   return doc(fabricWidthCm, mk.lengthCm + head + 1, `Cutting layout ${size}`, body.join(""));

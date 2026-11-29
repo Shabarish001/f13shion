@@ -8,8 +8,9 @@
 // Every number is in cm, y down, like the contract.
 import { cutLine, maxSa, notchSlit } from "../pattern/allowance";
 import type { Piece, Seam, Spec } from "../contract";
-import { computeLayout, copiesOf, type Marker } from "../pattern/engine/layout";
+import { computeLayout, copiesOf, type LayoutOptions, type Marker } from "../pattern/engine/layout";
 import { marksSvg, pieceMarks } from "../pattern/marks";
+import { svgAspect, svgDataUrl } from "../pattern/look";
 
 const f = (v: number) => (Math.round(v * 100) / 100).toString();
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
@@ -54,6 +55,11 @@ export function pieceArt(p: Piece, marks: ReturnType<typeof marksOf>, l: PieceLa
     `<path d="M${cutLine(p).map(([x, y]) => `${f(x + dx)},${f(y + dy)}`).join("L")}Z" fill="#fff" stroke="#111" stroke-width="0.1" stroke-linejoin="miter"/>`,
     `<path d="${d}" fill="#fbf7e6" stroke="#111" stroke-width="0.07" stroke-dasharray="0.5 0.3"/>`,
     marksSvg(marks.get(p.id) ?? [], dx, dy),
+    ...p.graphics.map((g) => {
+      const gw = g.widthCm, gh = gw / svgAspect(g.svg);
+      return `<image href="${esc(svgDataUrl(g.svg))}" x="${f(g.x + dx - gw / 2)}" y="${f(g.y + dy - gh / 2)}" width="${f(gw)}" height="${f(gh)}" ` +
+        `transform="rotate(${g.rotateDeg} ${f(g.x + dx)} ${f(g.y + dy)})"/>`;
+    }),
   ];
   // notches: a 1 cm cut across the cut line, square to the edge
   // the slit is B's (notchSlit: from the cut line in, at that edge's own allowance); drawn 0.4 cm past the cut line
@@ -106,7 +112,7 @@ export function tilePlan(pieces: Piece[]): TilePlan {
   const widest = Math.max(...pieces.map((p) => p.bbox[2] - p.bbox[0] + 2 * maxSa(p) + 2));
   let best: TilePlan | null = null;
   for (let cols = Math.max(1, Math.ceil(widest / TILE.w)); cols <= Math.max(6, Math.ceil(widest / TILE.w)); cols++) {
-    const mk = computeLayout(one, cols * TILE.w - 1);
+    const mk = computeLayout(one, cols * TILE.w - 1, {}, { allowFlip: false });
     const at = new Map<string, [number, number]>();
     for (const pl of mk.placements) at.set(pl.pieceId, [pl.dx + 0.5, pl.dy + 0.5]);
     const height = mk.lengthCm + 1;
@@ -218,8 +224,8 @@ export const legendSvg = (kind: "cut" | "sew" | "notch" | "grain" | "button" | "
 
 // ---------- the marker ----------
 
-export function markerOf(pieces: Piece[], fabricWidthCm: number, moves: Record<string, [number, number]> = {}): Marker {
-  return computeLayout(pieces, fabricWidthCm, moves);
+export function markerOf(pieces: Piece[], fabricWidthCm: number, moves: Record<string, [number, number]> = {}, opts?: LayoutOptions): Marker {
+  return computeLayout(pieces, fabricWidthCm, moves, opts);
 }
 
 /** The marker drawn to fit the page: fabric, selvedges, 10 cm ticks, pieces numbered. */
@@ -239,8 +245,9 @@ export function markerSvg(mk: Marker, pieces: Piece[], number: Map<string, numbe
     const cx = (y0 + y1) / 2 + pl.dy, cy = (x0 + x1) / 2 + pl.dx;
     const fs = Math.max(3, Math.min(7, Math.min(x1 - x0, y1 - y0) / 3));
     const cut = cutLine(p).map(([x, y]) => `${f(y + pl.dy)},${f(x + pl.dx)}`).join("L");
-    body.push(`<path d="M${cut}Z" fill="#e6e6e6" stroke="#999" stroke-width="0.15"/>` +
-      `<path d="M${pts}Z" fill="#fbf7e6" stroke="#111" stroke-width="0.3"/>` +
+    const pieceArtSvg = `<path d="M${cut}Z" fill="#e6e6e6" stroke="#999" stroke-width="0.15"/>` +
+      `<path d="M${pts}Z" fill="#fbf7e6" stroke="#111" stroke-width="0.3"/>`;
+    body.push((pl.rot === 180 ? `<g transform="rotate(180 ${f(cx)} ${f(cy)})">${pieceArtSvg}</g>` : pieceArtSvg) +
       `<text x="${f(cx)}" y="${f(cy + fs * 0.35)}" font-size="${f(fs)}" font-weight="700" text-anchor="middle">${number.get(p.id) ?? "?"}</text>`);
   }
   body.push(`<text x="0" y="-2" font-size="3.2">${esc(words.selvedge)}</text>`,

@@ -8,7 +8,7 @@ import type { Setters, Store } from "../store";
 import { bodyOf, chartOf, DRAFTED, draftOptions, garmentOptions, generatePattern, OPTIONAL_MEASUREMENTS, WOMEN_GRADING, type Extras, type Pattern } from "./engine";
 import { applyEdits, edits, editsKey, NO_EDITS, usePatternEdits, type EditsData } from "./edits";
 import { closureOf } from "./engine/draft";
-import { computeLayout } from "./engine/layout";
+import { computeLayout, hasNap } from "./engine/layout";
 
 export interface PatternActions {
   updateGraphic(pieceId: string, graphicId: string, patch: Partial<Omit<Graphic, "id" | "svg">>): void;
@@ -48,9 +48,9 @@ const patternGarment = (spec: Partial<Spec>) => (hasPattern(spec) ? spec.garment
 
 /** The pattern for this spec and these measurements, with the current extra pieces and hand edits.
  *  Empty for a garment B doesn't draft yet: never a shirt drawn for a dress. */
-export function generateEdited(spec: Partial<Spec>, measurements: Omit<Measurements, "size">): Pattern {
+export function generateEdited(spec: Partial<Spec>, measurements: Omit<Measurements, "size">, ed: EditsData = edits(), ex: Extras = extras): Pattern {
   if (!hasPattern(spec)) return { pieces: [], seams: [] };
-  return applyEdits(generatePattern(spec, measurements, extras), edits());
+  return applyEdits(generatePattern(spec, measurements, ex), ed);
 }
 
 /** Where a graphic goes when the caller doesn't say: on the chest of a front (above a pocket, clear of the
@@ -99,7 +99,7 @@ function regenerate(s: Store): Partial<StoreState> {
   }
   changed.push(...old.keys());   // removed pieces
   const seamsChanged = JSON.stringify(seams) !== JSON.stringify(s.seams);
-  const { fabricWidthCm, lengthCm, usage } = computeLayout(pieces, s.layout?.fabricWidthCm ?? 150, edits().moves);
+  const { fabricWidthCm, lengthCm, usage } = computeLayout(pieces, s.layout?.fabricWidthCm ?? 150, edits().moves, { allowFlip: !hasNap(s.spec.fabric, s.spec.prints) });
   const layout = { fabricWidthCm, lengthCm, usage };
   if (!changed.length && !seamsChanged) return { layout };
   return {
@@ -221,11 +221,17 @@ export function patternActions(set: Set, get: Get): B {
       return g.id;
     },
 
-    updateGraphic: (pieceId, graphicId, patch) =>
-      updatePiece(set, get, pieceId, (pc) => ({ ...pc, graphics: pc.graphics.map((g) => (g.id === graphicId ? { ...g, ...patch } : g)) })),
+    updateGraphic: (pieceId, graphicId, patch) => {
+      get().beginStep(true);
+      try { updatePiece(set, get, pieceId, (pc) => ({ ...pc, graphics: pc.graphics.map((g) => (g.id === graphicId ? { ...g, ...patch } : g)) })); }
+      finally { get().endStep(); }
+    },
 
-    removeGraphic: (pieceId, graphicId) =>
-      updatePiece(set, get, pieceId, (pc) => ({ ...pc, graphics: pc.graphics.filter((g) => g.id !== graphicId) })),
+    removeGraphic: (pieceId, graphicId) => {
+      get().beginStep(true);
+      try { updatePiece(set, get, pieceId, (pc) => ({ ...pc, graphics: pc.graphics.filter((g) => g.id !== graphicId) })); }
+      finally { get().endStep(); }
+    },
 
     selectPiece: (id) => set({ selectedPieceId: id, selectedPieceIds: id ? [id] : [], selectedPart: null }),
     selectPart: (part, pieceIds, primaryId) => {

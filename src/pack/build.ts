@@ -6,7 +6,7 @@ import { PATTERN_GARMENTS, type Layout, type Measurements, type Piece, type Seam
 import { briefToRequest } from "../sketch/generate";
 import { closureOf } from "../pattern/engine/draft";
 import { bodyOf } from "../pattern/engine/garments";
-import { computeLayout, copiesOf } from "../pattern/engine/layout";
+import { computeLayout, copiesOf, hasNap } from "../pattern/engine/layout";
 import { buttonCount as marksButtonCount, pieceMarks } from "../pattern/marks";
 import { printedParts } from "../pattern/look";
 import { SIZES, type PackInput } from "./snapshot";
@@ -226,6 +226,7 @@ export function mainLayout(input: PackInput): Layout | null {
     input.pieces.filter((p) => !isRib(input, p) && !isLining(p)),
     width,
     input.moves ?? {},
+    { allowFlip: !hasNap(input.spec.fabric, input.spec.prints) },
   );
   return { fabricWidthCm: width, lengthCm: mk.lengthCm, usage: mk.usage };
 }

@@ -1,18 +1,32 @@
 // Cutting layout (marker): every piece, as many times as it is cut, packed on fabric of a given width.
-// Port of shelf_pack() in patterns/shirt_pattern.py: skyline, bottom-left, pieces never rotated so the grain
-// stays true. Unlike the Python, fold pieces are laid out opened, as a single-layer cut would need them.
-import { maxSa } from "../allowance";
-import type { Layout, Piece } from "../../contract";
-import { bbox, type Poly } from "./geometry";
+// Uses the true cut line (including per-edge seam allowance / hems) and optional 180° top-and-tail rotation along the
+// grain (turned off when fabric has nap or a directional F13 print).
+import { cutLine, maxSa } from "../allowance";
+import type { Layout, Piece, Spec } from "../../contract";
+import { bbox, type Poly, type Pt } from "./geometry";
 
 export interface Placement {
   key: string;          // `${pieceId}#${copy}`
   pieceId: string;
   copy: number;
   dx: number; dy: number;   // add to piece coordinates to get fabric coordinates (cm)
+  rot?: 0 | 180;            // 180° rotation about the piece's bbox centre along the grain (keeps grain parallel to selvedge)
 }
 
 export interface Marker extends Layout { placements: Placement[] }
+export interface LayoutOptions { allowFlip?: boolean }
+
+/** True when flipping pieces 180° along the grain would reverse nap sheen or an upside-down motif print. */
+export function hasNap(fabric?: string, prints?: Spec["prints"]): boolean {
+  if (fabric && /\b(velvet|corduroy|velour|suede|satin|brocade|fleece|fur|terry|chenille)\b/i.test(fabric)) return true;
+  return Object.values(prints ?? {}).some((pr) => pr?.type === "f13");
+}
+
+/** Rotates a polygon 180° around the given piece bounding-box centre. */
+export function rot180(poly: Poly, b: Piece["bbox"]): Poly {
+  const cx = b[0] + b[2], cy = b[1] + b[3];
+  return poly.map(([x, y]): Pt => [cx - x, cy - y]);
+}
 
 /** How many times each piece is cut: cutInFabric counts the whole pattern, shared by its pieces. */
 export function copiesOf(piece: Piece, pieces: Piece[]): number {
@@ -20,7 +34,7 @@ export function copiesOf(piece: Piece, pieces: Piece[]): number {
   return Math.max(1, Math.ceil(piece.cutInFabric / n));
 }
 
-export interface PackItem { key: string; pieceId: string; copy: number; poly: Poly; sa: number }
+export interface PackItem { key: string; pieceId: string; copy: number; poly: Poly; poly180?: Poly; sa: number }
 
 export function shelfPack(items: PackItem[], width: number, gap: number): { placements: Placement[]; height: number } {
   const size = (p: Poly) => { const [x0, y0, x1, y1] = bbox(p); return (x1 - x0) * (y1 - y0); };
@@ -116,32 +130,41 @@ function profileOf(poly: Poly, pad: number): Profile {
 }
 
 /** Bottom-left on a column skyline: each piece goes where its top edge first clears what is already laid, lowest
- *  first, then leftmost. `gap` keeps cut lines apart. */
-function profilePack(items: PackItem[], width: number, gap: number): { placements: Placement[]; height: number } {
+ *  first, then leftmost. `gap` keeps cut lines apart. When `allowFlip` is true, also tests 180° top-and-tail. */
+function profilePack(items: PackItem[], width: number, gap: number, allowFlip = true): { placements: Placement[]; height: number } {
   const W = Math.floor(width / COL + 1e-9);
   const floor = new Array<number>(W).fill(0);
   const placements: Placement[] = [];
   let height = 0;
   for (const it of items) {
-    const pr = profileOf(it.poly, it.sa + gap / 2);
-    const n = pr.top.length;
-    let best: [number, number] | null = null;   // [dy, column]
-    for (let k = 0; k + n <= W; k++) {
-      let dy = -Infinity;
-      for (let c = 0; c < n; c++) dy = Math.max(dy, floor[k + c] - pr.top[c]);
-      if (!best || dy < best[0] - 1e-6) best = [dy, k];
+    const cands: { rot: 0 | 180; pr: Profile }[] = [{ rot: 0, pr: profileOf(it.poly, it.sa + gap / 2) }];
+    if (allowFlip && it.poly180) cands.push({ rot: 180, pr: profileOf(it.poly180, it.sa + gap / 2) });
+    let picked: { rot: 0 | 180; pr: Profile; dy: number; k: number; topY: number } | null = null;
+    for (const { rot, pr } of cands) {
+      const n = pr.top.length;
+      const botMax = Math.max(...pr.bot);
+      let best: [number, number] | null = null;   // [dy, column]
+      for (let k = 0; k + n <= W; k++) {
+        let dy = -Infinity;
+        for (let c = 0; c < n; c++) dy = Math.max(dy, floor[k + c] - pr.top[c]);
+        if (!best || dy < best[0] - 1e-6) best = [dy, k];
+      }
+      if (!best) best = [height - Math.min(...pr.top), 0];   // wider than the fabric: under everything
+      const [dy, k] = best;
+      const topY = dy + botMax;
+      if (!picked || topY < picked.topY - 1e-6) picked = { rot, pr, dy, k, topY };
     }
-    if (!best) best = [height - Math.min(...pr.top), 0];   // wider than the fabric: under everything
-    const [dy, k] = best;
+    const { rot, pr, dy, k } = picked!;
+    const n = pr.top.length;
     for (let c = 0; c < n && k + c < W; c++) floor[k + c] = Math.max(floor[k + c], pr.bot[c] + dy);
-    placements.push({ key: it.key, pieceId: it.pieceId, copy: it.copy, dx: k * COL - pr.x0, dy });
+    placements.push({ key: it.key, pieceId: it.pieceId, copy: it.copy, dx: k * COL - pr.x0, dy, ...(rot === 180 ? { rot } : {}) });
     height = Math.max(height, Math.max(...pr.bot) + dy - gap / 2);
   }
   return { placements, height };
 }
 
 /** The shortest of a few piece orders on the column skyline, never longer than the box shelf. */
-function bestPack(items: PackItem[], width: number, gap: number): { placements: Placement[]; height: number } {
+function bestPack(items: PackItem[], width: number, gap: number, allowFlip = true): { placements: Placement[]; height: number } {
   const dims = (it: PackItem) => { const [x0, y0, x1, y1] = bbox(it.poly); return { w: x1 - x0, h: y1 - y0 }; };
   const orders: ((a: PackItem, b: PackItem) => number)[] = [
     (a, b) => dims(b).w * dims(b).h - dims(a).w * dims(a).h,
@@ -150,7 +173,7 @@ function bestPack(items: PackItem[], width: number, gap: number): { placements: 
   ];
   let best = shelfPack(items, width, gap);
   for (const order of orders) {
-    const r = profilePack(items.slice().sort(order), width, gap);
+    const r = profilePack(items.slice().sort(order), width, gap, allowFlip);
     if (r.height < best.height - 1e-6) best = r;
   }
   return best;
@@ -158,37 +181,50 @@ function bestPack(items: PackItem[], width: number, gap: number): { placements: 
 
 /** The marker for these pieces on fabric `fabricWidthCm` wide: metres needed, usage and where each copy goes.
  *  `moves` puts copies where the user dragged them (by placement key); the length then follows the lowest piece. */
-export function computeLayout(pieces: Piece[], fabricWidthCm = 150, moves: Record<string, [number, number]> = {}): Marker {
+export function computeLayout(pieces: Piece[], fabricWidthCm = 150, moves: Record<string, [number, number]> = {}, opts: LayoutOptions = {}): Marker {
+  const allowFlip = opts.allowFlip ?? true;
   const items: PackItem[] = [];
+  const cuts = new Map<string, { poly: Poly; poly180: Poly }>();
   let used = 0;
   for (const p of pieces) {
+    const cut = cutLine(p);
+    const pair = { poly: cut, poly180: rot180(cut, p.bbox) };
+    cuts.set(p.id, pair);
     const n = copiesOf(p, pieces);
     for (let c = 0; c < n; c++) {
-      items.push({ key: `${p.id}#${c}`, pieceId: p.id, copy: c, poly: p.outline, sa: maxSa(p) });
+      items.push({ key: `${p.id}#${c}`, pieceId: p.id, copy: c, poly: pair.poly, poly180: pair.poly180, sa: 0 });
       used += p.areaCm2;
     }
   }
-  const packed = bestPack(items, fabricWidthCm, 1);
+  const packed = bestPack(items, fabricWidthCm, 1, allowFlip);
   let height = packed.height;
   let placements = packed.placements;
   if (Object.keys(moves).length) {
     const byId = new Map(pieces.map((p) => [p.id, p]));
     placements = placements.map((pl) => (moves[pl.key] ? { ...pl, dx: moves[pl.key][0], dy: moves[pl.key][1] } : pl));
-    height = Math.max(0, ...placements.map((pl) => { const p = byId.get(pl.pieceId)!; return p.bbox[3] + maxSa(p) + pl.dy; }));
+    height = Math.max(0, ...placements.map((pl) => {
+      const p = byId.get(pl.pieceId)!;
+      const c = cuts.get(pl.pieceId);
+      const poly = c ? (pl.rot === 180 ? c.poly180 : c.poly) : p.outline;
+      const [, , , y1] = bbox(poly, c ? 0 : maxSa(p));
+      return y1 + pl.dy;
+    }));
   }
   const lengthCm = Math.ceil(height - 1e-9);
   return { fabricWidthCm, lengthCm, usage: lengthCm ? Math.round((used / (fabricWidthCm * lengthCm)) * 1000) / 1000 : 0, placements };
 }
 
-/** Copies that overlap another copy or hang off the fabric (compared by their shapes, seam allowance included). */
+/** Copies that overlap another copy or hang off the fabric (compared by their cut-line shapes). */
 export function layoutProblems(marker: Marker, pieces: Piece[]): Set<string> {
   const byId = new Map(pieces.map((p) => [p.id, p]));
   const eps = 0.05;
   const boxes = marker.placements.map((pl) => {
     const p = byId.get(pl.pieceId)!;
-    const sa = maxSa(p);
-    const pr = profileOf(p.outline, Math.max(0, sa - eps));
-    return { key: pl.key, pl, pr, x0: p.bbox[0] - sa + pl.dx, y0: p.bbox[1] - sa + pl.dy, x1: p.bbox[2] + sa + pl.dx, y1: p.bbox[3] + sa + pl.dy };
+    const rawCut = cutLine(p);
+    const poly = pl.rot === 180 ? rot180(rawCut, p.bbox) : rawCut;
+    const [bx0, by0, bx1, by1] = bbox(poly);
+    const pr = profileOf(poly, 0);
+    return { key: pl.key, pl, pr, x0: bx0 + pl.dx, y0: by0 + pl.dy, x1: bx1 + pl.dx, y1: by1 + pl.dy };
   });
   const bad = new Set<string>();
   for (const b of boxes) if (b.x0 < -eps || b.y0 < -eps || b.x1 > marker.fabricWidthCm + eps) bad.add(b.key);
