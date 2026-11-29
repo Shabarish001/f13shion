@@ -1,0 +1,77 @@
+{
+ "input": {
+  "v": 2,
+  "model": "gemini-4-argon",
+  "lang": "en",
+  "design": {
+   "brief": "High-waisted wide-leg trousers in camel wool",
+   "garment": "trousers",
+   "fit": "regular",
+   "fabric": "wool",
+   "collar": "none",
+   "cuff": "none",
+   "sleeve": "none",
+   "pocket": "none",
+   "colors": {
+    "pocket": "#c19a6b",
+    "placket": "#c19a6b",
+    "waistband": "#c19a6b",
+    "leg": "#c19a6b"
+   },
+   "prints": {},
+   "features": {
+    "rise": "high",
+    "leg": "wide",
+    "pocket_style": "side-seam"
+   }
+  },
+  "pattern": {
+   "seamAllowanceCm": [
+    1
+   ],
+   "seamNotes": [
+    "Sew the fly zip into the top 18 cm first, then close the seam below it.",
+    "Waistband to the trousers: interface it, sew it on, fold it to the inside and close with a button over the 3 cm overlap."
+   ],
+   "fabricWidthCm": 150
+  }
+ },
+ "value": {
+  "construction": [
+   "All seams have a 1.0 cm seam allowance unless otherwise noted. Stitch density: 12-14 stitches per 3 cm using ISO 301 lockstitch for assembly and ISO 504 3-thread overlock for seam neatening. Use camel matching thread (#c19a6b).",
+   "Apply non-woven fusible interfacing to the full waistband, fly facings, and side-seam pocket mouth openings (1.5 cm strip) at 140°C for 12 seconds.",
+   "Overlock raw edges of front and back leg panels, fly extensions, and pocket bags before assembly.",
+   "Close darts on front and back panels using ISO 301 lockstitch; press dart intake towards center front and center back respectively.",
+   "Sew the fly zip into the top 18 cm of the center front first, attaching fly facing and shield, topstitching the J-stitch at 3.0 cm from center front, and bartacking at the base of the zip, then close the front crutch seam below it.",
+   "Attach side-seam pocket bags to front and back side seams at 1.0 cm seam allowance, understitch front pocket mouth at 0.2 cm, close pocket bags, and sew the remaining outseam (ISO 301); bartack top and bottom of pocket openings.",
+   "Join left and right inseams and the continuous back rise seam using ISO 301 lockstitch with 1.0 cm seam allowance; press all seams open using a pressing cloth to prevent shine.",
+   "Waistband to the trousers: interface it, sew it on with a 1.0 cm seam allowance, fold it to the inside, stitch in the ditch from the right side to secure the inner folded edge, and close with a 4-hole button and keyhole buttonhole (ISO 304) over the 3 cm overlap.",
+   "Finish the bottom leg hems by overlocking the raw edge (ISO 504), turning up 3.0 cm, and blindstitching (ISO 103) so stitches are invisible on the right side."
+  ],
+  "care": [
+   "Do not wash",
+   "Do not bleach",
+   "Do not tumble dry",
+   "Iron at low temperature (max 110°C) using a pressing cloth",
+   "Professional dry clean only in tetrachloroethene (P), normal process"
+  ],
+  "quality": [
+   "Verify all critical measurements (waist, high hip, rise, thigh, inseam, and hem width) against the size spec sheet within tolerances.",
+   "Check wool fabric surface for shine, glazing, or seam impressions; ensure a pressing cloth was used during all pressing operations.",
+   "Inspect the 18 cm fly zipper for smooth operation, flat J-stitching without puckering, and secure bartack at the base.",
+   "Confirm the waistband has a neat 3 cm overlap, secure stitch-in-the-ditch finishing inside, and clean buttonhole/button attachment.",
+   "Check side-seam pockets for symmetrical placement, secure bartacks at opening ends, and ensure pocket bags do not gap or show.",
+   "Inspect the blindstitched hem for even 3.0 cm depth around the leg circumference and zero visible stitch marks on the outer face."
+  ],
+  "careSymbols": [
+   "no-wash",
+   "no-bleach",
+   "no-tumble",
+   "iron-low",
+   "dry-clean-p"
+  ],
+  "fibre": "100% Wool"
+ },
+ "ms": 13826,
+ "savedAt": "2026-11-29T01:08:09.303Z"
+}

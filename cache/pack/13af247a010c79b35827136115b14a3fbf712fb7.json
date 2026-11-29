@@ -1,0 +1,24 @@
+{
+ "input": {
+  "v": 1,
+  "model": "gemini-4-argon",
+  "lang": "en",
+  "strings": [],
+  "steps": [
+   "Sew Front leg to Back leg (both sides)",
+   "Sew Front leg to Front leg; Sew Back leg to Back leg. Note: Sew the fly zip into the top 18 cm first, then close the seam below it.",
+   "Sew Waistband to Back leg; Sew Waistband to Front leg. Note: Waistband to the trousers: interface it, sew it on, fold it to the inside and close with a button over the 3 cm overlap."
+  ]
+ },
+ "value": {
+  "strings": [],
+  "steps": [
+   "Join front and back leg side seams",
+   "Set 18 cm fly zip, then close rises",
+   "Attach interfaced waistband with 3 cm button overlap"
+  ],
+  "complete": true
+ },
+ "ms": 4716,
+ "savedAt": "2026-11-29T01:08:00.184Z"
+}
