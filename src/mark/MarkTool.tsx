@@ -9,7 +9,7 @@ import { screenOf } from "../agent/comments3dState";
 import { cancelRecording, startRecording, stopRecording } from "../brief/recorder";
 import { transcribe } from "../brief/transcribe";
 import {
-  addDab, applyMark, approveRec, beginMark, clearMark, deleteRec, describe, dismissRec, endMark, markUi, openRec,
+  addDab, addDabR, applyMark, approveRec, beginMark, clearMark, deleteRec, describe, dismissRec, endMark, markUi, openRec,
   recommendMark, reopenRec, setMarkMode, useMark, type Recommendation,
 } from "./markState";
 import { attachPaint } from "./paint3d";
@@ -31,9 +31,9 @@ export function MarkToggle() {
 
 const TRIES = ["Longer", "Shorter", "Wider here", "Make it red", "Remove the pocket"];
 
-/** The selection box on the 3D: a thin dashed outline, nothing over the cloth. */
+/** The selection box on the 3D or the pattern: a thin dashed outline, nothing over the garment. */
 function SelBox() {
-  const r = useMark((s) => (s.mark?.from === "3d" && (s.painting || s.asking) ? s.mark.rect : undefined));
+  const r = useMark((s) => (s.painting || s.asking ? s.mark?.rect : undefined));
   if (!r || (r.x1 - r.x0 < 3 && r.y1 - r.y0 < 3)) return null;
   return <div className="mk-box" aria-hidden style={{ left: r.x0, top: r.y0, width: r.x1 - r.x0, height: r.y1 - r.y0 }} />;
 }
@@ -175,40 +175,52 @@ function Status() {
 /** Painting on the 2D pattern: right-drag (or MARK + drag) on a piece marks that zone, and it shows on the 3D too. */
 function usePatternPaint() {
   useEffect(() => {
-    let painting: { pointer: number; lx: number; ly: number } | null = null;
+    // a selection box over the pieces, like the 3D's: right-drag (or MARK + drag on a piece) from one corner
+    let painting: { pointer: number; x0: number; y0: number } | null = null;
     const pieceAt = (x: number, y: number) => {
-      const el = document.elementFromPoint(x, y)?.closest<SVGGElement>(".pe-piece[data-piece]");
+      const el = document.elementFromPoint(x, y)?.closest<SVGGElement>(".pe-mat .pe-piece[data-piece]");
       const svg = el?.ownerSVGElement, ctm = el?.getScreenCTM();
       if (!el || !svg || !ctm) return null;
       const pt = svg.createSVGPoint(); pt.x = x; pt.y = y;
       const p = pt.matrixTransform(ctm.inverse());
-      return { pieceId: el.dataset.piece!, x: p.x, y: p.y };
+      return { pieceId: el.dataset.piece!, x: p.x, y: p.y, pxPerCm: Math.hypot(ctm.a, ctm.b) };
     };
-    const dab = (x: number, y: number) => { const p = pieceAt(x, y); if (p) addDab(p.pieceId, p.x, p.y); };
+    const setRect = (x0: number, y0: number, x: number, y: number) =>
+      useMark.setState((st) => ({ mark: st.mark && { ...st.mark, rect: { x0: Math.min(x0, x), y0: Math.min(y0, y), x1: Math.max(x0, x), y1: Math.max(y0, y) } } }));
     const onDown = (e: PointerEvent) => {
       const t = e.target as Element | null;
-      if (painting || !t?.closest?.(".pe-piece[data-piece]")) return;
-      if (!(e.button === 2 || (markUi().mode && e.button === 0))) return;
+      if (painting || !t?.closest?.(".pe-mat")) return;
+      const onPiece = !!t.closest(".pe-piece[data-piece]");
+      if (!(e.button === 2 || (markUi().mode && e.button === 0 && onPiece))) return;
       e.stopPropagation(); e.preventDefault();
       beginMark("pattern");
-      dab(e.clientX, e.clientY);
-      painting = { pointer: e.pointerId, lx: e.clientX, ly: e.clientY };
+      setRect(e.clientX, e.clientY, e.clientX, e.clientY);
+      painting = { pointer: e.pointerId, x0: e.clientX, y0: e.clientY };
     };
     const onMove = (e: PointerEvent) => {
       if (!painting || e.pointerId !== painting.pointer) return;
       e.stopPropagation(); e.preventDefault();
-      const dx = e.clientX - painting.lx, dy = e.clientY - painting.ly, n = Math.max(1, Math.ceil(Math.hypot(dx, dy) / 5));
-      for (let i = 1; i <= n; i++) dab(painting.lx + (dx * i) / n, painting.ly + (dy * i) / n);
-      painting.lx = e.clientX; painting.ly = e.clientY;
+      setRect(painting.x0, painting.y0, e.clientX, e.clientY);
     };
     const onUp = (e: PointerEvent) => {
       if (!painting || e.pointerId !== painting.pointer) return;
       e.stopPropagation();
+      const x0 = Math.min(painting.x0, e.clientX), y0 = Math.min(painting.y0, e.clientY), x1 = Math.max(painting.x0, e.clientX), y1 = Math.max(painting.y0, e.clientY);
       painting = null;
-      setTimeout(() => endMark(e.clientX, e.clientY), 0);   // after the piece's own click (it selects one piece)
+      // every piece under a grid of points over the box (what is drawn on top wins, like a click)
+      const w = x1 - x0, h = y1 - y0;
+      if (w < 6 && h < 6) { const p = pieceAt((x0 + x1) / 2, (y0 + y1) / 2); if (p) addDab(p.pieceId, p.x, p.y); }
+      else {
+        const step = Math.max(4, Math.sqrt((w * h) / 600));
+        for (let y = y0 + step / 2; y <= y1; y += step) for (let x = x0 + step / 2; x <= x1; x += step) {
+          const p = pieceAt(x, y);
+          if (p) addDabR(p.pieceId, p.x, p.y, Math.max(2.2, (step / p.pxPerCm) * 0.8));
+        }
+      }
+      setTimeout(() => endMark(x1, y0), 0);   // after the piece's own click (it selects one piece)
     };
     const onClick = (e: MouseEvent) => { if (markUi().painting) e.stopPropagation(); };
-    const onContext = (e: MouseEvent) => { if ((e.target as Element | null)?.closest?.(".pe-piece[data-piece]")) e.preventDefault(); };
+    const onContext = (e: MouseEvent) => { if ((e.target as Element | null)?.closest?.(".pe-mat")) e.preventDefault(); };
     document.addEventListener("pointerdown", onDown, true);
     document.addEventListener("pointermove", onMove, true);
     document.addEventListener("pointerup", onUp, true);

@@ -133,15 +133,17 @@ try {
     return r ? { id: g.getAttribute("data-piece"), x: r.left + r.width * 0.3, y: r.top + r.height / 2, w: r.width } : null;
   });
   if (ok(!!pp, `a pattern piece to mark (${pp?.id})`)) {
-    await page.mouse.move(pp.x, pp.y);
+    // a selection box over the middle of the piece
+    await page.mouse.move(pp.x, pp.y - 30);
     await page.mouse.down({ button: "right" });
-    await page.mouse.move(pp.x + pp.w * 0.4, pp.y, { steps: 8 });
+    await page.mouse.move(pp.x + pp.w * 0.2, pp.y, { steps: 6 });
+    await page.mouse.move(pp.x + pp.w * 0.45, pp.y + 30, { steps: 6 });
     await page.mouse.up({ button: "right" });
     await page.waitForSelector("#mk-text", { timeout: 10000 }).catch(() => null);
     await page.waitForTimeout(500);
     const pm = await page.evaluate(() => ({ dabs: window.__mark.state().mark?.dabs.length ?? 0, from: window.__mark.state().mark?.from,
-      overlay: [...window.__shirt3d.objects.values()].some((o) => o.mesh.children.some((c) => c.userData.mark)) }));
-    ok(pm.dabs > 0 && pm.from === "pattern" && pm.overlay, `pattern right-drag: ${pm.dabs} dabs, shown on the 3D cloth: ${pm.overlay}`);
+      overlay: [...window.__shirt3d.objects.values()].some((o) => o.mesh.children.some((c) => c.userData.mark)), box: !!document.querySelector(".mk-box") }));
+    ok(pm.dabs > 5 && pm.from === "pattern" && pm.overlay && pm.box, `pattern right-drag box: ${pm.dabs} dabs, shown on the 3D cloth: ${pm.overlay}, box on screen: ${pm.box}`);
     await shot("6-mark-from-pattern");
     const wide = await page.evaluate(() => window.__mark.plan("wider here"));
     ok(wide?.kind === "ease" && wide.ease > 0, `“wider here” on the front is ease on the garment (+${wide?.ease} cm), not the body's chest`);
