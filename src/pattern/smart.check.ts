@@ -5,7 +5,7 @@ import { applyEdits, edits } from "./edits";
 import { generatePattern } from "./engine";
 import { seamIssues } from "./engine/seamCheck";
 import { cutLine, edgeSa, notchSlit } from "./allowance";
-import { area as polyArea } from "./engine/geometry";
+import { area as polyArea, type Pt } from "./engine/geometry";
 import { alongOutline, capEase, capEaseText, easeText } from "./measure";
 import { densify, smoothSpan } from "./smart";
 import { cutDart } from "./shapeOps";
@@ -223,6 +223,32 @@ console.log("DXF (AAMA):");
   // on the cuff (a rectangle: no mitred corner reaching further out) the cut line is exactly 10 mm outside the sew line
   const cb = d.blocks.get("cuff_left_M")!, cs = cb.find((e) => e.type === "POLYLINE" && e.layer === "14")!, cc = cb.find((e) => e.type === "POLYLINE" && e.layer === "1")!;
   check(!!cut && cut.closed === true && Math.abs(w(cc.points) - w(cs.points) - 20) < 0.5, `cut line on layer 1, closed: 10 mm outside the sew line each side (cuff ${w(cs.points).toFixed(0)} -> ${w(cc.points).toFixed(0)} mm)`);
+  // The allowance is measured along each edge, not on the box: from the middle of every sew-line edge to the cut line,
+  // against that edge's own allowance (edgeSa: 1 cm, a hem deeper). A mitred corner reaches further out than the
+  // allowance, so the box of a shaped piece is wider than sew + 2 allowances (oxford front: 325.0 -> 345.7 mm), and
+  // that is right.
+  {
+    const segDist = (q: Pt, a: Pt, b: Pt) => { const dx = b[0] - a[0], dy = b[1] - a[1], L = dx * dx + dy * dy || 1; const t = Math.max(0, Math.min(1, ((q[0] - a[0]) * dx + (q[1] - a[1]) * dy) / L)); return Math.hypot(q[0] - a[0] - t * dx, q[1] - a[1] - t * dy); };
+    let edges = 0, worst = 0;
+    for (const id of ["front_left", "back", "sleeve_left", "collar", "cuff_left"]) {
+      const piece = pat.pieces.find((p) => p.id === id)!, b = d.blocks.get(`${id}_M`)!;
+      const sp = b.find((e) => e.type === "POLYLINE" && e.layer === "14")!.points, cp = b.find((e) => e.type === "POLYLINE" && e.layer === "1")!.points;
+      const want = edgeSa(piece);
+      for (let i = 0; i < sp.length; i++) {
+        const a = sp[i], c = sp[(i + 1) % sp.length];
+        if (Math.hypot(c[0] - a[0], c[1] - a[1]) < 3) continue;   // a curve's tiny steps: their corners mitre
+        const mid: Pt = [(a[0] + c[0]) / 2, (a[1] + c[1]) / 2];
+        const got = Math.min(...cp.map((q, k) => segDist(mid, q, cp[(k + 1) % cp.length])));
+        worst = Math.max(worst, Math.abs(got - want[i] * 10));
+        edges++;
+      }
+    }
+    check(edges > 100 && worst < 0.5, `seam allowance along every edge (front, back, sleeve, collar, cuff: ${edges} edges): within ${worst.toFixed(2)} mm of each edge's own allowance`);
+  }
+  const rows = txt.split(/\r?\n/);
+  const declared = (kind: string, name: string) => rows.some((r, k) => r === kind && rows[k - 1]?.trim() === "0" && rows[k + 1]?.trim() === "2" && rows[k + 2] === name);
+  check(["1", "4", "7", "8", "13", "14"].every((l) => declared("LAYER", l)) && declared("STYLE", "STANDARD"),
+    "layers 1, 4, 7, 8, 13, 14 and the text style declared in TABLES (strict importers)");
   check(blk.filter((e) => e.layer === "4" && e.type === "LINE").length === fl.notches.length && blk.filter((e) => e.layer === "7").length === 1,
     `notches on layer 4 (${fl.notches.length}), grain on layer 7`);
   check(blk.some((e) => e.type === "TEXT" && e.text === "Piece Name: Front (left)") && blk.some((e) => e.text === "Size: M") && blk.some((e) => e.text === "Quantity: 1"),

@@ -42,6 +42,21 @@ export function dxfAama(sets: { size: string; pieces: Piece[]; seams: Seam[]; ma
   g(9, "$MEASUREMENT"); g(70, 1);
   g(0, "ENDSEC");
 
+  // Tables: the line type, the AAMA layers and the text style the entities use, declared up front (R12 layout), so a
+  // strict importer (CLO, Gerber, AutoCAD) finds every layer it reads instead of inventing defaults.
+  const LAYERS: [string, number][] = [["0", 7], ["1", 7], ["4", 1], ["7", 3], ["8", 5], ["13", 6], ["14", 4]];
+  g(0, "SECTION"); g(2, "TABLES");
+  g(0, "TABLE"); g(2, "LTYPE"); g(70, 1);
+  g(0, "LTYPE"); g(2, "CONTINUOUS"); g(70, 0); g(3, "Solid line"); g(72, 65); g(73, 0); g(40, "0.0");
+  g(0, "ENDTAB");
+  g(0, "TABLE"); g(2, "LAYER"); g(70, LAYERS.length);
+  for (const [name, color] of LAYERS) { g(0, "LAYER"); g(2, name); g(70, 0); g(62, color); g(6, "CONTINUOUS"); }
+  g(0, "ENDTAB");
+  g(0, "TABLE"); g(2, "STYLE"); g(70, 1);
+  g(0, "STYLE"); g(2, "STANDARD"); g(70, 0); g(40, "0.0"); g(41, "1.0"); g(50, "0.0"); g(71, 0); g(42, "2.5"); g(3, "txt"); g(4, "");
+  g(0, "ENDTAB");
+  g(0, "ENDSEC");
+
   g(0, "SECTION"); g(2, "BLOCKS");
   const inserts: { name: string; x: number; y: number }[] = [];
   let cursorX = 0, rowY = 0;
