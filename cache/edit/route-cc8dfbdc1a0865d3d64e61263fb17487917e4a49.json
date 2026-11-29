@@ -1,0 +1,46 @@
+{
+ "kind": "route",
+ "key": {
+  "v": "4a595087911af91533ad3957093f31dcbe32a0dd",
+  "model": "gemini-3.5-flash-lite@low",
+  "text": "add a slit on the left side",
+  "garment": "dress",
+  "parts": [
+   "belt",
+   "bodice",
+   "skirt",
+   "sleeve",
+   "waistband"
+  ],
+  "pieceIds": [
+   "bodice_back",
+   "bodice_front_left",
+   "bodice_front_right",
+   "neck_binding",
+   "skirt_back",
+   "skirt_front_left",
+   "skirt_front_right",
+   "sleeve_left",
+   "sleeve_right",
+   "tie_long",
+   "tie_short"
+  ],
+  "size": "M",
+  "measurements": {},
+  "screen": "sketch"
+ },
+ "value": {
+  "calls": [
+   {
+    "name": "change_design",
+    "args": {
+     "change": "add a slit on the left side"
+    }
+   }
+  ],
+  "dropped": [],
+  "model": "gemini-3.5-flash-lite@low",
+  "ms": 841
+ },
+ "savedAt": "2026-11-29T07:52:08.594Z"
+}

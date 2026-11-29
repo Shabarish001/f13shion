@@ -1,0 +1,43 @@
+{
+ "kind": "revise",
+ "key": {
+  "v": "f86e8d8aea083e2587e55772299272a8ba9eccc6",
+  "model": "gemini-3.8-flash",
+  "garment": "skirt",
+  "brief": "Grey mini school skirt",
+  "request": "a grey school short mini skirt, the hem at mid-thigh, front view, laid flat",
+  "change": "ankle length"
+ },
+ "value": {
+  "brief": "Grey ankle-length school skirt",
+  "request": "a grey school ankle-length maxi skirt, tall and narrow, its length twice its width, the hem at the ankles, front view, laid flat",
+  "retryRequest": "a grey school floor-length maxi skirt, tall and narrow, its length three times its width, the hem at the ankles, front view, laid flat",
+  "patch": {
+   "fields": {},
+   "features": {
+    "length": "ankle"
+   },
+   "colors": {}
+  },
+  "changed": [
+   "length"
+  ],
+  "keepColors": true,
+  "want": {
+   "length": "ankle"
+  },
+  "edits": [
+   {
+    "find": "short mini skirt",
+    "replace": "skirt"
+   },
+   {
+    "find": ", the hem at mid-thigh",
+    "replace": ""
+   }
+  ],
+  "model": "gemini-3.8-flash",
+  "ms": 2410
+ },
+ "savedAt": "2026-11-29T07:51:10.550Z"
+}

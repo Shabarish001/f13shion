@@ -1,0 +1,32 @@
+{
+ "kind": "route",
+ "key": {
+  "v": "4a595087911af91533ad3957093f31dcbe32a0dd",
+  "model": "gemini-3.5-flash-lite@low",
+  "text": "make the sleeves red and size l",
+  "garment": "shirt",
+  "screen": "sketch"
+ },
+ "value": {
+  "calls": [
+   {
+    "name": "recolor",
+    "args": {
+     "part": "sleeve",
+     "color": "#c8102e",
+     "colorName": "red"
+    }
+   },
+   {
+    "name": "set_size",
+    "args": {
+     "size": "L"
+    }
+   }
+  ],
+  "dropped": [],
+  "model": "gemini-3.5-flash-lite@low",
+  "ms": 919
+ },
+ "savedAt": "2026-11-29T07:47:20.551Z"
+}

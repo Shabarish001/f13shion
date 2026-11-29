@@ -1,0 +1,24 @@
+{
+ "kind": "route",
+ "key": {
+  "v": "4a595087911af91533ad3957093f31dcbe32a0dd",
+  "model": "gemini-3.5-flash-lite@low",
+  "text": "make it knee length",
+  "garment": "skirt",
+  "screen": "sketch"
+ },
+ "value": {
+  "calls": [
+   {
+    "name": "change_design",
+    "args": {
+     "change": "knee length"
+    }
+   }
+  ],
+  "dropped": [],
+  "model": "gemini-3.5-flash-lite@low",
+  "ms": 761
+ },
+ "savedAt": "2026-11-29T07:50:56.220Z"
+}

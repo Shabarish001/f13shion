@@ -1,0 +1,22 @@
+{
+ "input": {
+  "v": 1,
+  "model": "gemini-4-argon",
+  "lang": "tr",
+  "strings": [
+   "Full-size file for a plotter (SVG)",
+   "Check the printer scale"
+  ],
+  "steps": []
+ },
+ "value": {
+  "strings": [
+   "Çizici (plotter) için tam boy dosya (SVG) ",
+   "Yazıcı ölçeğini kontrol et"
+  ],
+  "steps": [],
+  "complete": true
+ },
+ "ms": 5523,
+ "savedAt": "2026-11-29T07:48:47.224Z"
+}

@@ -1,0 +1,59 @@
+{
+ "kind": "route",
+ "key": {
+  "v": "4a595087911af91533ad3957093f31dcbe32a0dd",
+  "model": "gemini-3.5-flash-lite@low",
+  "text": "open the factory pack in turkish",
+  "garment": "shirt",
+  "parts": [
+   "body",
+   "collar",
+   "cuff",
+   "placket",
+   "pocket",
+   "sleeve",
+   "yoke"
+  ],
+  "pieceIds": [
+   "back",
+   "collar",
+   "collar_stand",
+   "cuff_left",
+   "cuff_right",
+   "front_left",
+   "front_right",
+   "pocket",
+   "sleeve_left",
+   "sleeve_placket_left",
+   "sleeve_placket_right",
+   "sleeve_right",
+   "yoke"
+  ],
+  "size": "L",
+  "measurements": {
+   "chest": 110,
+   "neck": 42,
+   "backLength": 80,
+   "shoulder": 47.5,
+   "sleeve": 66,
+   "wrist": 18,
+   "waist": 93.5,
+   "hip": 112
+  },
+  "screen": "studio"
+ },
+ "value": {
+  "calls": [
+   {
+    "name": "open_pack",
+    "args": {
+     "language": "tr"
+    }
+   }
+  ],
+  "dropped": [],
+  "model": "gemini-3.5-flash-lite@low",
+  "ms": 678
+ },
+ "savedAt": "2026-11-29T07:48:36.560Z"
+}

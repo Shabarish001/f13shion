@@ -1,0 +1,48 @@
+{
+ "kind": "route",
+ "key": {
+  "v": "4a595087911af91533ad3957093f31dcbe32a0dd",
+  "model": "gemini-3.5-flash-lite@low",
+  "text": "add two patch pockets",
+  "garment": "skirt",
+  "parts": [
+   "skirt",
+   "waistband"
+  ],
+  "pieceIds": [
+   "skirt_back_left",
+   "skirt_back_right",
+   "skirt_front",
+   "waistband"
+  ],
+  "size": "M",
+  "measurements": {
+   "chest": 90,
+   "waist": 72,
+   "hip": 98,
+   "neck": 35,
+   "backLength": 72,
+   "shoulder": 39,
+   "sleeve": 60,
+   "wrist": 16,
+   "hipDepth": 20.5,
+   "rise": 26.5,
+   "inseam": 79
+  },
+  "screen": "sketch"
+ },
+ "value": {
+  "calls": [
+   {
+    "name": "change_design",
+    "args": {
+     "change": "add two patch pockets"
+    }
+   }
+  ],
+  "dropped": [],
+  "model": "gemini-3.5-flash-lite@low",
+  "ms": 1272
+ },
+ "savedAt": "2026-11-29T07:50:58.991Z"
+}

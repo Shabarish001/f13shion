@@ -1,0 +1,43 @@
+{
+ "kind": "revise",
+ "key": {
+  "v": "f86e8d8aea083e2587e55772299272a8ba9eccc6",
+  "model": "gemini-3.8-flash",
+  "garment": "skirt",
+  "brief": "Grey ankle-length school skirt, with a left side slit",
+  "request": "a grey school ankle-length maxi skirt, tall and narrow, its length twice its width, the hem at the ankles, with a slit along the left side seam, front view, laid flat",
+  "change": "knee length"
+ },
+ "value": {
+  "brief": "Grey knee-length school skirt, with a left side slit",
+  "request": "a grey school knee-length skirt, the hem just below the knee, with a slit along the left side seam, front view, laid flat",
+  "retryRequest": "a grey school knee-length skirt, as long as it is wide, the hem at the knee, with a slit along the left side seam, front view, laid flat",
+  "patch": {
+   "fields": {},
+   "features": {
+    "length": "knee"
+   },
+   "colors": {}
+  },
+  "changed": [
+   "length"
+  ],
+  "keepColors": true,
+  "want": {
+   "length": "knee"
+  },
+  "edits": [
+   {
+    "find": "ankle-length maxi skirt",
+    "replace": "skirt"
+   },
+   {
+    "find": "tall and narrow, its length twice its width, the hem at the ankles",
+    "replace": ""
+   }
+  ],
+  "model": "gemini-3.8-flash",
+  "ms": 2715
+ },
+ "savedAt": "2026-11-29T07:51:15.675Z"
+}

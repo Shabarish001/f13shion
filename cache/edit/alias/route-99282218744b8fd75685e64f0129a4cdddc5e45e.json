@@ -1,0 +1,24 @@
+{
+ "kind": "route",
+ "key": {
+  "v": "4a595087911af91533ad3957093f31dcbe32a0dd",
+  "model": "gemini-3.5-flash-lite@low",
+  "text": "open the factory pack in turkish",
+  "garment": "shirt",
+  "screen": "studio"
+ },
+ "value": {
+  "calls": [
+   {
+    "name": "open_pack",
+    "args": {
+     "language": "tr"
+    }
+   }
+  ],
+  "dropped": [],
+  "model": "gemini-3.5-flash-lite@low",
+  "ms": 678
+ },
+ "savedAt": "2026-11-29T07:48:36.561Z"
+}

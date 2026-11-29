@@ -1,0 +1,26 @@
+{
+ "kind": "route",
+ "key": {
+  "v": "4a595087911af91533ad3957093f31dcbe32a0dd",
+  "model": "gemini-3.5-flash-lite@low",
+  "text": "make the collar black",
+  "garment": "shirt",
+  "screen": "sketch"
+ },
+ "value": {
+  "calls": [
+   {
+    "name": "recolor",
+    "args": {
+     "part": "collar",
+     "color": "#000000",
+     "colorName": "black"
+    }
+   }
+  ],
+  "dropped": [],
+  "model": "gemini-3.5-flash-lite@low",
+  "ms": 891
+ },
+ "savedAt": "2026-11-29T07:52:19.529Z"
+}

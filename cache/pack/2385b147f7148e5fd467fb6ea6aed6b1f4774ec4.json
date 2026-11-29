@@ -1,0 +1,38 @@
+{
+ "input": {
+  "v": 1,
+  "model": "gemini-4-argon",
+  "lang": "tr",
+  "strings": [
+   "Weight",
+   "Cuttable width",
+   "Shrinkage",
+   "≤ 3 % warp and weft after 3 home washes (ISO 6330 / ISO 5077)",
+   "≤ 5 % length, ≤ 5 % width after 3 home washes (ISO 6330 / ISO 5077)",
+   "Colour standard",
+   "Lab dip against the colours below, ΔE ≤ 1.0 under D65; approve before bulk",
+   "Colour fastness",
+   "Washing grade 4 (ISO 105-C06), rubbing dry 4 / wet 3 (ISO 105-X12)",
+   "100% cotton, oxford weave"
+  ],
+  "steps": []
+ },
+ "value": {
+  "strings": [
+   "Gramaj",
+   "Kesilebilir en",
+   "Çekmezlik",
+   "3 ev yıkaması sonrası çözgü ve atkıda ≤ 3 % (ISO 6330 / ISO 5077-standardı dahilinde) - Çekme oranı",
+   "3 ev yıkaması sonrası boyda ≤ 5 %, ende ≤ 5 % (ISO 6330 / ISO 5077) - Çekme oranı",
+   "Renk standardı",
+   "Aşağıdaki renklere göre lab-dip, D65 altında ΔE ≤ 1.0; imalat öncesi onay alınmalı",
+   "Renk haslığı",
+   "Yıkama haslığı 4 (ISO 105-C06), sürtünme haslığı kuru 4 / yaş 3 (ISO 105-X12) - Derece",
+   "100% pamuk, oxford dokuma"
+  ],
+  "steps": [],
+  "complete": true
+ },
+ "ms": 12526,
+ "savedAt": "2026-11-29T07:49:57.901Z"
+}

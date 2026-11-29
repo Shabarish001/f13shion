@@ -1,0 +1,71 @@
+{
+ "kind": "route",
+ "key": {
+  "v": "4a595087911af91533ad3957093f31dcbe32a0dd",
+  "model": "gemini-3.5-flash-lite@low",
+  "text": "make it size l and show me in 3d",
+  "garment": "shirt",
+  "parts": [
+   "body",
+   "collar",
+   "cuff",
+   "placket",
+   "pocket",
+   "sleeve",
+   "yoke"
+  ],
+  "pieceIds": [
+   "back",
+   "collar",
+   "collar_stand",
+   "cuff_left",
+   "cuff_right",
+   "front_left",
+   "front_right",
+   "pocket",
+   "sleeve_left",
+   "sleeve_placket_left",
+   "sleeve_placket_right",
+   "sleeve_right",
+   "yoke"
+  ],
+  "size": "L",
+  "measurements": {
+   "chest": 110,
+   "neck": 42,
+   "backLength": 80,
+   "shoulder": 47.5,
+   "sleeve": 66,
+   "wrist": 18,
+   "waist": 93.5,
+   "hip": 112
+  },
+  "screen": "pattern"
+ },
+ "value": {
+  "calls": [
+   {
+    "name": "set_size",
+    "args": {
+     "size": "L"
+    }
+   },
+   {
+    "name": "navigate",
+    "args": {
+     "screen": "studio"
+    }
+   },
+   {
+    "name": "simulate",
+    "args": {
+     "on": true
+    }
+   }
+  ],
+  "dropped": [],
+  "model": "gemini-3.5-flash-lite@low",
+  "ms": 800
+ },
+ "savedAt": "2026-11-29T07:48:16.263Z"
+}
