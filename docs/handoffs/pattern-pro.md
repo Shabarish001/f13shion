@@ -26,3 +26,17 @@ Working from `docs/critique/pattern.md`. Each round is a small commit on main; p
 - The jacket/coat `armhole_front` tolerance (3.5 cm) is unchanged: tailored caps keep ~3 cm ease on purpose.
 - M before → after: yoke 6.53/6.81 → 6.53/6.53, back 21.9/22.04 → 21.9/22.4, front 26.19/28.85 → 26.19/26.69.
   Proof: `r2-before-sleeve_left.jpg`, `r2-after-sleeve_left.jpg`.
+
+## Round 3: waist / hip inputs, women's size chart
+- `garments.ts bodyOf`: uses `m.waist`, `m.hip`, `m.hipDepth`, `m.rise` and `m.inseam` when they're given, and only
+  derives the missing ones. `OPTIONAL_MEASUREMENTS` lists them.
+- `WOMEN_GRADING` (EU 34–42: bust 82–102, waist 64–84, hip 90–110, plus hipDepth/rise/inseam) and `chartOf(garment)`:
+  dress, skirt and blouse use the women's chart, everything else the men's (mocks/grading.json).
+- `actions.ts`: `installPatternSync` swaps `store.grading` and `measurements` when the garment changes chart (the size
+  is kept). `set_measurement` accepts the optional names, and `0` clears one back to the chart's value or the derived
+  one. The range check falls back to `bodyOf(grading.M)` for names the chart doesn't have.
+- `Glass.tsx`: Chest reads "Bust" on the women's chart. Emptying Waist/Hip sets them back to auto.
+- Checks: skirt on the women's chart, waist 72 → 80 widens the waistband seams by 8 cm, 0 resets, out-of-range is
+  rejected, trousers are back on the men's chart, and a waist can be typed there too. The "chest + 2" check now
+  accepts area growth: a women's blouse hem is hip-wide, so its bbox doesn't widen.
+- Proof: `r3-before-waist.jpg` ("Unknown measurement "waist"", men's 104 chest on the dress) vs `r3-after-waist.jpg`.

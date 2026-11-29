@@ -384,17 +384,42 @@ for (const garment of ["shirt", "t-shirt", "blouse", "hoodie", "jacket", "coat",
     s().setSpec({ ...json("mocks/spec.json"), garment });
     s().set_size(size);
     const before = { ids: ids().join(","), version: s().version, layout: s().layout, chest: s().measurements.chest, e: errors.length };
-    // tops grow across the bodice; bottoms grow round the hip (the contract has no hip measurement: the engine takes
-    // waist and hip from the chest, so chest + 2 is hip + 2)
+    // tops grow across the bodice; on the men's chart bottoms grow round the hip too (no hip in that chart: the engine
+    // derives it from the chest). On the women's chart (blouse, dress, skirt) the hip is its own measurement, so a
+    // blouse whose hem is as wide as the hip grows in area, not in width.
     const width = () => s().pieces.filter((p) => /^(front|back|bodice_front|bodice_back|skirt_front|skirt_back|leg_front|leg_back)$/.test(p.pattern)).reduce((t, p) => t + p.bbox[2] - p.bbox[0], 0);
-    const w0 = width();
+    const area = () => s().pieces.reduce((t, p) => t + p.areaCm2, 0);
+    const w0 = width(), a0 = area();
     s().set_measurement("chest", s().measurements.chest + 2);
     const label = `${garment} ${size}`;
     const ok = errors.length === before.e && s().measurements.chest === before.chest + 2 && ids().join(",") === before.ids
       && seamIssues(s().seams).length === 0 && !!s().layout && s().layout!.lengthCm > 0
-      && s().version > before.version && width() > w0;
+      && s().version > before.version && (width() > w0 || area() > a0);
     check(ok, `${label}: chest ${before.chest} -> ${s().measurements.chest} re-drafts cleanly (pieces +${(width() - w0).toFixed(2)} cm wide, fabric ${before.layout?.lengthCm} -> ${s().layout?.lengthCm} cm)`);
   }
+}
+s().setSpec(json("mocks/spec.json"));
+s().set_size("M");
+
+console.log("waist and hip inputs, women's size chart:");
+{
+  s().setSpec({ ...json("mocks/spec.json"), garment: "skirt" });
+  check(s().measurements.chest === 90 && s().measurements.waist === 72 && s().measurements.hip === 98,
+    `a skirt is graded on the women's chart (M: bust ${s().measurements.chest}, waist ${s().measurements.waist}, hip ${s().measurements.hip})`);
+  const waistSeams = () => s().seams.filter((q) => /^waist/.test(q.id)).reduce((t, q) => t + ("lengthCm" in q.a ? q.a.lengthCm : 0), 0);
+  const w0 = waistSeams(), e0 = errors.length;
+  s().set_measurement("waist" as "chest", 80);
+  check(errors.length === e0 && s().measurements.waist === 80 && waistSeams() > w0 + 3, `waist 72 -> 80 cm widens the waistband seams (${w0.toFixed(1)} -> ${waistSeams().toFixed(1)} cm)`);
+  s().set_measurement("waist" as "chest", 0);
+  check(s().measurements.waist === 72 && Math.abs(waistSeams() - w0) < 0.01, "waist 0 = back to the chart's 72 cm");
+  s().set_measurement("hip" as "chest", 500);
+  check(errors.length === e0 + 1 && s().measurements.hip === 98, `hip 500 rejected: "${errors.at(-1)}"`);
+  s().setSpec({ ...json("mocks/spec.json"), garment: "trousers" });
+  check(s().measurements.chest === 104 && s().measurements.waist === undefined, "trousers are back on the men's chart (waist derived)");
+  s().set_measurement("waist" as "chest", 90);
+  check(s().measurements.waist === 90 && errors.length === e0 + 1, "a waist can be typed on the men's chart too (it was 'Unknown measurement')");
+  s().set_size("L");
+  check(s().measurements.waist === undefined && s().measurements.chest === 110, "a new size takes the chart's measurements again");
 }
 s().setSpec(json("mocks/spec.json"));
 s().set_size("M");

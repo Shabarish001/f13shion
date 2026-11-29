@@ -9,7 +9,7 @@ import { buildGarment } from "./garments";
 
 export type { Extras } from "./build";
 export { draftOptions } from "./draft";
-export { DRAFTED, garmentOptions } from "./garments";
+export { bodyOf, chartOf, DRAFTED, garmentOptions, OPTIONAL_MEASUREMENTS, WOMEN_GRADING } from "./garments";
 
 export interface Pattern { pieces: Piece[]; seams: Seam[] }
 

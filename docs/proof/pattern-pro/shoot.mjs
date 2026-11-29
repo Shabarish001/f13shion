@@ -67,5 +67,14 @@ else if (scenario === "sleeve-drag") {
   const st = await page.evaluate(() => window.__store.getState().seams.filter((s) => /armhole|cap|sleeve/.test(s.id)).map((s) => `${s.id} ${s.a.lengthCm}/${s.b.lengthCm}`));
   console.log(st.join("\n"));
 }
+else if (scenario.startsWith("waist:")) {
+  const box = page.getByLabel("Waist in cm");
+  await box.fill(scenario.slice(6)); await box.press("Enter");
+  await page.waitForTimeout(800);
+  const st = await page.evaluate(() => { const s = window.__store.getState(); return { m: s.measurements, error: s.error,
+    waist: s.seams.filter((q) => /waist/.test(q.id)).map((q) => `${q.id} ${q.a.lengthCm}/${q.b?.lengthCm}`) }; });
+  console.log(JSON.stringify(st, null, 1));
+  await shot("waist");
+}
 if (errors.length) console.log("page errors:", errors);
 await browser.close();

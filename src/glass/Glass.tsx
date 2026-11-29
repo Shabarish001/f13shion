@@ -7,6 +7,7 @@ import { create } from "zustand";
 import { useStore } from "../store";
 import { SketchPanel } from "../sketch/SketchPanel";
 import { PatternEditor } from "../pattern/editor/PatternEditor";
+import { chartOf } from "../pattern/engine";
 import { ThreeDPanel } from "../app/ThreeDPanel";
 import { ClientReview } from "../ar/ClientReview";
 import { ChatLog } from "../assistant/Assistant";
@@ -388,11 +389,16 @@ function Inspector() {
       <div className="gl-fields">
         {MEAS.map(([k, label]) => {
           const v = m[k as keyof typeof m] as number | undefined;
+          const shown = k === "chest" && chartOf(useStore.getState().spec.garment) === "women" ? "Bust" : label;
           return (
-            <label key={k}>{label}
+            <label key={k}>{shown}
               <span><input type="number" step="0.5" defaultValue={v ?? ""} key={`${k}-${v}`} placeholder="auto" aria-label={`${label} in cm`}
                 disabled={k === "waist" || k === "hip" ? false : v == null}
-                onBlur={(e) => { const n = Number(e.target.value); if (e.target.value && n > 0 && n !== v) useStore.getState().set_measurement(k as CoreMeasurement, n); }}
+                onBlur={(e) => {
+                  const n = Number(e.target.value);
+                  if (e.target.value && n > 0 && n !== v) useStore.getState().set_measurement(k as CoreMeasurement, n);
+                  else if (!e.target.value && v != null && (k === "waist" || k === "hip")) useStore.getState().set_measurement(k as CoreMeasurement, 0);   // empty = auto
+                }}
                 onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }} /><span>CM</span></span>
             </label>
           );

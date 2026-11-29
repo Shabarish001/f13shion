@@ -28,14 +28,32 @@ export interface Body extends M {
   napeWaist: number; waist: number; hip: number; hipDepth: number; rise: number; inseam: number;
 }
 
-/** The shirt measurements plus the ones a skirt or trousers need, in standard proportion to chest and length. */
+/** The shirt measurements plus the ones a skirt or trousers need: the ones given (a size chart's, or typed in the
+ *  inspector), else in standard proportion to chest and length. */
 export function bodyOf(m: M): Body {
   const f = Math.sqrt(m.chest / 104);
   return {
-    ...m, napeWaist: m.backLength * 0.56, waist: m.chest * 0.85, hip: m.chest + 2, hipDepth: 20 * f,
-    rise: 26.5 * f, inseam: m.sleeve * 1.25,
+    ...m, napeWaist: m.backLength * 0.56, waist: m.waist ?? m.chest * 0.85, hip: m.hip ?? m.chest + 2,
+    hipDepth: m.hipDepth ?? 20 * f, rise: m.rise ?? 26.5 * f, inseam: m.inseam ?? m.sleeve * 1.25,
   };
 }
+
+/** Measurements a size chart may leave out (bodyOf derives them); the inspector can set or clear them. */
+export const OPTIONAL_MEASUREMENTS = ["waist", "hip", "hipDepth", "rise", "inseam"] as const;
+
+/** Women's body chart (EU 34–42), for the garments cut on a women's block. chest = bust. backLength is the shirt's
+ *  convention (nape to a hip-length hem; nape to waist = 0.56 of it, 39–41 cm here). */
+export const WOMEN_GRADING: Record<"XS" | "S" | "M" | "L" | "XL", M> = {
+  XS: { chest: 82, waist: 64, hip: 90, neck: 33, backLength: 70, shoulder: 37, sleeve: 58, wrist: 15, hipDepth: 19.5, rise: 25.5, inseam: 77 },
+  S: { chest: 86, waist: 68, hip: 94, neck: 34, backLength: 71, shoulder: 38, sleeve: 59, wrist: 15.5, hipDepth: 20, rise: 26, inseam: 78 },
+  M: { chest: 90, waist: 72, hip: 98, neck: 35, backLength: 72, shoulder: 39, sleeve: 60, wrist: 16, hipDepth: 20.5, rise: 26.5, inseam: 79 },
+  L: { chest: 96, waist: 78, hip: 104, neck: 36.5, backLength: 73, shoulder: 40.5, sleeve: 61, wrist: 16.5, hipDepth: 21, rise: 27.5, inseam: 80 },
+  XL: { chest: 102, waist: 84, hip: 110, neck: 38, backLength: 74, shoulder: 42, sleeve: 61.5, wrist: 17, hipDepth: 21.5, rise: 28.5, inseam: 80.5 },
+};
+
+/** Which size chart a garment is graded on: dresses, skirts and blouses on the women's, the rest on the men's. */
+export const chartOf = (garment: Garment | undefined): "women" | "men" =>
+  garment === "dress" || garment === "skirt" || garment === "blouse" ? "women" : "men";
 
 // ---------------- options from the spec ----------------
 

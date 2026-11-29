@@ -5,7 +5,7 @@
 import type { StoreApi, UseBoundStore } from "zustand";
 import { type Commands, type Graphic, type Measurements, type PartName, type Piece, type Size, type Spec, type StoreState } from "../contract";
 import type { Setters, Store } from "../store";
-import { DRAFTED, draftOptions, garmentOptions, generatePattern, type Extras, type Pattern } from "./engine";
+import { bodyOf, chartOf, DRAFTED, draftOptions, garmentOptions, generatePattern, OPTIONAL_MEASUREMENTS, WOMEN_GRADING, type Extras, type Pattern } from "./engine";
 import { applyEdits, edits, editsKey, NO_EDITS, usePatternEdits, type EditsData } from "./edits";
 import { closureOf } from "./engine/draft";
 import { computeLayout } from "./engine/layout";
@@ -149,9 +149,16 @@ export function patternActions(set: Set, get: Get): B {
 
     set_measurement: (name, cm) => {
       const m = get().measurements;
-      if (!(name in m) || name === ("size" as string)) return get().setError(`Unknown measurement "${name}".`);
+      const optional = (OPTIONAL_MEASUREMENTS as readonly string[]).includes(name);
+      if ((!(name in m) && !optional) || name === ("size" as string)) return get().setError(`Unknown measurement "${name}".`);
+      if (optional && cm === 0) {   // 0 clears an optional measurement: back to the size chart's, or derived
+        const { [name as keyof Measurements]: _gone, ...rest } = m;
+        const chart = (get().grading[m.size] ?? {}) as Record<string, number>;
+        set({ measurements: (chart[name] != null ? { ...rest, [name]: chart[name] } : rest) as Measurements });
+        return;
+      }
       if (!Number.isFinite(cm) || cm <= 0) return get().setError(`${name} must be a positive number of cm.`);
-      const ref = (get().grading.M as Record<string, number>)[name] ?? cm;
+      const ref = (get().grading.M as Record<string, number>)[name] ?? (bodyOf(get().grading.M) as unknown as Record<string, number>)[name] ?? cm;
       if (cm < ref * 0.5 || cm > ref * 1.6) return get().setError(`${name} ${cm} cm is out of range (${Math.round(ref * 0.5)} to ${Math.round(ref * 1.6)} cm).`);
       set({ measurements: { ...m, [name]: cm } as Measurements });
     },
@@ -283,6 +290,17 @@ export function newDesign() {
 export function installPatternSync(useStore: UseBoundStore<StoreApi<Store>>) {
   const { setState: set, getState: get } = useStore;
   installed = { set, get };
+  const men = get().grading;
+  // The size chart follows the garment: a dress, skirt or blouse is graded on the women's chart, the rest on the
+  // men's. Switching chart keeps the size and takes that size's measurements from the new chart.
+  const chartFor = (spec: Partial<Spec>) => (chartOf(spec.garment) === "women" ? WOMEN_GRADING : men) as StoreState["grading"];
+  const applyChart = () => {
+    const s = get(), grading = chartFor(s.spec);
+    if (s.grading === grading) return false;
+    set({ grading, measurements: { size: s.measurements.size, ...grading[s.measurements.size]! } });
+    return true;
+  };
+  applyChart();
   sync(set, get, true);
   useStore.subscribe((s, prev) => {
     // Someone set selectedPieceId directly (the 3D's click): that piece alone is the selection.
@@ -297,6 +315,7 @@ export function installPatternSync(useStore: UseBoundStore<StoreApi<Store>>) {
         restoreEdits(back);
       } else if (structureKey(s.spec) !== structureKey(prev.spec)) clearEdits(prev.spec);
     }
+    if (s.spec !== prev.spec && chartOf(s.spec.garment) !== chartOf(prev.spec.garment) && applyChart()) return;   // that set syncs
     if (s.spec !== prev.spec || s.measurements !== prev.measurements) sync(set, get);
   });
   usePatternEdits.subscribe(() => sync(set, get));
