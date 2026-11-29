@@ -125,6 +125,15 @@ function allParts(): PartName[] {
   return [...parts];
 }
 
+/** True (and the store's error set) when `part` isn't on this design: "This shirt has no skirt. Its parts: ...". */
+function missingPart(part: PartName | "all"): boolean {
+  if (part === "all" || allParts().includes(part)) return false;
+  const s = store();
+  const have = allParts().filter((p) => p !== "body" || !s.sketch?.parts || "body" in s.sketch.parts);
+  s.setError(`This ${s.spec.garment} has no ${part}. Its parts: ${have.join(", ")}.`);
+  return true;
+}
+
 // ---- hooks for the region tool and the graphic commands (src/region installs them; this file doesn't import it) ----
 //   dispatch: the graphic tools (resize/move/rotate/remove_graphic, place_graphic at a drawn spot); undefined = not ours.
 //   route: a sentence it plans locally (a drawn box is waiting, or "make the logo bigger"); true = handled.
@@ -147,10 +156,17 @@ export async function dispatch(c: Call): Promise<string | null> {
   if (hooks.dispatch) { const r = await hooks.dispatch(c); if (r !== undefined) return r; }
   const s = store();
   switch (c.name) {
-    case "recolor":
+    case "recolor": {
+      // A part this design doesn't have ("the skirt" on a shirt) used to be dropped silently while the step said
+      // "done", so the voice confirmed a change that never happened. Say so instead; Live and the chat repeat it.
+      if (missingPart(c.args.part)) return null;
       for (const p of c.args.part === "all" ? allParts() : [c.args.part]) store().recolor(p, c.args.color);
+      if (c.args.part !== "all" && (store().spec.colors[c.args.part] ?? "").toLowerCase() !== c.args.color.toLowerCase())
+        store().setError(`Couldn't recolour the ${c.args.part}.`);
       return null;
+    }
     case "set_print":
+      if (missingPart(c.args.part)) return null;
       if (c.args.type === "motif") {
         try { await putF13Print(c.args.part === "all" ? "all" : c.args.part, c.args.motif ?? "floral", c.args.look); }   // "all": one tile on every fabric part
         catch (e) { store().setError(e instanceof Error ? e.message : String(e)); }

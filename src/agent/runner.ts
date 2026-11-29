@@ -210,7 +210,7 @@ async function act(c: Call, step: Step, plan: Plan, signal: AbortSignal, opts: R
       return background(c, step, plan, opts, signal);
     default: {
       // the edit tools: the store, as before (router.dispatch)
-      const before = { size: s.measurements.size, m: s.measurements, pieces: s.pieces.length, history: s.history.length };
+      const before = { size: s.measurements.size, m: s.measurements, pieces: s.pieces.length, history: s.history.length, colors: { ...s.spec.colors } };
       store().setError(null);
       const owner = await dispatch(c);
       const e = store().error;
@@ -221,7 +221,7 @@ async function act(c: Call, step: Step, plan: Plan, signal: AbortSignal, opts: R
         : c.name === "set_measurement" ? `${c.args.name} ${(before.m as unknown as Record<string, number>)[c.args.name] ?? "?"} → ${c.args.cm} cm`
         : c.name === "add_piece" || c.name === "remove_piece" ? `${before.pieces} → ${now.pieces.length} pieces`
         : c.name === "undo" ? (before.history === 0 ? "nothing to undo" : "undone")
-        : c.name === "recolor" ? `${c.args.part} ${c.args.colorName || c.args.color}`
+        : c.name === "recolor" ? recolorNote(c.args, before.colors)
         : c.name === "change_design" ? "redrawn"
         // "zebra" with no "print" or "little": the markings, and one line on how to get the animals (src/spec/skins.ts)
         // a change to the print on ("make the print thicker"): what changed, in words
@@ -230,6 +230,33 @@ async function act(c: Call, step: Step, plan: Plan, signal: AbortSignal, opts: R
       return { name, ok: true, note };
     }
   }
+}
+
+/** "skirt green", or, when the part already had a similar colour (the green wrap dress asked to go "green"), says so:
+ *  the change is real but hard to see, and Live / the plan card should offer a clearly different shade. */
+function recolorNote(a: { part: string; color: string; colorName?: string }, was: Record<string, string | undefined>): string {
+  const name = a.colorName || a.color;
+  const old = a.part === "all" ? Object.values(was).filter(Boolean) as string[] : was[a.part] ? [was[a.part] as string] : [];
+  if (old.length && old.every((o) => similarColor(o, a.color)))
+    return `${a.part} ${name} (${a.color}); it was already a similar ${name} (${old[0]}), so the change is hard to see. Tell the user and offer a clearly different shade.`;
+  return `${a.part} ${name}`;
+}
+
+/** Same colour family and brightness: hue within 45 degrees, lightness within 0.2, or both nearly grey and close. */
+function similarColor(x: string, y: string): boolean {
+  const hsl = (h: string) => {
+    const n = parseInt(h.replace("#", "").padEnd(6, "0").slice(0, 6), 16);
+    const r = (n >> 16 & 255) / 255, g = (n >> 8 & 255) / 255, b = (n & 255) / 255;
+    const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, d = mx - mn;
+    const sat = d === 0 ? 0 : d / (1 - Math.abs(2 * l - 1));
+    const hue = d === 0 ? 0 : mx === r ? 60 * (((g - b) / d) % 6) : mx === g ? 60 * ((b - r) / d + 2) : 60 * ((r - g) / d + 4);
+    return { h: (hue + 360) % 360, s: sat, l };
+  };
+  const a = hsl(x), b = hsl(y);
+  if (Math.abs(a.l - b.l) > 0.2) return false;
+  if (a.s < 0.15 || b.s < 0.15) return a.s < 0.15 && b.s < 0.15;
+  const dh = Math.abs(a.h - b.h);
+  return Math.min(dh, 360 - dh) <= 45;
 }
 
 /** Render and the factory pack: start, show a timer, let the plan and new commands go on. */
