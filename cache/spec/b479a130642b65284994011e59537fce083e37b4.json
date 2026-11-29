@@ -24,8 +24,9 @@
    "closure": "wrap tie"
   },
   "assumed": [
+   "features.closure",
    "fit"
   ]
  },
- "savedAt": "2026-11-29T03:44:26.945Z"
+ "savedAt": "2026-11-29T03:56:06.528Z"
 }

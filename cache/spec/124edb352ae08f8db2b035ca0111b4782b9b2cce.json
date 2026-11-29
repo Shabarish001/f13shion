@@ -1,0 +1,24 @@
+{
+ "input": "gemini-3.1-flash-lite\nGrey school skirt\nskirt,waistband",
+ "value": {
+  "brief": "Grey school skirt",
+  "garment": "skirt",
+  "collar": "none",
+  "pocket": "none",
+  "cuff": "none",
+  "sleeve": "none",
+  "fit": "regular",
+  "fabric": "wool",
+  "colors": {
+   "skirt": "#8a8d91",
+   "waistband": "#8a8d91"
+  },
+  "prints": {},
+  "features": {},
+  "assumed": [
+   "fabric",
+   "fit"
+  ]
+ },
+ "savedAt": "2026-11-29T03:56:40.204Z"
+}

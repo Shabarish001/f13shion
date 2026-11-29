@@ -1,0 +1,39 @@
+{
+ "kind": "revise",
+ "key": {
+  "v": "a20c0baef2122c660c99bbafdb431e7ec1434ff6",
+  "model": "gemini-3.8-flash",
+  "garment": "skirt",
+  "brief": "Navy pleated school skirt",
+  "request": "a navy pleated skirt, a long skirt longer than it is wide, front view, laid flat",
+  "change": "ankle length"
+ },
+ "value": {
+  "brief": "Navy ankle-length pleated school skirt",
+  "request": "a navy pleated skirt, ankle-length maxi skirt, tall and narrow, its length twice its width, the hem at the ankles, front view, laid flat",
+  "retryRequest": "a navy pleated skirt, floor-length maxi skirt, tall and narrow, its length three times its width, the hem at the ankles, front view, laid flat",
+  "patch": {
+   "fields": {},
+   "features": {
+    "length": "ankle"
+   },
+   "colors": {}
+  },
+  "changed": [
+   "length"
+  ],
+  "keepColors": true,
+  "want": {
+   "length": "ankle"
+  },
+  "edits": [
+   {
+    "find": "a long skirt longer than it is wide, ",
+    "replace": ""
+   }
+  ],
+  "model": "gemini-3.8-flash",
+  "ms": 4964
+ },
+ "savedAt": "2026-11-29T03:37:29.743Z"
+}

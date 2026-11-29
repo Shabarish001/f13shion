@@ -1,0 +1,9 @@
+{
+ "input": "gemini-3.1-flash-lite\nv6-concrete\nGrey school skirt",
+ "value": {
+  "garment": "skirt",
+  "description": "a grey school skirt",
+  "model": "gemini-3.1-flash-lite"
+ },
+ "savedAt": "2026-11-29T03:39:22.691Z"
+}

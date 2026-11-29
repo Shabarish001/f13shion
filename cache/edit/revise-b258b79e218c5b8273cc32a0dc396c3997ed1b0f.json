@@ -1,0 +1,39 @@
+{
+ "kind": "revise",
+ "key": {
+  "v": "eef1cf011970c8e7b927f8f1c40a4b7f9a69ed3a",
+  "model": "gemini-3.8-flash",
+  "garment": "skirt",
+  "brief": "Navy ankle-length pleated school skirt",
+  "request": "a navy pleated ankle-length maxi skirt, tall and narrow, its length twice its width, the hem at the ankles, front view, laid flat",
+  "change": "add a slit on the left side"
+ },
+ "value": {
+  "brief": "Navy ankle-length pleated school skirt, with a left side slit",
+  "request": "a navy pleated ankle-length maxi skirt, tall and narrow, its length twice its width, the hem at the ankles, with a slit on the left side seam running up from the hem, front view, laid flat",
+  "retryRequest": null,
+  "patch": {
+   "fields": {},
+   "features": {
+    "slit": "left"
+   },
+   "colors": {}
+  },
+  "changed": [
+   "slit"
+  ],
+  "keepColors": true,
+  "want": {
+   "slit": "left"
+  },
+  "edits": [
+   {
+    "find": "",
+    "replace": "with a slit on the left side seam running up from the hem"
+   }
+  ],
+  "model": "gemini-3.8-flash",
+  "ms": 2560
+ },
+ "savedAt": "2026-11-29T03:46:18.609Z"
+}

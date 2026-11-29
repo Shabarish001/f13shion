@@ -1,0 +1,39 @@
+{
+ "kind": "revise",
+ "key": {
+  "v": "eef1cf011970c8e7b927f8f1c40a4b7f9a69ed3a",
+  "model": "gemini-3.8-flash",
+  "garment": "dress",
+  "brief": "Emerald silk wrap dress, V-neck, midi length, three-quarter sleeves",
+  "request": "an emerald silk wrap dress with a V-neckline, three-quarter length sleeves, and a mid-calf midi length, a long skirt longer than it is wide, front view, laid flat",
+  "change": "maxi length"
+ },
+ "value": {
+  "brief": "Emerald silk wrap dress, V-neck, maxi length, three-quarter sleeves",
+  "request": "an emerald silk wrap ankle-length maxi dress with a V-neckline, tall and narrow, its length twice its width, the hem at the ankles, three-quarter length sleeves, front view, laid flat",
+  "retryRequest": "an emerald silk wrap floor-length maxi dress with a V-neckline, tall and narrow, its length three times its width, the hem at the ankles, three-quarter length sleeves, front view, laid flat",
+  "patch": {
+   "fields": {},
+   "features": {
+    "length": "maxi"
+   },
+   "colors": {}
+  },
+  "changed": [
+   "length"
+  ],
+  "keepColors": true,
+  "want": {
+   "length": "maxi"
+  },
+  "edits": [
+   {
+    "find": "and a mid-calf midi length, a long skirt longer than it is wide",
+    "replace": ""
+   }
+  ],
+  "model": "gemini-3.8-flash",
+  "ms": 2125
+ },
+ "savedAt": "2026-11-29T03:52:17.099Z"
+}

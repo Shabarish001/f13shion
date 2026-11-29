@@ -1,0 +1,33 @@
+{
+ "input": "gemini-3.1-flash-lite\nNavy pleated school skirt, knee length, with a slit on the left side\nskirt,waistband",
+ "value": {
+  "brief": "Navy pleated school skirt, knee length, with a slit on the left side",
+  "garment": "skirt",
+  "collar": "none",
+  "pocket": "none",
+  "cuff": "none",
+  "sleeve": "none",
+  "fit": "regular",
+  "fabric": "wool",
+  "colors": {
+   "skirt": "#1f2a44",
+   "waistband": "#1f2a44"
+  },
+  "prints": {},
+  "features": {
+   "detail": "cut-out",
+   "length": "knee",
+   "pleats": "knife",
+   "hem": "split",
+   "silhouette": "pleated"
+  },
+  "assumed": [
+   "fabric",
+   "features.detail",
+   "features.hem",
+   "features.pleats",
+   "fit"
+  ]
+ },
+ "savedAt": "2026-11-29T03:28:27.706Z"
+}
