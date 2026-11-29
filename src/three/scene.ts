@@ -129,8 +129,8 @@ export class ShirtView {
   walkPerson: THREE.Group | null = null;
 
   constructor(private host: HTMLElement, measurementsM: Omit<Measurements, "size">) {
-    this.renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true, alpha: false });
-    this.renderer.setPixelRatio(Math.min(2, window.devicePixelRatio));
+    this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });   // captures render right before reading (C: perf)
+    this.renderer.setPixelRatio(Math.min(1.5, window.devicePixelRatio));
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.VSMShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -178,12 +178,12 @@ export class ShirtView {
     const key = new THREE.DirectionalLight(0xfffaf4, 2.4);
     key.position.set(90, 300, 260);
     key.castShadow = true;
-    key.shadow.mapSize.set(2048, 2048);
+    key.shadow.mapSize.set(1024, 1024);   // soft VSM shadow: 1024 and 8 samples look the same, cost a quarter
     key.shadow.camera.left = -130; key.shadow.camera.right = 130;
     key.shadow.camera.top = 200; key.shadow.camera.bottom = -30;
     key.shadow.camera.near = 50; key.shadow.camera.far = 700;
-    key.shadow.radius = 14;
-    key.shadow.blurSamples = 20;
+    key.shadow.radius = 7;
+    key.shadow.blurSamples = 8;
     key.shadow.bias = -0.0004;
     key.shadow.normalBias = 0.4;
     key.name = "rig:key";
