@@ -54,8 +54,7 @@ const SCENES = {
     await wait(3000);
     // the cursor runs along the letters: they rise and the light follows the outlines
     for (let i = 0; i <= 40; i++) { await page.mouse.move(360 + i * 18, 430 + Math.sin(i / 4) * 30); await wait(45); }
-    await wait(500);
-    await page.mouse.click(720, 700); await wait(1600);
+    await wait(2600);
   },
   async nav(page) {
     await fresh(page); await wait(800);

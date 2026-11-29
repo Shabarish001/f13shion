@@ -1,15 +1,15 @@
 /* The entrance (Intro.tsx, docs/design/motion.md): agents build the logo on the light Glass ground, the wordmark takes
    the brand gradient, then the ground dissolves top to bottom and the wordmark flies into the header logo. */
-@property --mo-cut { syntax: "<percentage>"; inherits: false; initial-value: -40%; }
+@property --mo-cut { syntax: "<percentage>"; inherits: false; initial-value: -45%; }
 
 .mo-intro, .gl > .mo-intro { position: fixed; inset: 0; z-index: 200; display: grid; place-items: center; cursor: default; overflow: hidden; isolation: isolate;
   font-family: "JetBrains Mono", ui-monospace, monospace; color: #1a1423; }
 .mo-intro::before { content: ""; position: absolute; inset: 0; z-index: -1;
   background: radial-gradient(1100px 620px at 50% 40%, #ffffff 0%, rgba(255,255,255,0) 70%),
     linear-gradient(180deg, #f7f6fc 0%, #e4e7f8 42%, #a9bbef 78%, #5d84e2 100%);
-  -webkit-mask-image: linear-gradient(180deg, transparent var(--mo-cut), #000 calc(var(--mo-cut) + 40%));
-  mask-image: linear-gradient(180deg, transparent var(--mo-cut), #000 calc(var(--mo-cut) + 40%)); }
-.mo-intro-lock { position: relative; width: min(940px, 90vw); transform-origin: 50% 50%; transition: transform 700ms var(--mo-ease-panel), opacity 200ms var(--mo-ease) 600ms; }
+  -webkit-mask-image: linear-gradient(0deg, transparent var(--mo-cut), #000 calc(var(--mo-cut) + 45%));
+  mask-image: linear-gradient(0deg, transparent var(--mo-cut), #000 calc(var(--mo-cut) + 45%)); }
+.mo-intro-lock { position: relative; width: min(940px, 90vw); transform-origin: 50% 50%; }
 .mo-intro-lock svg { display: block; width: 100%; height: auto; overflow: visible; }
 
 /* the oval and the orb's lines, drawn by the agent that rides them */
@@ -46,11 +46,11 @@
 
 /* entering: the ground dissolves top to bottom, the wordmark flies into the header logo */
 .mo-intro.is-leaving { pointer-events: none; }
-.mo-intro.is-leaving::before { animation: mo-in-dissolve 820ms var(--mo-ease-inout) forwards; }
-@keyframes mo-in-dissolve { from { --mo-cut: -40%; } to { --mo-cut: 110%; } }
-.mo-intro.is-leaving .mo-intro-lock { opacity: 0; }
+/* the ground recedes upward behind the rising wordmark (bottom first), so it lands over ground, not over the page */
+.mo-intro.is-leaving::before { animation: mo-in-dissolve 2000ms cubic-bezier(.45,0,.25,1) 300ms forwards; }
+@keyframes mo-in-dissolve { from { --mo-cut: -45%; } to { --mo-cut: 105%; } }
 .mo-intro.is-leaving .mo-in-oval, .mo-intro.is-leaving .mo-in-meri, .mo-intro.is-leaving .mo-in-pen, .mo-intro.is-leaving .mo-in-agent,
-.mo-intro.is-leaving .mo-intro-tag, .mo-intro.is-leaving .mo-intro-hint { opacity: 0 !important; transition: opacity 220ms var(--mo-ease); }
+.mo-intro.is-leaving .mo-intro-tag, .mo-intro.is-leaving .mo-intro-hint { opacity: 0 !important; transition: opacity 700ms var(--mo-ease); }
 
 /* reduced motion: the finished lockup fades in and out; nothing flies, nothing is traced */
 .mo-intro.is-reduced .mo-in-oval, .mo-intro.is-reduced .mo-in-meri { animation: none; stroke-dasharray: none; }
@@ -58,5 +58,5 @@
 .mo-intro.is-reduced .mo-in-t { animation: none !important; fill-opacity: 1; stroke: none; }
 .mo-intro.is-reduced .mo-intro-lock, .mo-intro.is-reduced .mo-intro-tag, .mo-intro.is-reduced .mo-intro-hint { animation: mo-fade-in 400ms var(--mo-ease) backwards; transform: none; }
 .mo-intro.is-reduced .mo-in-l { transform: none; transition: none; }
-.mo-intro.is-reduced.is-leaving::before { animation: mo-in-fadeout 300ms var(--mo-ease) forwards; }
+.mo-intro.is-reduced.is-leaving::before, .mo-intro.is-reduced.is-leaving .mo-intro-lock { animation: mo-in-fadeout 400ms var(--mo-ease) forwards; }
 @keyframes mo-in-fadeout { to { opacity: 0; } }

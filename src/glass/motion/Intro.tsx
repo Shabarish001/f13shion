@@ -1,7 +1,8 @@
 // The entrance (docs/design/motion.md), on every load: a swarm of agent cursors flies in and draws the logo.
 // One rides around the oval badge while it is drawn; each of the others takes a letter of F13SHION and traces its
 // real outline (taken from the Michroma glyph), the pen line following its cursor. The letters then fill with the
-// brand gradient, a shine passes, the ground dissolves top to bottom and the wordmark flies into the header logo.
+// brand gradient, a shine passes, then the wordmark takes a breath and glides on a slow arc into the header logo
+// while the ground recedes upward behind it.
 // A boot-up sound (./bootSound) plays along. Near the pointer the letters rise and glow.
 // A click, a key or the wheel enters at once. Not under automation (checks, recordings) unless the URL has ?intro.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
@@ -126,12 +127,26 @@ export function Intro({ onDone }: { onDone(): void }) {
     boot.current?.resolve();
     const logo = document.querySelector<HTMLElement>(".gl-logo");
     const l = lock.current;
-    if (logo && l && !reduced) {
-      const a = l.getBoundingClientRect(), b = logo.getBoundingClientRect();
-      const s = Math.max(0.06, (b.width * 0.66) / a.width);
-      l.style.transform = `translate(${b.left + b.width / 2 - (a.left + a.width / 2)}px, ${b.top + b.height / 2 - (a.top + a.height / 2)}px) scale(${s})`;
+    if (!logo || !l || reduced) { setTimeout(onDone, 420); return; }
+    // A breath, then a slow arc into the header logo: it rises first and eases into the corner (a quadratic curve),
+    // the scale shrinking evenly (geometric), and it hands over to the real logo underneath as it lands.
+    const a = l.getBoundingClientRect(), b = logo.getBoundingClientRect();
+    const s1 = Math.max(0.06, (b.width * 0.66) / a.width);
+    const ex = b.left + b.width / 2 - (a.left + a.width / 2), ey = b.top + b.height / 2 - (a.top + a.height / 2);
+    const cx = ex * 0.12, cy = ey * 0.92;   // the control point: mostly up first, then across
+    const frames: Keyframe[] = [{ transform: "translate(0px, 0px) scale(1)", opacity: 1, offset: 0 },
+      { transform: "translate(0px, -4px) scale(1.025)", opacity: 1, offset: 0.13, easing: "cubic-bezier(.6,0,.18,1)" }];
+    // time is sampled evenly; the place on the arc follows an ease-in-out (slow lift-off, long soft landing)
+    const ease = (x: number) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
+    const n = 40;
+    for (let k = 1; k <= n; k++) {
+      const tau = k / n, t = ease(tau), u = 1 - t;
+      const x = 2 * u * t * cx + t * t * ex, y = u * u * -4 + 2 * u * t * cy + t * t * ey;
+      frames.push({ transform: `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) scale(${(1.025 * Math.pow(s1 / 1.025, t)).toFixed(4)})`,
+        opacity: tau < 0.84 ? 1 : 1 - (tau - 0.84) / 0.16, offset: 0.13 + 0.87 * tau });
     }
-    setTimeout(onDone, reduced ? 320 : 950);
+    l.animate(frames, { duration: 2000, easing: "linear", fill: "forwards" });
+    setTimeout(onDone, 2080);
   };
 
   // the sound, and the moment it enters by itself

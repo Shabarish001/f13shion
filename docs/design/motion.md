@@ -44,8 +44,9 @@ Reduced motion sets `--mo-dist` and `--mo-rise` to 0, shortens `--mo-d3`/`--mo-d
 - **Entrance (every load).** On the light Glass ground a swarm of agent cursors draws the logo: one rides around the
   oval badge while it is drawn (the orb's outline, with its equator and meridians); each of the others takes a letter
   of F13SHION and traces its real outline (taken from the Michroma glyph), its pen line following it in its colour.
-  The letters fill with the brand gradient (plum → rose → blue), a shine passes, then the ground dissolves top to
-  bottom and the wordmark flies into the header logo (~4 s). A boot-up sound plays along (Web Audio, no files: a pad
+  The letters fill with the brand gradient (plum → rose → blue), a shine passes, then the wordmark takes a breath
+  (swells 2.5 %) and glides on a slow arc (lift first, long soft landing, 2 s, scale shrinking evenly) into the header
+  logo, handing over to it as it lands, while the ground recedes upward behind it. A boot-up sound plays along (Web Audio, no files: a pad
   that opens, a rising pluck per letter, a sparkle with the shine, a warm chord as the site opens); it follows the
   header's speaker (mute) button, and when the browser holds audio until a gesture, the first click plays the chord.
   Letters rise and glow near the pointer; a click, key or wheel enters at once; reduced motion fades the finished
