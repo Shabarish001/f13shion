@@ -1,0 +1,9 @@
+{
+ "input": "gemini-3.1-flash-lite\nv6-concrete\nI want to make a green neon hoodie with spikes in the hood.",
+ "value": {
+  "garment": "hoodie",
+  "description": "a neon green hoodie with a hood featuring spikes attached along the top seam",
+  "model": "gemini-3.1-flash-lite"
+ },
+ "savedAt": "2026-11-29T08:13:29.974Z"
+}

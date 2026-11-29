@@ -1,0 +1,58 @@
+{
+ "kind": "route",
+ "key": {
+  "v": "4a595087911af91533ad3957093f31dcbe32a0dd",
+  "model": "gemini-3.5-flash-lite@low",
+  "text": "add flames",
+  "garment": "hoodie",
+  "parts": [
+   "body",
+   "cuff",
+   "hem",
+   "hood",
+   "pocket",
+   "sleeve",
+   "yoke"
+  ],
+  "pieceIds": [
+   "back",
+   "cuff_left",
+   "cuff_right",
+   "front",
+   "hem_band",
+   "hood_left",
+   "hood_right",
+   "pocket",
+   "sleeve_left",
+   "sleeve_right"
+  ],
+  "size": "M",
+  "measurements": {
+   "chest": 104,
+   "neck": 40,
+   "backLength": 78,
+   "shoulder": 46,
+   "sleeve": 64,
+   "wrist": 17.5,
+   "waist": 88.4,
+   "hip": 106
+  },
+  "screen": "sketch"
+ },
+ "value": {
+  "calls": [
+   {
+    "name": "set_print",
+    "args": {
+     "part": "all",
+     "type": "motif",
+     "motif": "flame"
+    }
+   }
+  ],
+  "dropped": [],
+  "model": "gemini-3.5-flash-lite@low",
+  "ms": 1157
+ },
+ "savedAt": "2026-11-29T08:15:37.033Z"
+}

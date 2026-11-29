@@ -1,0 +1,24 @@
+{
+ "kind": "route",
+ "key": {
+  "v": "e965c1917471b96e7a31f776a1cccd8bba623d17",
+  "model": "gemini-3.5-flash-lite@low",
+  "text": "in the whole dress",
+  "garment": "dress",
+  "screen": "studio"
+ },
+ "value": {
+  "calls": [
+   {
+    "name": "say",
+    "args": {
+     "message": "What would you like to do to the whole dress?"
+    }
+   }
+  ],
+  "dropped": [],
+  "model": "gemini-3.5-flash-lite@low",
+  "ms": 1277
+ },
+ "savedAt": "2026-11-29T07:37:30.139Z"
+}

@@ -1,0 +1,40 @@
+{
+ "input": "gemini-3.1-flash-lite\nmake a gala dress please\nbelt,bodice,skirt,sleeve,waistband",
+ "value": {
+  "brief": "make a gala dress please",
+  "garment": "dress",
+  "collar": "none",
+  "pocket": "none",
+  "cuff": "none",
+  "sleeve": "long",
+  "fit": "regular",
+  "fabric": "crepe",
+  "colors": {
+   "sleeve": "#1c1c1c",
+   "bodice": "#1c1c1c",
+   "skirt": "#1c1c1c",
+   "waistband": "#1c1c1c",
+   "belt": "#1c1c1c"
+  },
+  "prints": {},
+  "features": {
+   "length": "maxi",
+   "silhouette": "fit-and-flare",
+   "closure": "back zip"
+  },
+  "assumed": [
+   "colors.belt",
+   "colors.bodice",
+   "colors.skirt",
+   "colors.sleeve",
+   "colors.waistband",
+   "fabric",
+   "features.closure",
+   "features.length",
+   "features.silhouette",
+   "fit",
+   "sleeve"
+  ]
+ },
+ "savedAt": "2026-11-29T07:25:09.844Z"
+}

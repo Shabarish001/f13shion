@@ -1,0 +1,40 @@
+{
+ "input": "gemini-3.1-flash-lite\nI want to make a green neon hoodie with spikes in the hood.\nbody,cuff,hem,hood,pocket,sleeve,yoke",
+ "value": {
+  "brief": "I want to make a green neon hoodie with spikes in the hood.",
+  "garment": "hoodie",
+  "collar": "none",
+  "pocket": "none",
+  "cuff": "none",
+  "sleeve": "long",
+  "fit": "regular",
+  "fabric": "cotton fleece",
+  "colors": {
+   "body": "#39ff14",
+   "sleeve": "#39ff14",
+   "cuff": "#39ff14",
+   "pocket": "#39ff14",
+   "hood": "#39ff14",
+   "yoke": "#39ff14",
+   "hem": "#39ff14"
+  },
+  "prints": {},
+  "features": {
+   "detail": "fringe",
+   "hood": "plain",
+   "pocket_style": "kangaroo",
+   "hem": "ribbed",
+   "cuff_style": "ribbed"
+  },
+  "assumed": [
+   "fabric",
+   "features.cuff_style",
+   "features.detail",
+   "features.hem",
+   "features.pocket_style",
+   "fit",
+   "sleeve"
+  ]
+ },
+ "savedAt": "2026-11-29T08:14:03.020Z"
+}

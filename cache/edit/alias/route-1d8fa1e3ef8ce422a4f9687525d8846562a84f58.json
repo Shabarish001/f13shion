@@ -1,0 +1,25 @@
+{
+ "kind": "route",
+ "key": {
+  "v": "e965c1917471b96e7a31f776a1cccd8bba623d17",
+  "model": "gemini-3.5-flash-lite@low",
+  "text": "add flower print please",
+  "garment": "dress",
+  "screen": "studio"
+ },
+ "value": {
+  "calls": [
+   {
+    "name": "place_graphic",
+    "args": {
+     "prompt": "flower print",
+     "pieceId": "bodice_front"
+    }
+   }
+  ],
+  "dropped": [],
+  "model": "gemini-3.5-flash-lite@low",
+  "ms": 3060
+ },
+ "savedAt": "2026-11-29T07:37:15.134Z"
+}

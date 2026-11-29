@@ -1,0 +1,56 @@
+{
+ "kind": "route",
+ "key": {
+  "v": "e965c1917471b96e7a31f776a1cccd8bba623d17",
+  "model": "gemini-3.5-flash-lite@low",
+  "text": "add a flowe print to it please",
+  "garment": "dress",
+  "parts": [
+   "belt",
+   "bodice",
+   "skirt",
+   "sleeve",
+   "waistband"
+  ],
+  "pieceIds": [
+   "bodice_back_left",
+   "bodice_back_right",
+   "bodice_front",
+   "neck_binding",
+   "skirt_back_left",
+   "skirt_back_right",
+   "skirt_front",
+   "sleeve_left",
+   "sleeve_right"
+  ],
+  "size": "M",
+  "measurements": {
+   "chest": 90,
+   "waist": 72,
+   "hip": 98,
+   "neck": 35,
+   "backLength": 72,
+   "shoulder": 39,
+   "sleeve": 60,
+   "wrist": 16,
+   "hipDepth": 20.5,
+   "rise": 26.5,
+   "inseam": 79
+  },
+  "screen": "sketch"
+ },
+ "value": {
+  "calls": [
+   {
+    "name": "change_design",
+    "args": {
+     "change": "flower print fabric"
+    }
+   }
+  ],
+  "dropped": [],
+  "model": "gemini-3.5-flash-lite@low",
+  "ms": 2079
+ },
+ "savedAt": "2026-11-29T07:25:25.119Z"
+}

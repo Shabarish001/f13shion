@@ -1,0 +1,37 @@
+{
+ "kind": "revise",
+ "key": {
+  "v": "f86e8d8aea083e2587e55772299272a8ba9eccc6",
+  "model": "gemini-3.8-flash",
+  "garment": "dress",
+  "brief": "make a gala dress please",
+  "request": "a gala dress, front view, laid flat",
+  "change": "flower print fabric"
+ },
+ "value": {
+  "brief": "make a floral print gala dress please",
+  "request": "a floral print gala dress, front view, laid flat",
+  "retryRequest": null,
+  "patch": {
+   "fields": {},
+   "features": {
+    "print": "floral"
+   },
+   "colors": {}
+  },
+  "changed": [
+   "print"
+  ],
+  "keepColors": false,
+  "want": {},
+  "edits": [
+   {
+    "find": "a gala dress",
+    "replace": "a floral print gala dress"
+   }
+  ],
+  "model": "gemini-3.8-flash",
+  "ms": 5082
+ },
+ "savedAt": "2026-11-29T07:25:30.677Z"
+}
