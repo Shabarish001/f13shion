@@ -1,0 +1,30 @@
+{
+ "kind": "route",
+ "key": {
+  "v": "535888d46ca4d09df204975a51fa63b7e1e64175",
+  "model": "gemini-3.5-flash-lite@low",
+  "text": "put a big logo",
+  "garment": "hoodie",
+  "screen": "studio",
+  "look": {
+   "screen": "studio",
+   "view": "back"
+  }
+ },
+ "value": {
+  "calls": [
+   {
+    "name": "place_graphic",
+    "args": {
+     "prompt": "logo",
+     "pieceId": "back",
+     "size": "large"
+    }
+   }
+  ],
+  "dropped": [],
+  "model": "gemini-3.5-flash-lite@low",
+  "ms": 1376
+ },
+ "savedAt": "2026-11-29T09:01:32.182Z"
+}

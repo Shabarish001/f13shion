@@ -1,0 +1,68 @@
+{
+ "kind": "route",
+ "key": {
+  "v": "535888d46ca4d09df204975a51fa63b7e1e64175",
+  "model": "gemini-3.5-flash-lite@low",
+  "text": "add a star here",
+  "garment": "shirt",
+  "parts": [
+   "body",
+   "collar",
+   "cuff",
+   "pocket",
+   "sleeve",
+   "yoke"
+  ],
+  "pieceIds": [
+   "back",
+   "collar",
+   "collar_stand",
+   "cuff_left",
+   "cuff_right",
+   "front_left",
+   "front_right",
+   "pocket",
+   "sleeve_left",
+   "sleeve_placket_left",
+   "sleeve_placket_right",
+   "sleeve_right",
+   "yoke"
+  ],
+  "size": "M",
+  "measurements": {
+   "chest": 104,
+   "neck": 40,
+   "backLength": 78,
+   "shoulder": 46,
+   "sleeve": 64,
+   "wrist": 17.5
+  },
+  "screen": "studio",
+  "look": {
+   "screen": "studio",
+   "pointing": {
+    "part": "sleeve",
+    "side": "right",
+    "pieceId": "sleeve_right",
+    "how": "click"
+   },
+   "view": "front-right"
+  },
+  "lv": "8f5f0b76850ab43d82a5340410d73b05310081c3"
+ },
+ "value": {
+  "calls": [
+   {
+    "name": "place_graphic",
+    "args": {
+     "prompt": "star",
+     "pieceId": "sleeve_right"
+    }
+   }
+  ],
+  "dropped": [],
+  "model": "gemini-3.5-flash-lite@low",
+  "ms": 1140
+ },
+ "savedAt": "2026-11-29T09:01:34.688Z"
+}

@@ -1,0 +1,66 @@
+{
+ "kind": "route",
+ "key": {
+  "v": "535888d46ca4d09df204975a51fa63b7e1e64175",
+  "model": "gemini-3.5-flash-lite@low",
+  "text": "put the logo on this piece",
+  "garment": "shirt",
+  "parts": [
+   "body",
+   "collar",
+   "cuff",
+   "pocket",
+   "sleeve",
+   "yoke"
+  ],
+  "pieceIds": [
+   "back",
+   "collar",
+   "collar_stand",
+   "cuff_left",
+   "cuff_right",
+   "front_left",
+   "front_right",
+   "pocket",
+   "sleeve_left",
+   "sleeve_placket_left",
+   "sleeve_placket_right",
+   "sleeve_right",
+   "yoke"
+  ],
+  "size": "M",
+  "measurements": {
+   "chest": 104,
+   "neck": 40,
+   "backLength": 78,
+   "shoulder": 46,
+   "sleeve": 64,
+   "wrist": 17.5
+  },
+  "screen": "pattern",
+  "selection": {
+   "part": null,
+   "piece": null
+  },
+  "look": {
+   "screen": "pattern",
+   "piece": "back"
+  },
+  "lv": "8f5f0b76850ab43d82a5340410d73b05310081c3"
+ },
+ "value": {
+  "calls": [
+   {
+    "name": "place_graphic",
+    "args": {
+     "prompt": "logo",
+     "pieceId": "back"
+    }
+   }
+  ],
+  "dropped": [],
+  "model": "gemini-3.5-flash-lite@low",
+  "ms": 941
+ },
+ "savedAt": "2026-11-29T09:01:35.668Z"
+}

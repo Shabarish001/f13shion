@@ -1,0 +1,34 @@
+{
+ "kind": "route",
+ "key": {
+  "v": "535888d46ca4d09df204975a51fa63b7e1e64175",
+  "model": "gemini-3.5-flash-lite@low",
+  "text": "make this red",
+  "garment": "hoodie",
+  "screen": "sketch",
+  "look": {
+   "screen": "sketch",
+   "pointing": {
+    "part": "sleeve",
+    "side": "left",
+    "how": "hover"
+   }
+  }
+ },
+ "value": {
+  "calls": [
+   {
+    "name": "recolor",
+    "args": {
+     "part": "sleeve",
+     "color": "#c8102e",
+     "colorName": "red"
+    }
+   }
+  ],
+  "dropped": [],
+  "model": "gemini-3.5-flash-lite@low",
+  "ms": 1299
+ },
+ "savedAt": "2026-11-29T09:01:33.519Z"
+}

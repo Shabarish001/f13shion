@@ -1,0 +1,29 @@
+{
+ "kind": "route",
+ "key": {
+  "v": "535888d46ca4d09df204975a51fa63b7e1e64175",
+  "model": "gemini-3.5-flash-lite@low",
+  "text": "put the logo on this piece",
+  "garment": "shirt",
+  "screen": "pattern",
+  "look": {
+   "screen": "pattern",
+   "piece": "back"
+  }
+ },
+ "value": {
+  "calls": [
+   {
+    "name": "place_graphic",
+    "args": {
+     "prompt": "logo",
+     "pieceId": "back"
+    }
+   }
+  ],
+  "dropped": [],
+  "model": "gemini-3.5-flash-lite@low",
+  "ms": 941
+ },
+ "savedAt": "2026-11-29T09:01:35.669Z"
+}
