@@ -105,7 +105,8 @@ export function makeAvatar(m: Omit<Measurements, "size">, body: Body = "man", ar
   const legs: Avatar["legs"] = [];
   const hx = body === "woman" ? 9.0 : 9.6;   // thighs never overlap (the push-out would depend on their order)
   for (const side of [1, -1] as const) {
-    const hip: V3 = [side * hx * k, 74, 0.4], knee: V3 = [side * (hx + 0.6) * k, 44, 1.2], ankle: V3 = [side * (hx + 1.2) * k, 7.5, -0.5];
+    // a relaxed stance: the feet a little apart, about hip width (Boris: "legs straight, at hip width")
+    const hip: V3 = [side * hx * k, 74, 0.4], knee: V3 = [side * (hx + 1.5) * k, 44, 1.2], ankle: V3 = [side * (hx + 3.5) * k, 7.5, -0.5];
     const rT = (body === "woman" ? 7.4 : 7.6) * k, rK = 5.3 * k, rA = 3.5 * k;
     capsules.push({ kind: "capsule", name: side > 0 ? "thigh_left" : "thigh_right", a: hip, b: knee, ra: rT, rb: rK });
     capsules.push({ kind: "capsule", name: side > 0 ? "shin_left" : "shin_right", a: knee, b: ankle, ra: rK, rb: rA });

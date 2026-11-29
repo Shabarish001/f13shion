@@ -121,7 +121,9 @@ export class Cloth {
     for (const o of objs) {
       const off = this.offsets.get(o.piece.id)!;
       const f = o.flat.flat, T = o.flat.tris;
-      const kb = STIFF_PATTERNS.has(o.piece.pattern) ? BEND_STIFF : this.phys.bend;
+      // (a sleeve is laid out as a wide tube round the shoulder: little shape memory, so its cap falls onto the
+      // shoulder instead of standing out like a pad)
+      const kb = STIFF_PATTERNS.has(o.piece.pattern) ? BEND_STIFF : /^sleeve/.test(o.piece.pattern) ? this.phys.bend * 0.25 : this.phys.bend;
       // a trouser leg longer than waist to floor (laid shorter by the wrap) rests at that length: otherwise the
       // extra length buckles all along the leg in small zigzag folds
       // (only below the knee-high line, so the seat and crotch keep their own lengths)

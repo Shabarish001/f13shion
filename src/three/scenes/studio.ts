@@ -13,7 +13,7 @@ import { canRecord, downloadBlob, recordCanvas } from "../anim/record";
 
 export const useStudio = create<{
   scene: ScenePreset; framing: "auto" | "full"; turntable: boolean; recording: boolean; recordError: string;
-}>(() => ({ scene: "studio", framing: "auto", turntable: false, recording: false, recordError: "" }));
+}>(() => ({ scene: "studio", framing: "full", turntable: false, recording: false, recordError: "" }));   // head to shoes by default (Boris)
 
 let active: { view: ShirtView } | null = null;
 let activeRec: { stop: () => void } | null = null;

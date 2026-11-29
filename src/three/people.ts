@@ -229,13 +229,13 @@ export function personGroup(gltf: GLTF, av: Avatar, pose: Pose = {}, opts: Outfi
       for (let i = 0; i < zone.length; i++) {
         if (zone[i] !== zoneOf) continue;
         const y = pos[3 * i + 1];
-        if (Math.abs(y - kn.y) > 3) continue;   // the knee: the trouser leg falls straight from it
+        if (y < kn.y + 8 || y > kn.y + 14) continue;   // the lower thigh: the trouser leg falls straight from there
         const c = at(y);
         ds.push(Math.hypot(pos[3 * i] - c.x, pos[3 * i + 2] + dz - c.z));
       }
     }
     ds.sort((a, b) => a - b);
-    const R = (ds[Math.floor(ds.length * 0.9)] ?? 6) + 1.4;
+    const R = (ds[Math.floor(ds.length * 0.9)] ?? 7) + 0.8;
     return { side, knee: kn, at, R };
   }).sort((a, b) => b.knee.x - a.knee.x);   // [left (+x), right]
   for (const { src, pos, free, zone, fitW, loose } of baked) {
@@ -288,8 +288,8 @@ export function personGroup(gltf: GLTF, av: Avatar, pose: Pose = {}, opts: Outfi
         if (hem) q.y = 6.8 + (ay - floorAnkle);
         if (zone[i] !== LEG_L && zone[i] !== LEG_R && !hem) return;
         const leg = legLines[q.x > 0 ? 0 : 1];
-        if (!leg || q.y > leg.knee.y + 22) return;
-        const t = Math.min(1, (leg.knee.y + 22 - q.y) / 22) ** 1.5;   // fades in from mid-thigh to the knee
+        if (!leg || q.y > leg.knee.y + 26) return;
+        const t = Math.min(1, (leg.knee.y + 26 - q.y) / 14) ** 1.5;   // fades in from mid-thigh, full from the lower thigh down
         const c = leg.at(q.y), dx = q.x - c.x, dz2 = q.z - c.z, d = Math.hypot(dx, dz2) || 1;
         const r = d + (Math.max(d, leg.R) - d) * t;
         q.x = c.x + (dx / d) * r; q.z = c.z + (dz2 / d) * r;
@@ -479,9 +479,8 @@ export function fitAvatarToPerson(av: Avatar, cloud: { x: number; y: number; z: 
     // a balloon below the chest; the bust and shoulder blades have their own shapes)
     const capped = s.y >= av.waistY - 2 && s.y < shoulderY - 10;   // between the waist and the chest; the hips keep it all
     const b = Math.max((z1 - z0) / 2, capped ? Math.min(pct(need, low ? 0.995 : 0.96), ((z1 - z0) / 2) * 1.08) : pct(need, low ? 0.995 : 0.96)) + room;
-    // over the shoulders the yoke and the collar stand are drafted to the dress form's slope: there the section keeps
-    // the form's girth, only grown where the person is bigger, and never by more than 1.5 cm
-    if (s.y > shoulderY + 1) return { y: s.y, a: Math.max(a + 0.6, s.a), b: Math.max(b + 0.8, s.b), zc };   // (a little more room on the trapezius)
+    // (the person's own shoulder line, a little room on the trapezius; never far inside the form's, the yoke is drafted to it)
+    if (s.y > shoulderY + 1) return { y: s.y, a: Math.max(a + 0.6, s.a * 0.8), b: Math.max(b + 0.8, s.b * 0.85), zc };
     return { y: s.y, a: Math.max(a, s.a * 0.85), b: Math.max(b, s.b * 0.85), zc };
   });
   const capsules = av.capsules.map((c) => ({ ...c }));
@@ -562,9 +561,10 @@ export function fitAvatarToPerson(av: Avatar, cloud: { x: number; y: number; z: 
     });
     if (out.length < 6) continue;
     const apex = out.reduce((m, p) => ((front ? p.z > m.z : p.z < m.z) ? p : m));
-    const R = part === "trap" ? 4 : 7, c: V3 = [apex.x, apex.y - 1, apex.z + (front ? -R : R)];
+    const R = part === "trap" ? 3 : 7, c: V3 = [apex.x, apex.y - (part === "trap" ? 0 : 1), apex.z + (front ? -R : R)];
     const near = out.filter((p) => Math.hypot(p.x - apex.x, p.y - apex.y, p.z - apex.z) < 9);   // that breast, not the armpit
-    const r = Math.min(R + 3, Math.max(R, ...near.map((p) => Math.hypot(p.x - c[0], p.y - c[1], p.z - c[2])))) + ROOM;
+    // (the trapezius: just its top point covered, a small ball, or the shoulders of a top would sit on it like pads)
+    const r = part === "trap" ? R + ROOM : Math.min(R + 3, Math.max(R, ...near.map((p) => Math.hypot(p.x - c[0], p.y - c[1], p.z - c[2])))) + ROOM;
     capsules.push({ kind: "capsule", name: `${part}_${side > 0 ? "left" : "right"}`, a: [c[0], c[1] + 1, c[2]], b: [c[0], c[1] - 1, c[2]], ra: r, rb: r });
   }
   return { ...av, torso, capsules, arms, legs };

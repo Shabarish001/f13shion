@@ -125,7 +125,7 @@ export class ShirtView {
   /** Called every frame before the physics (scene presets: src/three/scenes). */
   readonly tickers = new Set<(dt: number) => void>();
   /** "full": frame the whole body, head to shoes (scenes/camera.ts); "auto" does so when the garment covers the legs. */
-  framing: "auto" | "full" | "garment" = "auto";
+  framing: "auto" | "full" | "garment" = "full";   // head to shoes by default (Boris)
 
   constructor(private host: HTMLElement, measurementsM: Omit<Measurements, "size">) {
     this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });   // captures render right before reading (C: perf)
@@ -383,6 +383,8 @@ export class ShirtView {
     // a colour, print or fabric change keeps the saved input current (a later body or pose change replays it)
     if (input.texturesOnly && this.lastInput) this.lastInput = { ...this.lastInput, pieces: input.pieces, spec: input.spec };
     if (!input.texturesOnly) {
+      // a new garment: the camera frames the whole body again, even after the user turned it
+      if (this.lastInput && this.lastInput.spec.garment !== input.spec.garment) this.userMoved = false;
       this.lastInput = input;
       // the dress form follows the pattern's body (a dress is drafted on the women's chart: chest 90, shoulder 39,
       // neck 35), so its shoulders and neck are the person's and not the men's M
