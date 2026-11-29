@@ -135,8 +135,9 @@ export class ShirtView {
     this.renderer.domElement.style.width = "100%";
     this.renderer.domElement.style.height = "100%";
 
-    this.scene.background = new THREE.Color(0xf4f2ee);
-    this.scene.fog = new THREE.Fog(0xf4f2ee, 500, 1100);
+    // a photo studio's grey sweep: darker above, light at the floor, and the floor fading into it
+    this.scene.background = studioBackdrop();
+    this.scene.fog = new THREE.Fog(0xdcdcdc, 450, 1000);
     const pmrem = new THREE.PMREMGenerator(this.renderer);
     this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
     this.scene.environmentIntensity = 0.4;
@@ -163,9 +164,11 @@ export class ShirtView {
     });
 
     // Studio light: soft room reflections, a key light with soft floor shadows, a fill and a rim from behind.
-    this.scene.add(new THREE.HemisphereLight(0xffffff, 0xd9d3ca, 0.35));
-    const key = new THREE.DirectionalLight(0xfffaf2, 2.8);
-    key.position.set(140, 260, 200);
+    this.scene.add(new THREE.HemisphereLight(0xffffff, 0xcfcfcf, 0.5));
+    // a large soft key from the front, a little to the side and high (as a studio softbox), so the face and the
+    // garment are evenly lit and the body leaves a soft contact shadow at its feet
+    const key = new THREE.DirectionalLight(0xfffaf4, 2.4);
+    key.position.set(90, 300, 260);
     key.castShadow = true;
     key.shadow.mapSize.set(2048, 2048);
     key.shadow.camera.left = -130; key.shadow.camera.right = 130;
@@ -176,7 +179,7 @@ export class ShirtView {
     key.shadow.bias = -0.0004;
     key.shadow.normalBias = 0.4;
     this.scene.add(key);
-    const fill = new THREE.DirectionalLight(0xeef3ff, 0.55);
+    const fill = new THREE.DirectionalLight(0xf2f5ff, 0.8);
     fill.position.set(-220, 120, 120);
     this.scene.add(fill);
     const rim = new THREE.DirectionalLight(0xffffff, 1.6);
@@ -185,7 +188,7 @@ export class ShirtView {
 
     const floor = new THREE.Mesh(
       new THREE.CircleGeometry(400, 64),
-      new THREE.MeshStandardMaterial({ color: 0xebe7e1, roughness: 1 }),
+      new THREE.MeshStandardMaterial({ color: 0xe2e2e2, roughness: 1 }),
     );
     floor.rotation.x = -Math.PI / 2;
     floor.receiveShadow = true;
@@ -792,4 +795,22 @@ function morphStart(old: { nx: Float32Array; pos: Float32Array }, o: PieceObject
     moved = Math.max(moved, Math.abs(out[3 * i] - o.rest[3 * i]), Math.abs(out[3 * i + 1] - o.rest[3 * i + 1]), Math.abs(out[3 * i + 2] - o.rest[3 * i + 2]));
   }
   return moved > 0.05 ? out : null;
+}
+
+/** A studio's grey sweep as the background: mid grey above, fading to near white at the bottom of the view. */
+function studioBackdrop(): THREE.Texture {
+  const c = document.createElement("canvas");
+  c.width = 4; c.height = 256;
+  const g = c.getContext("2d");
+  if (g) {
+    const grad = g.createLinearGradient(0, 0, 0, 256);
+    grad.addColorStop(0, "#a9abae");
+    grad.addColorStop(0.55, "#cfd0d2");
+    grad.addColorStop(1, "#e6e6e6");
+    g.fillStyle = grad;
+    g.fillRect(0, 0, 4, 256);
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
 }

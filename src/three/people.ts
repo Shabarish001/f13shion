@@ -171,7 +171,7 @@ export function personGroup(gltf: GLTF, av: Avatar, pose: Pose = {}, opts: Outfi
   };
   // base clothes: one level set (positive inside) and its colour per vertex
   const ankleY = W(`foot${sideName(1)}`).y * k, waistY = hipY + 9, neckY = av.neckCenter[1] - 2;
-  const PANTS = [0.07, 0.075, 0.09], TEE = [0.93, 0.93, 0.92], SHOES = [0.05, 0.045, 0.045];
+  const PANTS = [0.07, 0.075, 0.09], TEE = [0.93, 0.93, 0.92], SHOES = [0.9, 0.9, 0.88]   // white ankle socks above the sneakers;
   const baseCover = (x: number, y: number, z: number, part: number): [number, number[]] => {
     let f = -10, col = PANTS;
     const take = (g: number, c: number[]) => { if (g > f) { f = g; col = c; } };
@@ -285,9 +285,9 @@ export function personGroup(gltf: GLTF, av: Avatar, pose: Pose = {}, opts: Outfi
       const shoes = parts.length ? mergeGeometries(parts) : null;
       parts.forEach((g) => g.dispose());
       if (shoes) {
-        // matte near-black leather on a dark brown sole (vertex colours, linear)
+        // white leather sneakers on a light rubber sole (vertex colours, linear), matte
         const m = new THREE.Mesh(shoes, new THREE.MeshPhysicalMaterial({
-          name: "base_shoes", vertexColors: true, roughness: 0.72, sheen: 0.25, sheenColor: new THREE.Color(0x3a3029), sheenRoughness: 0.8, side: THREE.DoubleSide,
+          name: "base_shoes", vertexColors: true, roughness: 0.62, sheen: 0.2, sheenColor: new THREE.Color(0xffffff), sheenRoughness: 0.8, side: THREE.DoubleSide,
         }));
         m.name = "base_shoes"; m.castShadow = true; m.receiveShadow = true;
         out.add(m);
@@ -342,6 +342,24 @@ function radiusAround(cloud: { x: number; y: number; z: number; zone: number; sh
   return [Math.max(floor, pct(head, q)), Math.max(floor * 0.8, pct(tail, q))];
 }
 
+/** A limb's axis through the middle of its flesh: the centres of its slices near each end, carried out to a and b. */
+function centredAxis(cloud: { x: number; y: number; z: number; zone: number }[], zones: number[], a: V3, b: V3): [V3, V3] | null {
+  const ab = sub3(b, a), L2 = ab[0] ** 2 + ab[1] ** 2 + ab[2] ** 2;
+  const sum = [[0, 0, 0, 0], [0, 0, 0, 0]];
+  for (const p of cloud) {
+    if (!zones.includes(p.zone)) continue;
+    const t = ((p.x - a[0]) * ab[0] + (p.y - a[1]) * ab[1] + (p.z - a[2]) * ab[2]) / L2;
+    const k = t > 0.25 && t < 0.4 ? 0 : t > 0.7 && t < 0.85 ? 1 : -1;
+    if (k < 0) continue;
+    sum[k][0] += p.x - ab[0] * t; sum[k][1] += p.y - ab[1] * t; sum[k][2] += p.z - ab[2] * t; sum[k][3]++;
+  }
+  if (sum[0][3] < 10 || sum[1][3] < 10) return null;
+  // each mean is the offset of that slice's centre from the joint line (moved back to t = 0)
+  const o0 = sum[0].slice(0, 3).map((v) => v / sum[0][3]), o1 = sum[1].slice(0, 3).map((v) => v / sum[1][3]);
+  const off0: V3 = [o0[0] - a[0], o0[1] - a[1], o0[2] - a[2]], off1: V3 = [o1[0] - a[0], o1[1] - a[1], o1[2] - a[2]];
+  return [[a[0] + off0[0], a[1] + off0[1], a[2] + off0[2]], [b[0] + off1[0], b[1] + off1[1], b[2] + off1[2]]];
+}
+
 /**
  * The collision shapes rebuilt round the person (the body itself is never deformed): every torso section to the
  * body's girth and centre at that height, the arm and leg capsules on the person's own joints with the limbs'
@@ -364,7 +382,8 @@ export function fitAvatarToPerson(av: Avatar, cloud: { x: number; y: number; z: 
     const need = near.filter((p) => Math.abs(p.x) < 0.7 * a).map((p) => Math.abs(p.z - zc) / Math.sqrt(1 - (p.x / a) ** 2));
     // (never much deeper than the body itself: a squarer slice than an ellipse would otherwise blow the shape up into
     // a balloon below the chest; the bust and shoulder blades have their own shapes)
-    const b = Math.max((z1 - z0) / 2, Math.min(pct(need, 0.96), ((z1 - z0) / 2) * 1.08)) + ROOM;
+    const capped = s.y >= av.waistY - 2 && s.y < shoulderY - 10;   // between the waist and the chest; the hips keep it all
+    const b = Math.max((z1 - z0) / 2, capped ? Math.min(pct(need, 0.96), ((z1 - z0) / 2) * 1.08) : pct(need, 0.96)) + ROOM;
     // over the shoulders the yoke and the collar stand are drafted to the dress form's slope: there the section keeps
     // the form's girth, only grown where the person is bigger, and never by more than 1.5 cm
     if (s.y > shoulderY + 1) return { y: s.y, a: Math.max(a + 0.6, s.a), b: Math.max(b + 0.8, s.b), zc };   // (a little more room on the trapezius)
@@ -386,7 +405,8 @@ export function fitAvatarToPerson(av: Avatar, cloud: { x: number; y: number; z: 
     const hand = capsules.find((q) => q.name === `hand_${side}`);
     if (hand) {
       hand.a = [j.wrist[0] + dir[0] * 2, j.wrist[1] + dir[1] * 2, j.wrist[2] + dir[2] * 2];
-      hand.b = [j.wrist[0] + dir[0] * 10, j.wrist[1] + dir[1] * 10, j.wrist[2] + dir[2] * 10];
+      hand.b = [j.wrist[0] + dir[0] * 14, j.wrist[1] + dir[1] * 14, j.wrist[2] + dir[2] * 14];
+      hand.ra = 4.2; hand.rb = 3.6;   // the relaxed hand, palm and curled fingers (a skirt or tail falls outside it)
     }
     const lu = Math.max(1, len3(sub3(j.elbow, j.shoulder))), lf = Math.max(1, len3(sub3(j.wrist, j.elbow)));   // never 0 (no NaN radius)
     const upv = norm3([arm.side * -dir[1], Math.abs(dir[0]), 0]);
@@ -403,9 +423,15 @@ export function fitAvatarToPerson(av: Avatar, cloud: { x: number; y: number; z: 
     // below the seat (the torso holds the hips); with base trousers under a top, from the hip down and all of
     // them inside (a shirt tail falls over the thighs)
     const under = cloud.some((p) => p.shell);
-    const th = radiusAround(cloud, zones, j.hip, j.knee, 5, under ? 0.05 : 0.25, under ? 0.995 : 0.98),
+    const th = radiusAround(cloud, zones, j.hip, j.knee, 5, under ? 0.15 : 0.25, 0.98),
       sh = radiusAround(cloud, zones, j.knee, j.ankle, 3.5);
-    set(`thigh_${side}`, j.hip, j.knee, th);
+    // the thigh's capsule on the thigh itself: its axis through the middle of the flesh (the hip joint sits to one
+    // side of it), so it does not stand out past the hip
+    const axis = centredAxis(cloud, zones, j.hip, j.knee);
+    if (axis) {
+      const r = radiusAround(cloud, zones, axis[0], axis[1], 5, 0.2, 0.97);
+      set(`thigh_${side}`, axis[0], axis[1], r);
+    } else set(`thigh_${side}`, j.hip, j.knee, th);
     set(`shin_${side}`, j.knee, j.ankle, sh);
     const l1 = Math.max(1, len3(sub3(j.knee, j.hip))), l2 = Math.max(1, len3(sub3(j.ankle, j.knee)));
     // the foot capsule moves with the person's own ankle (the shoes are drawn on its feet)
@@ -577,6 +603,41 @@ function slimWrist(av: Avatar, p: { x: number; y: number; z: number }, side: 1 |
   return true;
 }
 
+/** A tiling relief of skin pores (a normal map drawn once): small random dimples over a soft larger grain. */
+let pores: THREE.Texture | null = null;
+function poreNormals(): THREE.Texture | null {
+  if (pores) return pores;
+  if (typeof document === "undefined") return null;
+  const N = 256, h = new Float32Array(N * N);
+  let seed = 7;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  // dimples: a few thousand small pits, wrapped round the edges so the tile repeats seamlessly
+  for (let k = 0; k < 2600; k++) {
+    const cx = rnd() * N, cy = rnd() * N, r = 0.8 + rnd() * 1.6, d = 0.4 + rnd() * 0.6;
+    for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) {
+      const x = (Math.floor(cx) + dx + N) % N, y = (Math.floor(cy) + dy + N) % N;
+      const q = Math.hypot(Math.floor(cx) + dx - cx, Math.floor(cy) + dy - cy) / r;
+      if (q < 1) h[y * N + x] -= d * (1 - q * q);
+    }
+  }
+  const c = document.createElement("canvas");
+  c.width = N; c.height = N;
+  const g = c.getContext("2d");
+  if (!g) return null;
+  const img = g.createImageData(N, N);
+  const at = (x: number, y: number) => h[((y + N) % N) * N + ((x + N) % N)];
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    const nx = (at(x - 1, y) - at(x + 1, y)) * 0.8, ny = (at(x, y - 1) - at(x, y + 1)) * 0.8, l = Math.hypot(nx, ny, 1);
+    const o = 4 * (y * N + x);
+    img.data[o] = 128 + (127 * nx) / l; img.data[o + 1] = 128 + (127 * ny) / l; img.data[o + 2] = 128 + 127 / l; img.data[o + 3] = 255;
+  }
+  g.putImageData(img, 0, 0);
+  pores = new THREE.CanvasTexture(c);
+  pores.wrapS = pores.wrapT = THREE.RepeatWrapping;
+  pores.repeat.set(14, 14);
+  return pores;
+}
+
 /**
  * Materials that do not look like plastic: skin with a soft reddish sheen (light scattered under the skin) and a
  * low specular; hair, brows and lashes cut out by their alpha (no sorting trouble); eyes glossy.
@@ -585,7 +646,9 @@ function personMaterial(sm: THREE.MeshStandardMaterial): THREE.Material {
   const name = sm.name;
   if (/_skin$/.test(name)) {
     const m = new THREE.MeshPhysicalMaterial({
-      name, map: sm.map, roughness: 0.52, metalness: 0, specularIntensity: 0.35,
+      name, map: sm.map, roughness: 0.6, metalness: 0, specularIntensity: 0.28,
+      // fine pores and creases in the skin's surface (a tiled relief), so the light breaks up as on real skin
+      normalMap: poreNormals(), normalScale: new THREE.Vector2(0.35, 0.35),
       sheen: 0.45, sheenColor: new THREE.Color(0xff9c85), sheenRoughness: 0.55,
     });
     // the underwear: dark jersey wherever the "under" level set is positive, a crisp antialiased edge
@@ -681,7 +744,7 @@ function sculptTorso(body: { pos: Float32Array; zone: Uint8Array }[], sh: number
 }
 
 /**
- * A plain derby round one foot's skin points (cm): along the foot's own axis (heel to toe), each cross-section a
+ * A plain low sneaker round one foot's skin points (cm): along the foot's own axis (heel to toe), each cross-section a
  * rounded box as wide as the foot there plus the leather, its height following a shoe's profile (the heel counter
  * and collar at the back, the instep, a low toe box), the toe and heel rounded off, the sole flat on the floor.
  */
@@ -730,7 +793,8 @@ function shoeGeometry(pts: V3[]): THREE.BufferGeometry | null {
       const y = Math.max(0.05, h / 2 + (h / 2) * ey);
       const sole = y < 1.3, ww = w * (sole ? 1.04 : 1);
       pos.push(cx + px * ex * ww, y, cz + pz * ex * ww);
-      col.push(...(sole ? [0.035, 0.03, 0.027] : [0.012, 0.009, 0.008]));
+      // white leather sneakers (linear colours): off-white uppers, a light grey rubber sole with a thin darker welt line
+      col.push(...(y < 0.35 ? [0.32, 0.32, 0.31] : sole ? (y > 1.05 ? [0.42, 0.42, 0.41] : [0.62, 0.62, 0.6]) : [0.8, 0.79, 0.76]));
     }
   }
   for (let u = 0; u < NU; u++)
