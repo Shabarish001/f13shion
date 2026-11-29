@@ -25,6 +25,9 @@
 .gl-ib[aria-expanded="true"]::after { display: none; }
 .gl-dock--r .gl-ib[data-tip]::after { left: auto; right: 0; transform: translate(0, -3px); }
 .gl-dock--r .gl-ib[data-tip]:hover::after { transform: none; }
+/* Simulate sits at the window's left edge: its tip (with the solver's long status) opens rightwards, not off-screen */
+.gl-dock--l .gl-ib--sim[data-tip]::after { left: 0; transform: translate(0, -3px); }
+.gl-dock--l .gl-ib--sim[data-tip]:hover::after, .gl-dock--l .gl-ib--sim[data-tip]:focus-visible::after { transform: none; }
 
 /* simulate: the one primary action, with the solver's state in words */
 .gl-ib--sim { background: var(--inv); color: var(--invfg); padding: 0 12px 0 10px; }
