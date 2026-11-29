@@ -66,6 +66,30 @@ Wordmark: Michroma "F13SHION".
 - Edit state A3 has a slightly rolled left cuff; re-settle with the stiffer cloth.
 - HeyGen sign-in is missing locally, so no music bed yet (only SFX). Ask Luc, or use a CC0 track.
 
+
+## Update 2026-11-29 (cloud session) — newest wins
+
+- **Direction (Luc via the coordinating session):** cinematic + **shiny chrome look** (`LOOK=chrome`) — glossy form, strong
+  key/rim, slow push-ins/orbits, shallow DOF, light sweeps/flares, beat-synced punch-ins and flashes, cream→cobalt snap on a
+  beat. Keep the reference's workflow grammar (app window, cursor, points/lines on the body, fills, sewing lines, PiP).
+  Supers: Michroma, 0.3 s on, held, hard cut. Still no n8n anywhere. Low-res test clips + 60 s animatic first; full renders
+  only after Luc approves the animatic.
+- **Music (final):** "Fashion Diva House" — Kulakovka (Pixabay Content License), `video/assets/audio/music-diva-house.mp3`.
+  120 BPM (librosa fit 120.03 BPM over 124 beats, max residual 29 ms; source: this session). Downbeats 1.48 + 2n s; drop
+  (kick in) 15.48; lift 31.48. Shot map: open 0–3.48 · describe –7.48 · draw on body –16.48 (fill floods on 15.48) ·
+  sketch –19.48 · pattern –23.48 · floating pattern/sew –35.48 (fly 27.48, SIMULATE 29.48, sweep 31.48) · edit –45.48
+  (cobalt snap 39.48) · PDP –53.48 (PUBLISHED 51.48) · close (words 55.48/55.98/56.48/56.98, wordmark 57.48, fade 59–60).
+- **Tools here:** download.blender.org and cdn.pixabay.com are blocked from the cloud container. Blender = **4.2 LTS as the
+  `bpy` PyPI module** in `/opt/bpyenv` (shim `/usr/local/bin/blender` maps `blender -b --python x.py -- args`). Scripts are
+  ported (Principled input names, geometry-node interface, Eevee Next). Eevee runs on software GL (needs libegl1 +
+  libgl1-mesa-dri): ~9 s/frame at 960×540, 8 samples. Don't run sims and renders at the same time (both crawl).
+- **Cloth:** start pose now folds the front/back over the measured shoulder line (arc-length preserving), and the cloth's
+  rest shape is the flat pattern (`Rest` shape key → `rest_shape_key`), so no snap at sim start. Still being tuned: with
+  T45/S15 the tee shears and twists round the body after gravity comes on.
+- **Animatic:** `video/index.html` is now one continuous composition (old slideshow compositions deleted). 3D clips go in
+  `video/assets/video/{body,sew,edit}.mp4`; `assets/data/track_body.js` = per-frame screen positions of the click points
+  exported from `shot_body.py`.
+
 ## Rules
 
 - Storyboard → Luc approves → render. Never render a full batch unapproved.
