@@ -1,0 +1,58 @@
+/* Mark a zone and ask for a change (studio). Motion: Luc's tokens (docs/design/motion.md). */
+.mk-badge { display: inline-block; min-width: 15px; height: 15px; margin-left: 6px; padding: 0 4px; border-radius: 8px; background: #ff9a1f; color: #111; font-size: 10px; line-height: 15px; text-align: center; }
+body.mk-on .gl-3d-body canvas { cursor: crosshair; }
+body.mk-on .pe-piece[data-piece] { cursor: crosshair; }
+
+.mk-pop { width: 320px; animation: mk-in var(--mo-d2, 200ms) var(--mo-ease, ease-out) both; }
+.mk-where { font-weight: 600; }
+.mk-pieces { font-size: 10.5px; color: var(--mu); margin: -2px 0 6px; overflow-wrap: anywhere; }
+.mk-row { display: flex; gap: 6px; align-items: center; }
+.mk-row input { flex: 1; }
+.mk-mic { flex: none; width: 32px; height: 32px; }
+.mk-tries { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+.mk-tries .gl-chip { font-size: 12px; }
+.mk-pop .c3-pop-f [data-mk="recommend"]:not(:disabled):hover { background: #ff9a1f; color: #111; border-color: #ff9a1f; }
+
+.mk-pin { border-color: #ff9a1f !important; }
+.mk-pin--open, .mk-pin--failed { background: #ff9a1f !important; color: #111 !important; }
+.mk-pin--approved { background: #1a7f37 !important; border-color: #1a7f37 !important; color: #fff !important; }
+.mk-pin.is-open { box-shadow: 0 0 0 4px color-mix(in srgb, #ff9a1f 35%, transparent); }
+.mk-pin { animation: mk-land var(--mo-d3, 320ms) var(--mo-ease-land, ease-out) both; }
+
+.mk-list { position: fixed; z-index: 61; max-width: 340px; padding: 8px 10px; pointer-events: auto; font-size: 12.5px;
+  background: var(--pn); backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur); border: 1px solid var(--ln); box-shadow: var(--sh);
+  animation: mk-in var(--mo-d2, 200ms) var(--mo-ease, ease-out) both; }
+.mk-list-row { display: flex; align-items: center; gap: 6px; margin-top: 6px; }
+.mk-list-row button { border: 1px solid var(--ln); background: var(--solid); color: inherit; cursor: pointer; font: inherit; font-size: 12px; padding: 1px 7px; }
+.mk-list-row button:hover { background: var(--fg); color: var(--invfg); }
+.mk-list-n { background: #ff9a1f !important; color: #111 !important; border-color: #ff9a1f !important; font-family: var(--mono) !important; }
+.mk-list-row .mk-ok:hover { background: #1a7f37; color: #fff; border-color: #1a7f37; }
+.mk-list-t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mk-list-t i { color: var(--mu); font-style: normal; }
+
+.mk-status { position: fixed; z-index: 62; translate: -50% 0; padding: 5px 12px; font-size: 12.5px; pointer-events: none; max-width: 520px;
+  background: var(--pn); backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur); border: 1px solid var(--ln); box-shadow: var(--sh);
+  animation: mk-in var(--mo-d2, 200ms) var(--mo-ease, ease-out) both; }
+.mk-status--done { border-color: #1a7f37; }
+.mk-status--failed { border-color: var(--danger, #b42318); color: var(--danger, #b42318); }
+
+/* on the pattern (piece cm) */
+.mk-pat { pointer-events: none; }
+.mk-zone { opacity: .5; }
+.mk-zone circle { fill: #e0218a; }
+.mk-zone--rec circle { fill: #ff9a1f; }
+.mk-zone--flash circle { fill: #22c55e; }
+.mk-zone--flash { animation: mk-flash 3s var(--mo-ease-inout, ease-in-out) both; }
+.mk-ppin { pointer-events: auto; cursor: pointer; }
+.mk-ppin rect { fill: #ff9a1f; stroke: #fff; stroke-width: .3; }
+.mk-ppin text { fill: #111; font-family: var(--mono, monospace); font-weight: 600; }
+.mk-ppin.is-open rect { stroke: #111; stroke-width: .5; }
+
+@keyframes mk-in { from { opacity: 0; transform: translateY(var(--mo-rise, 6px)); } }
+@keyframes mk-land { from { opacity: 0; scale: .6; } }
+@keyframes mk-flash { 0% { opacity: 0; } 10% { opacity: .8; } 30% { opacity: .45; } 50% { opacity: .75; } 75% { opacity: .5; } 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .mk-pop, .mk-list, .mk-status, .mk-pin { animation: none; }
+  .mk-zone--flash { animation: mk-fade .16s ease-out both; }
+  @keyframes mk-fade { from { opacity: 0; } to { opacity: .5; } }
+}

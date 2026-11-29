@@ -22,6 +22,7 @@ import { Sewing2D } from "../../three/Sewing2D";   // "Sewing" toggle: CLO-style
 import { useSewing } from "../../three/sewingView";
 import { undoLatest } from "../../voice/router";
 import "./editor.css";
+import { PatternMark } from "../../mark/PatternMark";   // a zone marked in the studio (src/mark)
 
 type Mode = "pieces" | "fabric";
 type Box = { x: number; y: number; w: number; h: number };
@@ -747,7 +748,7 @@ export function PatternEditor() {
           const cls = ["pe-piece", (p.id === selectedId || litIds.includes(p.id)) && "is-selected", !first && "is-copy", moving && "is-moving",
             mode === "fabric" && problems.has(pl.key) && "is-problem"].filter(Boolean).join(" ");
           return (
-            <g key={first ? p.id : pl.key} className={cls} style={{ transform: `translate(${dx}px, ${dy}px)` }}
+            <g key={first ? p.id : pl.key} className={cls} style={{ transform: `translate(${dx}px, ${dy}px)` }} data-piece={p.id}
               tabIndex={first ? 0 : -1} aria-label={p.name}
               onClick={() => { if (!join) { selectPiece(p.id); setGraphicSel(null); pickSeam(null); } }}
               onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); selectPiece(p.id); } }}
@@ -793,6 +794,7 @@ export function PatternEditor() {
                 {grainArrow(p).map((l, i) => <polyline key={`g${i}`} points={l.map(([x, y]) => `${x},${y}`).join(" ")} className="pe-grain" />)}
                 {p.notches.map((nt, i) => { const [[ax, ay], [bx, by]] = notchSlit({ ...p, outline }, nt); return <line key={i} x1={ax} y1={ay} x2={bx} y2={by} className="pe-notch" />; })}
                 <Marks marks={marks.get(p.id) ?? []} />
+                <PatternMark pieceId={p.id} scale={(11 * cmPerPx) / 2.6} />
                 {p.graphics.map((g) => {
                   const live = gDrag && gDrag.id === g.id ? gDrag : g;
                   const w = g.widthCm, h = w / svgAspect(g.svg);

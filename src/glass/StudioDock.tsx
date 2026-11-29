@@ -12,6 +12,7 @@ import { SCENES, type ScenePreset } from "../three/scenes/presets";
 import { recordClip, useStudio } from "../three/scenes/studio";
 import { useViewState, type ViewName } from "../ar/viewState";
 import { CommentToggle } from "../agent/Comments3D";
+import { MarkToggle } from "../mark/MarkTool";
 import { SwatchTray } from "./StudioStage";
 import { IcCamera, IcCollapse, IcExpand, IcFabric, IcPanel, IcPattern, IcPause, IcPlay, IcRecord, IcRunway, IcScene, IcSliders, IcStrain, IcSwatch, IcTurn, IcCube, IcSpark, IcWire } from "./icons";
 import "./dock.css";
@@ -111,6 +112,7 @@ export function StudioDock({ more, setMore, immersive, setImmersive, pattern, se
         </div>
         <span className="gl-dock-sep" />
         <span className="gl-ib-wrap gl-ib-comment"><CommentToggle /></span>
+        <span className="gl-ib-wrap gl-ib-comment"><MarkToggle /></span>
         <IconBtn label="Camera" tip="Camera: views, full body, turntable" expanded={open === "camera"} onClick={() => toggle("camera")}><IcCamera /></IconBtn>
         <IconBtn label="Scene" tip="Scene, runway and clip" expanded={open === "scene"} onClick={() => toggle("scene")}><IcScene /></IconBtn>
         <IconBtn label="Swatches" tip="Fabric and colour swatches: drag onto the garment" expanded={open === "swatch"} onClick={() => toggle("swatch")}><IcSwatch /></IconBtn>

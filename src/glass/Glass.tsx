@@ -56,6 +56,7 @@ import { PlanCard } from "../agent/PlanCard";
 import { FloatingChat } from "../agent/FloatingChat";
 import { useAgent } from "../agent/state";
 import { CommentToggle, Comments3D } from "../agent/Comments3D";
+import { MarkLayer } from "../mark/MarkTool";
 import { useC3 } from "../agent/comments3dState";
 import { Spotlight } from "../agent/Spotlight";
 import { registerGo } from "../agent/ui";
@@ -789,6 +790,7 @@ function StudioScreen() {
         <RealLayer />
         <Comments3D />
         <SeamTag />
+        <MarkLayer />
       </section>
       <section className={`gl-panel gl-2d${imm && !layout.pattern ? " is-closed" : ""}`} aria-label="2D pattern window" aria-hidden={imm && !layout.pattern ? true : undefined}>
         {!imm && <SplitHandle grid={grid} />}
