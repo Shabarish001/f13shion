@@ -12,6 +12,7 @@ A voice-driven fashion studio, built on F13 Espresso in two days at the Big Berl
 <a href="docs/f13shion-F13-Espresso-report.pdf"><img alt="Full report for the F13 team" src="https://img.shields.io/badge/report-for%20the%20F13%20team-ffb020?style=flat-square"></a>
 <img alt="Built on F13 Espresso" src="https://img.shields.io/badge/built%20on-F13%20Espresso-3d5bd9?style=flat-square">
 <img alt="Big Berlin Hack, F13 challenge" src="https://img.shields.io/badge/Big%20Berlin%20Hack-F13%20challenge%20·%2028–29%20Nov%202026-5f7fe0?style=flat-square">
+<a href="LICENSE"><img alt="MIT License" src="https://img.shields.io/badge/license-MIT-informational?style=flat-square"></a>
 <img alt="TypeScript, React, three.js" src="https://img.shields.io/badge/TypeScript%20·%20React%20·%20three.js-informational?style=flat-square">
 
 **Live:** [f13shion.onrender.com](https://f13shion.onrender.com) · [f13shion.vercel.app](https://f13shion.vercel.app)
@@ -379,5 +380,9 @@ own. Answers are saved in `cache/research-*.json`, so demo mode replays them.
 ## Team
 
 Built in two days at the **Big Berlin Hack** by **Luc** (app and design), **Juan** (pattern) and **Boris** (3D).
+
+## License
+
+[MIT](LICENSE). The code is open source. The F13 Espresso, Gemini, Gradium and Tavily answers saved in `cache/` and the media in `docs/` are outputs of those services, included so the demo runs offline; each service's own terms apply to them.
 
 <p align="center"><sub>Thank you, F13. In two days F13 Espresso became the backbone of a product that goes from a spoken idea to a factory-ready garment. We would love to keep building on it.</sub></p>
