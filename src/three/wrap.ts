@@ -431,10 +431,10 @@ function sideHemY(p: Piece, cx = (p.bbox[0] + p.bbox[2]) / 2): number {
 }
 
 /** A skirt panel hangs from the waist: x round the body (front or back half), y down, girth from the panel. */
-function skirtMap(av: Avatar, p: Piece, twins: Piece[] = [p]): Mapper {
+function skirtMap(av: Avatar, p: Piece, twins: Piece[] = [p], yTop = av.waistY): Mapper {
   const back = /back/.test(p.pattern);
   const y0 = p.bbox[1];
-  const yw = av.waistY;
+  const yw = yTop;
   const ySide = sideHemY(p, (Math.min(...twins.map((q) => q.bbox[0])) + Math.max(...twins.map((q) => q.bbox[2]))) / 2);
   return (x, y) => {
     // a panel cut in halves (centre back seam) is placed as the whole panel it is half of
@@ -564,6 +564,21 @@ function snapPoints(piece: Piece, base: Mapper, seams: Seam[], placed: Map<strin
   return out;
 }
 
+/** Mean height of the already placed side this piece is sewn to (a skirt's bodice waist line), or null. */
+function partnerY(piece: Piece, seams: Seam[], placed: Map<string, Mapper>, pieces: Map<string, Piece>): number | null {
+  let sum = 0, n = 0;
+  for (const s of seams) {
+    if (s.type !== "seam" || !s.b || !isSide(s.a)) continue;
+    const other = s.a.piece === piece.id ? s.b : s.b.piece === piece.id ? s.a : null;
+    if (!other || other.piece === piece.id) continue;
+    const om = placed.get(other.piece), op = pieces.get(other.piece);
+    if (!om || !op || /^skirt_/.test(op.pattern)) continue;
+    const w = walkSide(op.outline, other);
+    for (let i = 0; i <= 8; i++) { const [x, y] = sidePoint(op.outline, w, i / 8); sum += om(x, y).y; n++; }
+  }
+  return n ? sum / n : null;
+}
+
 function withPushOut(av: Avatar, m: Mapper, gap = SKIN_GAP, maxGap = MAX_GAP): Mapper {
   // never further than MAX_GAP off the body (spikes lie down), never inside it
   return (x, y) => { const p = m(x, y); pullIn(av, p, maxGap); pushOut(av, p, gap); return p; };
@@ -658,7 +673,9 @@ export function placePieces(pieceList: Piece[], seams: Seam[], av: Avatar, opts:
         break;
       }
       case "stand": base = neckRing(av, p, "stand", standH, seams, pieces); break;
-      case "skirt": base = skirtMap(av, p, pieceList.filter((q) => q.pattern === p.pattern)); break;
+      // a dress skirt hangs from its bodice's waist line (wherever the bodice ended up), not from the body's
+      // waist: otherwise the waist seams start ~15 cm apart, are not snapped and the midriff shows
+      case "skirt": base = skirtMap(av, p, pieceList.filter((q) => q.pattern === p.pattern), partnerY(p, seams, maps, pieces) ?? av.waistY); break;
       case "waistband": base = waistbandMap(av, p); break;
       case "leg": base = legMap(av, p); break;
       case "hood": {

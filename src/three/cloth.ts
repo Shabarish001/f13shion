@@ -27,13 +27,18 @@ const GRAB_R = 3.5;             // cm: the patch of cloth a pull pinches
 const BEND_STIFF = 0.85;          // interfaced parts keep their shape
 const STIFF_PATTERNS = new Set(["collar", "collar_stand", "cuff"]);
 const SEAM_CLOSE_S = 0.5;       // seconds to pull seams shut
-const SETTLE_SPEED = 0.6;       // cm/s: below this (max particle speed) for SETTLE_FRAMES, the cloth is settled
+const SETTLE_SPEED = 0.6;       // cm/s: mean particle speed below this for SETTLE_FRAMES (and the tail below), settled
+const SETTLE_TAIL = 10;         // cm/s: at most SETTLE_TAIL_SHARE of the particles may still move faster than this
+const SETTLE_TAIL_SHARE = 0.03; // (a few points pinched under the arms buzz without anything visibly moving)
 const SETTLE_FRAMES = 12;
 const MAX_TIME = 6;             // s of simulated time before stopping anyway
 const EASED_K = 0.35;           // stiffness of a seam whose sides differ by more than their ease
 const OVERSTRETCH = 2.5;        // an edge past this × its length: soften the seams around it
 const MAX_RELAX = 3;            // softening rounds before giving up
 const MIN_SEAM_K = 0.15;        // a softened seam still holds its piece
+const FELL_CM = 25;             // cm a piece may drop more than the pieces it is sewn to
+const FELL_ALL_CM = 45;         // cm any piece may drop at all
+const CONTACT_STEP = 20 * H;   // cm per substep: a sewn particle touching the body moves at most 20 cm/s
 const FAR_K = 0.2;              // a seam whose sides are far apart (> 7 cm or 25%): held, not closed
 
 export type ClothStatus = "running" | "settled" | "failed";
@@ -57,6 +62,8 @@ export class Cloth {
   private bendK: Float32Array;
   private seams: SeamLink[] = [];
   private seamIds: string[] = [];
+  /** Pieces sewn to each piece (seams, closures, wrap ties). */
+  private partners = new Map<string, Set<string>>();
   /** Seams sewn softly (mismatched lengths, or softened after an overstretch). */
   eased: EasedSeam[] = [];
   private relaxed = 0;
@@ -65,14 +72,18 @@ export class Cloth {
   t = 0;
   maxV = 0;
   meanV = 0;
+  /** Share of particles moving faster than SETTLE_TAIL in the last frame. */
+  fastShare = 0;
+  /** Stopped by the MAX_TIME cap while still moving (not settled on its own). */
+  capped = false;
   private calm = 0;
   status: ClothStatus = "running";
-  private collider: (P: Float32Array, k: number) => boolean;
+  private collider: (P: Float32Array, k: number) => number;
   /** Skirt panels collide with one envelope round both legs (skirtAvatar), so they fall loose from the hips. */
-  private skirtCollider: (P: Float32Array, k: number) => boolean;
+  private skirtCollider: (P: Float32Array, k: number) => number;
   /** The body of a top (fronts, back, yoke, bodice) hangs inside the arms: it does not meet the forearms or hands
    *  (with the arms down they would push its sides out into a box); the sleeves and cuffs do. */
-  private bodyCollider: (P: Float32Array, k: number) => boolean;
+  private bodyCollider: (P: Float32Array, k: number) => number;
   /** Which shapes each particle meets: 0 all, 1 the skirt envelope, 2 all but the forearms and hands. */
   private skirt: Uint8Array;
   /** Mean height of each piece when the body last changed pose (the fall check measures from there). */
@@ -147,6 +158,7 @@ export class Cloth {
       if (!s.b || !isSide(s.a) || (s.type !== "seam" && s.type !== "closure")) continue;
       const A = byId.get(s.a.piece), B = byId.get(s.b.piece);
       if (!A || !B) continue;
+      if (A !== B) for (const [x, y] of [[A, B], [B, A]]) { if (!this.partners.has(x.piece.id)) this.partners.set(x.piece.id, new Set()); this.partners.get(x.piece.id)!.add(y.piece.id); }
       const wa = walkSide(A.piece.outline, s.a), wb = walkSide(B.piece.outline, s.b);
       // Far apart (a hand edit): the wrap and the weld leave it open, but the cloth still sews it, very softly
       // (FAR_K): a seam left open here lets its piece fall (a sleeve hanging off the shoulder). Listed as eased.
@@ -202,6 +214,8 @@ export class Cloth {
       }
     }
 
+    this.tieWraps(objs, seams);
+
     // pinned pieces
     const pins: number[] = [];
     for (const o of objs) {
@@ -218,6 +232,39 @@ export class Cloth {
 
     // topstitched pieces (pocket): ride on their host, not simulated
     for (const a of attachedObjs) this.attach(a);
+  }
+
+  /**
+   * A wrap front (a wrap dress or skirt): the two fronts overlap across the centre front with no closure seam
+   * between them; in the garment a tie holds them at the waist. Without it the fronts swing apart and the bodice
+   * slides off the shoulders (the dress fell 17 cm on the woman). The outer (left) front is held on the under
+   * front at the same flat point (both share the centre-front frame) over the waist band of the overlap: the
+   * bottom of a bodice front, the top of a skirt front.
+   */
+  private tieWraps(objs: PieceObject[], seams: Seam[]) {
+    const closed = new Set<string>();
+    for (const s of seams) if (s.type === "closure" && s.b && isSide(s.a)) { closed.add(s.a.piece); closed.add(s.b.piece); }
+    for (const L of objs) {
+      if (L.piece.side !== "left" || !/front/.test(L.piece.pattern) || closed.has(L.piece.id)) continue;
+      const R = objs.find((o) => o.piece.pattern === L.piece.pattern && o.piece.side === "right");
+      if (!R || closed.has(R.piece.id)) continue;
+      const lo = Math.max(L.piece.bbox[0], R.piece.bbox[0]), hi = Math.min(L.piece.bbox[2], R.piece.bbox[2]);
+      if (hi - lo < 4) continue;
+      const [, y0, , y1] = L.piece.bbox, hgt = y1 - y0;
+      const skirt = /^skirt_/.test(L.piece.pattern);
+      const inBand = (y: number) => (skirt ? y < y0 + Math.min(18, 0.3 * hgt) : y > y1 - Math.min(14, 0.35 * hgt));
+      const offL = this.offsets.get(L.piece.id)!, f = L.flat.flat;
+      const si = this.seamIds.push(`${L.piece.pattern}_wrap_tie`) - 1;
+      for (let v = 0; v < f.length / 2; v++) {
+        const x = f[2 * v], y = f[2 * v + 1];
+        if (x < lo + 0.5 || x > hi - 0.5 || !inBand(y)) continue;
+        const inR = this.triangleAt(R, x, y);
+        if (!inR) continue;
+        const link: SeamLink = { i: [offL + v, ...inR.i], w: [1, ...inR.w.map((q) => -q)], d0: 0, target: 0.4, k: 0.6, fixed: true, seam: si };
+        link.d0 = this.linkLen(link);
+        this.seams.push(link);
+      }
+    }
   }
 
   private boundaryAt(o: PieceObject, side: SeamSide, w: Walk, f: number): [number, number, number] | null {
@@ -313,27 +360,35 @@ export class Cloth {
       // collisions push the neck and shoulders out: keep those edges in limit too (a few passes, so a heavy
       // skirt hanging from the shoulders spreads its pull instead of stretching the neckline's edges)
       this.limitStrain(); this.limitStrain(); this.limitStrain();
+      // the strain limit can pull a point back into the body; the body has the last word (else the point is
+      // pushed out again next substep and jitters at 50-100 cm/s against the neck and shoulders forever)
+      this.collide(true);
       this.holdPins();
       this.pull(false);
     }
-    let sumV = 0;
+    let sumV = 0, fast = 0;
     for (let i = 0; i < n; i++) {
       const k = 3 * i;
       const v = Math.hypot(P[k] - Q[k], P[k + 1] - Q[k + 1], P[k + 2] - Q[k + 2]) / H;
       if (v > maxV) maxV = v;
+      if (v > SETTLE_TAIL) fast++;
       sumV += v;
     }
     this.meanV = sumV / n;
     this.maxV = maxV;
+    this.fastShare = fast / n;
     let bad = this.check();
     // pulled too hard: the hand gives way instead of the cloth tearing
     if (bad.startsWith("edge") && this.grab) { this.yieldGrab(); bad = ""; }
     // overstretch: soften the seams pulling on it (per seam), up to MAX_RELAX rounds, before giving up
     if (bad.startsWith("edge") && this.relaxed < MAX_RELAX && this.relaxAround()) { this.relaxed++; bad = ""; }
     if (bad) { this.status = "failed"; this.failure = bad; this.settledAt = this.t; }
-    else if (!this.grab && this.t > SEAM_CLOSE_S && this.meanV < SETTLE_SPEED) { if (++this.calm >= SETTLE_FRAMES) { this.status = "settled"; this.settledAt = this.t; } }
+    // settled: the cloth as a whole is still (mean speed) and no more than 3% of it still moves faster than
+    // SETTLE_TAIL (a handful of points can buzz against the body without anything visibly moving)
+    else if (!this.grab && this.t > SEAM_CLOSE_S && this.meanV < SETTLE_SPEED && this.fastShare <= SETTLE_TAIL_SHARE) { if (++this.calm >= SETTLE_FRAMES) { this.status = "settled"; this.settledAt = this.t; this.capped = false; } }
     else this.calm = 0;
-    if (this.status === "running" && !this.grab && this.t > MAX_TIME) { this.status = "settled"; this.settledAt = this.t; }
+    // out of time: stopped, and says so (the panel shows "time-capped", not "settled")
+    if (this.status === "running" && !this.grab && this.t > MAX_TIME) { this.status = "settled"; this.settledAt = this.t; this.capped = true; }
     this.stepMs = performance.now() - t0;
     return this.status;
   }
@@ -549,15 +604,27 @@ export class Cloth {
     }
   }
 
-  private collide() {
+  private collide(last = false) {
     const P = this.pos, Q = this.prev, S = this.skirt;
     for (let i = 0; i < this.n; i++) {
       const k = 3 * i;
       // the floor: a long hem rests on it
       if (P[k + 1] < FLOOR) { P[k + 1] = FLOOR; Q[k] += (P[k] - Q[k]) * 0.8; Q[k + 2] += (P[k + 2] - Q[k + 2]) * 0.8; Q[k + 1] = P[k + 1]; }
-      if ((S[i] === 1 ? this.skirtCollider : S[i] === 2 ? this.bodyCollider : this.collider)(P, k)) {
+      const x0 = P[k], y0 = P[k + 1], z0 = P[k + 2];
+      const hit = (S[i] === 1 ? this.skirtCollider : S[i] === 2 ? this.bodyCollider : this.collider)(P, k);
+      // the last pass leaves a point pinched between two body parts (cloth between the thighs) where the
+      // constraints put it: pushing it out of one thigh into the other made it flip 2 cm every substep
+      if (hit === 2 && last) { P[k] = x0; P[k + 1] = y0; P[k + 2] = z0; continue; }
+      if (hit) {
         // friction: a particle in contact loses most of its velocity
         Q[k] += (P[k] - Q[k]) * 0.6; Q[k + 1] += (P[k + 1] - Q[k + 1]) * 0.6; Q[k + 2] += (P[k + 2] - Q[k + 2]) * 0.6;
+        // once sewn, a point on the body moves at most CONTACT_STEP per substep: squeezed between the body and
+        // its constraints (a trouser crotch, a neckline on the shoulders) it otherwise flips back and forth
+        // 1-3 cm every substep, forever (the trousers' max speed stayed at 1,600 cm/s)
+        if (last && this.t > SEAM_CLOSE_S && !this.grab) {
+          const vx = P[k] - Q[k], vy = P[k + 1] - Q[k + 1], vz = P[k + 2] - Q[k + 2], v2 = vx * vx + vy * vy + vz * vz;
+          if (v2 > CONTACT_STEP * CONTACT_STEP) { const s = CONTACT_STEP / Math.sqrt(v2); P[k] = Q[k] + vx * s; P[k + 1] = Q[k + 1] + vy * s; P[k + 2] = Q[k + 2] + vz * s; }
+        }
       }
     }
   }
@@ -567,13 +634,22 @@ export class Cloth {
     const P = this.pos;
     for (let i = 0; i < P.length; i++) if (!Number.isFinite(P[i])) return "NaN in the cloth";
     // a piece that slid or fell far from where it hung (a sleeve dropping off) is a failed drape
+    const drop = new Map<string, number>();
     for (const o of this.objs) {
       const off = this.offsets.get(o.piece.id)!, nv = o.rest.length / 3;
       let y = 0, y0 = 0;
       for (let v = 0; v < nv; v++) { y += P[3 * (off + v) + 1]; y0 += o.rest[3 * v + 1]; }
       const base = this.baseY.get(o.piece.id);   // after a pose change: measured from where it hung then
       if (base !== undefined) y0 = base * nv;
-      if ((y0 - y) / nv > 25) return `piece ${o.piece.id} fell ${((y0 - y) / nv).toFixed(0)} cm`;
+      drop.set(o.piece.id, (y0 - y) / nv);
+    }
+    // a piece fell off when it dropped far more than the pieces it is sewn to (a sleeve sliding off the arm): a
+    // garment that settles lower as a whole (a heavy skirt pulling its bodice down) is not a failed drape
+    for (const [id, d] of drop) {
+      const ps = this.partners.get(id);
+      const ref = ps && ps.size ? Math.min(...[...ps].map((q) => drop.get(q) ?? d)) : 0;
+      if (d - ref > FELL_CM) return `piece ${id} fell ${(d - ref).toFixed(0)} cm off the pieces it is sewn to`;
+      if (d > FELL_ALL_CM) return `piece ${id} fell ${d.toFixed(0)} cm (the garment slid off the body)`;
     }
     const E = this.edges, R = this.edgeRest;
     for (let e = 0; e < R.length; e++) {

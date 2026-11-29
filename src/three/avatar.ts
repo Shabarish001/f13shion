@@ -303,7 +303,11 @@ export const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 // ---------- fast collider for the cloth (same shapes, tabulated) ----------
 
 /** Returns collide(P, k): pushes the point at P[k..k+2] out of the mannequin (+margin), true if it moved. */
-export function makeCollider(av: Avatar, margin: number): (P: Float32Array, k: number) => boolean {
+const CROTCH_FLOOR = 6;     // cm at the bottom of the torso over which it narrows (the crotch)
+
+/** Pushes point k out of the body. Returns 0 (free), 1 (touching) or 2 (pinched between two capsules: the thighs
+ *  at the crotch, an arm on the side; one push lands it in the other, so the caller stops it instead). */
+export function makeCollider(av: Avatar, margin: number): (P: Float32Array, k: number) => number {
   const S = av.torso.sections;
   const y0 = S[0].y, y1 = S[S.length - 1].y, dy = 0.25;
   const N = Math.ceil((y1 - y0) / dy) + 1;
@@ -332,8 +336,14 @@ export function makeCollider(av: Avatar, margin: number): (P: Float32Array, k: n
     let moved = false;
     let x = P[k], y = P[k + 1], z = P[k + 2];
     if (y >= y0 && y <= y1 && Math.abs(x) < maxA && Math.abs(z) < maxB + 2) {
+      // the bottom of the torso (the crotch) narrows over CROTCH_FLOOR cm: with a full-size cut-off ellipse there,
+      // a trouser crotch pulled up by its seams was pushed sideways, up or down by turns and flipped 2-3 cm every
+      // substep (1,600-1,900 cm/s, never settling). The thighs still hold it; the visible body sits inside.
       for (let it = 0; it < 3; it++) {
-        const [a, b, zc, da, db] = sample(y);
+        const [a0, b0, zc, da0, db0] = sample(y);
+        // tapered, not cut: the section shrinks smoothly into the crotch, so there is no edge to flip across
+        const tq = Math.min(1, (y - y0) / CROTCH_FLOOR), sh = 0.05 + 0.95 * tq * tq * (3 - 2 * tq);
+        const a = a0 * sh, b = b0 * sh, da = da0 * sh, db = db0 * sh;
         const dz = z - zc;
         const q = Math.sqrt((x / a) ** 2 + (dz / b) ** 2);
         if (q >= 1) break;
@@ -347,6 +357,9 @@ export function makeCollider(av: Avatar, margin: number): (P: Float32Array, k: n
         moved = true;
       }
     }
+    // the torso counts as one part: a point pushed out of it and then out of an arm hanging against it (arms
+    // down) is pinched between the two, like one between the thighs
+    let hits = moved ? 1 : 0;
     for (const c of caps) {
       if (x < c.lo[0] || y < c.lo[1] || z < c.lo[2] || x > c.hi[0] || y > c.hi[1] || z > c.hi[2]) continue;
       const px = x - c.ax, py = y - c.ay, pz = z - c.az;
@@ -358,10 +371,10 @@ export function makeCollider(av: Avatar, margin: number): (P: Float32Array, k: n
       if (d >= r) continue;
       if (d < 1e-6) { dx = 0; dy2 = 0; dz = 1; } else { dx /= d; dy2 /= d; dz /= d; }
       x = cx + dx * r; y = cy + dy2 * r; z = cz + dz * r;
-      moved = true;
+      moved = true; hits++;
     }
     if (moved) { P[k] = x; P[k + 1] = y; P[k + 2] = z; }
-    return moved;
+    return hits > 1 ? 2 : moved ? 1 : 0;
   };
 }
 

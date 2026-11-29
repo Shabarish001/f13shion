@@ -88,7 +88,10 @@ export function attachPhysics(view: ShirtView): () => void {
     if (st === "settled") {
       const wall = (performance.now() - t0) / 1000;
       const eased = cloth.eased.length ? ` · ${cloth.eased.length} seam${cloth.eased.length > 1 ? "s" : ""} eased: ${cloth.eased.map((e) => e.reason === "mismatch" ? `${e.id} (${e.diffCm} cm longer side gathered)` : `${e.id} (softened)`).join(", ")}` : "";
-      const info = `settled in ${wall.toFixed(1)} s (${frames} cloth frames, ${(msSum / frames).toFixed(1)} ms each)${eased}`;
+      const how = cloth.capped
+        ? `time-capped at ${cloth.t.toFixed(1)} s of cloth time, still moving (max ${cloth.maxV.toFixed(0)} cm/s, ${(cloth.fastShare * 100).toFixed(1)}% of points over 10 cm/s)`
+        : `settled in ${wall.toFixed(1)} s`;
+      const info = `${how} (${frames} cloth frames, ${(msSum / frames).toFixed(1)} ms each)${eased}`;
       console.info(`[3d] cloth ${info}`);
       usePhysics.setState({ status: "settled", info, eased: cloth.eased.length });
     }
@@ -115,7 +118,7 @@ export function runFrames(view: ShirtView, n: number) {
   c.write((o, pos) => view.setPositions(o, pos));
   followHosts(view);
   view.finishFrame();
-  if (c.status === "settled") usePhysics.setState({ status: "settled", info: `settled (${c.t.toFixed(1)} s of cloth time)`, eased: c.eased.length });
+  if (c.status === "settled") usePhysics.setState({ status: "settled", info: c.capped ? `time-capped at ${c.t.toFixed(1)} s of cloth time, still moving (max ${c.maxV.toFixed(0)} cm/s)` : `settled (${c.t.toFixed(1)} s of cloth time)`, eased: c.eased.length });
 }
 
 /** Pieces that keep their shape and ride on a host (interfaced collar on its stand, a hood down on the back). */
