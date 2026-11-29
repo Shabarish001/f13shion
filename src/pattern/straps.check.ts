@@ -90,5 +90,25 @@ ok(patternLimits(dress({ length: "midi" })).length === 0, "a plain dress shows n
   ok(b.pieces.some((p) => p.pattern === "bodice_front_lining"), "strap patch drafts the strapped bodice");
 }
 
+// ---- fit and silhouette reach the skirt: bodycon / slim tapers in, an A-line flares ----
+{
+  const widths = (sp: Spec) => {
+    const f = generatePattern(sp, WOMEN_GRADING.M).pieces.find((p) => p.pattern === "skirt_front")!;
+    const at = (y: number) => { const xs = f.outline.filter(([, py]) => Math.abs(py - y) < 2.5).map(([x]) => x); return Math.max(...xs) - Math.min(...xs); };
+    return { hip: at(20.5), hem: at(f.bbox[3] - 1) };
+  };
+  for (const [name, sp] of [
+    ["bodycon", dress({ straps: "spaghetti", silhouette: "bodycon", length: "knee" }, { fit: "slim" })],
+    ["fitted", dress({ silhouette: "fitted", length: "knee" })],
+    ["slim, no silhouette", dress({ length: "knee" }, { fit: "slim" })],
+  ] as [string, Spec][]) {
+    const w = widths(sp);
+    ok(w.hem <= w.hip, `${name}: skirt hem ${w.hem.toFixed(1)} ≤ hip ${w.hip.toFixed(1)} cm (front, flat)`);
+  }
+  const bc = widths(dress({ silhouette: "bodycon", length: "knee" }, { fit: "slim" })), al = widths(dress({ silhouette: "a-line", length: "knee" }));
+  ok(bc.hem < bc.hip - 3, `bodycon tapers to the hem (${bc.hem.toFixed(1)} vs hip ${bc.hip.toFixed(1)})`);
+  ok(al.hem > al.hip + 4, `A-line still flares (${al.hem.toFixed(1)} vs hip ${al.hip.toFixed(1)})`);
+}
+
 if (failures) { console.error(`${failures} strap check(s) failed`); process.exit(1); }
 console.log("straps: spec, pattern, limits and the chat edit all follow the sketch");

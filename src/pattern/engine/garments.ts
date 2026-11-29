@@ -58,7 +58,7 @@ export const chartOf = (garment: Garment | undefined): "women" | "men" =>
 // ---------------- options from the spec ----------------
 
 type Length = "cropped" | "mini" | "short" | "knee" | "midi" | "maxi" | null;
-type Silhouette = "straight" | "a-line" | "flare" | "wrap";
+type Silhouette = "straight" | "pencil" | "a-line" | "flare" | "wrap";
 type Leg = "slim" | "straight" | "wide" | "flare";
 
 export interface GarmentOptions {
@@ -97,8 +97,10 @@ export function garmentOptions(spec: Partial<Spec>): GarmentOptions {
     : /knee/.test(len) ? "knee" : /midi|mid-calf|calf|tea/.test(len) ? "midi" : /maxi|floor|ankle|long|full/.test(len) ? "maxi" : null;
   const sil = (f.silhouette ?? f.skirt ?? "").toLowerCase() + " " + (f.closure ?? "").toLowerCase();
   const silhouette: Silhouette = /wrap/.test(sil) ? "wrap" : /flare|circle|full|skater|swing|fit-and-flare/.test(sil) ? "flare"
-    : /a-line|aline|a line|trapeze/.test(sil) ? "a-line" : /pencil|sheath|straight|column|bodycon|tube/.test(sil) ? "straight"
-    : g === "skirt" || g === "dress" ? "a-line" : "straight";
+    : /a-line|aline|a line|trapeze/.test(sil) ? "a-line" : /pencil|sheath|bodycon|fitted|tube|wiggle/.test(sil) ? "pencil"
+    : /straight|column|shift|slip/.test(sil) ? "straight"
+    // no silhouette named: a slim-fit dress or skirt follows the body (straight), the others flare a little (A-line)
+    : (g === "skirt" || g === "dress") && spec.fit !== "slim" ? "a-line" : "straight";
   const legT = (f.leg ?? f.silhouette ?? "").toLowerCase();
   const leg: Leg = /wide|palazzo|baggy|relaxed|loose/.test(legT) ? "wide" : /flare|boot/.test(legT) ? "flare"
     : /slim|skinny|tapered|cigarette/.test(legT) ? "slim" : "straight";
@@ -378,7 +380,9 @@ function waistDart(a: Pt, b: Pt, d: Dart): [Pt, Pt, Pt] {
 function skirtPanel(o0: SkirtSpec): HalfPiece {
   const o = o0.dart ? { ...o0, waistQ: o0.waistQ + o0.dart.w } : o0;
   const L = o.length;
-  const flare = o.silhouette === "flare" ? L * 0.38 : o.silhouette === "a-line" || o.silhouette === "wrap" ? L * 0.16 : -1.5;
+  // pencil (bodycon, sheath, fitted): tapers in from the hip, 3 cm a quarter to a knee hem (2 cm on a longer one)
+  const flare = o.silhouette === "flare" ? L * 0.38 : o.silhouette === "a-line" || o.silhouette === "wrap" ? L * 0.16
+    : o.silhouette === "pencil" ? (L > 70 ? -2 : -3) : -1.5;
   const hipSide: Pt = [o.hipQ, o.hipDepth];
   const hemSide: Pt = [o.hipQ + flare, L - Math.max(flare, 0) * 0.12];
   const sideTop = quad([o.waistQ, 0], [o.hipQ, o.hipDepth * 0.35], hipSide);
