@@ -9,6 +9,8 @@ From that one drawing we build the exact sewing pattern, the garment on a 3D per
 
 Big Berlin Hack · F13 challenge · 28–29 November 2026
 
+**[Open the app](https://f13shion.vercel.app)** · **[Client review on a phone](https://shabarish001.github.io/f13shion/ar/)** · **[Run it locally](#run-it)**
+
 <img src="docs/readme/hero.gif" width="880" alt="f13shion: a typed brief becomes an F13 Espresso sketch, a one-sentence edit makes the collar black, the pattern appears in centimetres and the shirt drapes on a 3D person">
 
 <sub>Recorded from the app in demo mode (`CACHE_ONLY=1`): every drawing here is a real F13 Espresso answer, replayed from `cache/`.</sub>
