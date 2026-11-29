@@ -1,0 +1,9 @@
+{
+ "input": "gemini-3.1-flash-lite\nv5-concrete\nTwo-tone ringer t-shirt: white body, navy neck rib and navy sleeve bands",
+ "value": {
+  "garment": "t-shirt",
+  "description": "a white t-shirt with a navy ribbed crew neckline and navy sleeve bands",
+  "model": "gemini-3.1-flash-lite"
+ },
+ "savedAt": "2026-11-29T02:00:09.656Z"
+}

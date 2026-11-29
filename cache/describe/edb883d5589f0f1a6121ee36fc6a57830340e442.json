@@ -1,0 +1,9 @@
+{
+ "input": "gemini-3.1-flash-lite\nv5-concrete\nv2-positive\nSchwarzes Etuikleid ohne Ärmel, knielang, mit Gehschlitz hinten",
+ "value": {
+  "garment": "dress",
+  "description": "a black sleeveless sheath dress, knee-length with the hem just below the knee, a long skirt longer than it is wide, and a slit at the centre back hem",
+  "model": "gemini-3.1-flash-lite"
+ },
+ "savedAt": "2026-11-29T02:00:13.088Z"
+}

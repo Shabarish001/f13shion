@@ -11,7 +11,7 @@ import { revise } from "../../server/routes/command.ts";
 import { draw } from "../../server/f13.ts";
 import { motifRequest } from "../voice/tools.ts";
 import { matchColours } from "./colours.ts";
-import { components, indexParts, nameButtons } from "./indexParts.ts";
+import { components, indexParts, nameButtons, partOf } from "./indexParts.ts";
 import { dropRuledOut, markRuledOut, ruledOut, suppressedIds } from "./suppress.ts";
 import type { Garment } from "../contract.ts";
 
@@ -87,7 +87,8 @@ async function runCase(c: Case, bases: Map<string, string>) {
     const all = components(svg);
     const indexed = new Set(Object.values(parts).flat());
     const hidden = suppressedIds({ svg, parts }, ruledOut(c.brief, front.request, null));
-    const unindexed = all.filter((x) => !indexed.has(x.id) && !IGNORED.test(x.name ?? "")).map((x) => x.name ?? `(${x.id})`);
+    // Names indexParts leaves out on purpose (buttons, seams, labels: partOf -> null) are not "unindexed".
+    const unindexed = all.filter((x) => !indexed.has(x.id) && !IGNORED.test(x.name ?? "") && !(x.name && partOf(x.name) === null)).map((x) => x.name ?? `(${x.id})`);
     return { svg, parts, names: all.map((x) => x.name), unindexed, hidden };
   };
   const F = sheet(front.svg), B = sheet(back.svg);
@@ -96,9 +97,14 @@ async function runCase(c: Case, bases: Map<string, string>) {
   const matched = matchColours(B, F);                                    // what the app shows (generate.ts)
   B.svg = matched.svg;
   const after = colourDiff(F.svg, F.parts, B.svg, B.parts);
+  // Same garment front and back: the drawn outline's height/width should match (a romper front with a full-length
+  // back, a cropped back, two garments side by side all change it).
+  const aspect = (svg: string) => { const bs = components(svg).map((c) => c.bbox).filter(Boolean) as [number, number, number, number][]; if (!bs.length) return 0; const w = Math.max(...bs.map((b) => b[2])) - Math.min(...bs.map((b) => b[0])); const h = Math.max(...bs.map((b) => b[3])) - Math.min(...bs.map((b) => b[1])); return h / (w || 1); };
+  const shape = { front: +aspect(F.svg).toFixed(2), back: +aspect(B.svg).toFixed(2) };
+  const shapeOff = Math.abs(shape.front - shape.back) / Math.max(shape.front, shape.back, 0.01) > 0.2;
   return {
     ...c, request: front.request, backRequest: back.request, garmentOut: front.garment, png: front.png,
-    front: F, back: B, missing, colour: { ...colour, repainted: matched.changed, after: after.bad }, ms: Date.now() - t0, cached: front.cached && back.cached,
+    front: F, back: B, missing, shape, shapeOff, colour: { ...colour, repainted: matched.changed, after: after.bad }, ms: Date.now() - t0, cached: front.cached && back.cached,
   };
 }
 
@@ -196,7 +202,7 @@ async function main() {
     const html = `<html><body style="margin:0;font:12px system-ui;background:#fff">
       <div style="padding:4px 8px;height:62px;overflow:hidden"><b>${r.id}</b> · ${r.brief}<br><i>${r.request}</i> ‖ <i style="color:#666">${r.backRequest}</i><br>
       F: ${legend(r.front)} ${r.missing.length ? `<b style="color:red">MISSING ${r.missing.join(",")}</b>` : ""} ${r.front.unindexed.length ? `<span style="color:#c00">unindexed: ${r.front.unindexed.join(" | ")}</span>` : ""} ${r.front.hidden.length ? `hidden ${r.front.hidden.length}` : ""}<br>
-      B: ${legend(r.back)} ${r.colour.bad.length ? `<b style="color:#b60">drift ${r.colour.bad.map((x) => `${x.part} ${x.front}→${x.back}`).join(", ")} (repainted ${r.colour.repainted.join(",")})</b>` : ""} ${r.colour.after.length ? `<b style="color:red">COLOUR after ${r.colour.after.map((x) => x.part).join(",")}</b>` : ""} ${r.back.unindexed.length ? `<span style="color:#c00">unindexed: ${r.back.unindexed.join(" | ")}</span>` : ""}</div>
+      B: ${legend(r.back)} ${r.colour.bad.length ? `<b style="color:#b60">drift ${r.colour.bad.map((x) => `${x.part} ${x.front}→${x.back}`).join(", ")} (repainted ${r.colour.repainted.join(",")})</b>` : ""} ${r.shapeOff ? `<b style="color:red">SHAPE front h/w ${r.shape.front} vs back ${r.shape.back}</b>` : ""} ${r.colour.after.length ? `<b style="color:red">COLOUR after ${r.colour.after.map((x) => x.part).join(",")}</b>` : ""} ${r.back.unindexed.length ? `<span style="color:#c00">unindexed: ${r.back.unindexed.join(" | ")}</span>` : ""}</div>
       <div style="display:flex;gap:4px;height:490px">
        ${img(r.front.svg)}${img(tinted(r.front.svg, r.front.parts))}
        <div style="flex:1;border:1px solid #ddd;position:relative">${r.png ? `<img src="data:image/png;base64,${r.png}" style="position:absolute;inset:0;width:100%;height:100%;object-fit:contain">` : "no photo"}</div>
@@ -206,10 +212,10 @@ async function main() {
     await page.setContent(html, { waitUntil: "load" });
     await page.screenshot({ path: path.join(out, `${r.id}.png`) });
     const { png: _png, front, back, ...rest } = r;
-    const row = { ...rest, colour: r.colour, front: { parts: front.parts, names: front.names, unindexed: front.unindexed, hidden: front.hidden.length }, back: { parts: back.parts, names: back.names, unindexed: back.unindexed }, photo: Boolean(r.png) };
+    const row = { ...rest, colour: r.colour, shape: r.shape, shapeOff: r.shapeOff, front: { parts: front.parts, names: front.names, unindexed: front.unindexed, hidden: front.hidden.length }, back: { parts: back.parts, names: back.names, unindexed: back.unindexed }, photo: Boolean(r.png) };
     await writeFile(path.join(out, `${r.id}.json`), JSON.stringify(row, null, 1));
     summary.push(row);
-    console.log(`${r.missing.length || front.unindexed.length ? "WARN" : "ok  "} ${r.id.padEnd(13)} ${String(r.ms).padStart(6)} ms ${r.cached ? "cache" : "live "} F[${Object.keys(front.parts).join(",")}] B[${Object.keys(back.parts).join(",")}]${r.missing.length ? ` MISSING ${r.missing.join(",")}` : ""}${front.unindexed.length ? ` unindexed ${front.unindexed.join("|")}` : ""}${back.unindexed.length ? ` back-unindexed ${back.unindexed.join("|")}` : ""}${r.colour.bad.length ? ` drift ${r.colour.bad.map((x) => `${x.part}:${x.front}->${x.back}`).join(",")}` : ""}${r.colour.after.length ? ` COLOUR-AFTER ${r.colour.after.map((x) => x.part).join(",")}` : ""}`);
+    console.log(`${r.missing.length || front.unindexed.length ? "WARN" : "ok  "} ${r.id.padEnd(13)} ${String(r.ms).padStart(6)} ms ${r.cached ? "cache" : "live "} F[${Object.keys(front.parts).join(",")}] B[${Object.keys(back.parts).join(",")}]${r.missing.length ? ` MISSING ${r.missing.join(",")}` : ""}${front.unindexed.length ? ` unindexed ${front.unindexed.join("|")}` : ""}${back.unindexed.length ? ` back-unindexed ${back.unindexed.join("|")}` : ""}${r.colour.bad.length ? ` drift ${r.colour.bad.map((x) => `${x.part}:${x.front}->${x.back}`).join(",")}` : ""}${r.colour.after.length ? ` COLOUR-AFTER ${r.colour.after.map((x) => x.part).join(",")}` : ""}${r.shapeOff ? ` SHAPE front ${r.shape.front} vs back ${r.shape.back}` : ""}`);
     console.log(`     B: ${r.backRequest}`);
     console.log(`     ${r.request}`);
   }

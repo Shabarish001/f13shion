@@ -1,0 +1,9 @@
+{
+ "input": "gemini-3.1-flash-lite\nv5-concrete\nv2-positive\nsomethin for a summer weding, flowy, pastel pink, no sleeves",
+ "value": {
+  "garment": "dress",
+  "description": "a sleeveless pastel pink flowy dress with a floor-length maxi length skirt, longer than it is wide",
+  "model": "gemini-3.1-flash-lite"
+ },
+ "savedAt": "2026-11-29T01:59:18.875Z"
+}
