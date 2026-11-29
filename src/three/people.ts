@@ -551,8 +551,9 @@ export function fitAvatarToPerson(av: Avatar, cloud: { x: number; y: number; z: 
   // (and the same behind: the shoulder blades, where the back of a bodice would otherwise show skin)
   // (and the seat: the buttocks, which a skirt or a dress would otherwise show through)
   const hipJ = joints[1]?.hip[1] ?? av.hipY;
-  for (const [side, front, part] of [[1, true, "bust"], [-1, true, "bust"], [1, false, "blade"], [-1, false, "blade"], [1, false, "seat"], [-1, false, "seat"]] as const) {
-    const [ylo, yhi] = part === "bust" ? [shoulderY - 24, shoulderY - 6] : part === "blade" ? [shoulderY - 18, shoulderY + 3] : [hipJ - 10, hipJ + 10];
+  for (const [side, front, part] of [[1, true, "bust"], [-1, true, "bust"], [1, false, "blade"], [-1, false, "blade"], [1, false, "seat"], [-1, false, "seat"], [1, false, "trap"], [-1, false, "trap"]] as const) {
+    const [ylo, yhi] = part === "bust" ? [shoulderY - 24, shoulderY - 6] : part === "blade" ? [shoulderY - 18, shoulderY + 3]
+      : part === "trap" ? [shoulderY + 3, shoulderY + 10] : [hipJ - 10, hipJ + 10];
     const out = cloud.filter((p) => {
       if ((p.zone !== TORSO && !(part === "seat" && (p.zone === LEG_L || p.zone === LEG_R))) || (p as { shell?: boolean }).shell) return false;
       if (Math.sign(p.x) !== side || p.y > yhi || p.y < ylo || (p.z > 0) !== front) return false;
@@ -561,7 +562,7 @@ export function fitAvatarToPerson(av: Avatar, cloud: { x: number; y: number; z: 
     });
     if (out.length < 6) continue;
     const apex = out.reduce((m, p) => ((front ? p.z > m.z : p.z < m.z) ? p : m));
-    const R = 7, c: V3 = [apex.x, apex.y - 1, apex.z + (front ? -R : R)];
+    const R = part === "trap" ? 4 : 7, c: V3 = [apex.x, apex.y - 1, apex.z + (front ? -R : R)];
     const near = out.filter((p) => Math.hypot(p.x - apex.x, p.y - apex.y, p.z - apex.z) < 9);   // that breast, not the armpit
     const r = Math.min(R + 3, Math.max(R, ...near.map((p) => Math.hypot(p.x - c[0], p.y - c[1], p.z - c[2])))) + ROOM;
     capsules.push({ kind: "capsule", name: `${part}_${side > 0 ? "left" : "right"}`, a: [c[0], c[1] + 1, c[2]], b: [c[0], c[1] - 1, c[2]], ra: r, rb: r });

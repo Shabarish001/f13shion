@@ -59,7 +59,7 @@ export function layoutGarment(pieces: Piece[], seams: Seam[], av: Avatar, opts: 
     let snapped = true;
     // trouser legs fold round the crotch: a few more squeezed edges there are normal
     // (and a sleeve laid on an arm held down squeezes under the arm: physics evens it out)
-    const limit = /^leg_/.test(p.pattern) ? 0.055 : /^(sleeve|bodice)/.test(p.pattern) ? 0.08 : 0.02;
+    const limit = /^leg_/.test(p.pattern) ? 0.055 : /^(sleeve|bodice|front|back)/.test(p.pattern) ? 0.08 : 0.02;
     const bad = KEEP_SQUEEZED.test(p.pattern) ? maxStretch(flat, rest) > MAX_STRETCH : distorted(flat, rest, limit);
     if (bad) {
       const alt = placement.plain.get(p.id);
