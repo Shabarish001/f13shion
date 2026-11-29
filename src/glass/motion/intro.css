@@ -1,56 +1,75 @@
-/* The entrance (Intro.tsx, docs/design/motion.md): plum night, a pen draws the oval, the letters are traced and light up. */
-.mo-intro { position: fixed; inset: 0; z-index: 200; display: grid; place-items: center; cursor: default; overflow: hidden; isolation: isolate;
-  font-family: "JetBrains Mono", ui-monospace, monospace; color: #fff8f1; }
-.mo-intro::before { content: ""; position: absolute; inset: 0; z-index: -1; transition: opacity 520ms var(--mo-ease) 80ms;
-  background: radial-gradient(1200px 760px at 50% 44%, #2b2135 0%, #17111d 58%, #0e0a12 100%); }
-.mo-intro-spot { position: absolute; inset: 0; pointer-events: none; transition: opacity 400ms var(--mo-ease);
-  background: radial-gradient(320px 320px at var(--mx, -999px) var(--my, -999px), rgba(255,240,228,.08), rgba(255,240,228,0) 70%); }
-.mo-intro-lock { position: relative; width: min(920px, 88vw); transform-origin: 50% 50%; transition: transform 640ms var(--mo-ease-panel); }
+/* The entrance (Intro.tsx, docs/design/motion.md): agents build the logo on the light Glass ground, the wordmark takes
+   the brand gradient, then the ground dissolves top to bottom and the wordmark flies into the header logo. */
+@property --mo-cut { syntax: "<percentage>"; inherits: false; initial-value: -40%; }
+
+.mo-intro, .gl > .mo-intro { position: fixed; inset: 0; z-index: 200; display: grid; place-items: center; cursor: default; overflow: hidden; isolation: isolate;
+  font-family: "JetBrains Mono", ui-monospace, monospace; color: #1a1423; }
+.mo-intro::before { content: ""; position: absolute; inset: 0; z-index: -1;
+  background: radial-gradient(1100px 620px at 50% 40%, #ffffff 0%, rgba(255,255,255,0) 70%),
+    linear-gradient(180deg, #f7f6fc 0%, #e4e7f8 42%, #a9bbef 78%, #5d84e2 100%);
+  -webkit-mask-image: linear-gradient(180deg, transparent var(--mo-cut), #000 calc(var(--mo-cut) + 40%));
+  mask-image: linear-gradient(180deg, transparent var(--mo-cut), #000 calc(var(--mo-cut) + 40%)); }
+.mo-intro-lock { position: relative; width: min(940px, 90vw); transform-origin: 50% 50%; transition: transform 700ms var(--mo-ease-panel), opacity 200ms var(--mo-ease) 600ms; }
 .mo-intro-lock svg { display: block; width: 100%; height: auto; overflow: visible; }
 
-/* the oval and the orb's lines, drawn by a pen */
+/* the oval and the orb's lines, drawn by the agent that rides them */
 .mo-in-oval, .mo-in-meri { fill: none; vector-effect: non-scaling-stroke; stroke-dasharray: 1 1; stroke-dashoffset: 1; stroke-linecap: round; }
-.mo-in-oval { stroke: #fff8f1; stroke-width: 1.5; animation: mo-in-draw 1300ms var(--mo-ease-inout) 100ms forwards; filter: drop-shadow(0 0 6px rgba(255,236,224,.35)); }
-.mo-in-meri { stroke: rgba(255,248,241,.2); stroke-width: 1; animation: mo-in-draw 1100ms var(--mo-ease-inout) 520ms forwards; }
-.mo-in-meri--2 { animation-delay: 700ms; } .mo-in-meri--3 { animation-delay: 860ms; }
+.mo-in-oval { stroke: #1a1423; stroke-width: 1.6; animation: mo-in-draw 1440ms linear 280ms forwards; }
+.mo-in-meri { stroke: rgba(26,20,35,.16); stroke-width: 1; animation: mo-in-draw 1000ms var(--mo-ease-inout) 1100ms forwards; }
+.mo-in-meri--2 { animation-delay: 1250ms; } .mo-in-meri--3 { animation-delay: 1400ms; }
 @keyframes mo-in-draw { to { stroke-dashoffset: 0; } }
+.mo-in-agent--oval { animation: mo-in-oval-cursor 2000ms linear forwards; }
 
-/* the letters: traced one after the other, then filled, then one glow passes through them */
-.mo-in-l { --near: 0; transform: translateY(calc(var(--near) * -18px)); transition: transform 180ms var(--mo-ease);
-  filter: drop-shadow(0 0 calc(2px + var(--near) * 18px) rgba(255,236,222, calc(.18 + var(--near) * .7))); }
-.mo-in-t { font: 400 96px Michroma, sans-serif; fill: #fff8f1; fill-opacity: 0; stroke: #fff8f1; stroke-width: 1.3; stroke-linejoin: round;
-  stroke-dasharray: 720; stroke-dashoffset: 720;
-  animation: mo-in-trace 1100ms var(--mo-ease-inout) calc(560ms + var(--i) * 95ms) forwards,
-             mo-in-fill 620ms var(--mo-ease) calc(1380ms + var(--i) * 95ms) forwards,
-             mo-in-glow 900ms var(--mo-ease-inout) calc(2050ms + var(--i) * 55ms); }
-@keyframes mo-in-trace { to { stroke-dashoffset: 0; } }
-@keyframes mo-in-fill { to { fill-opacity: 1; stroke-opacity: .35; } }
-@keyframes mo-in-glow { 50% { filter: drop-shadow(0 0 14px rgba(255,236,222,.95)); } }
-/* the light under the cursor runs along the outlines */
-.mo-in-t--light { fill: none; fill-opacity: 0; stroke: url(#mo-in-light); stroke-width: 3; stroke-dasharray: none; stroke-dashoffset: 0; opacity: 0;
-  animation: mo-in-on 400ms var(--mo-ease) 2000ms forwards; }
+/* each agent flies in, drags out its letter's box, lets go and leaves */
+.mo-in-agent { --d: calc(300ms + var(--i, 0) * 120ms); opacity: 0; pointer-events: none;
+  filter: drop-shadow(0 2px 3px rgba(26,20,35,.3)); animation: mo-in-agent 1700ms var(--mo-ease-inout) var(--d) forwards; }
+@keyframes mo-in-agent {
+  0% { transform: translate(var(--sx), var(--sy)) scale(1.3); opacity: 0; }
+  10% { opacity: 1; }
+  35% { transform: translate(var(--x0), var(--y0)) scale(1.3); }
+  65%, 74% { transform: translate(var(--x1), var(--y1)) scale(1.3); opacity: 1; }
+  100% { transform: translate(calc(var(--x1) + 70px), calc(var(--y1) + 220px)) scale(1.3); opacity: 0; } }
+.mo-in-sel { --d: calc(300ms + var(--i, 0) * 120ms); animation: mo-in-sel-out 320ms var(--mo-ease) 2450ms forwards; }
+@keyframes mo-in-sel-out { to { opacity: 0; } }
+.mo-in-box { fill: rgba(47,107,255,.05); stroke: #2f6bff; stroke-width: 1.2; vector-effect: non-scaling-stroke; transform: scale(0);
+  animation: mo-in-box 510ms var(--mo-ease-inout) calc(var(--d) + 595ms) forwards; }
+@keyframes mo-in-box { from { transform: scale(.02); } to { transform: scale(1); } }
+.mo-in-tag { opacity: 0; animation: mo-in-on 200ms var(--mo-ease) calc(var(--d) + 1050ms) forwards; }
+.mo-in-tag rect { fill: #2f6bff; }
+.mo-in-tag text { fill: #fff; font: 500 9.5px "JetBrains Mono", ui-monospace, monospace; text-anchor: middle; letter-spacing: .02em; }
 @keyframes mo-in-on { to { opacity: 1; } }
 
-.mo-intro-tag { margin-top: 10px; text-align: center; font-size: 12px; letter-spacing: .34em; text-transform: uppercase; color: rgba(255,248,241,.62);
-  animation: mo-in-rise 700ms var(--mo-ease-panel) 2150ms backwards; }
+/* the letters: drawn in ink inside their box, then the brand gradient fills them; one shine passes through */
+.mo-in-l { --near: 0; transform: translateY(calc(var(--near) * -18px)); transition: transform 180ms var(--mo-ease);
+  filter: drop-shadow(0 calc(4px + var(--near) * 6px) calc(6px + var(--near) * 16px) rgba(183,93,105, calc(.15 + var(--near) * .45))); }
+.mo-in-t { --d: calc(300ms + var(--i, 0) * 120ms); font: 400 104px Michroma, sans-serif; fill: url(#mo-in-grad); fill-opacity: 0;
+  stroke: #1a1423; stroke-width: 1.2; stroke-linejoin: round; stroke-dasharray: 760; stroke-dashoffset: 760;
+  animation: mo-in-trace 700ms var(--mo-ease-inout) calc(var(--d) + 900ms) forwards, mo-in-fill 480ms var(--mo-ease) calc(var(--d) + 1300ms) forwards; }
+@keyframes mo-in-trace { to { stroke-dashoffset: 0; } }
+@keyframes mo-in-fill { to { fill-opacity: 1; stroke-opacity: 0; } }
+.mo-in-t--shine { fill: url(#mo-in-shine); stroke: none; animation: none; fill-opacity: 1; mix-blend-mode: soft-light; }
+.mo-in-t--light { fill: none; stroke: url(#mo-in-light); stroke-width: 3; stroke-dasharray: none; stroke-dashoffset: 0; opacity: 0;
+  animation: mo-in-on 400ms var(--mo-ease) 2400ms forwards; }
+
+.mo-intro-tag { margin-top: 12px; text-align: center; font-size: 12px; letter-spacing: .34em; text-transform: uppercase; color: #5b4d5d;
+  animation: mo-in-rise 700ms var(--mo-ease-panel) 2300ms backwards; }
 @keyframes mo-in-rise { from { opacity: 0; transform: translateY(8px); } }
-.mo-intro-hint { position: absolute; left: 50%; bottom: 44px; transform: translateX(-50%); font-size: 11px; letter-spacing: .24em; text-transform: uppercase;
-  color: rgba(255,248,241,.5); opacity: 0; transition: opacity 400ms var(--mo-ease); }
-.mo-intro.is-ready .mo-intro-hint { opacity: 1; animation: mo-breathe 2.4s var(--mo-ease-inout) 400ms infinite; }
+.mo-intro-hint { position: absolute; left: 50%; bottom: 40px; transform: translateX(-50%); font-size: 11px; letter-spacing: .24em; text-transform: uppercase;
+  color: rgba(255,248,241,.8); animation: mo-in-rise 600ms var(--mo-ease) 2600ms backwards; }
 
-/* entering: the lockup flies into the header logo, the night lifts */
+/* entering: the ground dissolves top to bottom, the wordmark flies into the header logo */
 .mo-intro.is-leaving { pointer-events: none; }
-.mo-intro.is-leaving::before, .mo-intro.is-leaving .mo-intro-spot { opacity: 0; }
-.mo-intro.is-leaving .mo-intro-lock { opacity: 0; transition: transform 640ms var(--mo-ease-panel), opacity 180ms var(--mo-ease) 560ms; }
-.mo-intro.is-leaving .mo-in-oval, .mo-intro.is-leaving .mo-in-meri { opacity: 0; transition: opacity 300ms var(--mo-ease); }
-.mo-intro.is-reduced.is-leaving .mo-intro-lock { transition: opacity 260ms var(--mo-ease); }
-.mo-intro.is-leaving .mo-intro-tag, .mo-intro.is-leaving .mo-intro-hint { opacity: 0; transition: opacity 160ms var(--mo-ease); animation: none; }
+.mo-intro.is-leaving::before { animation: mo-in-dissolve 820ms var(--mo-ease-inout) forwards; }
+@keyframes mo-in-dissolve { from { --mo-cut: -40%; } to { --mo-cut: 110%; } }
+.mo-intro.is-leaving .mo-intro-lock { opacity: 0; }
+.mo-intro.is-leaving .mo-in-oval, .mo-intro.is-leaving .mo-in-meri, .mo-intro.is-leaving .mo-in-sel, .mo-intro.is-leaving .mo-in-agent,
+.mo-intro.is-leaving .mo-intro-tag, .mo-intro.is-leaving .mo-intro-hint { opacity: 0 !important; transition: opacity 220ms var(--mo-ease); }
 
-/* reduced motion: the lockup appears, nothing is traced, nothing follows the cursor */
+/* reduced motion: the finished lockup fades in and out; nothing flies, nothing is traced */
 .mo-intro.is-reduced .mo-in-oval, .mo-intro.is-reduced .mo-in-meri { animation: none; stroke-dasharray: none; }
-.mo-intro.is-reduced .mo-in-t { animation: none; fill-opacity: 1; stroke-opacity: .35; stroke-dasharray: none; }
-.mo-intro.is-reduced .mo-in-t--light, .mo-intro.is-reduced .mo-intro-spot { display: none; }
-.mo-intro.is-reduced .mo-intro-lock, .mo-intro.is-reduced .mo-intro-tag { animation: mo-fade-in 400ms var(--mo-ease) backwards; }
+.mo-intro.is-reduced .mo-in-sel, .mo-intro.is-reduced .mo-in-t--light { display: none; }
+.mo-intro.is-reduced .mo-in-t { animation: none; fill-opacity: 1; stroke: none; }
+.mo-intro.is-reduced .mo-intro-lock, .mo-intro.is-reduced .mo-intro-tag, .mo-intro.is-reduced .mo-intro-hint { animation: mo-fade-in 400ms var(--mo-ease) backwards; transform: none; }
 .mo-intro.is-reduced .mo-in-l { transform: none; transition: none; }
-.mo-intro.is-reduced.is-ready .mo-intro-hint { animation: none; }
-.gl > .mo-intro { position: fixed; z-index: 200; }
+.mo-intro.is-reduced.is-leaving::before { animation: mo-in-fadeout 300ms var(--mo-ease) forwards; }
+@keyframes mo-in-fadeout { to { opacity: 0; } }

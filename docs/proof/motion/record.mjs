@@ -51,7 +51,7 @@ const SCENES = {
   },
   async intro(page) {
     await page.goto(`${URL}/?intro`); await page.waitForSelector(".mo-intro");
-    await wait(2600);
+    await wait(3000);
     // the cursor runs along the letters: they rise and the light follows the outlines
     for (let i = 0; i <= 40; i++) { await page.mouse.move(360 + i * 18, 430 + Math.sin(i / 4) * 30); await wait(45); }
     await wait(500);

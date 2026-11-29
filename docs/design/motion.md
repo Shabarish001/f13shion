@@ -41,6 +41,12 @@ tab, which are mounted outside `.gl`, read them too); the rules in `src/glass/mo
 Reduced motion sets `--mo-dist` and `--mo-rise` to 0, shortens `--mo-d3`/`--mo-d4` to 160 ms and stops loops.
 
 ## What moves
+- **Entrance (every load).** On the light Glass ground a swarm of agent cursors builds the logo: one rides around and
+  draws the oval badge (the orb's outline, with its equator and meridians), the others each drag out a blue selection
+  box with its size tag and draw a letter of F13SHION into it. The letters fill with the brand gradient (plum → rose →
+  blue), a shine passes, then the ground dissolves top to bottom and the wordmark flies into the header logo (~4 s).
+  Letters rise and glow near the cursor; a click, key or wheel enters at once; reduced motion fades the finished
+  lockup in and out. Skipped under automation; `?intro` forces it, `?nointro` skips it. (`src/glass/motion/Intro.tsx`)
 - **Screens.** The new screen's panels slide 18 px from the side of the dot you went to (→ from the right,
   ← from the left, from the start page they rise), 320 ms soft, 40 ms apart. No exit animation: the old screen
   goes at once, so nothing waits. The dot pill's white thumb slides to the active dot and stretches on the way.
