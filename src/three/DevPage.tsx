@@ -172,6 +172,9 @@ const PRESETS: Record<string, Partial<Spec>> = {
   // a spaghetti-strap crêpe dress (the straps are cut with the bodice, sewn on the shoulder line)
   "dress-straps": { garment: "dress", sleeve: "none", collar: "none", cuff: "none", pocket: "none", fabric: "crepe", prints: {},
     features: { straps: "spaghetti", neckline: "sweetheart", length: "midi" }, colors: { bodice: "#b3261e", skirt: "#b3261e" } },
+  // a crêpe pencil dress (its skirt narrows to the knee: the chat 6 pencil skirt)
+  "dress-pencil": { garment: "dress", sleeve: "three-quarter", collar: "none", cuff: "none", pocket: "none", fabric: "crepe", prints: {}, fit: "slim",
+    features: { neckline: "v-neck", length: "knee", silhouette: "pencil" }, colors: { bodice: "#b3261e", skirt: "#b3261e", sleeve: "#b3261e" } },
   // a crêpe dress with a straight skirt (Boris: the skirt stood off the legs like a barrel at the thighs and knees)
   "dress-straight": { garment: "dress", sleeve: "three-quarter", collar: "none", cuff: "none", pocket: "none", fabric: "crepe", prints: {}, fit: "slim",
     features: { neckline: "v-neck", length: "midi", silhouette: "straight", fit: "slim" }, colors: { bodice: "#b3261e", skirt: "#b3261e", sleeve: "#b3261e" } },

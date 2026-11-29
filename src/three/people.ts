@@ -6,7 +6,7 @@
 import * as THREE from "three";
 import { type GLTF, GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { mergeGeometries, toCreasedNormals } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { type Avatar, type Body, type Capsule, sectionAt, type V3 } from "./avatar";
+import { type Avatar, type Section, type Body, type Capsule, sectionAt, type V3 } from "./avatar";
 import manUrl from "./models/man.glb?url";
 import womanUrl from "./models/woman.glb?url";
 
@@ -419,6 +419,7 @@ export function reshapeAvatar(av: Avatar, f: (y: number) => number): Avatar {
     arms: av.arms.map((a) => ({ ...a, joint: v(a.joint) })),
     legs, neckPointY: f(av.neckPointY), neckCenter: v(av.neckCenter), waistY: f(av.waistY), hipY: f(av.hipY), crotchY: f(av.crotchY),
     ...(av.head ? { head: { c: v(av.head.c), r: av.head.r } } : {}),
+    ...(av.skirtEnv ? { skirtEnv: av.skirtEnv.map((s) => ({ ...s, y: f(s.y) })) } : {}),
   };
 }
 
@@ -581,7 +582,20 @@ export function fitAvatarToPerson(av: Avatar, cloud: { x: number; y: number; z: 
     const r = part === "trap" ? R + ROOM : Math.min(R + 3, Math.max(R, ...near.map((p) => Math.hypot(p.x - c[0], p.y - c[1], p.z - c[2])))) + ROOM;
     capsules.push({ kind: "capsule", name: `${part}_${side > 0 ? "left" : "right"}`, a: [c[0], c[1] + 1, c[2]], b: [c[0], c[1] - 1, c[2]], ra: r, rb: r });
   }
-  return { ...av, torso, capsules, arms, legs };
+  // the envelope a skirt hangs over, from the legs' own skin: each 4 cm below the crotch, the ellipse that just holds
+  // both legs (the leg capsules' radius stood ~3 cm off the knees: a straight skirt's hem stood round like a hoop there)
+  const skirtEnv: Section[] = [];
+  for (let y = av.crotchY - 2; y >= 6; y -= 4) {
+    const pts = cloud.filter((p) => (p.zone === LEG_L || p.zone === LEG_R) && !p.shell && Math.abs(p.y - y) < 2);
+    if (pts.length < 20) continue;
+    let z0 = Infinity, z1 = -Infinity, ax = 0;
+    for (const p of pts) { z0 = Math.min(z0, p.z); z1 = Math.max(z1, p.z); ax = Math.max(ax, Math.abs(p.x)); }
+    const zc = (z0 + z1) / 2, a = ax + 1.2;
+    let b = 0;
+    for (const p of pts) b = Math.max(b, Math.abs(p.z - zc) / Math.sqrt(Math.max(0.08, 1 - (p.x / a) ** 2)));
+    skirtEnv.unshift({ y, a, b: b + 0.5, zc });
+  }
+  return { ...av, torso, capsules, arms, legs, ...(skirtEnv.length >= 3 ? { skirtEnv } : {}) };
 }
 
 /** The person's girths as the view shows it (cm): chest, upper arm, thigh, calf, and height. */

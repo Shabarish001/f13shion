@@ -31,6 +31,8 @@ export interface Avatar {
   crotchY: number;
   /** On a body fitted to a person: the head with its hair as an ellipsoid (centre, radii in cm), for a hood up. */
   head?: { c: V3; r: V3 };
+  /** On a body fitted to a person: the ellipses that just hold both legs, below the crotch (the skirt envelope). */
+  skirtEnv?: Section[];
 }
 
 const M_CHEST = 104;
@@ -139,7 +141,13 @@ export function skirtAvatar(av: Avatar): Avatar {
   const above = av.torso.sections.filter((s) => s.y >= av.crotchY + 1);
   const hip = sectionAt(av.torso, av.hipY);
   const env: Section[] = [];
-  for (let y = av.crotchY; y >= 6; y -= 8) {
+  // a person's own legs (fitAvatarToPerson): the skirt hangs over them, not over the wider leg shapes
+  if (av.skirtEnv?.length) for (const e of av.skirtEnv) {
+    let { a, b } = e;
+    if (hip && e.y > av.crotchY - 12) { a = Math.max(a, hip.a * 0.92); b = Math.max(b, hip.b * 0.85); }
+    env.unshift({ ...e, a, b });
+  }
+  if (!env.length) for (let y = av.crotchY; y >= 6; y -= 8) {
     let a = 0, b = 0, zc = 0;
     for (const l of av.legs) {
       const [u, v] = y > l.knee[1] ? [l.hip, l.knee] : [l.knee, l.ankle];

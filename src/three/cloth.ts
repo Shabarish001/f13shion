@@ -532,11 +532,11 @@ export class Cloth {
     this.grab = null;
   }
 
-  /** Share of buzzing points that still lets the cloth settle: SETTLE_TAIL_SHARE, growing to 5 % from 2.5 s to 4 s of
+  /** Share of buzzing points that still lets the cloth settle: SETTLE_TAIL_SHARE, growing to 6 % from 2.5 s to 4 s of
    *  cloth time (by then the rest of the drape is still, and a few points pinched at the bust or under the arms buzz on
    *  without anything visibly moving; they kept a dress from settling before the cap). */
   private tailShare() {
-    return SETTLE_TAIL_SHARE + 0.02 * Math.max(0, Math.min(1, (this.t - 2.5) / 1.5));
+    return SETTLE_TAIL_SHARE + 0.03 * Math.max(0, Math.min(1, (this.t - 2.5) / 1.5));
   }
 
   /** The body moved (a new pose): collide with its new shapes from now on, and let the cloth follow. */
@@ -587,11 +587,24 @@ export class Cloth {
    */
   private cling() {
     const a = this.phys.cling * H * H;
-    if (a <= 0 || !this.av.legs.length) return;
+    // a skirt in a fluid fabric (silk, crêpe, satin: low bend) falls in on the legs as a whole, towards the body's axis,
+    // until the skirt envelope (the legs' own shape) stops it: a straight skirt does not stand round like a hoop
+    const sa = (this.phys.cling > 0 ? this.phys.cling : this.phys.bend < 0.1 ? 60 : 0) * H * H;
+    if ((a <= 0 && sa <= 0) || !this.av.legs.length) return;
     const P = this.pos, hipY = this.av.hipY;
+    const cz = this.av.legs.reduce((z, l) => z + l.knee[2], 0) / this.av.legs.length;
     for (let i = 0, n = this.n; i < n; i++) {
       const k = 3 * i, y = P[k + 1];
-      if (y >= hipY || this.w[i] === 0 || this.skirt[i] === 1) continue;
+      if (y >= hipY || this.w[i] === 0) continue;
+      if (this.skirt[i] === 1) {
+        if (sa <= 0) continue;
+        const dx = -P[k], dz = cz - P[k + 2], d = Math.hypot(dx, dz);
+        if (d < 1e-3) continue;
+        const s = (sa * Math.min(1, (hipY - y) / 15)) / d;
+        P[k] += dx * s; P[k + 2] += dz * s;
+        continue;
+      }
+      if (a <= 0) continue;
       const leg = this.av.legs.find((l) => l.side === (P[k] >= 0 ? 1 : -1)) ?? this.av.legs[0];
       const [u, v] = y > leg.knee[1] ? [leg.hip, leg.knee] : [leg.knee, leg.ankle];
       const t = Math.max(0, Math.min(1, (y - u[1]) / (v[1] - u[1] || 1)));
