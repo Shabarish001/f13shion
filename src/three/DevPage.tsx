@@ -169,6 +169,9 @@ const PRESETS: Record<string, Partial<Spec>> = {
   tshirt: { garment: "t-shirt", sleeve: "short", collar: "none", cuff: "none", pocket: "none", fabric: "cotton jersey", features: { neckline: "crew" }, prints: {}, colors: { body: "#2f6f5e", sleeve: "#2f6f5e" } },
   dress: { garment: "dress", sleeve: "three-quarter", collar: "none", cuff: "none", pocket: "none", fabric: "silk crepe de chine", prints: {},
     features: { neckline: "v-neck", length: "midi", silhouette: "a-line" }, colors: { bodice: "#0f7b5f", skirt: "#0f7b5f", sleeve: "#0f7b5f" } },
+  // a spaghetti-strap crêpe dress (the straps are cut with the bodice, sewn on the shoulder line)
+  "dress-straps": { garment: "dress", sleeve: "none", collar: "none", cuff: "none", pocket: "none", fabric: "crepe", prints: {},
+    features: { straps: "spaghetti", neckline: "sweetheart", length: "midi" }, colors: { bodice: "#b3261e", skirt: "#b3261e" } },
   // a crêpe dress with a straight skirt (Boris: the skirt stood off the legs like a barrel at the thighs and knees)
   "dress-straight": { garment: "dress", sleeve: "three-quarter", collar: "none", cuff: "none", pocket: "none", fabric: "crepe", prints: {}, fit: "slim",
     features: { neckline: "v-neck", length: "midi", silhouette: "straight", fit: "slim" }, colors: { bodice: "#b3261e", skirt: "#b3261e", sleeve: "#b3261e" } },

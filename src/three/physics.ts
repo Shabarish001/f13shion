@@ -270,9 +270,29 @@ function closeSeams(view: ShirtView, o: ShirtView["objects"] extends Map<string,
     out[3 * v] += ax * k; out[3 * v + 1] += ay * k; out[3 * v + 2] += az * k;
   }
 }
-/** What the body holds in place in the cloth: a waistband all round (a skirt or trousers hang from it). */
-export function clothPins(o: { piece: { pattern: string; bbox: [number, number, number, number] } }): boolean | ((x: number, y: number) => boolean) {
-  if (o.piece.pattern === "waistband") return true;
+/** What the body holds in place in the cloth: a waistband all round (a skirt or trousers hang from it), and the tops
+ *  of a bodice's thin straps on the shoulders (a 1.3 cm shoulder seam could not hold the bodice: it slid down to the
+ *  waist). A strap bodice is one whose top is narrow: under 8 cm of cloth across, 3 cm below its highest point. */
+export function clothPins(o: { piece: { pattern: string; bbox: [number, number, number, number]; outline?: [number, number][] } }): boolean | ((x: number, y: number) => boolean) {
+  const p = o.piece;
+  if (p.pattern === "waistband") return true;
+  if (/^bodice_(front|back)$/.test(p.pattern) && p.outline && acrossAt(p.outline, p.bbox[1] + 3) < 8) {
+    const y0 = p.bbox[1];
+    return (_x, y) => y < y0 + 2.5;
+  }
   return false;
+}
+
+/** Total width of cloth a closed outline has across at height y (the sum of its inside spans). */
+function acrossAt(outline: [number, number][], y: number): number {
+  const xs: number[] = [];
+  for (let i = 0; i < outline.length; i++) {
+    const [ax, ay] = outline[i], [bx, by] = outline[(i + 1) % outline.length];
+    if ((ay <= y) !== (by <= y)) xs.push(ax + ((y - ay) / (by - ay)) * (bx - ax));
+  }
+  xs.sort((a, b) => a - b);
+  let w = 0;
+  for (let i = 0; i + 1 < xs.length; i += 2) w += xs[i + 1] - xs[i];
+  return w;
 }
 
