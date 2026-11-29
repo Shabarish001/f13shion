@@ -6,8 +6,10 @@
 //   say: an answer or a question back. It can never claim an action: only tools act, and the app reports results.
 // Legacy names still accepted (old cache entries): reply -> say, factory_pack -> open_pack.
 import { z } from "zod";
+import type { Turn } from "./context";
 import type { Commands, PartName, Size, StoreState } from "../contract";
-import { colorsNamedIn } from "../spec/colors";
+import { colorsNamedIn, PALETTE } from "../spec/colors";
+const PALETTE_EN: Record<string, string> = Object.fromEntries(PALETTE.map((c) => [c.hex, c.en.toLowerCase()]));
 
 export const PARTS = [
   "body", "collar", "sleeve", "cuff", "pocket", "placket",
@@ -271,6 +273,8 @@ export interface CommandState {
   pieceIds: string[];
   spec: { collar: string; pocket: string; cuff: string; sleeve: string; fit: string; fabric: string; colors: object; prints: string[]; features: object };
   canUndo: boolean;
+  /** The last few edit turns, oldest first (src/voice/memory.ts records them, src/voice/context.ts reads them). */
+  recent?: Turn[];
 }
 
 /** Old names (cached answers, the Commands contract) -> the tool the co-pilot uses now. */
@@ -444,6 +448,7 @@ const MOTIFS: [string, RegExp][] = [
   ["sun", /\b(sun|sonne|sol)\b/i],
   ["moon", /\b(moon|mond|luna)\b/i],
   ["leaf", /\b(leaf|leaves|blatt|hoja)\b/i],
+  ["flame", /\b(flames?|flaming|fire|feuer|flammen?|llamas?|fuego)\b/i],
 ];
 const FILLER = /\b(a|an|the|one|small|little|tiny|cute|embroidered|embroidery|patch|motif|graphic|icon|print(ed)?|on|of|the|chest|back|sleeve|pocket|front|left|right|please)\b/gi;
 
@@ -466,13 +471,52 @@ export function letteringText(prompt: string): string | null {
   return caps ? caps[1] : null;
 }
 
-/** The motif in canonical words: "a small embroidered Bee on the chest" -> "bee". */
+const cleanCore = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}\s-]/gu, " ").replace(FILLER, " ").replace(/\s+/g, " ").trim();
+const oneMotif = (s: string) => MOTIFS.find(([, re]) => re.test(s))?.[0] ?? cleanCore(s);
+// "a skull with flames", "sun and moon", "Totenkopf mit Flammen", "calavera con llamas": every element reaches F13.
+const COMPOUND = /^(.+?)\s+(with|and|&|plus|surrounded by|wrapped in|in|mit|und|con|y)\s+(.+)$/i;
+const CONNECTOR: Record<string, string> = { mit: "with", con: "with", und: "and", y: "and", "&": "and", plus: "and" };
+const TAIL_EN: Record<string, string> = {
+  flammen: "flames", flamme: "flame", feuer: "fire", llamas: "flames", llama: "flame", fuego: "fire",
+  sterne: "stars", stern: "star", estrellas: "stars", estrella: "star", herzen: "hearts", herz: "heart", corazones: "hearts",
+  blumen: "flowers", blume: "flower", flores: "flowers", flor: "flower", rosen: "roses", rosas: "roses",
+  blitz: "lightning", blätter: "leaves", hojas: "leaves", sonne: "sun", mond: "moon", luna: "moon", sol: "sun",
+  bienen: "bees", biene: "bee", abejas: "bees", abeja: "bee", flügel: "wings", flügeln: "wings", alas: "wings",
+};
+/** The part after "with": English words as said, motif words in German or Spanish in English. */
+const englishTail = (s: string) => cleanCore(s).split(" ").map((w) => TAIL_EN[w] ?? w).join(" ");
+const colourWord = (s: string) => { const hex = colorsNamedIn(s)[0]; return hex ? PALETTE_EN[hex] ?? null : null; };
+const ONLY_COLOUR = (s: string) => { const c = colourWord(s); return !!c && cleanCore(s).replace(new RegExp(`\\b${c}\\b`, "i"), "").trim().split(/\s+/).filter((w) => w.length > 2).length === 0; };
+
+/** The motif in canonical words: "a small embroidered Bee on the chest" -> "bee", "a skull with flames here" ->
+ *  "skull with flames" (no element dropped), "a red logo" -> "red logo". Single plain motifs are unchanged. */
 export function canonicalMotif(prompt: string): string {
   const text = letteringText(prompt);
   if (text) return `"${text}"`;
-  for (const [name, re] of MOTIFS) if (re.test(prompt)) return name;
-  const core = prompt.toLowerCase().replace(/[^\p{L}\p{N}\s-]/gu, " ").replace(FILLER, " ").replace(/\s+/g, " ").trim();
-  return core || prompt.toLowerCase().trim();
+  const p = prompt.replace(PLACE_TAIL, "").trim();
+  const colour = colourWord(p);
+  let base: string;
+  const m = COMPOUND.exec(p);
+  if (m && cleanCore(m[3]) && !ONLY_COLOUR(m[3]) && cleanCore(m[1])) {
+    base = `${oneMotif(m[1])} ${CONNECTOR[m[2].toLowerCase()] ?? m[2].toLowerCase()} ${englishTail(m[3])}`;
+  } else {
+    const hits = MOTIFS.filter(([, re]) => re.test(p));
+    // two motifs in one phrase ("flaming skull"): keep the words, not only the first one
+    base = hits.length > 1 ? cleanCore(p) : hits[0]?.[0] ?? cleanCore(p);
+  }
+  if (colour && !new RegExp(`\\b${colour}\\b`, "i").test(base)) base = `${colour} ${base.replace(new RegExp(`\\b(${colour})\\b`, "i"), "").trim()}`;
+  base = base.replace(/\s+/g, " ").trim();
+  return base || prompt.toLowerCase().trim();
+}
+
+/** Every motif element a sentence names ("a skull with flames here" -> ["skull", "flames"]), for the edit memory. */
+export function motifElements(text: string): string[] {
+  const p = text.replace(PLACE_TAIL, "");
+  const out: string[] = [];
+  for (const [name, re] of MOTIFS) { const m = re.exec(p); if (m) out.push(name === "flame" ? m[0].toLowerCase() : name); }
+  const tail = COMPOUND.exec(p)?.[3];
+  if (tail) for (const w of cleanCore(tail).split(/\s+/)) if (w.length > 2 && !out.some((o) => o.includes(w) || w.includes(o)) && !colourWord(w)) out.push(w);
+  return [...new Set(out)];
 }
 
 /** The F13 drawing request for a graphic. Deterministic: same motif, same request, same cache key. */
@@ -480,6 +524,8 @@ export function motifRequest(prompt: string): string {
   const text = letteringText(prompt);
   if (text) return `the text "${text}" as embroidered lettering, exactly these characters and capitals, flat vector, centred, plain background`;
   // "the logo" with no brand named: the app's own simple round logo, so the demo always gets the same clean badge.
+  const logo = /^(?:(\w+) )?logo$/.exec(canonicalMotif(prompt));
+  if (logo?.[1] && colourWord(logo[1])) return `a simple round ${logo[1]} logo badge with the letters "F13" in the middle, flat vector, centred, plain background`;
   if (canonicalMotif(prompt) === "logo") return `a simple round logo badge with the letters "F13" in the middle, flat vector, centred, plain background`;
   return `a small embroidered ${canonicalMotif(prompt)}, flat vector, centred, plain background`;
 }
