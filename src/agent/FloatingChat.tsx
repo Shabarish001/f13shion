@@ -20,6 +20,37 @@ import "./floating.css";
 
 const W = 340;
 
+/** The free area the chat may sit in on this screen, so it never covers a panel: the 3D canvas on /studio, the pattern
+ * canvas on /pattern, the space between the drawers and above the swatch tray in the immersive 3D. Elsewhere the
+ * window. `key` names the layout (each remembers its own drag position); `dock` says where it starts. */
+interface Area { key: string; l: number; t: number; r: number; b: number; dock: "bottom-left" | "bottom-center" | "bottom-right" }
+function freeArea(screen: string): Area {
+  const win: Area = { key: "", l: 4, t: 4, r: innerWidth - 4, b: innerHeight - 4, dock: "bottom-right" };
+  if (innerWidth < 900) return win;
+  const q = (sel: string) => document.querySelector<HTMLElement>(sel)?.getBoundingClientRect();
+  if (screen === "studio" && document.body.classList.contains("gl-immersive")) {
+    const pat = q(".is-immersive > .gl-2d:not(.is-closed)"), props = q(".is-immersive > .gl-props:not(.is-closed)");
+    const tray = q(".is-immersive > .gl-3d > .gl-foot:last-of-type"), body = q(".is-immersive > .gl-3d > .gl-3d-body");
+    return { key: "studio-immersive", l: (pat ? pat.right : 0) + 12, r: (props ? props.left : innerWidth) - 12,
+      t: (body ? body.top : 120) + 12, b: (tray ? tray.top : innerHeight - 62) - 10, dock: "bottom-center" };
+  }
+  const el = screen === "studio" ? q(".gl-3d .gl-3d-body") : screen === "pattern" ? q(".gl-pat .gl-pat-body") : null;
+  if (!el || el.width < 200) return win;
+  return { key: screen, l: el.left + 10, t: el.top + 10, r: el.right - 10, b: el.bottom - 10, dock: "bottom-left" };
+}
+function useFreeArea(screen: string): Area {
+  const [a, setA] = useState(() => freeArea(screen));
+  useEffect(() => {
+    let last = "";
+    const f = () => { const n = freeArea(screen), k = JSON.stringify(n); if (k !== last) { last = k; setA(n); } };
+    f();
+    const t = setInterval(f, 400);   // layouts move (immersive, drawers, the split handle): cheap to re-read
+    addEventListener("resize", f);
+    return () => { clearInterval(t); removeEventListener("resize", f); };
+  }, [screen]);
+  return a;
+}
+
 /** Seconds since `on` became true (null while off). */
 function useSeconds(on: boolean): number | null {
   const [t0, setT0] = useState<number | null>(null);
@@ -71,8 +102,11 @@ export interface FloatingMic { mic: string; press(): void; release(): void }
 
 export function FloatingChat({ mic, screen }: { mic: FloatingMic; screen: string }) {
   const { x, y } = useFloat();
-  const open = useFloat((s) => isOpenOn(s, screen));
-  const setOpen = (o: boolean) => useFloat.setState((s) => ({ open: { ...s.open, [screen]: o } }));
+  const area = useFreeArea(screen);
+  // the immersive 3D has room for the chat; the split studio's small canvas starts with it folded to the orb
+  const openKey = area.key === "studio-immersive" ? area.key : screen;
+  const open = useFloat((s) => isOpenOn(s, openKey));
+  const setOpen = (o: boolean) => useFloat.setState((s) => ({ open: { ...s.open, [openKey]: o } }));
   const plan = useAgent((s) => s.plans.at(-1));
   const busy = useAgent((s) => s.busy);
   const queue = useAgent((s) => s.queue.length);
@@ -81,11 +115,12 @@ export function FloatingChat({ mic, screen }: { mic: FloatingMic; screen: string
   const box = useRef<HTMLElement>(null);
   const [text, setText] = useState("");
   const [size, setSize] = useState({ w: W, h: 56 });
-  // first time: bottom right, above the page dots
+  const stored = useFloat((s) => (area.key ? s.pos?.[area.key] : undefined));
+  // first time on the screens without a work area: bottom right, above the page dots
   useLayoutEffect(() => {
-    if (x >= 0 && y >= 0) return;
+    if (area.key || (x >= 0 && y >= 0)) return;
     useFloat.setState({ x: innerWidth - W - 20, y: Math.max(80, innerHeight - 520) });
-  }, [x, y]);
+  }, [x, y, area.key]);
   // keep it on screen (window resized, panel grew)
   useLayoutEffect(() => {
     const el = box.current;
@@ -94,7 +129,15 @@ export function FloatingChat({ mic, screen }: { mic: FloatingMic; screen: string
     ro.observe(el);
     return () => ro.disconnect();
   }, [open]);
-  const left = Math.min(Math.max(4, x), innerWidth - size.w - 4), top = Math.min(Math.max(4, y), innerHeight - Math.min(size.h, innerHeight - 8) - 4);
+  // in a narrow area (the split studio's canvas) at most half its height, so the garment stays visible
+  const maxH = Math.max(160, (area.b - area.t) * (area.key && area.r - area.l < 760 ? 0.5 : 1));
+  const h = Math.min(size.h, maxH);
+  const want = area.key
+    ? stored ?? { x: area.dock === "bottom-center" ? (area.l + area.r - size.w) / 2 : area.l, y: area.b - h }
+    : { x, y };
+  // always inside the free area (a panel moved, a drawer opened, the window shrank)
+  const left = Math.min(Math.max(area.l, want.x), Math.max(area.l, area.r - size.w));
+  const top = Math.min(Math.max(area.t, want.y), Math.max(area.t, area.b - h));
   useEffect(() => { const f = () => useFloat.setState((s) => ({ ...s })); addEventListener("resize", f); return () => removeEventListener("resize", f); }, []);
 
   const drag = (e: React.PointerEvent) => {
@@ -103,7 +146,11 @@ export function FloatingChat({ mic, screen }: { mic: FloatingMic; screen: string
     const sx = e.clientX - left, sy = e.clientY - top;
     const el = e.currentTarget as HTMLElement;
     el.setPointerCapture(e.pointerId);
-    const move = (m: PointerEvent) => useFloat.setState({ x: m.clientX - sx, y: m.clientY - sy });
+    const key = area.key;
+    const move = (m: PointerEvent) => {
+      const p = { x: m.clientX - sx, y: m.clientY - sy };
+      useFloat.setState((s) => (key ? { pos: { ...s.pos, [key]: p } } : p));
+    };
     const up = () => { el.removeEventListener("pointermove", move); el.removeEventListener("pointerup", up); };
     el.addEventListener("pointermove", move);
     el.addEventListener("pointerup", up);
@@ -130,7 +177,7 @@ export function FloatingChat({ mic, screen }: { mic: FloatingMic; screen: string
     );
   }
   return createPortal(
-    <section ref={box} className="fc" aria-label="Chat with the assistant" style={{ left, top, width: W }} data-busy={busy || undefined}>
+    <section ref={box} className="fc" aria-label="Chat with the assistant" style={{ left, top, width: W, maxHeight: maxH }} data-busy={busy || undefined}>
       <header className="fc-head" onPointerDown={drag} title="Drag to move">
         <span className={`fc-dot${busy ? " is-busy" : ""}`} aria-hidden />
         <span className="fc-title">Assistant</span>

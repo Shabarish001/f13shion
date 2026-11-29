@@ -203,3 +203,13 @@ commit before this round in this container; not a motion regression.
 - Seen, not mine: the floating "Assistant" panel (another chat) sits over the properties at the right in both views.
 
 Shots: `r8-studio-{split,split-dragged,immersive,immersive-drawers-closed}.jpg`. check:demo offline: all 37 steps pass.
+
+## Round 9: the floating Assistant never covers a panel
+
+`src/agent/FloatingChat.tsx` + `floatState.ts`: the chat (and its folded orb) lives inside the free area of the screen:
+the 3D canvas on /studio (starts bottom-left), the pattern canvas on /pattern (bottom-left), and in the immersive 3D the
+space between the open drawers, docked above the swatch tray (bottom centre). A drag is kept per layout and always
+clamped back into the area (drawers opening, the split handle, a resize); its height shrinks to fit. Start and sketch
+keep the old window-wide behaviour. In the split studio (a small canvas) it starts folded to its orb and, when
+opened, takes at most half the canvas height so the garment stays visible (open, it covered the sleeve the demo clicks
+to comment). Shots: `r9-assistant-{split,immersive,pattern}.jpg`.
