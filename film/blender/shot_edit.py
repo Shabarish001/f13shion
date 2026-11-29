@@ -51,7 +51,7 @@ def edit_jersey(name, with_print):
     b.inputs['Specular IOR Level'].default_value = 0.25
     uvn = N.new('ShaderNodeUVMap'); uvn.uv_map = 'UVMap'
     cream = N.new('ShaderNodeRGB'); cream.outputs[0].default_value = (*CREAM, 1)
-    cob = N.new('ShaderNodeRGB'); cob.outputs[0].default_value = (*srgb('#2747A0'), 1)
+    cob = N.new('ShaderNodeRGB'); cob.outputs[0].default_value = (*srgb('#1B2F6E'), 1)   # reads as #2A4A8F under the key
     mp = N.new('ShaderNodeMapping'); mp.inputs['Scale'].default_value = (4.5, 4.5, 1); L.new(uvn.outputs[0], mp.inputs[0])
     mono = N.new('ShaderNodeTexImage'); mono.image = bpy.data.images.load(os.path.join(TEX, 'mono.png'), check_existing=True); mono.interpolation = 'Cubic'
     L.new(mp.outputs[0], mono.inputs[0])

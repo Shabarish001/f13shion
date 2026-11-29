@@ -1,19 +1,23 @@
-# Settle a tee variant on the mannequin and save the final vertex positions (cloth only, before subsurf).
-# blender -b --factory-startup --python sim_state.py -- <name> '<json params>'
+# Settle a tee variant on the form with the welded drape (seams merged, collar lightly pinned, no sewing springs) and
+# save the final positions in the UNWELDED tee's vertex order (seam pairs coincide), so every shot can use them as
+# shape keys of build_tee(). blender -b --factory-startup --python sim_state.py -- <name> '<json params>'
 import bpy, sys, os, json, time
 sys.path.insert(0, os.path.dirname(__file__))
 from scene import *
-a = sys.argv[sys.argv.index('--') + 1:]; name, params = a[0], json.loads(a[1]); G = params.pop('_g', 62)
+from garment import weld_copy, drape_setup
+a = sys.argv[sys.argv.index('--') + 1:]; name, params = a[0], json.loads(a[1])
 bpy.ops.wm.read_factory_settings(use_empty=True)
-studio(res=(64, 64), samples=1)
+sc = bpy.context.scene
 body = mannequin()
-tee, seams, p = tee_with_materials(params, name='Tee')
-END = 300
-cloth_setup(tee, body, frames=(1, END), gravity_on=G, sew_force=5.0)
-sc = bpy.context.scene; t = time.time()
+tee, seams, p = build_tee(params, name='Tee')
+w, remap = weld_copy(tee, None)
+END = int(os.environ.get('END', 120))
+drape_setup(w, body, frames=(1, END))
+t = time.time()
 for f in range(1, END + 1): sc.frame_set(f)
-dg = bpy.context.evaluated_depsgraph_get(); ev = tee.evaluated_get(dg).data
-co = [list(v.co) for v in ev.vertices]
+ev = w.evaluated_get(bpy.context.evaluated_depsgraph_get()).data
+wco = [list(v.co) for v in ev.vertices]
+co = [wco[remap[i]] for i in range(len(tee.data.vertices))]
 out = os.path.join(os.path.dirname(__file__), '..', 'renders', 'state_%s.json' % name)
-json.dump({'params': p, 'co': co}, open(out, 'w'))
-print('STATE', name, len(co), round(time.time() - t, 1))
+json.dump({'params': p, 'co': co, 'welded': wco}, open(out, 'w'))
+print('STATE', name, len(co), len(wco), round(time.time() - t, 1))

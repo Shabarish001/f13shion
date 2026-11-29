@@ -39,9 +39,9 @@ def panel(name, hexc):
     m.blend_method = 'BLEND'; m.shadow_method = 'NONE'; m.show_transparent_back = False; m.surface_render_method = 'BLENDED'
     return m
 
-line_mat = emissive('Line', '#3C64C8', 3.0)
+line_mat = emissive('Line', '#0b0c0e', 1.0)   # ink lines (site accent is ink)
 # piece order and timing: (key, draw start, draw end, fill start, fill colour)
-PIECES = [('front', 30, 135, DROP, '#5D84E2'), ('sleeveL', 135, 195, DROP + 2, '#5D84E2'), ('sleeveR', 150, 210, DROP + 4, '#5D84E2'), ('back', 165, 228, DROP + 6, '#5D84E2')]
+PIECES = [('front', 30, 135, DROP, '#FFFFFF'), ('sleeveL', 135, 195, DROP + 2, '#FFFFFF'), ('sleeveR', 150, 210, DROP + 4, '#FFFFFF'), ('back', 165, 228, DROP + 6, '#FFFFFF')]
 me = tee.data
 for key, d0, d1, f0, col in PIECES:
     start, n = tee['lay_' + key]
@@ -58,7 +58,7 @@ for key, d0, d1, f0, col in PIECES:
     s.default_value = 0.0; s.keyframe_insert('default_value', frame=f0)
     po.hide_render = True; po.keyframe_insert('hide_render', frame=f0)
     po.hide_render = False; po.keyframe_insert('hide_render', frame=f0 + 1)
-    s.default_value = 0.62; s.keyframe_insert('default_value', frame=f0 + 5)
+    s.default_value = 0.5; s.keyframe_insert('default_value', frame=f0 + 5)
     # outline = the piece's boundary loop, walked in order and smoothed, as one cyclic spline that draws on
     edges = [e for e in bm.edges if e.is_boundary]
     adj = {}

@@ -90,6 +90,26 @@ Wordmark: Michroma "F13SHION".
   `video/assets/video/{body,sew,edit}.mp4`; `assets/data/track_body.js` = per-frame screen positions of the click points
   exported from `shot_body.py`.
 
+## Update 2 (2026-11-29, later) — look change from Luc, newest wins
+
+- **No blue anywhere.** "That blue behind is hella ugly. We're fashion, we're modern, we're aluminium." Ground = the site's
+  Glass theme (`src/glass/glass.css` `.gl`): `#e9ecf0` + radial white top-left, radial `#d9dee6` bottom-right, linear
+  `#f7f8fa → #e3e7ec`; radials scaled to 1920×1080 and drifting slowly (brushed-metal light). UI = frosted white panels
+  `rgba(255,255,255,.82)` + `blur(22px) saturate(170%)`, site shadow, hairlines `rgba(11,12,14,.30)`, **radius 0**, ink
+  `#0b0c0e`, muted `#3b414c`, JetBrains Mono uppercase labels, inverted chips black/white, Michroma wordmark. Accent = ink:
+  points, lines, cursor, supers are ink or white. Cobalt `#2A4A8F` only for the garment colour change.
+- **Window only briefly.** "It can be the first 2 seconds of the shot, but then zoom into the space." Each shot may open
+  in the app window for ≤ 2 s, then the camera pushes through (window chrome scales past the frame) on a downbeat into
+  full-bleed 3D; UI floats over it as glass panels. PDP may stay a page (aluminium ground) with a push into the photo.
+  Opening and close: aluminium, ink wordmark (light sweep on the open, lands 3.48).
+- **3D studio** (`scene.py`, `LOOK=chrome`): world and cyc are aluminium greys (dark grey band low for chrome contrast),
+  stronger key/rims. Body-shot lines are ink, fills frosted white; sew seam lines are ink (every 5th pair).
+- **Cloth (resolved for the film):** sewing springs made the cloth climb/twist (collision pushed sleeve vertices that
+  started inside the forward-angled arm; fixed by aiming the sleeve tube along the measured arm axis), so the drape now
+  uses a **welded** garment: pieces fly in as shape keys, a `Closed` key pulls the seams shut (the visible "sew"), then a
+  welded copy (seam vertices merged, collar lightly pinned, no sewing springs, T40/S30/B1) takes over and drapes.
+  Stable: hem/top/span identical from frame 40 to 160 (`drape_check.py`). States A/H/B re-settled this way.
+
 ## Rules
 
 - Storyboard → Luc approves → render. Never render a full batch unapproved.

@@ -105,13 +105,14 @@ def build_tee(p=None, cy=-0.02, name='Tee'):
     spts, ncol = sleeve_pts(p)
     sleeves = {}
     for s in (1, -1):
-        d = Vector((s * 0.656, 0, -0.755)).normalized(); up = Vector((s * 0.755, 0, 0.656)).normalized(); fw = Vector((0, -1, 0))
+        d = Vector((s * 0.62, -0.42, -0.70)).normalized()      # measured upper-arm axis (the arm angles forward)
+        up = Vector((s * 0.71, 0, 0.64)).normalized(); fw = Vector((0, -1, 0)); fw = (fw - d * d.dot(fw)).normalized()
         e = NX if s > 0 else 0
         loop3 = [fob.data.vertices[fidx[j][e]].co.copy() for j in arm_rows] + [bob.data.vertices[bidx[j][e]].co.copy() for j in reversed(arm_rows)]
-        c0 = Vector((s * 0.30, -0.02, 1.37))
+        c0 = Vector((s * 0.30, -0.02, 1.335))
         def place(i, j, x, y, d=d, up=up, fw=fw, c0=c0, s=s, loop3=loop3):
             r_ = j / N_SLV; w = 2 * p['ARM'] * (1 - (1 - p['CUFF']) * r_)
-            rad = w / 100.0 / (2 * math.pi) * 1.15
+            rad = w / 100.0 / (2 * math.pi) * 1.22
             phi = 2 * math.pi * (i + 0.5) / ncol
             ring = c0 + d * (p['SLV_LEN'] / 100.0 * r_ + 0.04) + (-up * math.cos(phi) + fw * math.sin(phi)) * rad
             cap = loop3[i] + Vector((s * 0.025, 0, 0))
@@ -212,7 +213,7 @@ def jersey(name, color, print_img=None, mono=False):
     edge = N.new('ShaderNodeMapRange'); edge.inputs[1].default_value = 0.0; edge.inputs[2].default_value = 0.035; edge.inputs[3].default_value = 1.0; edge.inputs[4].default_value = 0.0
     L.new(sub.outputs[0], edge.inputs[0])
     em = N.new('ShaderNodeMath'); em.operation = 'MULTIPLY'; em.inputs[1].default_value = 6.0; L.new(edge.outputs[0], em.inputs[0])
-    b.inputs['Emission Color'].default_value = (0.08, 0.2, 0.9, 1); L.new(em.outputs[0], b.inputs['Emission Strength'])
+    b.inputs['Emission Color'].default_value = (1, 1, 1, 1); L.new(em.outputs[0], b.inputs['Emission Strength'])
     tr_ = N.new('ShaderNodeBsdfTransparent'); mx_ = N.new('ShaderNodeMixShader')
     L.new(vis.outputs[0], mx_.inputs[0]); L.new(tr_.outputs[0], mx_.inputs[1]); L.new(b.outputs[0], mx_.inputs[2])
     L.new(mx_.outputs[0], N['Material Output'].inputs['Surface'])
@@ -234,7 +235,10 @@ def seam_lines(ob, mat, radius=0.0022):
     en = N.new('GeometryNodeInputMeshEdgeNeighbors')
     cmp = N.new('FunctionNodeCompare'); cmp.data_type = 'INT'; cmp.operation = 'EQUAL'
     L.new(en.outputs['Face Count'], cmp.inputs[2]); cmp.inputs[3].default_value = 0
-    m2c = N.new('GeometryNodeMeshToCurve'); L.new(gi.outputs[0], m2c.inputs['Mesh']); L.new(cmp.outputs[0], m2c.inputs['Selection'])
+    ix = N.new('GeometryNodeInputIndex'); md = N.new('ShaderNodeMath'); md.operation = 'FLOORED_MODULO'; md.inputs[1].default_value = 5
+    L.new(ix.outputs[0], md.inputs[0]); ev = N.new('ShaderNodeMath'); ev.operation = 'LESS_THAN'; ev.inputs[1].default_value = 0.5; L.new(md.outputs[0], ev.inputs[0])
+    an = N.new('FunctionNodeBooleanMath'); an.operation = 'AND'; L.new(cmp.outputs[0], an.inputs[0]); L.new(ev.outputs[0], an.inputs[1])
+    m2c = N.new('GeometryNodeMeshToCurve'); L.new(gi.outputs[0], m2c.inputs['Mesh']); L.new(an.outputs[0], m2c.inputs['Selection'])   # every 5th seam pair
     circ = N.new('GeometryNodeCurvePrimitiveCircle'); circ.inputs['Resolution'].default_value = 6
     mul = N.new('ShaderNodeMath'); mul.operation = 'MULTIPLY'; mul.inputs[1].default_value = radius
     L.new(gi.outputs[1], mul.inputs[0]); L.new(mul.outputs[0], circ.inputs['Radius'])
@@ -266,4 +270,85 @@ def cloth_setup(tee, body, frames=(1, 120), gravity_on=44, sew_force=0.0, tensio
     pc = cl.point_cache; pc.frame_start, pc.frame_end = frames
     st.effector_weights.gravity = 0.0; st.effector_weights.keyframe_insert('gravity', frame=gravity_on - 6)
     st.effector_weights.gravity = 1.0; st.effector_weights.keyframe_insert('gravity', frame=gravity_on + 10)
+    return cl
+
+# ---------------------------------------------------------------- welded drape (robust alternative to sewing springs)
+def seam_groups(tee):
+    """Union-find over the loose sewing edges: list of vertex-index groups that become one vertex when sewn."""
+    me = tee.data; parent = list(range(len(me.vertices)))
+    def f(a):
+        while parent[a] != a: parent[a] = parent[parent[a]]; a = parent[a]
+        return a
+    ekeys = set(tuple(sorted(k)) for p in me.polygons for k in p.edge_keys)
+    for e in me.edges:
+        k = tuple(sorted(e.vertices))
+        if k not in ekeys: parent[f(k[0])] = f(k[1])
+    groups = {}
+    for i in range(len(me.vertices)): groups.setdefault(f(i), []).append(i)
+    return [g for g in groups.values() if len(g) > 1]
+
+def closed_positions(tee, co=None):
+    """Positions with every seam group pulled to its average (the 'seams shut' pose)."""
+    co = [v.co.copy() for v in tee.data.vertices] if co is None else [Vector(c) for c in co]
+    for g in seam_groups(tee):
+        avg = sum((co[i] for i in g), Vector()) / len(g)
+        for i in g: co[i] = avg.copy()
+    return co
+
+def weld_copy(tee, co, name='TeeW'):
+    """A new object: the tee at positions `co` with seam groups merged and sewing edges removed. Returns (obj, remap)
+    where remap[old_index] = new_index (stable for any tee built with the same topology)."""
+    import bmesh
+    me = tee.data.copy(); me.name = name
+    ob = bpy.data.objects.new(name, me); bpy.context.collection.objects.link(ob)
+    for k, v in tee.items():
+        if k.startswith('lay_') or k == 'pat': ob[k] = v
+    ob.shape_key_clear() if me.shape_keys else None
+    cc = closed_positions(tee, co)
+    for i, c in enumerate(cc): me.vertices[i].co = c
+    bm = bmesh.new(); bm.from_mesh(me)
+    ekeys = set(tuple(sorted(k)) for p in me.polygons for k in p.edge_keys)
+    bm.edges.ensure_lookup_table()
+    bmesh.ops.delete(bm, geom=[e for e in bm.edges if tuple(sorted(v.index for v in e.verts)) not in ekeys], context='EDGES')
+    lay = bm.verts.layers.int.new('orig')          # before taking element refs: adding a layer reallocates them
+    for v in bm.verts: v[lay] = v.index
+    groups = seam_groups(tee); targetmap = {}
+    bm.verts.ensure_lookup_table()
+    for g in groups:
+        keep = bm.verts[g[0]]
+        for i in g[1:]: targetmap[bm.verts[i]] = keep
+    bmesh.ops.weld_verts(bm, targetmap=targetmap)
+    bm.verts.index_update()
+    remap = {}
+    for v in bm.verts: remap[v[lay]] = v.index
+    for g in groups:
+        for i in g[1:]: remap[i] = remap[g[0]]
+    bm.to_mesh(me); bm.free()
+    return ob, remap
+
+def pin_group(ob, co_ref, neck_r=0.13, z_from=1.42):
+    """Light pin on the collar/shoulder region so the drape cannot slide off the form."""
+    vg = ob.vertex_groups.new(name='Pin')
+    for v in ob.data.vertices:
+        c = v.co; ax = (c.x ** 2 + (c.y + 0.02) ** 2) ** 0.5
+        if c.z > z_from and abs(c.x) < 0.24:
+            w = max(0.0, min(1.0, (c.z - z_from) / 0.10)) * (1.0 if abs(c.x) < neck_r else 0.6)
+            if w > 0: vg.add([v.index], w, 'REPLACE')
+    return vg
+
+def drape_setup(ob, body, frames, tension=None, shear=None, bend=None, mass=None, friction=None, pin_stiff=None):
+    import os as _o
+    E = lambda k, d: float(_o.environ.get(k, d))
+    tension = tension or E('CL_T', 40); shear = shear or E('CL_S', 30); bend = bend or E('CL_B', 1.0)
+    mass = mass or E('CL_M', 0.3); friction = friction or E('CL_F', 10); pin_stiff = pin_stiff or E('CL_P', 1.0)
+    if 'Collision' not in body.modifiers:
+        body.modifiers.new('Collision', 'COLLISION')
+        body.collision.thickness_outer = 0.006; body.collision.cloth_friction = friction; body.collision.damping = 0.4
+    if 'Pin' not in ob.vertex_groups: pin_group(ob, None)
+    cl = ob.modifiers.new('Cloth', 'CLOTH'); st = cl.settings
+    st.quality = 10; st.mass = mass; st.air_damping = 2.0
+    st.tension_stiffness = st.compression_stiffness = tension; st.shear_stiffness = shear; st.bending_stiffness = bend
+    st.vertex_group_mass = 'Pin'; st.pin_stiffness = pin_stiff
+    cs = cl.collision_settings; cs.distance_min = 0.005; cs.collision_quality = 4; cs.use_self_collision = bool(int(_o.environ.get('SELF', 0))); cs.self_distance_min = 0.004
+    cl.point_cache.frame_start, cl.point_cache.frame_end = frames
     return cl

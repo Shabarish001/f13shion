@@ -44,6 +44,13 @@ def studio(res=(1920, 1080), samples=96):
     e = cr.elements.new(0.62); e.color = (*srgb('#C3CFF4'), 1)
     cr.elements[-1].position = 0.80; cr.elements[-1].color = (*srgb('#EEF0FA'), 1)
     bg.inputs[1].default_value = 0.75
+    if not MATTE:   # chrome on aluminium (Luc, 2026-11-29): cool greys only, dark band low for contrast in the chrome
+        for e_ in list(cr.elements)[1:-1]: cr.elements.remove(e_)
+        cr.elements[0].position = 0.38; cr.elements[0].color = (*srgb('#2b2f36'), 1)
+        e = cr.elements.new(0.50); e.color = (*srgb('#8a919c'), 1)
+        e = cr.elements.new(0.60); e.color = (*srgb('#e3e7ec'), 1)
+        cr.elements[-1].position = 0.80; cr.elements[-1].color = (*srgb('#f7f8fa'), 1)
+        bg.inputs[1].default_value = 0.9
     if MATTE:   # reference look: neutral grey studio, white matte avatar
         cr.elements[0].position = 0.0; cr.elements[0].color = (*srgb('#C9CCD2'), 1)
         for e_ in list(cr.elements)[1:-1]: cr.elements.remove(e_)
@@ -64,6 +71,9 @@ def studio(res=(1920, 1080), samples=96):
     L.new(tc.outputs['Object'], sp.inputs[0]); L.new(sp.outputs['Z'], mr.inputs[0]); mr.inputs[1].default_value = 0.0; mr.inputs[2].default_value = 4.0
     L.new(mr.outputs[0], rp.inputs[0]); L.new(rp.outputs[0], b.inputs['Base Color']); L.new(rp.outputs[0], b.inputs['Emission Color'])
     rp.color_ramp.elements[0].color = (*srgb('#E6E7F3'), 1); rp.color_ramp.elements[1].position = 1.0; rp.color_ramp.elements[1].color = (*srgb('#B7C6F0'), 1)
+    if not MATTE:   # aluminium cyc: #f7f8fa floor/near wall -> #c9ced6 high up (site .gl ground)
+        rp.color_ramp.elements[0].color = (*srgb('#eef0f3'), 1); rp.color_ramp.elements[1].position = 0.8; rp.color_ramp.elements[1].color = (*srgb('#b9c0ca'), 1)
+        b.inputs['Emission Strength'].default_value = 0.5
     if MATTE:
         rp.color_ramp.elements[0].color = (*srgb('#F2F3F5'), 1); rp.color_ramp.elements[1].position = 0.75; rp.color_ramp.elements[1].color = (*srgb('#8F949C'), 1)
         b.inputs['Emission Strength'].default_value = 0.45
@@ -72,10 +82,11 @@ def studio(res=(1920, 1080), samples=96):
         Ld = bpy.data.lights.new(name, 'AREA'); Ld.size = size; Ld.energy = energy; Ld.color = color
         if sx: Ld.shape = 'RECTANGLE'; Ld.size_y = sx
         o = bpy.data.objects.new(name, Ld); sc.collection.objects.link(o); o.location = loc; look_at(o, target); return o
-    area('Key', (-2.6, -2.0, 3.3), 1.6, 1100, (1.0, 0.96, 0.91), sx=1.0)            # warm key, upper left
+    K = 1.0 if MATTE else 1.35
+    area('Key', (-2.6, -2.0, 3.3), 1.6, 1100 * K, (1.0, 0.98, 0.95), sx=1.0)        # key, upper left
     area('Fill', (2.9, -2.2, 1.5), 3.0, 110, (0.86, 0.9, 1.0))                     # cool fill
-    area('RimR', (1.7, 2.3, 2.6), 0.5, 650, (0.78, 0.85, 1.0), sx=2.4)             # cool strip rim
-    area('RimL', (-1.8, 2.1, 2.4), 0.5, 480, (0.85, 0.88, 1.0), sx=2.4)
+    area('RimR', (1.7, 2.3, 2.6), 0.5, 650 * K * K, (0.9, 0.93, 1.0), sx=2.4)        # cool strip rims (strong on chrome)
+    area('RimL', (-1.8, 2.1, 2.4), 0.5, 480 * K * K, (0.92, 0.94, 1.0), sx=2.4)
     area('Top', (0, -0.3, 4.2), 2.2, 260)
     return sc
 
@@ -104,8 +115,8 @@ def tee_with_materials(p=None, name='Tee', color=CREAM, mono=False, print_img='p
 
 def seam_material():
     m = bpy.data.materials.new('Seam'); m.use_nodes = True; b = m.node_tree.nodes['Principled BSDF']
-    b.inputs['Base Color'].default_value = (*srgb('#2A4A8F'), 1); b.inputs['Emission Color'].default_value = (*srgb('#3C64C8'), 1)
-    b.inputs['Emission Strength'].default_value = 1.2; b.inputs['Roughness'].default_value = 0.4
+    b.inputs['Base Color'].default_value = (*srgb('#0b0c0e'), 1); b.inputs['Emission Color'].default_value = (0, 0, 0, 1)   # ink seam lines
+    b.inputs['Emission Strength'].default_value = 0.0; b.inputs['Roughness'].default_value = 0.4
     N = m.node_tree.nodes; L = m.node_tree.links; out = N['Material Output']
     tr = N.new('ShaderNodeBsdfTransparent'); mx = N.new('ShaderNodeMixShader'); mx.name = 'SeamShow'
     L.new(tr.outputs[0], mx.inputs[1]); L.new(b.outputs[0], mx.inputs[2]); L.new(mx.outputs[0], out.inputs[0])

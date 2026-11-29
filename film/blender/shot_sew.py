@@ -8,7 +8,7 @@
 import bpy, sys, os, time, math
 sys.path.insert(0, os.path.dirname(__file__))
 from scene import *
-from garment import P
+from garment import P, closed_positions, weld_copy, drape_setup
 
 out = sys.argv[sys.argv.index('--') + 1]; test = 'test' in sys.argv
 os.makedirs(out, exist_ok=True)
@@ -17,7 +17,8 @@ sc = studio(res=(960, 540) if test else (1920, 1080), samples=int(os.environ.get
 body = mannequin()
 tee, seams, p = tee_with_materials()
 
-DRAFT0, DRAFT1, FLY0, MID, FLY1, SIM0, SWEEP, END = 6, 70, 120, 132, 144, 145, 240, 360
+DRAFT0, DRAFT1, FLY0, MID, FLY1, SHUT, SIM0, SWEEP, END = 6, 70, 120, 132, 144, 176, 180, 240, 360
+# FLY1..SHUT: seam lines pull the pieces shut (shape key 'Closed'); SIM0: hand-off to the welded cloth, which drapes
 
 # --- shape keys: Flat (pattern hanging beside the form, 2x2 grid, facing camera) and Mid (pieces around the body)
 W = 2 * p['HALF_W'] / 100.0; C = 2 * p['ARM'] / 100.0
@@ -28,12 +29,15 @@ flat = tee.shape_key_add(name='Flat')
 for i, v in enumerate(flat_positions(tee, p, origin=(0.98, -0.05, 1.02), scale=0.62, place=grid, yaw=math.radians(-24))): flat.data[i].co = v
 mid = tee.shape_key_add(name='Mid')
 basis = [v.co.copy() for v in tee.data.vertices]
+clo = tee.shape_key_add(name='Closed')
+for i, c in enumerate(closed_positions(tee, basis)): clo.data[i].co = c
 for key, off in (('front', (0, -0.42, 0.02)), ('back', (0, 0.42, 0.02)), ('sleeveL', (0.32, -0.05, 0.10)), ('sleeveR', (-0.32, -0.05, 0.10))):
     s0, n = tee['lay_' + key]
     for vi in range(s0, s0 + n): mid.data[vi].co = basis[vi] + Vector(off)
 def k(sk, f, v): sk.value = v; sk.keyframe_insert('value', frame=f)
 k(flat, 1, 1); k(flat, FLY0, 1); k(flat, MID, 0)
 k(mid, 1, 0); k(mid, FLY0, 0); k(mid, MID, 1); k(mid, FLY1, 0)
+k(clo, 1, 0); k(clo, FLY1 + 4, 0); k(clo, SHUT, 1)
 for fc in tee.data.shape_keys.animation_data.action.fcurves:
     for kp in fc.keyframe_points: kp.interpolation = 'BEZIER'; kp.handle_left_type = kp.handle_right_type = 'AUTO_CLAMPED'
 # gentle bob while floating
@@ -41,9 +45,14 @@ tee.location = (0, 0, 0)
 for f, z in ((1, 0.0), (60, 0.012), (FLY0, 0.0)):
     tee.location.z = z; tee.keyframe_insert('location', frame=f)
 
-cloth_setup(tee, body, frames=(SIM0, END), gravity_on=SIM0 + 20, sew_force=float(os.environ.get('SEW', 5.0)))
 sm = seam_material(); seam_lines(tee, sm)
-key_seams(sm, [(1, 0.0), (DRAFT1 + 10, 0.0), (DRAFT1 + 24, 1.0), (SIM0 + 50, 1.0), (SIM0 + 80, 0.0)])
+key_seams(sm, [(1, 0.0), (DRAFT1 + 10, 0.0), (DRAFT1 + 24, 1.0), (SHUT - 4, 1.0), (SHUT, 0.0)])
+# the welded garment takes over on SIM0 at exactly the closed pose and drapes
+w, remap = weld_copy(tee, closed_positions(tee, basis), name='TeeW')
+w.shape_key_clear() if w.data.shape_keys else None
+drape_setup(w, body, frames=(SIM0, END))
+for ob, vis in ((tee, [(1, False), (SIM0, True)]), (w, [(1, True), (SIM0, False)])):
+    for f, h in vis: ob.hide_render = h; ob.hide_viewport = h; ob.keyframe_insert('hide_render', frame=f); ob.keyframe_insert('hide_viewport', frame=f)
 # drafting wipe + stamps on every tee material
 for m in {s.material for s in tee.material_slots}:
     N = m.node_tree.nodes
@@ -51,7 +60,7 @@ for m in {s.material for s in tee.material_slots}:
     for f, v in ((1, -0.05), (DRAFT0, -0.05), (DRAFT1, 0.80), (DRAFT1 + 1, 2.0)): d.default_value = v; d.keyframe_insert('default_value', frame=f)
     st = N['StampAmt'].inputs[1]
     for f, v in ((1, 0.0), (DRAFT1 - 6, 0.0), (DRAFT1 + 2, 1.0), (FLY0 - 2, 1.0), (MID, 0.0)): st.default_value = v; st.keyframe_insert('default_value', frame=f)
-finish(tee)
+finish(tee); finish(w)
 light_sweep(SWEEP, SWEEP + 24, z=1.3, energy=5000)
 
 cam = camera(lens=40)
