@@ -205,8 +205,15 @@ function errorOf(r: RawResponse): F13Error {
 
 const inflight = new Map<string, Promise<DrawResult>>();
 
-export function draw(o: DrawOptions): Promise<DrawResult> {
-  if (!o.request?.trim()) return Promise.reject(new F13Error("Empty drawing request", 400, "bad_request"));
+export async function draw(o: DrawOptions): Promise<DrawResult> {
+  if (!o.request?.trim()) throw new F13Error("Empty drawing request", 400, "bad_request");
+  // A new design is drawn without the photo now (the photo costs F13 ~5-8 s more; the slider fetches it afterwards).
+  // The saved demo answers were made with the photo: serve those for the plain request, png included.
+  if (!o.photo) {
+    const altKey = cacheKey(JSON.stringify(requestBody({ ...o, photo: true })));
+    const alt = await readCache(altKey);
+    if (alt) return { svg: alt.svg, png: alt.png, cached: true, ms: 0, key: altKey };
+  }
   const bodyJson = JSON.stringify(requestBody(o));
   const key = cacheKey(bodyJson);
   // The same request twice at once makes one F13 call.

@@ -49,28 +49,18 @@ export async function generateSketch(brief: string, opts: SketchOptions = {}): P
   if (!brief.trim()) throw new Error("Describe the garment first.");
   setSketchUi({ stage: "Drawing your design…", drawingGarment: detectGarment(brief) });
   try {
-    // photo: true makes F13 send a photorealistic PNG that lines up with this very SVG (the photo slider).
-    const r = await drawWithPhoto({ brief, labels: opts.labels, language: opts.language, view: opts.view });
+    // The drawing alone: F13 answers ~5-8 s sooner than with its photo (measured 29 Nov 2026: about 10-12 s against
+    // 15-17 s). The photo slider fetches the photo by itself right after (fetchPhoto). A saved demo answer still
+    // comes with its exact photo (server/f13.ts serves the photo version of the same request).
+    const r = await postDraw({ brief, labels: opts.labels, language: opts.language, view: opts.view });
     // A new design: front view, no stale back view, no imported original.
     setOriginal(null);
     setSketchUi({ view: "front", back: null, backError: null, importDescription: null, garment: r.garment ?? detectGarment(brief) });
     const sketch = toSketch(r, "f13", brief);
-    setPhoto(r.request, { png: r.png ? dataUrl(r.png) : null, svg: sketch.svg, exact: true });
+    if (r.png) setPhoto(r.request, { png: dataUrl(r.png), svg: sketch.svg, exact: true });
     return sketch;
   } finally {
     setSketchUi({ stage: null, drawingGarment: null });
-  }
-}
-
-/**
- * The drawing with its photo (F13 also returns a picture that lines up with the SVG). The photo is a bonus: when it
- * cannot be had (demo mode with only the plain drawing saved, or F13 fails on it), the drawing is asked without it.
- */
-async function drawWithPhoto(body: Record<string, unknown>): Promise<DrawResponse> {
-  try {
-    return await postDraw({ ...body, photo: true });
-  } catch {
-    return postDraw(body);       // if this fails too, its message is the one to show
   }
 }
 
