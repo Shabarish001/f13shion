@@ -1,0 +1,81 @@
+/* The co-pilot: plan card, spotlight ring, ghost cursor. Glass look (square, glassy panel, mono kickers). */
+/* Mounted on document.body (outside .gl), so it carries the Glass tokens itself. */
+.ag-card, .ag-overlay {
+  --fg: #1a1423; --inv: #1a1423; --invfg: #fff8f1; --mu: #5b4d5d; --ln: rgba(26,20,35,.18); --line: rgba(26,20,35,.10);
+  --pn: rgba(255,252,249,.9); --solid: #fffcf9; --blur: blur(26px) saturate(150%); --danger: #b00020;
+  --sh: inset 0 1px 0 rgba(255,255,255,.75), 0 1px 2px rgba(26,20,35,.06), 0 24px 60px -18px rgba(26,20,35,.38);
+  --mono: "JetBrains Mono", ui-monospace, monospace;
+  font-family: "Instrument Sans", system-ui, sans-serif;
+}
+.ag-card {
+  position: fixed; z-index: 60; max-height: 46vh; overflow: auto;
+  background: var(--pn, rgba(255,255,255,.9)); backdrop-filter: var(--blur, blur(18px)); -webkit-backdrop-filter: var(--blur, blur(18px));
+  border: 1px solid var(--ln, rgba(0,0,0,.3)); box-shadow: var(--sh, 0 12px 30px rgba(0,0,0,.12));
+  color: var(--fg, #0b0c0e); font-size: 13px; padding: 10px 12px; animation: ag-in .18s ease-out;
+}
+@keyframes ag-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+.ag-head { display: flex; align-items: center; gap: 8px; }
+.ag-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--fg); flex: none; }
+.ag-dot--running { animation: ag-pulse 1s ease-in-out infinite; }
+.ag-dot--done { background: #1a7f37; }
+.ag-dot--failed { background: var(--danger, #b00020); }
+.ag-dot--stopped { background: #8a6d00; }
+@keyframes ag-pulse { 50% { opacity: .25; } }
+.ag-kicker { font-family: var(--mono, monospace); font-size: 10.5px; letter-spacing: .08em; text-transform: uppercase; color: var(--mu, #3b414c); flex: none; }
+.ag-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.ag-x { border: 1px solid var(--ln); background: transparent; width: 24px; height: 24px; cursor: pointer; color: inherit; flex: none; font-size: 13px; line-height: 1; }
+.ag-x:hover { background: var(--fg); color: var(--invfg, #fff); }
+.ag-say { margin: 6px 0 2px; color: var(--mu); font-style: italic; }
+.ag-say--answer { font-style: normal; color: var(--fg); font-size: 14px; }
+.ag-steps { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 3px; }
+.ag-step { display: flex; gap: 8px; align-items: flex-start; padding: 3px 0; }
+.ag-step-i { width: 14px; flex: none; font-family: var(--mono); text-align: center; }
+.ag-step-t { flex: 1; min-width: 0; display: grid; gap: 1px; }
+.ag-step-l { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ag-step-n { font-family: var(--mono); font-size: 11px; color: var(--mu); overflow-wrap: anywhere; }
+.ag-step-ms { font-family: var(--mono); font-size: 11px; color: var(--mu); flex: none; }
+.ag-step--pending { opacity: .55; }
+.ag-step--running .ag-step-i { animation: ag-spin 1s linear infinite; display: inline-block; }
+.ag-step--done .ag-step-i { color: #1a7f37; }
+.ag-step--failed .ag-step-i, .ag-step--failed .ag-step-n { color: var(--danger, #b00020); }
+.ag-step--skipped { opacity: .4; text-decoration: line-through; }
+@keyframes ag-spin { to { transform: rotate(360deg); } }
+.ag-bar { display: block; height: 3px; background: rgba(11,12,14,.12); overflow: hidden; margin-top: 3px; }
+.ag-bar i { display: block; width: 35%; height: 100%; background: var(--fg); animation: ag-slide 1.6s ease-in-out infinite; }
+@keyframes ag-slide { from { transform: translateX(-100%); } to { transform: translateX(290%); } }
+.ag-queue { margin-top: 6px; font-family: var(--mono); font-size: 11px; color: var(--mu); }
+.ag-foot { display: flex; justify-content: flex-end; margin-top: 6px; }
+.ag-foot--note { font-family: var(--mono); font-size: 11px; color: var(--mu); }
+.ag-undo, .ag-opt { border: 1px solid var(--ln); background: var(--solid, #fff); color: inherit; padding: 4px 10px; cursor: pointer; font-size: 12px; }
+.ag-undo:hover, .ag-opt:hover { background: var(--fg); color: var(--invfg, #fff); }
+.ag-opts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.ag-mini { font-family: var(--mono); font-size: 11px; color: var(--mu); padding-bottom: 6px; margin-bottom: 6px; border-bottom: 1px solid var(--line, rgba(0,0,0,.15)); }
+
+.ag-overlay { position: fixed; inset: 0; pointer-events: none; z-index: 70; }
+.ag-spot {
+  position: absolute; left: 0; top: 0; border: 2px solid #ff6a1a; box-shadow: 0 0 0 4px rgba(255,106,26,.22), 0 0 24px rgba(255,106,26,.35);
+  transition: transform .26s cubic-bezier(.3,.7,.2,1), width .26s, height .26s; animation: ag-ring 1s ease-in-out infinite;
+}
+@keyframes ag-ring { 50% { box-shadow: 0 0 0 9px rgba(255,106,26,.08), 0 0 30px rgba(255,106,26,.25); } }
+.ag-spot-label {
+  position: absolute; left: -2px; bottom: 100%; margin-bottom: 4px; background: #ff6a1a; color: #fff; white-space: nowrap;
+  font-family: var(--mono, monospace); font-size: 10.5px; letter-spacing: .04em; padding: 2px 6px; text-transform: uppercase;
+}
+.ag-cursor {
+  position: absolute; left: 0; top: 0; color: #0b0c0e; opacity: 0; transition: transform .28s cubic-bezier(.3,.7,.2,1), opacity .2s;
+  filter: drop-shadow(0 2px 4px rgba(0,0,0,.3));
+}
+.ag-cursor.is-on { opacity: 1; }
+.ag-cursor svg { display: block; transform: translate(-3px, -2px); transition: transform .1s; }
+.ag-cursor.is-press svg { transform: translate(-3px, -2px) scale(.85); }
+.ag-ripple { position: absolute; left: -14px; top: -14px; width: 28px; height: 28px; border-radius: 50%; border: 2px solid #ff6a1a; opacity: 0; }
+.ag-cursor.is-press .ag-ripple { animation: ag-rip .35s ease-out; }
+@keyframes ag-rip { from { opacity: .9; transform: scale(.3); } to { opacity: 0; transform: scale(1.5); } }
+@media (prefers-reduced-motion: reduce) {
+  .ag-spot, .ag-cursor, .ag-card { transition: none; animation: none; }
+}
+
+/* typed commands in the docked orb bar */
+.ag-ask { display: flex; flex: 1 1 220px; min-width: 160px; border-left: 1px solid var(--ln); }
+.ag-ask input { flex: 1; min-width: 0; border: 0; background: transparent; padding: 0 12px; font: inherit; font-size: 13px; color: inherit; outline: none; }
+.ag-ask input:focus { background: rgba(255,255,255,.5); }

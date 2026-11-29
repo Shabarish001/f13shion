@@ -4,7 +4,7 @@
 //   REVISE=1 REVISE_MODELS=a,b npx tsx --env-file=.env src/voice/check.ts             # also time the change_design rewrite per model
 // Needs NODE_USE_ENV_PROXY=1 in a cloud session (the proxy injects the Gemini key).
 import { COMMAND_MODEL, REVISE_MODEL, revise, routeCommand } from "../../server/routes/command.ts";
-import type { Call, CommandState } from "./tools.ts";
+import { TOOL_META, type Call, type CommandState } from "./tools.ts";
 import type { Spec } from "../contract.ts";
 import { mergeSpec, specFacts } from "./merge.ts";
 import { motifRequest } from "./tools.ts";
@@ -20,6 +20,7 @@ function state(garment: string, parts: string[], brief: string, extra: Partial<C
     pieceIds: garment === "shirt" ? SHIRT_PIECES : ["front", "back", "sleeve_left", "sleeve_right"],
     spec: { collar: "none", pocket: "none", cuff: "none", sleeve: "long", fit: "regular", fabric: "cotton", colors: {}, prints: [], features: {}, ...extra },
     canUndo: true,
+    screen: "sketch", selection: { part: null, piece: null }, versions: { current: 2, count: 2 },
   };
 }
 
@@ -53,7 +54,7 @@ export const CASES: Case[] = [
   c("en", S.shirt, "undo that", { name: "undo" }),
   c("en", S.shirt, "add stripes to the body", { name: "set_print", args: { part: "body", type: "stripes" } }),
   c("en", S.shirt, "make it real", { name: "render" }),
-  c("en", S.shirt, "make the factory pack for a factory in Portugal", { name: "factory_pack", args: { language: "pt" } }),
+  c("en", S.shirt, "make the factory pack for a factory in Portugal", { name: "open_pack", args: { language: "pt" } }),
   c("en", S.shirt, "remove the pocket piece", { name: "remove_piece", args: { id: "pocket" } }),
   c("en", S.shirt, "add a pocket", { name: "add_piece", args: { type: "pocket" } }),
   c("en", S.shirt, "neck 41", { name: "set_measurement", args: { name: "neck", cm: 41 } }),
@@ -61,7 +62,7 @@ export const CASES: Case[] = [
   c("en", S.shirt, "short sleeves and size S", cd, { name: "set_size", args: { size: "S" } }),
   c("en", S.shirt, "collar white, cuffs white", rc("collar"), rc("cuff")),
   c("en", S.shirt, "polka dots on the sleeves", { name: "set_print", args: { part: "sleeve", type: "dots" } }),
-  c("en", S.shirt, "what's the weather in Berlin?", { name: "reply" }),
+  c("en", S.shirt, "what's the weather in Berlin?", { name: "say" }),
   c("de", S.shirt, "Mach es marineblau und Größe L", rc("all"), { name: "set_size", args: { size: "L" } }),
   c("de", S.shirt, "Ärmel rot", rc("sleeve")),
   c("de", S.shirt, "Kragen dunkelblau, Brustumfang 108 cm", rc("collar"), { name: "set_measurement", args: { name: "chest", cm: 108 } }),
@@ -71,8 +72,8 @@ export const CASES: Case[] = [
   c("de", S.shirt, "Größe XL", { name: "set_size", args: { size: "XL" } }),
   c("de", S.shirt, "Kurze Ärmel bitte", cd),
   c("de", S.shirt, "Ein rotes Seidenkleid mit Puffärmeln", { name: "new_design" }),
-  c("de", S.shirt, "Zeig es in 3D", { name: "render" }),
-  c("de", S.shirt, "Fabrikpaket auf Türkisch", { name: "factory_pack", args: { language: "tr" } }),
+  c("de", S.shirt, "Zeig es in 3D", { name: "navigate", args: { screen: "studio" } }, { name: "simulate" }),
+  c("de", S.shirt, "Fabrikpaket auf Türkisch", { name: "open_pack", args: { language: "tr" } }),
   c("de", S.shirt, "Ärmel zwei Zentimeter kürzer", { name: "set_measurement", args: { name: "sleeve", cm: 62 } }),
   c("es", S.shirt, "Hazlo azul marino y talla L", rc("all"), { name: "set_size", args: { size: "L" } }),
   c("es", S.shirt, "mangas rojas", rc("sleeve")),
@@ -105,13 +106,27 @@ export const CASES: Case[] = [
   c("de", S.trousers, "Hosenbeine in Khaki und Bund schwarz", { name: "recolor", args: { part: "leg", color: "#c3b091" } },
     { name: "recolor", args: { part: "waistband", color: "#111111" } }),
   c("en", S.dress, "make it strapless", cd),
-  c("en", S.shirt, "is this shirt good for summer?", { name: "reply" }),
+  c("en", S.shirt, "is this shirt good for summer?", { name: "say" }),
   c("es", S.shirt, "el cuello verde esmeralda y la talla XS", { name: "recolor", args: { part: "collar", color: "#046307" } },
     { name: "set_size", args: { size: "XS" } }),
   c("es", S.jacket, "solapas de muesca en vez de pico, y el cuerpo gris marengo", cd, { name: "recolor", args: { part: "body", color: "#4a4a4f" } }),
   c("en", S.shirt, "make it navy", { name: "recolor", args: { part: "all", color: "#1f2a44" } }),
   c("en", S.hoodie, "hood and pockets in mustard yellow", { name: "recolor", args: { part: "hood", color: "#e1ad01" } },
     { name: "recolor", args: { part: "pocket", color: "#e1ad01" } }),
+  // the co-pilot: navigation, plans, UI tools, honest answers (reviewer's list, docs/critique/agent-pack.md 2.3)
+  c("en", S.shirt, "show me the pattern", { name: "navigate", args: { screen: "pattern" } }),
+  c("en", S.shirt, "make it size L and show me in 3D", { name: "set_size", args: { size: "L" } }, { name: "navigate", args: { screen: "studio" } }, { name: "simulate" }),
+  c("en", S.shirt, "go to 3D and simulate", { name: "navigate", args: { screen: "studio" } }, { name: "simulate" }),
+  c("en", S.shirt, "run the simulation", { name: "simulate" }),
+  c("en", S.shirt, "select the sleeve", { name: "select_part", args: { part: "sleeve" } }),
+  c("en", S.shirt, "add a comment on the collar: too wide", { name: "comment", args: { part: "collar", text: "~wide" } }),
+  c("en", S.shirt, "compare with the previous version", { name: "compare_versions", args: { a: 1, b: 2 } }),
+  c("en", S.shirt, "explain what's on screen", { name: "describe_screen" }),
+  c("en", S.shirt, "open the factory pack in Turkish", { name: "open_pack", args: { language: "tr" } }),
+  c("en", S.shirt, "show me the strain map", { name: "shading", args: { mode: "strain" } }),
+  c("en", S.shirt, "show me the back", { name: "sketch_view", args: { view: "back" } }),
+  c("de", S.shirt, "Zeig mir das Schnittmuster", { name: "navigate", args: { screen: "pattern" } }),
+  c("es", S.shirt, "muéstrame el patrón y selecciona el cuello", { name: "navigate", args: { screen: "pattern" } }, { name: "select_part", args: { part: "collar" } }),
   // speech-to-text homophones: "a B" is a bee unless the user says "letter"
   c("en", S.shirt, "Put a B on the chest.", { name: "place_graphic", args: { pieceId: "front_left", prompt: "~bee" } }),
   c("de", S.shirt, "Setz ein B auf die Brust", { name: "place_graphic", args: { pieceId: "front_left", prompt: "~bee" } }),
@@ -129,7 +144,10 @@ function near(a: unknown, b: string): boolean {
   return Math.hypot(x[0] - y[0], x[1] - y[1], x[2] - y[2]) < 110;
 }
 
-function matches(got: Call[], want: Expect[]): boolean {
+function matches(got0: Call[], want: Expect[]): boolean {
+  // A navigate to the screen the next tool shows on anyway is harmless (the runner would go there itself).
+  const got = want.some((w) => w.name === "navigate") ? got0
+    : got0.filter((g, i) => g.name !== "navigate" || !(got0.slice(i + 1).some((n) => TOOL_META[n.name].shows?.includes(g.args.screen))));
   if (got.length !== want.length) return false;
   const left = [...got];
   for (const w of want) {

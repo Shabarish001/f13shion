@@ -1,12 +1,18 @@
-// The edit loop's router (owned by the Edit loop subchat).
-//   routeText(text): the command bar calls this once a design exists. "handled" = it was an edit and has been
-//   applied (or answered); "new-design" = it reads as a brand-new garment, so the bar calls runDesign(text).
-//   dispatch(call): runs one command on the store. Buttons, voice and typed text all end up here.
+// The edit loop's router (owned by the Edit loop subchat; the co-pilot runs through it).
+//   routeText(text): the command bar calls this once a design exists. "handled" = the plan was started (src/agent/runner
+//   shows and runs it) or answered; "new-design" = it reads as a brand-new garment, so the bar calls runDesign(text).
+//   It resolves once the plan's foreground steps are done; long jobs (render, factory pack) go on in the background.
+//   dispatch(call): runs one edit command on the store. The runner, /dev/edit's buttons and runCalls end up here.
 import type { Commands, PartName, Size } from "../contract";
 import { isStub, store, useStore as useStoreRef } from "../store";
 import { setPartPrint } from "../sketch/actions";
-import { describeCall, type Call, type CommandState } from "./tools";
-import { toast, useToasts } from "./toast";
+import { describeCall, type Call, type CommandState, type Screen } from "./tools";
+import { planning, runPlan } from "../agent/runner";
+import { agent } from "../agent/state";
+import { usePhysics } from "../three/physics";
+import { useView3D } from "../three/viewOptions";
+import { useSketchUi } from "../sketch/state";
+import { toast } from "./toast";
 import { create } from "zustand";
 
 export type RouteResult = "handled" | "new-design";
@@ -33,10 +39,20 @@ const ORDER = (c: Call) => (c.name === "undo" ? 0 : SLOW.has(c.name) ? 2 : 1);
 /** True while a store action is still the Phase-0 stub (B's and C's land later). */
 const stubbed = (name: keyof Commands) => isStub(store()[name]);
 
+const SCREEN_OF: Record<string, Screen> = { "/": "start", "/sketch": "sketch", "/pattern": "pattern", "/studio": "studio" };
+const currentScreen = (): Screen => (typeof location === "undefined" ? "sketch" : SCREEN_OF[location.pathname.replace(/\/$/, "") || "/"] ?? "start");
+
 export function summarize(): CommandState {
   const s = store();
   const { size, ...measurements } = s.measurements;
   return {
+    screen: currentScreen(),
+    selection: { part: s.selectedPart ?? null, piece: s.selectedPieceId },
+    sketchView: useSketchUi.getState().view === "back" ? "back" : "front",
+    physics: { on: usePhysics.getState().on, status: usePhysics.getState().status },
+    shading: useView3D.getState().fitMap ? "strain" : "fabric",
+    versions: versionsSummary(),
+    busy: [s.busy.sketch && "sketch", s.busy.spec && "spec", agent().busy && "plan"].filter(Boolean) as string[],
     garment: s.spec.garment,
     brief: s.brief || s.spec.brief,
     size,
@@ -49,6 +65,37 @@ export function summarize(): CommandState {
     },
     canUndo: s.history.length > 0,
   };
+}
+
+/** Versions live in src/versions (it imports this file): read them through a provider it doesn't need to know about. */
+let versionsSummary: () => { current: number | null; count: number } = () => ({ current: null, count: 0 });
+export function provideVersions(fn: typeof versionsSummary) { versionsSummary = fn; }
+
+// ---- local plans: unambiguous navigation and stop phrases skip the model (instant, offline) ----
+const NAV: [RegExp, Screen][] = [
+  [/\b(pattern|patterns|sewing pattern|schnitt(muster)?|patr[oó]n(es)?|2d)\b/i, "pattern"],
+  [/\b(3d|3-d|studio|three d|tres d|drei ?d)\b/i, "studio"],
+  [/\b(sketch|drawing|skizze|zeichnung|boceto|dibujo)\b/i, "sketch"],
+  [/\b(start|home|start ?page|startseite|inicio)\b/i, "start"],
+];
+const SHOW = /^\s*(please\s+)?(show( me)?|go( back)? to|open|take me to|switch to|back to|zeig( mir)?|geh( zu(m|r)?)?|öffne|wechsle zu(m|r)?|zur[üu]ck zu(m|r)?|mu[eé]strame|ve a(l)?|abre|vuelve a(l)?|ir a(l)?)\b/i;
+const NAV_TAIL = /^\s*(the|a|das|die|den|dem|der|el|la|los|las)?\s*(\S+(\s+\S+)?)\s*(view|screen|page|tab|ansicht|seite|vista|pantalla)?\s*(please|bitte|por favor)?\s*[.!]*\s*$/i;
+const SIMULATE = /^\s*(please\s+)?(simulate( it)?|run the (simulation|sim)|drape it|let it (fall|drape)|simulier(e|en)?( es)?|starte die simulation|simula(r|lo)?|ejecuta la simulaci[oó]n)\s*[.!]*\s*$/i;
+export const STOP_PLAN = /^\s*(stop|cancel|halt|abort|never mind|nevermind|stopp|abbrechen|halt stopp|para|cancela(r)?|det[eé]n(te)?)\s*[.!]*\s*$/i;
+
+/** A whole sentence that is only "show me X" or "simulate": the plan without asking the model. */
+export function localPlan(text: string): Call[] | null {
+  const t = text.trim();
+  if (SIMULATE.test(t)) return [{ name: "simulate", args: { on: true } }];
+  const m = SHOW.exec(t);
+  if (!m) return null;
+  const rest = t.slice(m[0].length);
+  const tail = NAV_TAIL.exec(rest);
+  if (!tail) return null;
+  const words = rest.replace(/\b(the|me|view|screen|page|tab|please|bitte|por favor|das|die|den|dem|der|el|la|vista|pantalla|ansicht|seite)\b/gi, " ").trim();
+  if (words.split(/\s+/).length > 3) return null;
+  for (const [re, screen] of NAV) if (re.test(words)) return [{ name: "navigate", args: { screen } }];
+  return null;
 }
 
 function allParts(): PartName[] {
@@ -80,7 +127,8 @@ export async function dispatch(c: Call): Promise<string | null> {
     case "add_piece": if (stubbed("add_piece")) return "B"; s.add_piece(c.args.type); return null;
     case "remove_piece": if (stubbed("remove_piece")) return "B"; s.remove_piece(c.args.id); return null;
     case "render": if (stubbed("render")) return "C"; await s.render(); return null;
-    case "new_design": case "reply": return null;
+    case "open_pack": if (stubbed("factory_pack")) return "Factory pack"; await s.factory_pack(c.args.language); return null;
+    default: return null;   // UI tools, say, new_design: the runner (src/agent) handles them
   }
 }
 
@@ -128,24 +176,28 @@ export async function runCalls(title: string, calls: Call[], t0 = performance.no
   return entry;
 }
 
-export async function routeText(text: string): Promise<RouteResult> {
+export async function routeText(text: string, opts: { source?: "text" | "voice" | "button" } = {}): Promise<RouteResult> {
   const t = text.trim();
   if (!t) return "handled";
   const t0 = performance.now();
   const title = `“${t}”`;
+  const source = opts.source ?? "text";
 
   if (UNDO_ONLY.test(t)) {
-    await runCalls(title, [{ name: "undo", args: { steps: 1 } }], t0, 0, "local");
+    await runPlan(title, [{ name: "undo", args: { steps: 1 } }], { source, t0, routeMs: 0, model: "local" });
+    return "handled";
+  }
+  const local = localPlan(t);
+  if (local) {
+    await runPlan(title, local, { source, t0, routeMs: 0, model: "local" });
     return "handled";
   }
 
-  // Show progress only if the router is slow to answer (most answers land in ~0.7-1 s).
-  let id: number | null = null;
-  const pending = setTimeout(() => { id = toast.show({ title, detail: "Working out the edit…", state: "working" }); }, 300);
+  // The plan card shows "Planning" at once; a toast only for failures.
+  const unplan = planning(title);
   const fail = (error: string) => {
-    clearTimeout(pending);
-    if (id != null) toast.update(id, { state: "error", detail: error });
-    else toast.show({ title, detail: error, state: "error" });
+    unplan();
+    toast.show({ title, detail: error, state: "error" });
     log({ text: title, calls: [], error, notWired: [] });
     return "handled" as const;
   };
@@ -162,28 +214,23 @@ export async function routeText(text: string): Promise<RouteResult> {
   } catch {
     return fail("Can't reach the server. Is `npm run dev` running?");
   }
-  clearTimeout(pending);
+  unplan();
 
   const calls = body.calls ?? [];
   if (calls.length === 1 && calls[0].name === "new_design") {
-    if (id != null) toast.update(id, { state: "done", detail: "new design" });
     log({ text: title, calls: ["new_design"], routeMs: body.ms, notWired: [], model: body.model });
     return "new-design";
   }
-  const reply = calls.length === 1 && calls[0].name === "reply" ? calls[0].args.message : !calls.length ? body.reply : undefined;
-  if (reply) {
-    // A very short transcript that matched nothing is often a mis-heard "undo" ("Rückgängig" -> "Ich gehe nicht"):
-    // offer undo as a one-click button rather than guessing.
-    const action = t.split(/\s+/).length <= 3 && store().history.length
-      ? { label: "Undo last change", run: () => void runCalls("Undo", [{ name: "undo", args: { steps: 1 } }]) }
-      : undefined;
-    if (id != null) toast.update(id, { state: "info", detail: reply, action });
-    else toast.show({ title, detail: reply, state: "info", action });
-    log({ text: title, calls: [], reply, routeMs: body.ms, notWired: [], model: body.model });
+  if (!calls.length) {
+    const message = body.reply || "Sorry, I didn't catch that.";
+    await runPlan(title, [{ name: "say", args: { message } }], { source, t0, routeMs: body.ms, model: body.model });
     return "handled";
   }
-  if (id != null) useToasts.getState().dismiss(id); // runCalls shows the command's own toast
-  await runCalls(title, calls, t0, body.ms, body.model);
+  // A very short transcript that matched only an answer is often a mis-heard "undo": offer it as a button.
+  if (calls.length === 1 && calls[0].name === "say" && t.split(/\s+/).length <= 3 && store().history.length && !calls[0].args.options?.length) {
+    calls[0] = { ...calls[0], args: { ...calls[0].args, options: ["Undo"] } };
+  }
+  await runPlan(title, calls, { source, t0, routeMs: body.ms, model: body.model });
   return "handled";
 }
 

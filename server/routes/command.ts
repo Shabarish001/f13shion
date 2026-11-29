@@ -1,6 +1,7 @@
-// Edit loop (owned by the Edit loop subchat).
+// Edit loop and co-pilot planner (owned by the Edit loop subchat).
 //   POST /api/command { text, state }  -> { calls: [{ name, args }], reply?, model, ms, dropped? }
-//        Gemini tool calling, one tool per Commands entry, several calls per sentence. Any language.
+//        Gemini tool calling: one sentence -> a plan of edit and UI tool calls (src/voice/tools.ts), run visibly by
+//        src/agent/runner.ts. state carries the screen and the selection. say can't claim actions (honestSay).
 //   POST /api/command/revise { brief, request?, change, garment? } -> { brief, request, keepColors, model, ms }
 //        For change_design: rewrites the full brief and the full F13 drawing request with the change folded in
 //        (F13 has no memory, so every redraw sends the whole request).
@@ -11,7 +12,8 @@ import { createHash } from "node:crypto";
 import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { ai, FAST } from "../ai.ts";
-import { fixHomophones, TOOL_DEFS, validateCalls, type Call, type CommandState } from "../../src/voice/tools.ts";
+import { CANNOT, claimsAction, fixHomophones, honestSay, planFixups, TOOL_DEFS, validateCalls, type Call, type CommandState } from "../../src/voice/tools.ts";
+import { detectLang } from "../../src/assistant/lang.ts";
 
 // "model@effort". Measured 28 Nov 2026 on src/voice/check.ts (60 commands x2, en/de/es, 7 garments):
 //   gemini-3.5-flash-lite@low  99%  p50 648 ms  p90 846 ms   <- pick (best that stays well under 1.5 s)
@@ -20,10 +22,24 @@ import { fixHomophones, TOOL_DEFS, validateCalls, type Call, type CommandState }
 export const COMMAND_MODEL = process.env.AI_MODEL_COMMAND ?? "gemini-3.5-flash-lite@low";
 export const REVISE_MODEL = process.env.AI_MODEL_REVISE ?? "gemini-3.8-flash";
 
-const SYSTEM = `You are the edit router of a fashion design app. The user has a garment on screen and speaks or types
-edits in any language (English, German, Spanish, ...). Turn the text into tool calls.
+const SYSTEM = `You are the co-pilot of f13shion, a fashion design app. You drive the app for the user like a person
+would, by voice or text, in any language (English, German, Spanish, ...). Turn the text into a plan: one tool call per
+step, in the order the user wants them. The app runs the steps visibly and reports their real results.
+Screens: start (new design), sketch (the drawing, the chat, versions, comments), pattern (2D pattern pieces, size bar,
+measurements, photoreal image), studio (3D: drape simulation, strain map, size compare, avatar, pose).
+state.screen is where the user is now, state.selection what is selected, state.versions the drawing versions.
 Rules:
-- Call every tool the sentence needs, in the order said: "make it navy and size L" = recolor(all) + set_size(L).
+- Call every tool the sentence needs, in the order said: "make it navy and size L" = recolor(all) + set_size(L);
+  "make it size L and show me in 3D" = set_size(L) + navigate(studio) + simulate(on).
+- "show me / go to / open / take me to <screen>" -> navigate. "show it in 3D", "in 3D" -> navigate(studio).
+  "simulate", "drape it", "run the simulation" -> simulate(on), never render. render only for a photoreal picture
+  ("make it real", "render it", "photo").
+- Plain edits need no navigate: the app shows each change on the right screen by itself.
+- "select the sleeve" -> select_part; a specific piece from state.pieceIds -> select_piece.
+- "comment on the collar: too wide", "note on the pocket ..." -> comment(part, text).
+- "compare with the previous version" -> compare_versions(a = state.versions.current - 1, b = state.versions.current);
+  "go back to version 1" -> use_version(1).
+- "what's on screen", "where am I", "what is selected" -> describe_screen.
 - "it", "the shirt", "the dress", "everything" = the whole garment: part "all".
 - Plural or other-language part names map to the singular PartName: sleeves/Ärmel/mangas -> sleeve, Kragen/cuello -> collar,
   Manschetten/puños -> cuff, Tasche/bolsillo -> pocket, Kapuze/capucha -> hood, Bein/pernera -> leg, Rock/falda -> skirt.
@@ -35,7 +51,9 @@ Rules:
 - The text may come from speech-to-text: a lone letter that sounds like a motif word means the word (B = bee, C = sea,
   I = eye, T = tea) unless the user clearly says "letter" / "Buchstabe" / "letra".
 - Undo requests ("undo", "undo that", "go back", "rückgängig", "deshacer") -> undo.
-- If nothing fits, use reply, in the user's language. Never invent piece ids: use state.pieceIds.`;
+- say is only for answering a question or asking one back, in the user's language. say NEVER claims that anything was
+  done, opened, shown, selected or changed: only tools act. If no tool can do it, say so plainly.
+  Never invent piece ids: use state.pieceIds.`;
 
 const tools = TOOL_DEFS.map((t) => ({ type: "function" as const, function: t }));
 
@@ -51,9 +69,13 @@ const EDIT_CACHE_DIR = path.resolve(import.meta.dirname, "../../cache/edit");
 const sha1 = (x: unknown) => createHash("sha1").update(typeof x === "string" ? x : JSON.stringify(x)).digest("hex");
 const norm = (t: string) => t.trim().replace(/\s+/g, " ").toLowerCase();
 
-async function cached<T extends object>(kind: string, key: unknown, make: () => Promise<T>, near?: (savedKey: unknown, saved: T) => boolean): Promise<T & { cached?: boolean }> {
+/** `near`: reuse an answer saved for the same sentence under slightly different state when the caller says it fits.
+ *  `alias`: a looser key (route: the text, garment and screen), saved with every answer; under CACHE_ONLY=1 an exact
+ *  and near miss falls back to it, so the demo still answers when a replayed drawing indexed one part more or less. */
+async function cached<T extends object>(kind: string, key: unknown, make: () => Promise<T>, near?: (savedKey: unknown, saved: T) => boolean, alias?: unknown): Promise<T & { cached?: boolean }> {
   if (process.env.EDIT_CACHE === "0") return (await make()) as T & { cached?: boolean };
   const file = path.join(EDIT_CACHE_DIR, `${kind}-${sha1(key)}.json`);
+  const aliasFile = alias ? path.join(EDIT_CACHE_DIR, "alias", `${kind}-${sha1(alias)}.json`) : null;
   try {
     return { ...(JSON.parse(await readFile(file, "utf8")).value as T), cached: true };
   } catch { /* miss */ }
@@ -67,11 +89,22 @@ async function cached<T extends object>(kind: string, key: unknown, make: () => 
       }
     } catch { /* no cache dir */ }
   }
+  if (process.env.CACHE_ONLY === "1") {
+    if (aliasFile) {
+      try { return { ...(JSON.parse(await readFile(aliasFile, "utf8")).value as T), cached: true }; } catch { /* miss */ }
+    }
+    console.warn(`[command] ${kind} not in cache/edit under CACHE_ONLY: ${JSON.stringify(key).slice(0, 600)}`);
+  }
   const value = await make();
-  await mkdir(EDIT_CACHE_DIR, { recursive: true });
-  await writeFile(file, JSON.stringify({ kind, key, value, savedAt: new Date().toISOString() }, null, 1));
+  await mkdir(path.join(EDIT_CACHE_DIR, "alias"), { recursive: true });
+  const rec = (k: unknown) => JSON.stringify({ kind, key: k, value, savedAt: new Date().toISOString() }, null, 1);
+  await writeFile(file, rec(key));
+  if (aliasFile) await writeFile(aliasFile, rec(alias));
   return value as T & { cached?: boolean };
 }
+
+const REFERS_SELECTION = /\b(this|these|selected|selection|dies(e[nrs]?)?|ausgewählt|est[ea]s?|seleccionad[oa])\b/i;
+const REFERS_VERSION = /\b(version|versions|previous|earlier|v\d|vorherige|fassung|versión|anterior)\b/i;
 
 /** What the router's answer depends on (not colours or history: they don't change which command a sentence means). */
 function routeKey(text: string, state: CommandState | undefined, model: string) {
@@ -79,6 +112,12 @@ function routeKey(text: string, state: CommandState | undefined, model: string) 
   return {
     v: sha1(SYSTEM + JSON.stringify(TOOL_DEFS)), model, text: norm(text), garment: s.garment,
     parts: [...(s.parts ?? [])].sort(), pieceIds: [...(s.pieceIds ?? [])].sort(), size: s.size, measurements: s.measurements,
+    // Where the user is changes what "show me" means. Selection and versions only count when the sentence refers to
+    // them ("this", "the previous version"): they change with timing (V1 is recorded after the drawing lands), and
+    // the demo cache must hit the same key every run.
+    screen: s.screen,
+    selection: REFERS_SELECTION.test(text) ? s.selection : undefined,
+    versions: REFERS_VERSION.test(text) ? s.versions : undefined,
   };
 }
 
@@ -122,9 +161,13 @@ export async function routeCommand(text: string, state: unknown, model = COMMAND
     return [{ name: tc.function.name, args }];
   });
   const { calls: validated, dropped } = validateCalls(raw);
-  const calls = fixHomophones(text, validated);
+  const calls = planFixups(text, honestSay(fixHomophones(text, validated), detectLang(text, "en")));
   const out: RouteOut = { calls, dropped, model, ms: Date.now() - started };
-  if (!calls.length) out.reply = msg?.content?.trim() || "Sorry, I didn't catch an edit in that. Try \"sleeves red\" or \"size L\".";
+  if (!calls.length) {
+    const said = msg?.content?.trim();
+    out.reply = said && !claimsAction(said) ? said : said ? CANNOT[detectLang(text, "en") as keyof typeof CANNOT] ?? CANNOT.en
+      : "Sorry, I didn't get that. Try \"show me the pattern\", \"sleeves red\" or \"size L\".";
+  }
   return out;
 }
 
@@ -136,9 +179,10 @@ router.post("/command", async (req, res) => {
   }
   try {
     const key = routeKey(text, state, COMMAND_MODEL);
-    const answer = (await cached("route", key, () => routeCommand(text, state), (k, v) => routeNear(key, k, v as RouteOut))) as RouteOut & { cached?: boolean };
+    const alias = { v: key.v, model: key.model, text: key.text, garment: key.garment, screen: key.screen };
+    const answer = (await cached("route", key, () => routeCommand(text, state), (k, v) => routeNear(key, k, v as RouteOut), alias)) as RouteOut & { cached?: boolean };
     // A cached answer still goes through today's validation and homophone rules.
-    const out = { ...answer, calls: fixHomophones(text, validateCalls(answer.calls as { name: string; args: unknown }[]).calls), ms: answer.cached ? 0 : answer.ms };
+    const out = { ...answer, calls: planFixups(text, honestSay(fixHomophones(text, validateCalls(answer.calls as { name: string; args: unknown }[]).calls), detectLang(text, "en"))), ms: answer.cached ? 0 : answer.ms };
     if (out.dropped.length) console.warn("[command] dropped", out.dropped);
     console.log(`[command] ${out.model}${answer.cached ? " (cached)" : ""} ${out.ms} ms ${JSON.stringify(text)} -> ${out.calls.map((c) => c.name).join(", ") || "(reply)"}`);
     res.json(out);

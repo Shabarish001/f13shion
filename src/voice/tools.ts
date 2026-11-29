@@ -1,6 +1,10 @@
-// The edit loop's command vocabulary, shared by the server (Gemini tool definitions) and the browser (dispatch).
-// One tool per `Commands` entry (src/contract.ts), plus three router-only tools:
-//   set_print (Sketch's setPartPrint), new_design (the text is a new garment, not an edit), reply (nothing fits).
+// The co-pilot's vocabulary, shared by the server (Gemini tool definitions, /api/command, /api/talk, Live) and the
+// browser (src/agent/runner.ts runs them as a visible plan).
+//   Edit tools: one per `Commands` entry (src/contract.ts) plus set_print and new_design.
+//   UI tools (agent): navigate, open_pack, select_piece/select_part, sketch_view, simulate, shading, compare_size,
+//     avatar, pose, comment, compare_versions, use_version, describe_screen. They drive the app like a person would.
+//   say: an answer or a question back. It can never claim an action: only tools act, and the app reports results.
+// Legacy names still accepted (old cache entries): reply -> say, factory_pack -> open_pack.
 import { z } from "zod";
 import type { Commands, PartName, Size, StoreState } from "../contract";
 
@@ -11,6 +15,9 @@ export const PARTS = [
 export const SIZES = ["XS", "S", "M", "L", "XL"] as const satisfies readonly Size[];
 export const MEASUREMENTS = ["chest", "neck", "backLength", "shoulder", "sleeve", "wrist"] as const;
 export const ADDABLE = ["pocket", "flap", "loop", "patch"] as const;
+export const SCREENS = ["start", "sketch", "pattern", "studio"] as const;
+export type Screen = (typeof SCREENS)[number];
+export const POSES = ["a", "down", "turn"] as const;
 
 const hex = z.string().regex(/^#[0-9a-fA-F]{6}$/);
 
@@ -29,6 +36,22 @@ export const ArgSchemas = {
   undo: z.object({ steps: z.number().int().min(1).max(20).default(1) }),
   new_design: z.object({ brief: z.string().min(1) }),
   reply: z.object({ message: z.string().min(1) }),
+  // ---- agent: drive the UI ----
+  navigate: z.object({ screen: z.enum(SCREENS) }),
+  open_pack: z.object({ language: z.string().min(2).max(10) }),
+  select_piece: z.object({ id: z.string().min(1) }),
+  select_part: z.object({ part: z.enum(PARTS) }),
+  sketch_view: z.object({ view: z.enum(["front", "back"]) }),
+  simulate: z.object({ on: z.boolean().default(true) }),
+  shading: z.object({ mode: z.enum(["fabric", "strain"]) }),
+  compare_size: z.object({ size: z.enum([...SIZES, "none"]) }),
+  avatar: z.object({ body: z.enum(["auto", "man", "woman"]) }),
+  pose: z.object({ pose: z.enum(POSES) }),
+  comment: z.object({ part: z.enum(PARTS), text: z.string().min(1) }),
+  compare_versions: z.object({ a: z.number().int().min(0), b: z.number().int().min(0) }),   // 0 = "no such version": the runner says so
+  use_version: z.object({ n: z.number().int().min(0) }),
+  describe_screen: z.object({}),
+  say: z.object({ message: z.string().min(1), options: z.array(z.string().min(1)).max(4).optional() }),
 } as const;
 
 export type ToolName = keyof typeof ArgSchemas;
@@ -108,13 +131,16 @@ export const TOOL_DEFS: { name: ToolName; description: string; parameters: Recor
     parameters: obj({ id: str("Piece id from state.pieceIds.") }),
   },
   {
-    name: "factory_pack",
-    description: "Make the factory pack / tech pack, in the factory's language (\"for a factory in Portugal\" -> pt).",
+    name: "open_pack",
+    description:
+      "Open the factory pack / tech pack in a new tab, in the factory's language (\"for a factory in Portugal\" -> pt, " +
+      "\"in Turkish\" -> tr). Takes 5-60 s; the app shows progress.",
     parameters: obj({ language: str("ISO 639-1 language code, e.g. pt, tr, zh, es, de, en.") }),
   },
   {
     name: "render",
-    description: "Make a realistic 3D render (\"make it real\", \"render it\", \"show it in 3D\").",
+    description: "Make a photoreal render image (\"make it real\", \"render it\", \"photo\"). Slow (20-30 s), runs in the " +
+      "background. Not for \"show me in 3D\" or \"simulate\" (navigate studio / simulate).",
     parameters: obj({}),
   },
   {
@@ -130,14 +156,94 @@ export const TOOL_DEFS: { name: ToolName; description: string; parameters: Recor
     parameters: obj({ brief: str("The text, unchanged.") }),
   },
   {
-    name: "reply",
-    description: "Nothing above fits, or the request is unclear: answer briefly in the user's language.",
-    parameters: obj({ message: str("A short answer or question back.") }),
+    name: "navigate",
+    description:
+      "Switch screen, as a person clicking the tabs: start (new design), sketch (the drawing, chat, versions, comments), " +
+      "pattern (2D pattern pieces, size bar, measurements, photoreal image), studio (3D: drape simulation, strain map). " +
+      "\"show me the pattern\" -> pattern; \"show me in 3D\", \"go to the 3D studio\" -> studio. Only when the user asks to see or go somewhere.",
+    parameters: obj({ screen: str("Screen.", { enum: [...SCREENS] }) }),
+  },
+  {
+    name: "select_part",
+    description: "Select a part of the garment (\"select the sleeve\"): it lights up in the sketch, the pattern and the 3D. One of state.parts.",
+    parameters: obj({ part: str("Part name.", { enum: [...PARTS] }) }),
+  },
+  {
+    name: "select_piece",
+    description: "Select one pattern piece by id (one of state.pieceIds), e.g. \"select the yoke\" -> yoke, \"the left cuff\" -> cuff_left.",
+    parameters: obj({ id: str("Piece id from state.pieceIds.") }),
+  },
+  {
+    name: "sketch_view",
+    description: "Show the front or the back of the sketch (\"show me the back\").",
+    parameters: obj({ view: str("View.", { enum: ["front", "back"] }) }),
+  },
+  {
+    name: "simulate",
+    description: "Run (on) or stop (off) the 3D drape simulation (\"simulate\", \"drape it\", \"run the simulation\", \"let it fall\").",
+    parameters: obj({ on: { type: "boolean", description: "true to run, false to stop." } }),
+  },
+  {
+    name: "shading",
+    description: "3D shading: strain (fit map: where it is tight or loose) or fabric (normal look).",
+    parameters: obj({ mode: str("Mode.", { enum: ["fabric", "strain"] }) }),
+  },
+  {
+    name: "compare_size",
+    description: "Overlay another size on the 3D garment to compare (\"compare with size S\"); none ends it.",
+    parameters: obj({ size: str("Size, or none.", { enum: [...SIZES, "none"] }) }),
+  },
+  {
+    name: "avatar",
+    description: "Which body the 3D shows: man, woman, or auto (by garment).",
+    parameters: obj({ body: str("Body.", { enum: ["auto", "man", "woman"] }) }),
+  },
+  {
+    name: "pose",
+    description: "Avatar pose in 3D: a (A-pose, arms out), down (arms down), turn (turned).",
+    parameters: obj({ pose: str("Pose.", { enum: [...POSES] }) }),
+  },
+  {
+    name: "comment",
+    description:
+      "Pin a comment on a part of the sketch (\"comment on the collar: too wide\", \"note on the pocket: ...\"). The app " +
+      "redraws a new version with it (slow). part from state.parts; text in the user's words.",
+    parameters: obj({ part: str("Part name.", { enum: [...PARTS] }), text: str("The comment.") }),
+  },
+  {
+    name: "compare_versions",
+    description: "Show two versions of the drawing side by side (state.versions). \"compare with the previous version\" -> a = current-1, b = current.",
+    parameters: obj({ a: { type: "integer", description: "Version number." }, b: { type: "integer", description: "Version number." } }),
+  },
+  {
+    name: "use_version",
+    description: "Make an older version the live design again (\"go back to version 1\").",
+    parameters: obj({ n: { type: "integer", description: "Version number." } }),
+  },
+  {
+    name: "describe_screen",
+    description: "Look at the screen: which screen, what is selected, size, simulation, versions, errors. For \"what's on screen\", \"where am I\", \"what is selected\".",
+    parameters: obj({}),
+  },
+  {
+    name: "say",
+    description:
+      "Answer a question or ask one back, in the user's language, one short sentence. NEVER say that anything was done, " +
+      "opened, shown, selected, added or changed: only the other tools act. If nothing can do what they ask, say so plainly.",
+    parameters: obj({ message: str("One short sentence."), options: { type: "array", items: { type: "string" }, description: "Up to 4 short answer buttons, optional." } }, ["message"]),
   },
 ];
 
-/** What the browser sends as `state`: a short summary of the current design. */
+/** What the browser sends as `state`: a short summary of the current design and of the screen. */
 export interface CommandState {
+  /** The screen the user is looking at, and what is selected there. */
+  screen?: Screen;
+  selection?: { part: PartName | null; piece: string | null };
+  sketchView?: "front" | "back";
+  physics?: { on: boolean; status: string };
+  shading?: "fabric" | "strain";
+  versions?: { current: number | null; count: number };
+  busy?: string[];
   garment: string;
   brief: string;
   size: StoreState["measurements"]["size"];
@@ -148,21 +254,89 @@ export interface CommandState {
   canUndo: boolean;
 }
 
+/** Old names (cached answers, the Commands contract) -> the tool the co-pilot uses now. */
+const RENAMED: Record<string, string> = { reply: "say", factory_pack: "open_pack" };
+
+// say may not claim an action happened (the reviewer's "Here is the pattern view" while the screen stayed put).
+const CLAIM = new RegExp([
+  String.raw`\b(here (is|are|it is|you go)|i('ve| have)? (opened|selected|added|changed|made|switched|set|turned|started|moved|applied|ran|run|created|put|shown|done)|done\b|all set|switched (to|on|off)|comment added|now (showing|open)|showing (you|the)|is now|are now)`,
+  String.raw`\b(hier ist|hier sind|ich habe|erledigt|ist jetzt|sind jetzt)`,
+  String.raw`(aquí (está|tienes)|\bhe (abierto|seleccionado|añadido|cambiado|puesto|hecho)|\blisto\b|ya está)`,
+].join("|"), "i");
+export const claimsAction = (message: string) => CLAIM.test(message);
+export const CANNOT: Record<"en" | "de" | "es", string> = {
+  en: "I can't do that from here yet.",
+  de: "Das kann ich von hier aus noch nicht.",
+  es: "Eso todavía no lo puedo hacer desde aquí.",
+};
+
 /** Validate raw tool calls from the model. Unknown tools and bad args are dropped (and reported). */
 export function validateCalls(raw: { name: string; args: unknown }[]): { calls: Call[]; dropped: string[] } {
   const calls: Call[] = [];
   const dropped: string[] = [];
-  for (const r of raw) {
+  for (const r0 of raw) {
+    const r = { name: RENAMED[r0.name] ?? r0.name, args: r0.args };
     const schema = (ArgSchemas as Record<string, z.ZodType>)[r.name];
     const parsed = schema?.safeParse(r.args ?? {});
     if (parsed?.success) calls.push({ name: r.name, args: parsed.data } as Call);
     else dropped.push(`${r.name}(${JSON.stringify(r.args)})`);
   }
-  // new_design only stands alone; next to edits it is a misread, so the edits win.
-  const edits = calls.filter((c) => c.name !== "new_design" && c.name !== "reply");
-  if (edits.length) return { calls: edits, dropped };
+  // new_design only stands alone; next to actions it is a misread, so the actions win. say next to actions is
+  // dropped too: the app speaks the plan and the results itself.
+  const acts = calls.filter((c) => c.name !== "new_design" && c.name !== "say" && c.name !== "reply");
+  if (acts.length) return { calls: acts, dropped };
   return { calls: calls.slice(0, 1), dropped };
 }
+
+/** Deterministic touches on the model's plan: "show me in 3D" also drapes it (the user wants to see the cloth fall). */
+export function planFixups(text: string, calls: Call[]): Call[] {
+  const toStudio = calls.findIndex((c) => c.name === "navigate" && c.args.screen === "studio");
+  const wants3d = /\b(3d|3-d|drape|simulat|drei ?d|tres d)/i.test(text);
+  if (toStudio >= 0 && wants3d && !calls.some((c) => c.name === "simulate" || c.name === "render")) {
+    return [...calls.slice(0, toStudio + 1), { name: "simulate", args: { on: true } }, ...calls.slice(toStudio + 1)];
+  }
+  return calls;
+}
+
+/** A say that claims an action becomes an honest "can't". */
+export function honestSay(calls: Call[], lang: string = "en"): Call[] {
+  const cannot = CANNOT[lang as keyof typeof CANNOT] ?? CANNOT.en;
+  return calls.map((c) => (c.name === "say" && claimsAction(c.args.message) ? { ...c, args: { ...c.args, message: cannot } } : c));
+}
+
+/** Where each tool shows its result: the runner switches there first (when the user isn't already on one of them).
+ *  kind: ui = instant UI change, edit = instant store edit, slow = waits on F13 (blocks the next step),
+ *  bg = long job that runs in the background (render, pack), talk = no action. */
+export const TOOL_META: Record<ToolName, { shows?: readonly Screen[]; kind: "ui" | "edit" | "slow" | "bg" | "talk" }> = {
+  recolor: { shows: ["sketch", "studio", "pattern"], kind: "edit" },
+  set_print: { shows: ["sketch", "studio"], kind: "edit" },
+  change_design: { shows: ["sketch"], kind: "slow" },
+  place_graphic: { shows: ["sketch", "pattern", "studio"], kind: "slow" },
+  set_size: { shows: ["pattern", "studio"], kind: "edit" },
+  set_measurement: { shows: ["pattern"], kind: "edit" },
+  add_piece: { shows: ["pattern", "studio"], kind: "edit" },
+  remove_piece: { shows: ["pattern", "studio"], kind: "edit" },
+  factory_pack: { kind: "bg" },
+  open_pack: { kind: "bg" },
+  render: { shows: ["pattern"], kind: "bg" },
+  undo: { kind: "edit" },
+  new_design: { shows: ["sketch"], kind: "slow" },
+  reply: { kind: "talk" },
+  say: { kind: "talk" },
+  navigate: { kind: "ui" },
+  select_piece: { shows: ["pattern", "studio"], kind: "ui" },
+  select_part: { shows: ["sketch", "pattern", "studio"], kind: "ui" },
+  sketch_view: { shows: ["sketch"], kind: "ui" },
+  simulate: { shows: ["studio"], kind: "ui" },
+  shading: { shows: ["studio"], kind: "ui" },
+  compare_size: { shows: ["studio"], kind: "ui" },
+  avatar: { shows: ["studio"], kind: "ui" },
+  pose: { shows: ["studio"], kind: "ui" },
+  comment: { shows: ["sketch"], kind: "slow" },
+  compare_versions: { shows: ["sketch"], kind: "ui" },
+  use_version: { shows: ["sketch"], kind: "edit" },
+  describe_screen: { kind: "talk" },
+};
 
 /** A short label for toasts and logs: "recolor · all navy", "set_size · L". */
 export function describeCall(c: Call): string {
@@ -174,7 +348,10 @@ export function describeCall(c: Call): string {
     case "change_design": return `change_design · ${c.args.change}`;
     case "place_graphic": return `place_graphic · ${c.args.prompt} → ${c.args.pieceId}`;
     case "undo": return c.args.steps > 1 ? `undo · ${c.args.steps} steps` : "undo";
-    case "reply": return "reply";
+    case "reply": case "say": return "say";
+    case "navigate": return `navigate · ${c.args.screen}`;
+    case "comment": return `comment · ${c.args.part}: ${c.args.text}`;
+    case "simulate": return `simulate · ${c.args.on ? "on" : "off"}`;
     default: {
       const v = Object.values(a);
       return v.length ? `${c.name} · ${v.join(" ")}` : c.name;

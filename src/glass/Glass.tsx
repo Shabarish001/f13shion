@@ -39,6 +39,10 @@ import { setMode, useVersions } from "../versions/store";
 import "../versions/versions.css";
 import { KeysPill } from "./KeysPill";
 import { useLastFail } from "../pipeline";
+import { PlanCard } from "../agent/PlanCard";
+import { Spotlight } from "../agent/Spotlight";
+import { registerGo } from "../agent/ui";
+import { AskBox } from "../agent/AskBox";
 import { ShaderBg } from "./Shader";
 import { installAutosave, restoreSaved, savedDesign } from "./autosave";
 import "@fontsource/michroma/400.css";
@@ -61,6 +65,7 @@ export function go(r: Route) {
   window.scrollTo(0, 0);
 }
 window.addEventListener("popstate", () => useRoute.setState({ route: routeOf(location.pathname) }));
+registerGo(go);   // the co-pilot (src/agent) switches screens through the same router
 export const GLASS_PATHS = Object.values(PATHS);
 /** ?dev shows the debug text (tool calls, timings) that a designer never needs. */
 const DEV = new URLSearchParams(location.search).has("dev");
@@ -127,7 +132,7 @@ function PageDots() {
       <button type="button" className="gl-dots-arrow" aria-label="Previous screen" title="Previous screen (←)" disabled={i <= 0} onClick={() => step(-1)}>
         <svg aria-hidden width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4"><path d="M15 5l-7 7 7 7" /></svg></button>
       {SCREENS.map(([r, label]) => (
-        <button key={r} type="button" className="gl-dot" aria-label={label} title={label} aria-current={route === r ? "page" : undefined} onClick={() => go(r)}><i /></button>
+        <button key={r} type="button" className="gl-dot" data-agent={`tab-${r}`} aria-label={label} title={label} aria-current={route === r ? "page" : undefined} onClick={() => go(r)}><i /></button>
       ))}
       <button type="button" className="gl-dots-arrow" aria-label="Next screen" title="Next screen (→)" disabled={i >= SCREENS.length - 1} onClick={() => step(1)}>
         <svg aria-hidden width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4"><path d="M9 5l7 7-7 7" /></svg></button>
@@ -205,14 +210,14 @@ function Header({ route, onGaps, gapCount }: { route: Route; onGaps(): void; gap
   return (
     <header className="gl-head">
       <div className="gl-head-l">
-        <a href="/" className="gl-logo" onClick={(e) => { e.preventDefault(); go("start"); }}>f13shion</a>
+        <a href="/" className="gl-logo" data-agent="tab-start" onClick={(e) => { e.preventDefault(); go("start"); }}>f13shion</a>
         {brief && <span className="gl-design" title={`${brief}\n${describeSpec(spec)}`}>{shortName}{nv > 1 ? ` · V${cur ?? nv}` : ""}{route !== "sketch" ? ` · ${size}` : ""}</span>}
       </div>
       <div className="gl-head-r">
-        <button type="button" className="gl-hbtn gl-hbtn--icon" disabled={!canUndo} onClick={() => useStore.getState().undo()} aria-label="Undo" title="Undo the last change"><UndoIcon /></button>
+        <button type="button" className="gl-hbtn gl-hbtn--icon" data-agent="undo" disabled={!canUndo} onClick={() => useStore.getState().undo()} aria-label="Undo" title="Undo the last change"><UndoIcon /></button>
         <button type="button" className="gl-hbtn gl-hbtn--icon" aria-pressed={!muted} onClick={() => { unlockAudio(); useSpeaker.getState().setMuted(!muted); }}
           aria-label={muted ? "Voice off" : "Voice on"} title={muted ? "Talk-back is off: click to hear the answers" : "Talk-back is on: the app answers out loud"}><SpeakerIcon off={muted} /></button>
-        <button type="button" className="gl-hbtn gl-hbtn--inv" disabled={!brief || packing} onClick={pack}
+        <button type="button" className="gl-hbtn gl-hbtn--inv" data-agent="pack" disabled={!brief || packing} onClick={pack}
           title={brief ? "Open the tech pack for the factory in a new tab (choose the factory's language there)" : "Start a design first"}>{packing ? "Opening…" : "Factory pack"}</button>
         <KeysPill />
         <div className="gl-menu">
@@ -249,13 +254,14 @@ function OrbBar({ docked = false, hint }: { docked?: boolean; hint?: string }) {
     : stage ?? hint ?? (last ? last.text : route === "start" ? "Hold SPACE and tell me what to make." : "Hold SPACE and tell me what to change.");
   return (
     <div className={`gl-orbbar${docked ? " gl-orbbar--dock" : ""}`}>
-      <button type="button" ref={meter} className="gl-orbbar-orb" aria-label="Hold to talk" title="Hold to talk (or hold SPACE)"
+      <button type="button" ref={meter} className="gl-orbbar-orb" data-agent="orb" aria-label="Hold to talk" title="Hold to talk (or hold SPACE)"
         onPointerDown={(e) => { e.preventDefault(); unlockAudio(); press(); }} onPointerUp={release} onPointerLeave={() => mic !== "idle" && release()}>
         <Orb mode={mode} size={docked ? 30 : 40} />
       </button>
       <span className="gl-orbbar-text" role="status" aria-live="polite" title={text}>
         {text.includes("SPACE") ? <>Hold <kbd>SPACE</kbd> {text.split("SPACE ")[1]}</> : text}
       </span>
+      {docked && route !== "sketch" && <AskBox />}
       <button type="button" className="gl-orbbar-btn" aria-pressed={phase !== "off"} onClick={() => { unlockAudio(); void toggleTalk(); }}
         title="Hands-free: just speak, the app answers">{phase === "off" ? "Talk" : "Stop"}</button>
       {speaking && <button type="button" className="gl-orbbar-btn" onClick={() => stop()}>Hush</button>}
@@ -338,18 +344,18 @@ function Reply({ placeholder = "Say or type what to change…" }: { placeholder?
   const [text, setText] = useState("");
   const input = useRef<HTMLInputElement>(null);
   const brief = useStore((s) => s.brief);
-  const busy = useStore((s) => s.busy.sketch || s.busy.spec);
   const send = () => {
     const t = text.trim();
-    if (!t || isBusy()) return;
+    if (!t) return;
+    if (!brief && isBusy()) return;
     setText(""); input.current?.blur();
-    void (brief ? submitText(t) : newDesign(t));
+    void (brief ? submitText(t) : newDesign(t));   // while busy, submitText queues it (the plan card shows "Next")
   };
   return (
     <form className="gl-reply" onSubmit={(e) => { e.preventDefault(); send(); }}>
       <label htmlFor="gl-reply" className="sr-only">Reply</label>
       <input id="gl-reply" ref={input} value={text} onChange={(e) => setText(e.target.value)} placeholder={brief ? placeholder : "Describe a garment…"} />
-      <button type="submit" className="gl-send" aria-label="Send" disabled={busy || !text.trim()}><Arrow /></button>
+      <button type="submit" className="gl-send" aria-label="Send" disabled={!text.trim()}><Arrow /></button>
     </form>
   );
 }
@@ -497,7 +503,7 @@ function Look() {
         {img ? <img src={img} alt="Photoreal render" /> : <div className="gl-photo-empty">No photoreal image yet</div>}
         <figcaption>
           <span>PHOTOREAL</span>
-          <button type="button" className="gl-btn gl-btn--sm" disabled={!brief || busy} onClick={() => void useStore.getState().render().catch((e) => useStore.getState().setError(String(e)))}>{busy ? "Rendering…" : "Render"}</button>
+          <button type="button" className="gl-btn gl-btn--sm" data-agent="render" disabled={!brief || busy} onClick={() => void useStore.getState().render().catch((e) => useStore.getState().setError(String(e)))}>{busy ? "Rendering…" : "Render"}</button>
         </figcaption>
       </figure>
       <div className="gl-thumbs">
@@ -557,7 +563,7 @@ function Inspector() {
           const shown = k === "chest" && chartOf(useStore.getState().spec.garment) === "women" ? "Bust" : label;
           return (
             <label key={k}>{shown}
-              <span><input type="number" step="0.5" defaultValue={v ?? ""} key={`${k}-${v}`} placeholder="auto" aria-label={`${label} in cm`}
+              <span><input type="number" step="0.5" data-agent={`meas-${k}`} defaultValue={v ?? ""} key={`${k}-${v}`} placeholder="auto" aria-label={`${label} in cm`}
                 disabled={k === "waist" || k === "hip" ? false : v == null}
                 onBlur={(e) => {
                   const n = Number(e.target.value);
@@ -579,7 +585,7 @@ function SizeBar() {
   return (
     <div className="gl-seg" role="group" aria-label="Size">
       <span className="gl-label">SIZE</span>
-      {(["XS", "S", "M", "L", "XL"] as Size[]).map((z) => <button key={z} type="button" className="gl-btn" aria-pressed={size === z} onClick={() => useStore.getState().set_size(z)}>{z}</button>)}
+      {(["XS", "S", "M", "L", "XL"] as Size[]).map((z) => <button key={z} type="button" className="gl-btn" data-agent={`size-${z}`} aria-pressed={size === z} onClick={() => useStore.getState().set_size(z)}>{z}</button>)}
     </div>
   );
 }
@@ -660,13 +666,13 @@ function StudioScreen() {
       <section className={`gl-panel gl-3d${more ? " gl-3d--more" : ""}`} aria-label="3D window">
         <div className="gl-toolbar">
           <div role="toolbar" aria-label="3D tools" className="gl-seg">
-            <button type="button" className="gl-btn gl-btn--inv" aria-pressed={physics.on} onClick={() => setPhysics(!physics.on)}>
+            <button type="button" className="gl-btn gl-btn--inv" data-agent="simulate" aria-pressed={physics.on} onClick={() => setPhysics(!physics.on)}>
               {physics.on ? "■ STOP SIM" : "▶ SIMULATE"}</button>
             <span className="gl-label" title={physics.info}>{status}</span>
           </div>
           <div role="group" aria-label="Shading" className="gl-seg">
-            <button type="button" className="gl-btn" aria-pressed={fitMap} onClick={() => useView3D.setState({ fitMap: true })}>STRAIN</button>
-            <button type="button" className="gl-btn" aria-pressed={!fitMap} onClick={() => useView3D.setState({ fitMap: false })}>FABRIC</button>
+            <button type="button" className="gl-btn" data-agent="shade-strain" aria-pressed={fitMap} onClick={() => useView3D.setState({ fitMap: true })}>STRAIN</button>
+            <button type="button" className="gl-btn" data-agent="shade-fabric" aria-pressed={!fitMap} onClick={() => useView3D.setState({ fitMap: false })}>FABRIC</button>
             <button type="button" className="gl-btn" aria-expanded={more} onClick={() => setMore((m) => !m)} title="Size compare, pose, runway, graphics, view on your phone">MORE</button>
           </div>
         </div>
@@ -743,9 +749,10 @@ export function GlassApp() {
   useEffect(() => { if (dragging && route === "start") go("sketch"); }, [dragging, route]);
   // One push-to-talk for every screen: on the start page it starts a design, elsewhere it edits.
   const { mic, press, release } = usePushToTalk((t) => {
-    if (!t.trim() || isBusy()) return;
-    if (!useStore.getState().brief || useRoute.getState().route === "start") { go("sketch"); void newDesign(t); }
-    else void submitText(t);
+    if (!t.trim()) return;
+    // No design yet: it is the brief. Otherwise the co-pilot decides (an edit, a plan, or a new garment); busy = queued.
+    if (!useStore.getState().brief) { if (isBusy()) return; go("sketch"); void newDesign(t); }
+    else void submitText(t, "voice");
   }, meter);
   return (
     <MicCtx.Provider value={{ mic, press, release, meter }}>
@@ -760,6 +767,8 @@ export function GlassApp() {
       {dragging && <div className="gl-drop">Drop the drawing to start a design</div>}
       {route !== "start" && <PageDots />}
       <ErrorToast />
+      <PlanCard onAnswer={(t) => void submitText(t)} />
+      <Spotlight />
     </div>
     </MicCtx.Provider>
   );

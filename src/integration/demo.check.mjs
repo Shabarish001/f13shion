@@ -98,7 +98,11 @@ async function settle(ms = 180_000) {
   await page.waitForTimeout(500);
   await page.waitForFunction(() => {
     const s = window.__store?.getState();
-    return s && !s.busy.sketch && !s.busy.spec && !document.querySelector(".edit-toast--working") && !document.querySelector(".sk-progress");
+    // the co-pilot (src/agent): no plan running, nothing queued, no card still "Planning"
+    const a = window.__agent?.state(), p = a?.plans.at(-1);
+    const planning = !!p && p.status === "running" && !p.steps.length && !p.answer;
+    return s && !s.busy.sketch && !s.busy.spec && !document.querySelector(".edit-toast--working") && !document.querySelector(".sk-progress") &&
+      (!a || (!a.busy && !a.queue.length && !planning));
   }, null, { timeout: ms });
   await page.waitForTimeout(400);
 }
@@ -161,6 +165,34 @@ async function comment(part, text) {
 // The screens are the page dots at the bottom centre (no labels; each dot is named for screen readers).
 const tab = (label) => page.locator(".gl-dots").getByRole("button", { name: label, exact: true }).click();
 
+/** Type a line to the co-pilot (src/agent) and wait for its plan: the card's steps, the screen, the store. */
+const planOf = () => page.evaluate(() => {
+  const p = window.__agent?.state().plans.at(-1);
+  return p && { title: p.title, status: p.status, sentence: p.sentence, steps: p.steps.map((x) => ({ label: x.label, status: x.status, note: x.note ?? "" })) };
+});
+async function copilot(text, check, { popup = false } = {}) {
+  const t0 = Date.now();
+  const box = (await page.locator("#gl-reply").count()) ? "#gl-reply" : "#gl-ask";
+  await page.fill(box, text);
+  const popped = popup ? ctx.waitForEvent("page", { timeout: 30_000 }).catch(() => null) : null;
+  await page.press(box, "Enter");
+  let plan = null, err = null;
+  try {
+    await page.waitForFunction((t) => window.__agent?.state().plans.some((p) => p.title === `“${t}”` && (p.steps.length || p.answer)), text, { timeout: 30_000 });
+    await page.waitForFunction(() => !window.__agent.state().busy, null, { timeout: 120_000 });
+    if (popup) await page.waitForFunction(() => window.__agent.state().plans.at(-1)?.status !== "running", null, { timeout: 300_000 });
+    plan = await planOf();
+  } catch (e) { err = String(e).slice(0, 160); }
+  const s = await S();
+  const path = await page.evaluate(() => location.pathname);
+  const tabPage = popped ? await popped : null;
+  const good = !err && plan && plan.steps.every((x) => x.status === "done") && check({ plan, s, path, tab: tabPage });
+  ok(good, `co-pilot "${text}" (${((Date.now() - t0) / 1000).toFixed(1)} s) · “${plan?.sentence ?? ""}” · ${plan?.steps.map((x) => `${x.status === "done" ? "✓" : x.status} ${x.label}${x.note ? ` (${x.note})` : ""}`).join(" → ") ?? ""} · on ${path}${err ? ` · ${err}` : ""}`);
+  await shot(`copilot-${text.replace(/\W+/g, "-").toLowerCase().slice(0, 30)}`);
+  if (tabPage) { await tabPage.screenshot({ path: path_join(OUT, "demo-copilot-pack-tr.png") }).catch(() => {}); await tabPage.close(); }
+}
+const path_join = (...a) => path.join(...a);
+
 try {
   // 1. Oxford shirt and the edit chips
   await design(OXFORD, "Oxford shirt");
@@ -201,6 +233,12 @@ try {
 
   // 3. Versions by comment
   await comment("Collar", "Points a little longer");
+
+  // 3b. The co-pilot drives the app (docs/critique/agent-pack.md): navigate, a three-step plan, the pack in Turkish
+  await copilot("show me the pattern", ({ path }) => path === "/pattern");
+  await copilot("make it size L and show me in 3D", ({ s, path, plan }) => s.size === "L" && path === "/studio" &&
+    ["Size L", "Open 3D studio", "Simulate"].every((l) => plan.steps.some((x) => x.label === l)));
+  await copilot("open the factory pack in Turkish", ({ tab, plan }) => !!tab && tab.url().includes("lang=tr") && /ready/.test(plan.steps[0]?.note ?? ""), { popup: true });
 
   // 4. Pattern: size L, click a piece
   await tab("Design & pattern");

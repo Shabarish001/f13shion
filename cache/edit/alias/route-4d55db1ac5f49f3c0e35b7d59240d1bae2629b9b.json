@@ -1,0 +1,26 @@
+{
+ "kind": "route",
+ "key": {
+  "v": "e965c1917471b96e7a31f776a1cccd8bba623d17",
+  "model": "gemini-3.5-flash-lite@low",
+  "text": "mach den kragen schwarz",
+  "garment": "shirt",
+  "screen": "sketch"
+ },
+ "value": {
+  "calls": [
+   {
+    "name": "recolor",
+    "args": {
+     "part": "collar",
+     "color": "#000000",
+     "colorName": "black"
+    }
+   }
+  ],
+  "dropped": [],
+  "model": "gemini-3.5-flash-lite@low",
+  "ms": 862
+ },
+ "savedAt": "2026-11-29T02:03:19.112Z"
+}

@@ -1,0 +1,22 @@
+{
+ "kind": "revise",
+ "key": {
+  "v": "ec05ab634f94761709bcc73a611bea7119604dd3",
+  "model": "gemini-3.8-flash",
+  "garment": "dress",
+  "brief": "Emerald silk wrap dress, V-neck, maxi length, three-quarter sleeves",
+  "request": "an emerald silk wrap dress with a V-neckline, ankle-length maxi length, wrap tie closure, no pockets, plain hems, and three-quarter length sleeves, front view, laid flat",
+  "change": "on the skirt: add a high slit on the left side"
+ },
+ "value": {
+  "brief": "Emerald silk wrap dress, V-neck, maxi length, three-quarter sleeves, high slit on the left side of the skirt",
+  "request": "an emerald silk wrap dress with a V-neckline, ankle-length maxi length, wrap tie closure, a high slit on the left side of the skirt, no pockets, plain hems, and three-quarter length sleeves, front view, laid flat",
+  "changed": [
+   "features"
+  ],
+  "keepColors": true,
+  "model": "gemini-3.8-flash",
+  "ms": 2361
+ },
+ "savedAt": "2026-11-29T02:06:45.010Z"
+}

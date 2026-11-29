@@ -1,0 +1,65 @@
+{
+ "kind": "route",
+ "key": {
+  "v": "e965c1917471b96e7a31f776a1cccd8bba623d17",
+  "model": "gemini-3.5-flash-lite@low",
+  "text": "add stripes in navy",
+  "garment": "shirt",
+  "parts": [
+   "body",
+   "collar",
+   "cuff",
+   "pocket",
+   "sleeve",
+   "yoke"
+  ],
+  "pieceIds": [
+   "back",
+   "collar",
+   "collar_stand",
+   "cuff_left",
+   "cuff_right",
+   "front_left",
+   "front_right",
+   "pocket",
+   "sleeve_left",
+   "sleeve_placket_left",
+   "sleeve_placket_right",
+   "sleeve_right",
+   "yoke"
+  ],
+  "size": "L",
+  "measurements": {
+   "chest": 110,
+   "neck": 42,
+   "backLength": 80,
+   "shoulder": 47.5,
+   "sleeve": 66,
+   "wrist": 18
+  },
+  "screen": "sketch"
+ },
+ "value": {
+  "calls": [
+   {
+    "name": "set_print",
+    "args": {
+     "part": "all",
+     "type": "stripes"
+    }
+   },
+   {
+    "name": "recolor",
+    "args": {
+     "part": "all",
+     "color": "#1f2a44",
+     "colorName": "navy"
+    }
+   }
+  ],
+  "dropped": [],
+  "model": "gemini-3.5-flash-lite@low",
+  "ms": 1941
+ },
+ "savedAt": "2026-11-29T02:03:28.897Z"
+}

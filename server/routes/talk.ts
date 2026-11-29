@@ -17,7 +17,8 @@ import type { Router } from "express";
 import multer from "multer";
 import { routeCommand } from "./command.ts";
 import { speech, voiceOf } from "./say.ts";
-import { confirmation, INSTANT, STOP_TALK, UNDO_ONLY, type Act } from "../../src/assistant/confirm.ts";
+import { confirmation, STOP_TALK, UNDO_ONLY, type Act } from "../../src/assistant/confirm.ts";
+import { planSentence } from "../../src/agent/words.ts";
 import { detectLang, type Lang } from "../../src/assistant/lang.ts";
 import type { Call } from "../../src/voice/tools.ts";
 
@@ -33,12 +34,13 @@ async function transcribeLocal(wav: Buffer): Promise<{ text: string; error?: str
   return r.ok ? { text: (j.text ?? "").trim() } : { text: "", error: j.error ?? `Transcription failed (${r.status}).` };
 }
 
-/** What to say right away for these calls, or null to wait for the outcome. */
+/** What to say right away: the answer, or the plan sentence (src/agent/words.ts), the same one the browser's runner
+ *  would say, so it skips it. Instant-only plans keep their confirmation ("Sleeves red. Size L."). */
 export function earlySentence(calls: Act[], reply: string | undefined, lang: Lang, canUndo: boolean): string | null {
   if (reply) return reply;
-  if (!calls.length || !calls.every((c) => INSTANT.has(c.name))) return null;
-  const undoOnly = calls.every((c) => c.name === "undo");
-  return confirmation({ acts: calls, nothingToUndo: undoOnly && !canUndo }, lang) || null;
+  if (!calls.length || calls.some((c) => c.name === "new_design")) return null;
+  if (calls.every((c) => c.name === "undo") && !canUndo) return confirmation({ acts: calls, nothingToUndo: true }, lang);
+  return planSentence(calls, lang) || null;
 }
 
 export function registerTalk(router: Router) {
@@ -73,7 +75,7 @@ export function registerTalk(router: Router) {
       } else {
         const out = await routeCommand(text, state);
         calls = out.calls; reply = out.reply; model = out.model; routeMs = out.ms;
-        if (calls.length === 1 && calls[0].name === "reply") { reply = calls[0].args.message; calls = []; }
+        if (calls.length === 1 && (calls[0].name === "say" || calls[0].name === "reply")) { reply = calls[0].args.message; }
       }
       const sentence = earlySentence(calls as Act[], reply, lang, state?.canUndo !== false);
       send({ t: "route", calls, reply, say: sentence ?? undefined, ms: ms(), routeMs, model });

@@ -7,10 +7,11 @@
 import { newDesign } from "../brief/submit";
 import { describeSpec } from "../spec/describe";
 import { store } from "../store";
-import { runCalls, summarize } from "../voice/router";
+import { summarize } from "../voice/router";
+import { forLive, runPlan } from "../agent/runner";
 import type { Call } from "../voice/tools";
 import { useChat } from "./chat";
-import { confirmation, errorPhrase, INSTANT, STOP_TALK, type Act } from "./confirm";
+import { INSTANT, STOP_TALK } from "./confirm";
 import { currentLang, noteUserText, recordSay, setLiveSink } from "./narrator";
 import { livePlayer } from "./speaker";
 
@@ -47,7 +48,6 @@ export async function liveAvailable(): Promise<boolean> {
 }
 export const forgetLive = (error: string) => { statusCache = { at: Date.now(), live: false, error }; };
 
-const SLOW = new Set(["change_design", "place_graphic", "factory_pack", "render"]);
 
 export function openLive(h: LiveHandlers): Promise<LiveSession> {
   return new Promise((resolve, reject) => {
@@ -145,43 +145,31 @@ export function openLive(h: LiveHandlers): Promise<LiveSession> {
   });
 }
 
-/** Run Live's tool calls through the app's own dispatch. Returns one response per call. */
+/** Run Live's tool calls through the co-pilot's visible runner (the same plan card, spotlight and cursor as typed and
+ *  spoken commands). Returns one response per call, with the real results; long jobs answer "started" and the app
+ *  sends Live an "[app] ..." note when they finish. */
 export async function runTools(
   calls: (Call & { id: string })[], said: string, send: (o: unknown) => void,
 ): Promise<{ id: string; name: string; response: Record<string, unknown> }[]> {
   const title = said ? `“${said}”` : calls.map((c) => c.name).join(" + ");
-  const responses: { id: string; name: string; response: Record<string, unknown> }[] = [];
   const design = () => (store().brief ? describeSpec(store().spec) : "no design yet");
 
   const nd = calls.find((c) => c.name === "new_design");
   if (nd) {
     void newDesign((nd.args as { brief: string }).brief);   // the narrator tells Live when it's drawn
-    for (const c of calls) responses.push({ id: c.id, name: c.name, response: c === nd ? { status: "started", note: "Drawing the new design takes 10-30 s; the app will tell you when it's ready." } : { error: "Skipped: a new design replaces the current one." } });
-    return responses;
+    return calls.map((c) => ({ id: c.id, name: c.name, response: c === nd ? { status: "started", note: "Drawing the new design takes 10-30 s; the app will tell you when it's ready." } : { error: "Skipped: a new design replaces the current one." } }));
   }
-  const instant = calls.filter((c) => INSTANT.has(c.name) || !SLOW.has(c.name));
-  const slow = calls.filter((c) => SLOW.has(c.name));
-  if (instant.length) {
-    const entry = await runCalls(title, instant.map(strip));
-    const notWired = new Set(entry.notWired.map((n) => n.split(" ")[0]));
-    for (const c of instant) {
-      responses.push({
-        id: c.id, name: c.name,
-        response: entry.error ? { error: entry.error, design: design() }
-          : notWired.has(c.name) ? { notWired: `${c.name} isn't available yet (its owner hasn't landed it).`, design: design() }
-          : { ok: true, design: design(), canUndo: store().history.length > 0 },
-      });
-    }
-  }
-  if (slow.length) {
-    for (const c of slow) responses.push({ id: c.id, name: c.name, response: { status: "started", note: "This redraws with the drawing model and takes 10-30 s; the app will tell you when it's done." } });
-    void runCalls(title, slow.map(strip)).then((entry) => {
-      const lang = currentLang();
-      const text = entry.error ? errorPhrase(entry.error, lang) : confirmation({ acts: slow.map(strip) as Act[], notWired: entry.notWired }, lang);
-      send({ type: "note", text: `Done. ${text} The design is now: ${design()}.` });
-    });
-  }
-  return responses;
+  const results = await runPlan(title, calls.map(strip), {
+    source: "live", silent: true,
+    onBackgroundDone: (r) => send({ type: "note", text: `${r.step}: ${r.ok ? r.note ?? "done" : `failed: ${r.error}`}. The design is now: ${design()}.` }),
+  });
+  return calls.map((c, i) => {
+    const r = results[i];
+    if (!r) return { id: c.id, name: c.name, response: { error: "Not run: the plan stopped before this step." } };
+    const base = forLive(r);
+    const slow = ["change_design", "place_graphic", "comment"].includes(c.name);
+    return { id: c.id, name: c.name, response: { ...base, ...(r.name === "describe_screen" ? { screen: r.data } : {}), ...(slow || INSTANT.has(c.name) ? { design: design() } : {}) } };
+  });
 }
 
 const strip = (c: Call & { id: string }): Call => ({ name: c.name, args: c.args } as Call);

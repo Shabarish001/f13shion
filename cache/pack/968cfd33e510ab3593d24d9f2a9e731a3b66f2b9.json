@@ -1,0 +1,136 @@
+{
+ "input": {
+  "v": 2,
+  "model": "gemini-4-argon",
+  "lang": "tr",
+  "design": {
+   "brief": "Light blue oxford shirt, button-down collar, chest pocket",
+   "garment": "shirt",
+   "fit": "regular",
+   "fabric": "oxford",
+   "collar": "button-down",
+   "cuff": "barrel-2",
+   "sleeve": "long",
+   "pocket": "chest",
+   "colors": {
+    "body": "#9dbdeb",
+    "collar": "#000000",
+    "sleeve": "#c8102e",
+    "cuff": "#9dbdeb",
+    "pocket": "#9dbdeb",
+    "placket": "#9dbdeb",
+    "yoke": "#9dbdeb"
+   },
+   "prints": {
+    "body": {
+     "type": "stripes",
+     "colors": [
+      "#9dbdeb",
+      "#1f2a44"
+     ],
+     "widthCm": 0.8
+    },
+    "sleeve": {
+     "type": "stripes",
+     "colors": [
+      "#c8102e",
+      "#ffffff"
+     ],
+     "widthCm": 0.8
+    },
+    "pocket": {
+     "type": "stripes",
+     "colors": [
+      "#9dbdeb",
+      "#1f2a44"
+     ],
+     "widthCm": 0.8
+    },
+    "cuff": {
+     "type": "stripes",
+     "colors": [
+      "#9dbdeb",
+      "#1f2a44"
+     ],
+     "widthCm": 0.8
+    },
+    "collar": {
+     "type": "stripes",
+     "colors": [
+      "#000000",
+      "#ffffff"
+     ],
+     "widthCm": 0.8
+    },
+    "yoke": {
+     "type": "stripes",
+     "colors": [
+      "#9dbdeb",
+      "#1f2a44"
+     ],
+     "widthCm": 0.8
+    },
+    "placket": {
+     "type": "stripes",
+     "colors": [
+      "#9dbdeb",
+      "#1f2a44"
+     ],
+     "widthCm": 0.8
+    }
+   },
+   "features": {}
+  },
+  "pattern": {
+   "seamAllowanceCm": [
+    1
+   ],
+   "seamNotes": [
+    "Pocket is topstitched on all sides except the top, at this point (its top-left corner) on the front.",
+    "Back is 6 cm longer here: a 3 cm box pleat at centre back.",
+    "Sleeve cap is about 1 cm longer than the armhole (0.5 cm back, 0.5 cm front): ease it in.",
+    "Sleeve hem is wider than the cuff: two 2.5 cm pleats near the placket.",
+    "Buttoned, not sewn: lay left over right with the centre-front lines (3.5 cm in from these edges) on top of each other."
+   ],
+   "fabricWidthCm": 150
+  }
+ },
+ "value": {
+  "construction": [
+   "Tüm dikiş payları 1 cm'dir. Düz dikiş (ISO 301) yoğunluğu 3 cm'de 15-16 vuruş olmalıdır. Üst yaka, yaka ayağı, manşetler ve ön pat içine orta gramajlı dokuma yapışkan tela (110 g/m²) presleyin.",
+   "Arka bedenin ortasında, kalıptaki 6 cm'lik fazlalığı kullanarak 3 cm genişliğinde bir körüklü pili (box pleat) oluşturun. Çift kat roba arasına arka bedeni yerleştirerek (torba dikiş / ISO 301) dikin ve roba alt kenarından 0.1 cm çima çekin.",
+   "Ön patları hazırlayın; sol ön bedeni sağ ön bedenin üzerine, ön orta çizgileri (kenarlardan 3.5 cm içeride) üst üste gelecek şekilde kapatılacak biçimde ütüleyin.",
+   "Göğüs cebinin üst kenarını kıvırıp dikin. Cebi sol ön bedendeki işaretli noktaya (sol üst köşe hizası) yerleştirin, 0.8 cm'lik beden çizgilerini eşleştirin ve üst kenar hariç diğer üç kenarından 0.1 cm çima dikişi ile tutturun; cep ağız köşelerine üçgen takviye dikişi yapın.",
+   "Ön ve arka omuzları roba arasına torba dikişle birleştirin. Siyah-beyaz çizgili düğmeli (button-down) yakayı hazırlayın, yaka uçlarına ilik açın, yakayı yaka ayağına takıp bedene 1 cm dikiş payı ile monte edin ve yaka ayağı çevresine 0.1 cm çima çekin.",
+   "Kırmızı-beyaz çizgili kolları açıkta kol evine takın; kol tepe yüksekliğindeki 1 cm'lik fazlalığı (0.5 cm arkaya, 0.5 cm öne) büzgü yapmadan yedirin (mola verin). Kol birleştirme dikişini çift iğne sarma dikiş (ISO 401 / LSc-2) ile tamamlayın.",
+   "Yan dikişleri ve kol altı dikişlerini tek operasyonda çift iğne sarma dikiş (LSc-2) ile kapatın. Etek ucunu 0.5 cm + 0.5 cm çift kıvırarak 0.1 cm'den düz dikiş (ISO 301) ile dikin.",
+   "Kol yırtmaç patlarını hazırlayın. Kol ağzındaki fazlalığı yırtmaç patının yanına iki adet 2.5 cm'lik pili kırarak yedirin. Çift düğmeli yuvarlak (barrel) manşetleri kol ağzına takın ve 0.1 cm çima çekin.",
+   "Ön pata, manşetlere (her manşete 2 adet) ve yaka ayağına standart gömlek iliği (ISO 304) açın. Karşılıklarına ve yaka uçlarının beden üzerindeki iz düşümüne 4 delikli düğmeleri (ISO 101/304) dikin ve son ütüyü yapın."
+  ],
+  "care": [
+   "40°C'de makinede benzer renklerle yıkayınız.",
+   "Ağartıcı (çamaşır suyu) kullanmayınız.",
+   "Düşük ısıda tamburlu kurutma yapılabilir.",
+   "Orta ısıda (maksimum 150°C) ütüleyiniz.",
+   "Trikloretilen hariç normal kuru temizleme yapılabilir.",
+   "Kontrast renkli parçalar nedeniyle suda bekletmeyiniz."
+  ],
+  "quality": [
+   "Renk ve desen kontrolü: Beden, cep, roba, pat ve manşetlerin mavi-lacivert çizgili; yakanın siyah-beyaz çizgili; kolların kırmızı-beyaz çizgili kumaştan kesildiğini ve çizgi genişliğinin 0.8 cm olduğunu doğrulayın.",
+   "Çizgi takibi ve simetri: Göğüs cebinin ön beden çizgileriyle tam çakıştığını, ön patta ve yaka uçlarında çizgilerin simetrik olduğunu kontrol edin.",
+   "Kalıp ve dikiş detayları: Arka ortada 3 cm körüklü pili, kol ağzında yırtmaç yanında ikişer adet 2.5 cm pili bulunduğunu ve kol tepesindeki 1 cm molanın kırışıksız yedirildiğini doğrulayın.",
+   "Ön kapanış ve düğmeler: Sol önün sağ ön üzerine ön orta çizgileri (kenardan 3.5 cm içeride) çakışacak şekilde kapandığını, manşetlerin çift düğmeli olduğunu ve yaka ucu düğmelerinin doğru konumlandığını kontrol edin.",
+   "Dikiş kalitesi: Dikiş sıklığının 3 cm'de 15-16 vuruş olduğunu, atlama veya iplik kopması bulunmadığını ve kontrast kumaşlar arasında renk kusması olmadığını denetleyin."
+  ],
+  "careSymbols": [
+   "wash-40",
+   "no-bleach",
+   "tumble-low",
+   "iron-medium",
+   "dry-clean-p"
+  ],
+  "fibre": "%100 Pamuk"
+ },
+ "ms": 18318,
+ "savedAt": "2026-11-29T01:43:55.561Z"
+}

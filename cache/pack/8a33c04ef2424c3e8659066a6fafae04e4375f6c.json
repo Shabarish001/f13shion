@@ -1,0 +1,136 @@
+{
+ "input": {
+  "v": 2,
+  "model": "gemini-4-argon",
+  "lang": "en",
+  "design": {
+   "brief": "Light blue oxford shirt, button-down collar, chest pocket",
+   "garment": "shirt",
+   "fit": "regular",
+   "fabric": "oxford",
+   "collar": "button-down",
+   "cuff": "barrel-2",
+   "sleeve": "long",
+   "pocket": "chest",
+   "colors": {
+    "body": "#9dbdeb",
+    "collar": "#000000",
+    "sleeve": "#c8102e",
+    "cuff": "#9dbdeb",
+    "pocket": "#9dbdeb",
+    "placket": "#9dbdeb",
+    "yoke": "#9dbdeb"
+   },
+   "prints": {
+    "body": {
+     "type": "stripes",
+     "colors": [
+      "#9dbdeb",
+      "#1f2a44"
+     ],
+     "widthCm": 0.8
+    },
+    "sleeve": {
+     "type": "stripes",
+     "colors": [
+      "#c8102e",
+      "#ffffff"
+     ],
+     "widthCm": 0.8
+    },
+    "pocket": {
+     "type": "stripes",
+     "colors": [
+      "#9dbdeb",
+      "#1f2a44"
+     ],
+     "widthCm": 0.8
+    },
+    "cuff": {
+     "type": "stripes",
+     "colors": [
+      "#9dbdeb",
+      "#1f2a44"
+     ],
+     "widthCm": 0.8
+    },
+    "collar": {
+     "type": "stripes",
+     "colors": [
+      "#000000",
+      "#ffffff"
+     ],
+     "widthCm": 0.8
+    },
+    "yoke": {
+     "type": "stripes",
+     "colors": [
+      "#9dbdeb",
+      "#1f2a44"
+     ],
+     "widthCm": 0.8
+    },
+    "placket": {
+     "type": "stripes",
+     "colors": [
+      "#9dbdeb",
+      "#1f2a44"
+     ],
+     "widthCm": 0.8
+    }
+   },
+   "features": {}
+  },
+  "pattern": {
+   "seamAllowanceCm": [
+    1
+   ],
+   "seamNotes": [
+    "Pocket is topstitched on all sides except the top, at this point (its top-left corner) on the front.",
+    "Back is 6 cm longer here: a 3 cm box pleat at centre back.",
+    "Sleeve cap is about 1 cm longer than the armhole (0.5 cm back, 0.5 cm front): ease it in.",
+    "Sleeve hem is wider than the cuff: two 2.5 cm pleats near the placket.",
+    "Buttoned, not sewn: lay left over right with the centre-front lines (3.5 cm in from these edges) on top of each other."
+   ],
+   "fabricWidthCm": 150
+  }
+ },
+ "value": {
+  "construction": [
+   "All seams 1 cm seam allowance unless otherwise noted. Stitch density: 16-18 stitches per 3 cm using ISO 301 lockstitch. Fuse soft non-woven interlining (70-80 g/m2) to top collar, collar stand, top cuffs, and front plackets.",
+   "Form 3 cm box pleat at centre back panel (utilizing the 6 cm excess width). Attach double yoke to back and fronts using enclosed burrito method (ISO 301), edgestitch 0.15 cm along yoke seam.",
+   "Press and topstitch front plackets. Note: centre-front line is 3.5 cm in from finished placket edge; left front overlaps right front, buttoned and not sewn together.",
+   "Hem top edge of chest pocket. Match 0.8 cm stripes and attach pocket to left front panel at top-left corner notches, topstitching 0.15 cm on all sides except the top with corner triangles/bartacks.",
+   "Assemble two-piece button-down collar and stand with contrast black/white stripe fabric. Work two vertical buttonholes at collar points. Attach collar to neckline and close stand with 0.15 cm edgestitch.",
+   "Bind or placket sleeve vents on contrast red/white stripe sleeves. Set in sleeves into armholes with 1 cm SA, easing 1 cm sleeve cap excess evenly (0.5 cm front, 0.5 cm back) without puckering.",
+   "Close side seams and underarm sleeve seams in one continuous operation using flat-felled seam (ISO 401/301, 0.6 cm finished width) or 5-thread safety stitch (ISO 516) pressed towards back.",
+   "Fold two 2.5 cm pleats at sleeve hem near the placket to match cuff width. Attach barrel cuffs and topstitch 0.6 cm around perimeter. Finish bottom hem with 0.5 cm double-turn hem (ISO 301).",
+   "Work vertical buttonholes (ISO 304) on left front placket and collar stand (horizontal), and two horizontal buttonholes on each barrel cuff. Attach 18L buttons on front/cuffs and 14L buttons at collar points."
+  ],
+  "care": [
+   "Machine wash warm at 40°C with like colours",
+   "Do not bleach",
+   "Tumble dry low heat",
+   "Warm iron up to 150°C",
+   "Professional dry clean in tetrachloroethene (P), normal process"
+  ],
+  "quality": [
+   "Verify color fastness and prevent cross-staining between high-contrast panels (black/white collar, red/white sleeves, and light blue/navy body).",
+   "Check 0.8 cm stripe alignment across chest pocket to front body, and symmetry of stripes on collar points and cuffs.",
+   "Inspect sleeve head for smooth 1 cm ease distribution (0.5 cm front, 0.5 cm back) with zero pleats or puckering.",
+   "Confirm centre back box pleat measures 3 cm finished and hangs straight without pulling.",
+   "Verify left-over-right front overlap aligns accurately at the 3.5 cm centre-front mark and all buttons (including 2-button barrel cuffs and button-down collar points) are secure.",
+   "Confirm stitch density is consistently 16-18 stitches per 3 cm with no skipped stitches, broken threads, or raw edges."
+  ],
+  "careSymbols": [
+   "wash-40",
+   "no-bleach",
+   "tumble-low",
+   "iron-medium",
+   "dry-clean-p"
+  ],
+  "fibre": "100% Cotton"
+ },
+ "ms": 14146,
+ "savedAt": "2026-11-29T01:45:08.687Z"
+}

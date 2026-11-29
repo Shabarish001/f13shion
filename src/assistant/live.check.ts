@@ -4,6 +4,7 @@
 import http from "node:http";
 import type { AddressInfo } from "node:net";
 import { acceptWs, connectWs, decodeFrames, encodeFrame, type WsConn } from "../../server/routes/live-ws.ts";
+import { TOOL_DEFS } from "../voice/tools.ts";
 import { audioIn, checkToolCall, fromLive, LIVE_MODELS, liveSetup, liveTools, openLive, toLive } from "../../server/routes/live.ts";
 
 let pass = 0, fail = 0;
@@ -104,7 +105,8 @@ async function liveOpen() {
 
 // ---- mapping ----
 const tools = liveTools()[0].functionDeclarations;
-ok("tools: every edit tool except reply", tools.length === 12 && !tools.some((t) => t.name === "reply") && tools.some((t) => t.name === "recolor"));
+ok("tools: every co-pilot tool except say (edit + UI tools)", tools.length === TOOL_DEFS.length - 1 && !tools.some((t) => t.name === "say" || t.name === "reply") &&
+  ["recolor", "navigate", "simulate", "select_part", "comment", "describe_screen", "open_pack"].every((n) => tools.some((t) => t.name === n)));
 const setup = liveSetup("gemini-3.8-live", { garment: "dress" }, "de", "Puck") as any;
 ok("setup: model path, audio out, voice, transcriptions, state in the system text",
   setup.setup.model === "models/gemini-3.8-live" && setup.setup.generationConfig.responseModalities[0] === "AUDIO" &&

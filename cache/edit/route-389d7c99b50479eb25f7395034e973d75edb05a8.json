@@ -1,0 +1,57 @@
+{
+ "kind": "route",
+ "key": {
+  "v": "e965c1917471b96e7a31f776a1cccd8bba623d17",
+  "model": "gemini-3.5-flash-lite@low",
+  "text": "make it maxi length",
+  "garment": "dress",
+  "parts": [
+   "belt",
+   "bodice",
+   "cuff",
+   "skirt",
+   "sleeve",
+   "waistband"
+  ],
+  "pieceIds": [
+   "bodice_back",
+   "bodice_front_left",
+   "bodice_front_right",
+   "neck_binding",
+   "skirt_back",
+   "skirt_front_left",
+   "skirt_front_right",
+   "sleeve_left",
+   "sleeve_right"
+  ],
+  "size": "M",
+  "measurements": {
+   "chest": 90,
+   "waist": 72,
+   "hip": 98,
+   "neck": 35,
+   "backLength": 72,
+   "shoulder": 39,
+   "sleeve": 60,
+   "wrist": 16,
+   "hipDepth": 20.5,
+   "rise": 26.5,
+   "inseam": 79
+  },
+  "screen": "sketch"
+ },
+ "value": {
+  "calls": [
+   {
+    "name": "change_design",
+    "args": {
+     "change": "maxi length"
+    }
+   }
+  ],
+  "dropped": [],
+  "model": "gemini-3.5-flash-lite@low",
+  "ms": 801
+ },
+ "savedAt": "2026-11-29T02:05:51.183Z"
+}

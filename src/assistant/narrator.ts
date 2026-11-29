@@ -10,6 +10,7 @@ import { useChat } from "./chat";
 import { BUSY, confirmation, designReady, errorPhrase, parseLabel, pick, WORKING, type Act } from "./confirm";
 import { detectLang, type Lang } from "./lang";
 import { say, type SayResult } from "./speaker";
+import { agent } from "../agent/state";
 
 /** Last language the user used; confirmations follow it. */
 let lang: Lang = "en";
@@ -62,6 +63,13 @@ function onEntry(e: LogEntry) {
   const chat = useChat.getState();
   if (!chat.hasRecentYou(text)) chat.add({ who: "you", text });
   if (e.calls.length === 1 && e.calls[0] === "new_design") { pendingDesign = true; return; }  // the design speaks when done
+  // A co-pilot plan (src/agent/runner.ts) speaks for itself: its plan sentence and its results. Only the chat line here.
+  if ((e as LogEntry & { agent?: boolean }).agent) {
+    if (e.calls.length && !e.reply) chat.add({ who: "did", text: e.calls.join(" + "), ms: e.doneMs ?? e.appliedMs });
+    lastEntryAt = performance.now();
+    poppedSinceEntry = false;
+    return;
+  }
   if (liveSink) { if (e.calls.length) chat.add({ who: "did", text: e.calls.join(" + "), ms: e.doneMs ?? e.appliedMs }); lastEntryAt = performance.now(); return; }
   if (e.reply) { void speak(e.reply); return; }
   const acts = actsOf(e);
@@ -118,7 +126,7 @@ export function installNarrator() {
       clearTimeout(workingTimer);
       workingTimer = setTimeout(() => {
         const now = store();
-        if (now.busy.sketch || now.busy.spec) void speak(pick(lang, WORKING));
+        if ((now.busy.sketch || now.busy.spec) && !agent().busy) void speak(pick(lang, WORKING));   // a plan already said what it's doing
       }, 1500);
     }
     if (!busy && was) {

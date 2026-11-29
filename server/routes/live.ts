@@ -12,12 +12,17 @@
 //                           {type:"toolCall", calls:[{id,name,args}]}, {type:"toolCancel", ids}
 //        Close codes: 4000 Live unreachable at start, 4001 Live dropped mid-call. The browser falls back to the
 //        standard chain (/api/talk) on any close that isn't its own.
-// Models: AI_MODEL_LIVE (gemini-3.8-live), then AI_MODEL_LIVE_FALLBACK (gemini-3.1-flash-live-preview). LIVE_URL
+// Models: AI_MODEL_LIVE (gemini-3.8-live), then AI_MODEL_LIVE_FALLBACK (gemini-3.1-flash-live-preview), then whatever
+// else the API's model list (GET /v1beta/models) offers for bidiGenerateContent (native-audio first). Checked 29 Nov 2026:
+// both names ARE in the list; the 404 on upgrade seen in the cloud session comes from its network proxy, which does not
+// pass WebSocket upgrades (/root/.ccr/README.md). /api/live/status says so instead of blaming the model. LIVE_URL
 // overrides the endpoint (tests point it at a mock). Voice: SAY_VOICE, the same as /api/say.
+// Tools: the co-pilot's full set (src/voice/tools.ts, minus say: Live speaks for itself). The browser runs them through
+// the same visible runner as typed and spoken commands (src/agent/runner.ts) and answers with the real results.
 import type http from "node:http";
 import type { Duplex } from "node:stream";
 import { Router } from "express";
-import { geminiAuthHeaders, geminiConfigured, MISSING_KEY } from "../ai.ts";
+import { GEMINI_BASE, geminiAuthHeaders, geminiConfigured, MISSING_KEY } from "../ai.ts";
 import { ArgSchemas, TOOL_DEFS, type Call } from "../../src/voice/tools.ts";
 import { acceptWs, connectWs, WsHandshakeError, type WsConn } from "./live-ws.ts";
 import { SAY_VOICE } from "./say.ts";
@@ -26,25 +31,56 @@ export const LIVE_MODELS = [
   process.env.AI_MODEL_LIVE ?? "gemini-3.8-live",
   process.env.AI_MODEL_LIVE_FALLBACK ?? "gemini-3.1-flash-live-preview",
 ].filter((m, i, a) => m && a.indexOf(m) === i);
+
+/** Live-capable models from the API's own list (cached), so a renamed model doesn't silently break Talk. */
+let listed: { at: number; models: string[]; error?: string } | null = null;
+export async function liveModelsFromApi(): Promise<{ models: string[]; error?: string }> {
+  if (listed && Date.now() - listed.at < 30 * 60_000) return listed;
+  try {
+    const r = await fetch(`${GEMINI_BASE}/models?pageSize=200`, { headers: geminiAuthHeaders(), signal: AbortSignal.timeout(4000) });
+    const j = (await r.json()) as { models?: { name: string; supportedGenerationMethods?: string[] }[]; error?: { message?: string } };
+    const all = (j.models ?? []).filter((m) => m.supportedGenerationMethods?.includes("bidiGenerateContent")).map((m) => m.name.replace(/^models\//, ""));
+    // conversation models only (not transcribe / translate / robotics / world models)
+    const talk = all.filter((m) => /live|native-audio/.test(m) && !/transcribe|translate|robotics|thinking/.test(m));
+    listed = { at: Date.now(), models: talk, error: r.ok ? undefined : j.error?.message ?? `HTTP ${r.status}` };
+  } catch (e) {
+    listed = { at: Date.now(), models: [], error: e instanceof Error ? e.message : String(e) };
+  }
+  return listed;
+}
+/** The models to try, in order: the configured ones (if the API lists them, or if the list is unavailable), then the rest. */
+export async function liveModels(): Promise<string[]> {
+  if (process.env.LIVE_URL) return LIVE_MODELS;   // mock
+  const { models } = await liveModelsFromApi();
+  if (!models.length) return LIVE_MODELS;
+  const rank = (m: string) => (m.includes("native-audio-latest") ? 0 : m.includes("native-audio") ? 1 : 2);
+  const rest = models.filter((m) => !LIVE_MODELS.includes(m)).sort((a, b) => rank(a) - rank(b));
+  return [...LIVE_MODELS.filter((m) => models.includes(m)), ...rest].slice(0, 3);
+}
 const LIVE_URL = () => process.env.LIVE_URL ?? "wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent";
 const SETUP_MS = 2500;
 
 // ---------------- pure mapping (unit-tested in src/assistant/live.check.ts) ----------------
 
-/** The edit tools as Live function declarations. `reply` is dropped: Live answers out loud by itself. */
+/** The co-pilot's tools as Live function declarations. `say` is dropped: Live answers out loud by itself. */
 export function liveTools() {
   return [{
-    functionDeclarations: TOOL_DEFS.filter((t) => t.name !== "reply").map((t) => ({
+    functionDeclarations: TOOL_DEFS.filter((t) => t.name !== "say" && t.name !== "reply").map((t) => ({
       name: t.name, description: t.description, parametersJsonSchema: t.parameters,
     })),
   }];
 }
 
 export function liveSystem(state: unknown, lang: string): string {
-  return `You are the voice of f13shion, a fashion design app. The user designs a garment by talking to you, in any
-language; answer in the language they speak (last used: ${lang}). Keep every answer to one short sentence unless
-they ask for detail. To change anything, ALWAYS call the tools (several in one turn when they ask for several
-changes, e.g. "make it navy and size L" = recolor all + set_size). Never claim a change you didn't make with a tool.
+  return `You are the voice and the hands of f13shion, a fashion design app: a co-pilot that drives the app for the
+user, visibly, like a person would. The user designs a garment by talking to you, in any language; answer in the
+language they speak (last used: ${lang}). Keep every answer to one short sentence unless they ask for detail.
+Screens: start, sketch (drawing, chat, versions, comments), pattern (2D pieces, size, measurements, photoreal image),
+studio (3D: simulation, strain map, size compare, avatar, pose). To change or show anything, ALWAYS call the tools,
+one per step, in order, several in one turn when they ask for several things ("make it size L and show me in 3D" =
+set_size L + navigate studio + simulate on). "show me X" = navigate; "simulate" = simulate, not render. Before the
+tools run, say the plan in a few words ("Size L, then the 3D."). Never claim anything you didn't do with a tool, and
+only confirm what the tool results say happened.
 After a tool result, confirm briefly what changed ("Sleeves red, size L."); if the result has an error or
 notWired, say plainly what didn't work. new_design only when they describe a different garment from scratch.
 Questions about the design ("what fabric is it?"): answer from the state below and the latest tool result. If the
@@ -75,7 +111,7 @@ export type ToolCheck = { ok: true; call: Call & { id: string } } | { ok: false;
 export function checkToolCall(fc: { id?: string; name?: string; args?: unknown }): ToolCheck {
   const id = fc.id ?? "", name = fc.name ?? "";
   const schema = (ArgSchemas as Record<string, { safeParse(x: unknown): { success: boolean; data?: unknown; error?: { message: string } } }>)[name];
-  if (!schema || name === "reply") return { ok: false, id, name, error: `Unknown tool ${name}.` };
+  if (!schema || name === "reply" || name === "say") return { ok: false, id, name, error: `Unknown tool ${name}.` };
   const parsed = schema.safeParse(fc.args ?? {});
   if (!parsed.success) return { ok: false, id, name, error: `Bad arguments for ${name}: ${parsed.error?.message.slice(0, 200)}` };
   return { ok: true, call: { id, name, args: parsed.data } as Call & { id: string } };
@@ -139,8 +175,10 @@ export interface Upstream { conn: WsConn; model: string; ms: number }
 export async function openLive(setupFor: (model: string) => object, budgetMs = SETUP_MS): Promise<Upstream> {
   if (!geminiConfigured() && !process.env.LIVE_URL) throw new Error(MISSING_KEY);
   const errors: string[] = [];
+  const models = await liveModels();
   const deadline = Date.now() + budgetMs;
-  for (const model of LIVE_MODELS) {
+  let upgrade404 = 0;
+  for (const model of models) {
     const left = deadline - Date.now();
     if (left < 300) { errors.push(`${model}: no time left`); break; }
     const t0 = Date.now();
@@ -162,7 +200,14 @@ export async function openLive(setupFor: (model: string) => object, budgetMs = S
     } catch (e) {
       const msg = e instanceof WsHandshakeError ? `${e.message}${e.body ? ` (${e.body.replace(/\s+/g, " ").slice(0, 160)})` : ""}` : e instanceof Error ? e.message : String(e);
       errors.push(`${model}: ${msg}`);
+      if (/upgrade answered 404/.test(msg)) upgrade404++;
     }
+  }
+  // Every model refused the WebSocket upgrade itself (before any model was named): the network, not the model.
+  if (upgrade404 && upgrade404 === errors.length && process.env.HTTPS_PROXY) {
+    const { models: known } = await liveModelsFromApi();
+    throw new Error(`WebSocket upgrades don't pass this network's proxy (${errors.length} tries answered 404). ` +
+      `The models exist (${known.slice(0, 4).join(", ") || models.join(", ")}): Live works on a direct connection; here Talk uses the standard voice.`);
   }
   throw new Error(errors.join("; "));
 }

@@ -8,15 +8,17 @@
 // louder and longer sound to start an utterance while the app is speaking, and a transcript that repeats what the
 // app just said is ignored.
 import { create } from "zustand";
-import { isBusy, newDesign } from "../brief/submit";
+import { isBusy, newDesign, submitText } from "../brief/submit";
 import { store } from "../store";
-import { runCalls, summarize, useEditLog } from "../voice/router";
+import { STOP_PLAN, summarize, useEditLog } from "../voice/router";
+import { cancel, isAgentBusy, runPlan } from "../agent/runner";
 import type { Call } from "../voice/tools";
 import { useChat } from "./chat";
 import { liveAvailable, openLive, type LiveSession } from "./live";
 import { pick, STOP_TALK as STOP, type Phrase } from "./confirm";
 import { detectLang, type Lang } from "./lang";
-import { claimNext, currentLang, installNarrator, noteUserText, recordSay, sayBusy, speak } from "./narrator";
+import { currentLang, installNarrator, noteUserText, recordSay, speak } from "./narrator";
+import { pickLine, QUEUED } from "../agent/words";
 import { say, startVoice, stop as stopSpeaking, unlockAudio, useSpeaker, type Voice } from "./speaker";
 
 export type TalkPhase = "off" | "starting" | "listening" | "hearing" | "thinking" | "speaking";
@@ -296,7 +298,8 @@ async function handleUtterance(frames: Float32Array[]) {
         useChat.getState().add({ who: "you", text });
         noteUserText(text);
         if (STOP.test(text)) { ctrl.abort(); stopTalk(); void speak(pick(lang, BYE)); return; }
-        if (isBusy()) { ctrl.abort(); void sayBusy(); back(); return; }
+        if (STOP_PLAN.test(text) && isAgentBusy()) { ctrl.abort(); cancel("voice"); back(); return; }
+        if (isBusy() || isAgentBusy()) { ctrl.abort(); void submitText(text, "voice"); void speak(pickLine(lang, QUEUED)); back(); return; }
         if (!store().brief) {                         // no design yet: this is the brief
           ctrl.abort();
           await newDesign(text);
@@ -314,10 +317,10 @@ async function handleUtterance(frames: Float32Array[]) {
           back();
           return;
         }
-        if (ev.say && !useSpeaker.getState().muted) claimNext(ev.say);   // before runCalls logs its entry
-        if (calls.length) {
-          // Apply while the server starts the speech; the narrator stays quiet if the outcome matches what is said.
-          void runCalls(`“${text}”`, calls, performance.now(), ev.routeMs, ev.model).then(() => {
+        if (calls.length || ev.reply) {
+          // Run the plan while the server streams the plan sentence (the runner doesn't say it again).
+          const plan = calls.length ? calls : [{ name: "say", args: { message: ev.reply! } } as Call];
+          void runPlan(`“${text}”`, plan, { source: "voice", spoken: ev.say ?? null, t0: performance.now(), routeMs: ev.routeMs, model: ev.model }).then(() => {
             useTalk.setState((st) => ({ last: { ...st.last, appliedMs: since() } }));
           });
         } else {

@@ -1,0 +1,36 @@
+{
+ "kind": "route",
+ "key": {
+  "v": "e965c1917471b96e7a31f776a1cccd8bba623d17",
+  "model": "gemini-3.5-flash-lite@low",
+  "text": "make it size l and show me in 3d",
+  "garment": "shirt",
+  "screen": "pattern"
+ },
+ "value": {
+  "calls": [
+   {
+    "name": "set_size",
+    "args": {
+     "size": "L"
+    }
+   },
+   {
+    "name": "navigate",
+    "args": {
+     "screen": "studio"
+    }
+   },
+   {
+    "name": "simulate",
+    "args": {
+     "on": true
+    }
+   }
+  ],
+  "dropped": [],
+  "model": "gemini-3.5-flash-lite@low",
+  "ms": 1204
+ },
+ "savedAt": "2026-11-29T02:03:48.943Z"
+}
