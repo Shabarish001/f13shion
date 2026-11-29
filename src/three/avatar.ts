@@ -147,8 +147,11 @@ export function skirtAvatar(av: Avatar): Avatar {
       const x = u[0] + (v[0] - u[0]) * t, z = u[2] + (v[2] - u[2]) * t;
       const len = Math.hypot(...sub(l.knee, l.hip));
       const r = l.radius(y > l.knee[1] ? t * len : len + t * Math.hypot(...sub(l.ankle, l.knee)));
-      // room for the real calves (the person's legs keep their own shape below the knee, wider than the capsules)
-      a = Math.max(a, Math.abs(x) + r + 2.6); b = Math.max(b, r + 5); zc += (z - 1.5) / av.legs.length;   // calves bulge backwards
+      // above the knee the envelope hugs the thighs (it was 2.6 cm wider and 5 cm deeper there: a straight crêpe skirt
+      // stood off the legs like a barrel at the thighs and knees, Boris); below it there is room for the real calves
+      // (the person's legs keep their own shape there, wider than the capsules, and bulge backwards)
+      const calf = Math.max(0, Math.min(1, (l.knee[1] - 3 - y) / 10));
+      a = Math.max(a, Math.abs(x) + r + 0.8 + 1.8 * calf); b = Math.max(b, r + 2 + 3 * calf); zc += (z - 1.5 * calf) / av.legs.length;
     }
     // never narrower than the hips just above the thighs part
     if (hip && y > av.crotchY - 12) { a = Math.max(a, hip.a * 0.92); b = Math.max(b, hip.b * 0.85); }

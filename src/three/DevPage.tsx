@@ -169,6 +169,9 @@ const PRESETS: Record<string, Partial<Spec>> = {
   tshirt: { garment: "t-shirt", sleeve: "short", collar: "none", cuff: "none", pocket: "none", fabric: "cotton jersey", features: { neckline: "crew" }, prints: {}, colors: { body: "#2f6f5e", sleeve: "#2f6f5e" } },
   dress: { garment: "dress", sleeve: "three-quarter", collar: "none", cuff: "none", pocket: "none", fabric: "silk crepe de chine", prints: {},
     features: { neckline: "v-neck", length: "midi", silhouette: "a-line" }, colors: { bodice: "#0f7b5f", skirt: "#0f7b5f", sleeve: "#0f7b5f" } },
+  // a crêpe dress with a straight skirt (Boris: the skirt stood off the legs like a barrel at the thighs and knees)
+  "dress-straight": { garment: "dress", sleeve: "three-quarter", collar: "none", cuff: "none", pocket: "none", fabric: "crepe", prints: {}, fit: "slim",
+    features: { neckline: "v-neck", length: "midi", silhouette: "straight", fit: "slim" }, colors: { bodice: "#b3261e", skirt: "#b3261e", sleeve: "#b3261e" } },
   skirt: { garment: "skirt", sleeve: "none", collar: "none", cuff: "none", pocket: "none", fabric: "wool", prints: {}, features: { length: "knee", silhouette: "a-line" }, colors: { skirt: "#1f2a44", waistband: "#1f2a44" } },
   trousers: { garment: "trousers", sleeve: "none", collar: "none", cuff: "none", pocket: "none", fabric: "camel wool", prints: {}, features: { rise: "high", leg: "wide" }, colors: { leg: "#b5895a", waistband: "#b5895a" } },
   jacket: { garment: "jacket", sleeve: "long", collar: "spread", cuff: "none", pocket: "none", fabric: "wool", prints: {}, features: { closure: "buttons" }, colors: { body: "#2b2b2e", sleeve: "#2b2b2e", collar: "#2b2b2e" } },
