@@ -10,7 +10,7 @@ import { type Mapper, onHost, placePieces, SKIN_GAP, shownPieceIds } from "./wra
 
 /** Pieces never hidden for a squeezed placement: the folded collar, a wide skirt's flared hem, and the yoke and collar
  *  stand (on a person's own shoulders and neck they sit a little off the dress form they are drafted to). */
-const KEEP_SQUEEZED = /^(collar|collar_stand|yoke|skirt_.*)$/;
+const KEEP_SQUEEZED = /^(collar|collar_stand|yoke|hood|skirt_.*)$/;
 
 export const MAX_STRETCH = 1.9;          // a no-physics edge never ends longer than this × its flat length
 
