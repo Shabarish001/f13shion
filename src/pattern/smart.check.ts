@@ -265,6 +265,18 @@ console.log("DXF (AAMA):");
   const back = dt.blocks.get("leg_back_left_M")!;
   check(back.some((e) => e.type === "POINT" && e.layer === "13") && back.some((e) => e.layer === "8" && e.type === "LINE"), "a dart: centre line on layer 8, drill hole on layer 13");
   check(dt.blocks.has("leg_back_left_L") && dt.blocks.size === tr.pieces.length * 2, "two sizes in one file: a block per piece per size");
+  // Graded file: every size of a piece has the same points (cut line, sew line, turn points), so CLO / Gerber can pair
+  // point k across sizes. Simplifying each size on its own gave e.g. back cut 51 / 57 / 61 / 63 / 61 points XS-XL.
+  {
+    const grades = JSON.parse(readFileSync("mocks/grading.json", "utf8")).sizes as Record<string, Measurements>;
+    const sizes = Object.keys(grades);
+    const dg = readDxf(dxfAama(sizes.map((size) => ({ size, ...generatePattern(spec, { ...grades[size], size } as Measurements) }))));
+    const counts = (b: ReturnType<typeof readDxf>["blocks"] extends Map<string, infer E> ? E : never) =>
+      [b.find((e) => e.type === "POLYLINE" && e.layer === "1")!.points.length, b.find((e) => e.type === "POLYLINE" && e.layer === "14")!.points.length, b.filter((e) => e.layer === "2").length].join("/");
+    const ids = [...dg.blocks.keys()].filter((k) => k.endsWith(`_${sizes[0]}`)).map((k) => k.slice(0, -sizes[0].length - 1));
+    const off = ids.filter((id) => new Set(sizes.map((z) => counts(dg.blocks.get(`${id}_${z}`)!))).size > 1);
+    check(ids.length > 10 && off.length === 0, `graded ${sizes.join("-")}: same cut/sew/turn points in every size (${ids.length} pieces${off.length ? `; differ: ${off.join(", ")}` : ""})`);
+  }
 }
 
 console.log("seam allowance, notches:");

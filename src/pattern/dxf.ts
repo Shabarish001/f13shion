@@ -67,6 +67,21 @@ export function dxfAama(sets: { size: string; pieces: Piece[]; seams: Seam[]; ma
   g(0, "SECTION"); g(2, "BLOCKS");
   const inserts: { name: string; x: number; y: number }[] = [];
   let cursorX = 0, rowY = 0;
+  // Grading needs the same points in every size (CLO / Gerber pair point k of size S with point k of size M), so the
+  // points kept by simplification and the turn points are chosen once per piece: the union over all sizes. Falls back
+  // to per-size choices when a piece's raw outline has a different point count in some size.
+  const plan = new Map<string, { cut?: number[]; sew?: number[]; turns?: number[] }>();
+  for (const id of new Set(sets.flatMap((st) => st.pieces.map((q) => q.id)))) {
+    const ps = sets.map((st) => st.pieces.find((q) => q.id === id)).filter((q): q is Piece => !!q);
+    const shared = (lines: Pt[][]) => (lines.every((l) => l.length === lines[0].length) ? lines : null);
+    const cuts = shared(ps.map((q) => cutLine(q))), sews = shared(ps.map((q) => q.outline as Pt[]));
+    const union = (sets_: number[][]) => [...new Set(sets_.flat())].sort((a, b) => a - b);
+    plan.set(id, {
+      cut: cuts ? union(cuts.map((l) => keptIndices(l, 0.03))) : undefined,
+      sew: sews ? union(sews.map((l) => keptIndices(l, 0.03))) : undefined,
+      turns: cuts ? union(cuts.map(turnIndices)) : undefined,
+    });
+  }
   for (const set of sets) {
     let rowH = 0;
     for (const p of set.pieces) {
@@ -81,9 +96,11 @@ export function dxfAama(sets: { size: string; pieces: Piece[]; seams: Seam[]; ma
       g(0, "BLOCK"); g(8, "1"); g(2, name); g(70, 0); g(10, "0.0"); g(20, "0.0"); g(30, "0.0"); g(3, name);
       // Curves as few points as the shape needs (0.3 mm), corners marked as AAMA turn points (layer 2) so CLO keeps
       // them sharp and treats the rest as curve points.
-      const cutS = simplify(cut, 0.03), sewS = simplify(p.outline as Pt[], 0.03);
+      const pl = plan.get(p.id) ?? {};
+      const cutS = pl.cut ? pl.cut.map((i) => cut[i]) : simplify(cut, 0.03);
+      const sewS = pl.sew ? pl.sew.map((i) => p.outline[i] as Pt) : simplify(p.outline as Pt[], 0.03);
       poly("1", cutS, true, flipY, ox);
-      for (const t of turnPoints(cutS)) { g(0, "POINT"); g(8, "2"); g(10, mm(t[0] - ox)); g(20, mm(flipY - t[1])); }
+      for (const t of pl.turns ? pl.turns.map((i) => cut[i]) : turnPoints(cutS)) { g(0, "POINT"); g(8, "2"); g(10, mm(t[0] - ox)); g(20, mm(flipY - t[1])); }
       poly("14", sewS, true, flipY, ox);
       // Notches: a slit from the cut line (snapped onto it, AAMA readers expect the notch to start on the boundary)
       // all the way to the sewing line, so it reads as a clear tick in CLO / Gerber.
@@ -143,7 +160,12 @@ function centroid(o: Pt[]): Pt {
 
 /** Ramer–Douglas–Peucker on a closed polyline (tolerance in cm); corners always survive. */
 function simplify(o: Pt[], tol: number): Pt[] {
-  if (o.length < 8) return o;
+  return keptIndices(o, tol).map((i) => o[i]);
+}
+
+/** Indices of the points simplify() keeps, in ring order. */
+function keptIndices(o: Pt[], tol: number): number[] {
+  if (o.length < 8) return o.map((_, i) => i);
   const keep = new Uint8Array(o.length);
   const turns = new Set(turnIndices(o));
   turns.forEach((i) => (keep[i] = 1));
@@ -164,7 +186,7 @@ function simplify(o: Pt[], tol: number): Pt[] {
     rdp(0, idx.length - 1);
   };
   anchors.forEach((a, k) => seg(a, anchors[(k + 1) % anchors.length]));
-  return o.filter((_, i) => keep[i]);
+  return o.flatMap((_, i) => (keep[i] ? [i] : []));
 }
 
 /** Indices where the outline turns sharply (> 25°): pattern corners. */
