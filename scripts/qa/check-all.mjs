@@ -49,7 +49,7 @@ const ALL = [
   { id: "fidelity", title: "An edit changes only what was asked", owner: OWNER.luc, env: () => net,
     cmd: "npx tsx --env-file-if-exists=.env src/integration/fidelity.check.ts" },
   { id: "chain", title: "Sketch, spec, pattern and 3D agree", owner: `${OWNER.luc} / ${OWNER.juan}`, browser: true, servers: true,
-    cmd: "npx tsx src/integration/chain.check.ts", env: () => ({ BASE: `${BASE}/classic` }) },   // it needs the 3D on the start page
+    cmd: "npx tsx src/integration/chain.check.ts", env: () => ({ BASE: `${BASE}/classic` }), minutes: 45 },   // it needs the 3D on the start page
   { id: "drape", title: `3D drapes in the browser (${FULL ? "every combination" : "covering set"})`, owner: OWNER.c1, browser: true, servers: true,
     cmd: `node src/three/drape.check.mjs${FULL ? " --full" : ""}`, env: () => ({ BASE }), minutes: FULL ? 90 : 30 },
   { id: "pack", title: "Factory pack in several languages", owner: OWNER.luc, browser: true, servers: true,
