@@ -100,9 +100,9 @@ export class Cloth {
   private w: Float32Array = new Float32Array(0);
 
   constructor(private av: Avatar, private objs: PieceObject[], seams: Seam[], attachedObjs: { obj: PieceObject; host: PieceObject; at: [number, number]; bboxMin: [number, number]; lift: number }[], pin: (o: PieceObject) => boolean | ((x: number, y: number) => boolean) = () => false, private phys: FabricPhysics = DEFAULT_PHYSICS) {
-    this.collider = makeCollider(av, MARGIN);
+    this.collider = makeCollider(withoutSeat(av), MARGIN);
     this.skirtCollider = makeCollider(withoutForearms(skirtAvatar(av)), MARGIN);
-    this.bodyCollider = makeCollider(withoutForearms(av), MARGIN);
+    this.bodyCollider = makeCollider(withoutForearms(withoutSeat(av)), MARGIN);
     let n = 0;
     for (const o of objs) { this.offsets.set(o.piece.id, n); n += o.rest.length / 3; }
     this.n = n;
@@ -534,9 +534,9 @@ export class Cloth {
       for (let v = 0; v < nv; v++) y += this.pos[3 * (off + v) + 1];
       this.baseY.set(o.piece.id, y / nv);
     }
-    this.collider = makeCollider(av, MARGIN);
+    this.collider = makeCollider(withoutSeat(av), MARGIN);
     this.skirtCollider = makeCollider(withoutForearms(skirtAvatar(av)), MARGIN);
-    this.bodyCollider = makeCollider(withoutForearms(av), MARGIN);
+    this.bodyCollider = makeCollider(withoutForearms(withoutSeat(av)), MARGIN);
     this.wake();
   }
 
@@ -754,4 +754,9 @@ function baryOf(x: number, y: number, ax: number, ay: number, bx: number, by: nu
 /** The shapes without the forearms and hands (what the body of a top meets). */
 function withoutForearms(av: Avatar): Avatar {
   return { ...av, capsules: av.capsules.filter((c) => !/^(forearm|hand)_/.test(c.name)) };
+}
+
+/** The shapes without the seat ones (those only hold a skirt off the buttocks; trouser legs wrap the seat themselves). */
+function withoutSeat(av: Avatar): Avatar {
+  return { ...av, capsules: av.capsules.filter((c) => !/^seat_/.test(c.name)) };
 }

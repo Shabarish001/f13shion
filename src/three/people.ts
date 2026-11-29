@@ -449,9 +449,12 @@ export function fitAvatarToPerson(av: Avatar, cloud: { x: number; y: number; z: 
   const ROOM = 0.5;
   const last = av.torso.sections.length - 1;
   const shoulderY = joints[1]?.shoulder[1] ?? Infinity;
+  // the thighs belong to a torso slice only below the hip joint (the skin over the hip is weighted to the thigh bone,
+  // and would otherwise widen the waist slices to the hips)
+  const hipJoint = joints[1]?.hip[1] ?? av.hipY;
   const sections = av.torso.sections.map((s, k) => {
     if (k === last) return s;   // the neck ring keeps the dress form's (the collar is drafted to it)
-    const near = cloud.filter((p) => (p.zone === TORSO || ((p.zone === LEG_L || p.zone === LEG_R) && s.y > av.crotchY - 2))
+    const near = cloud.filter((p) => (p.zone === TORSO || ((p.zone === LEG_L || p.zone === LEG_R) && s.y > av.crotchY - 2 && s.y < hipJoint + 2))
       && Math.abs(p.y - s.y) < (k === 0 ? 1.5 : 3.5));   // overlapping bands: the girth between sections is covered too
     if (near.length < 12) return s;
     // the front and back extremes (a chest, the shoulder blades, the seat) all inside: they are what pokes through
@@ -507,7 +510,7 @@ export function fitAvatarToPerson(av: Avatar, cloud: { x: number; y: number; z: 
       sh = radiusAround(cloud, zones, j.knee, j.ankle, 3.5);
     // the thigh's capsule on the thigh itself: its axis through the middle of the flesh (the hip joint sits to one
     // side of it), so it does not stand out past the hip
-    const axis = under ? centredAxis(cloud, zones, j.hip, j.knee) : null;   // (only under a top: a trouser leg is laid on the joint line)
+    const axis = centredAxis(cloud, zones, j.hip, j.knee);
     if (axis) {
       const r = radiusAround(cloud, zones, axis[0], axis[1], 5, 0.2, 0.97);
       set(`thigh_${side}`, axis[0], axis[1], r);
