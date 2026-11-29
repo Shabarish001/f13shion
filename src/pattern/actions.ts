@@ -76,7 +76,8 @@ function defaultPlace(p: Piece, seams: StoreState["seams"], garment?: Spec["garm
 
 const sameOutline = (a: Piece, b: Piece) => a.outline.length === b.outline.length &&
   a.outline.every((p, i) => p[0] === b.outline[i][0] && p[1] === b.outline[i][1]) &&
-  JSON.stringify(a.edgeSaCm ?? null) === JSON.stringify(b.edgeSaCm ?? null);   // a new seam allowance is a change too
+  JSON.stringify(a.edgeSaCm ?? null) === JSON.stringify(b.edgeSaCm ?? null) &&   // a new seam allowance is a change too
+  JSON.stringify(a.notches) === JSON.stringify(b.notches);                          // so is a notch (a slit's)
 
 /** Rebuilds the pattern from spec + measurements. Keeps placed graphics; bumps version only if something changed. */
 function regenerate(s: Store): Partial<StoreState> {

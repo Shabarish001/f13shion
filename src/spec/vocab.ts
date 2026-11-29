@@ -37,6 +37,8 @@ export const FEATURES = {
   /** Cuffs on garments without shirt cuffs (shirt cuffs live in Spec.cuff). */
   cuff_style: ["ribbed", "elastic", "buttoned", "turn-up", "raw", "ruffled", "tab"],
   vent: ["single", "double"],
+  /** A slit in the hem: which side (the wearer's), or centre front / centre back. */
+  slit: ["left", "right", "front", "back"],
   sleeve_style: ["set-in", "raglan", "puff", "bishop", "cap", "bell", "flutter", "drop-shoulder", "kimono"],
   straps: ["spaghetti", "wide", "halter", "one-shoulder", "strapless"],
   pleats: ["front", "box", "knife", "pintuck"],
@@ -69,10 +71,10 @@ export const GARMENT_RULES: Record<Garment, GarmentRules> = {
     collar: true, cuff: true, chestPocket: true, sleeves: true },
   "t-shirt": { features: [...TOP, "neckline", "length", "sleeve_style", "cuff_style"], core: ["body"], optional: ["sleeve", "pocket", "hem", "collar", "placket"],
     collar: false, cuff: false, chestPocket: true, sleeves: true },
-  dress: { features: ["print", "detail", "neckline", "length", "silhouette", "closure", "waist", "sleeve_style", "straps", "hem", "lining", "cuff_style"], core: ["bodice", "skirt"],
+  dress: { features: ["print", "detail", "neckline", "length", "silhouette", "closure", "waist", "sleeve_style", "straps", "hem", "lining", "cuff_style", "slit"], core: ["bodice", "skirt"],
     optional: ["sleeve", "collar", "cuff", "placket", "waistband", "strap", "belt", "pocket", "hem", "lining"],
     collar: true, cuff: true, chestPocket: true, sleeves: true },
-  skirt: { features: ["print", "detail", "length", "silhouette", "closure", "waist", "pleats", "hem", "lining", "pocket_style"], core: ["skirt", "waistband"],
+  skirt: { features: ["print", "detail", "length", "silhouette", "closure", "waist", "pleats", "hem", "lining", "pocket_style", "slit"], core: ["skirt", "waistband"],
     optional: ["pocket", "belt", "hem", "lining"], collar: false, cuff: false, chestPocket: false, sleeves: false },
   trousers: { features: ["print", "detail", "rise", "leg", "length", "closure", "waist", "pleats", "pocket_style", "hem"], core: ["leg", "waistband"],
     optional: ["pocket", "belt", "hem"], collar: false, cuff: false, chestPocket: false, sleeves: false },

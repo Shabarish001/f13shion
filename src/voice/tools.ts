@@ -302,7 +302,13 @@ export function validateCalls(raw: { name: string; args: unknown }[]): { calls: 
 }
 
 /** Deterministic touches on the model's plan: "show me in 3D" also drapes it (the user wants to see the cloth fall). */
-export function planFixups(text: string, calls: Call[]): Call[] {
+export function planFixups(text: string, calls0: Call[]): Call[] {
+  // A pocket or flap the user adds to the design must be drawn too, not only cut: add_piece changes the pattern alone,
+  // so the sketch would never show it. It becomes change_design (sketch, spec and pattern), unless the user speaks
+  // of the pattern ("add a pocket piece to the pattern").
+  const patternTalk = /\b(pattern|piece|schnitt\w*|teil|patr[oó]n|pieza)\b/i.test(text);
+  const calls = calls0.map((c): Call => (c.name === "add_piece" && (c.args.type === "pocket" || c.args.type === "flap") && !patternTalk
+    ? { name: "change_design", args: { change: text.trim() } } : c));
   const toStudio = calls.findIndex((c) => c.name === "navigate" && c.args.screen === "studio");
   const wants3d = /\b(3d|3-d|drape|simulat|drei ?d|tres d)/i.test(text);
   if (toStudio >= 0 && wants3d && !calls.some((c) => c.name === "simulate" || c.name === "render")) {

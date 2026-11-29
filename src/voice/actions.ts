@@ -9,6 +9,8 @@ import { briefToRequest } from "../sketch/generate";
 import { indexParts } from "../sketch/indexParts";
 import { cropToContent } from "../sketch/graphics";
 import { requestSpec } from "../spec/generate";
+import { applyPatch, type SpecPatch } from "./surgical";
+import { checkEdit, type EditWant } from "../sketch/fidelity";
 
 async function post<T>(url: string, body: unknown, what: string): Promise<T> {
   let res: Response;
@@ -30,7 +32,14 @@ function currentRequest(): string {
   return s.sketch?.request || briefToRequest(s.brief || s.spec.brief);
 }
 
-/** change_design: fold the change into the full brief + F13 request, redraw, re-read the spec. */
+interface Revision {
+  brief: string; request: string; retryRequest: string | null; patch: SpecPatch; changed: string[]; keepColors: boolean; want: EditWant;
+}
+
+/** change_design, surgically: the revision names only what changes (src/voice/surgical.ts). F13 redraws from the
+ *  request with just those phrases swapped; the drawing is checked against the ask (the hem for a length, the slit,
+ *  the pockets) and redrawn once with stronger wording when it misses. The spec is patched on exactly the asked
+ *  fields (never re-read from the brief), so the pattern rebuilds only the pieces those fields shape. */
 async function change_design(change: string): Promise<void> {
   const s = store();
   if (s.busy.sketch || s.busy.spec) {
@@ -42,20 +51,40 @@ async function change_design(change: string): Promise<void> {
   const prevSpec = s.spec;
   try {
     s.setBusy("sketch", true);
-    const rev = await post<{ brief: string; request: string; changed: string[]; keepColors: boolean }>(
+    const rev = await post<Revision>(
       "/api/command/revise",
       { brief: s.brief || s.spec.brief, request: currentRequest(), change, garment: s.spec.garment, spec: specFacts(s.spec) },
       "the design change",
     );
-    const { svg } = await post<{ svg: string }>("/api/draw", { request: rev.request }, "drawing");
-    const parts = indexParts(svg);
+    const garment = rev.patch?.fields?.garment ?? s.spec.garment;
+    let request = rev.request;
+    let { svg } = await post<{ svg: string }>("/api/draw", { request }, "drawing");
+    let parts = indexParts(svg);
+    const first = checkEdit(svg, parts, garment, rev.want ?? {});
+    if (!first.ok && rev.retryRequest) {
+      // One retry with the stronger wording; keep whichever drawing is closer to the ask.
+      console.info(`[change_design] redraw: ${first.problems.join("; ")}`);
+      try {
+        const again = await post<{ svg: string }>("/api/draw", { request: rev.retryRequest }, "drawing");
+        const p2 = indexParts(again.svg);
+        const second = checkEdit(again.svg, p2, garment, rev.want ?? {});
+        if (second.ok || second.problems.length < first.problems.length || closer(second.ratio, first.ratio, rev.want?.length)) {
+          svg = again.svg; parts = p2; request = rev.retryRequest;
+        }
+      } catch (e) { console.warn("[change_design] retry failed, keeping the first drawing", e); }
+    }
     store().setBrief(rev.brief);
-    store().setSketch({ svg, parts, source: "f13", request: rev.request });
+    store().setSketch({ svg, parts, source: "f13", request });
     store().setBusy("sketch", false);
-    store().setBusy("spec", true);
-    const { spec, warning } = await requestSpec(rev.brief, parts);
-    if (warning) store().setError(warning);
-    else store().setSpec(mergeSpec(prevSpec, spec, rev.changed ?? [], rev.keepColors, Object.keys(parts) as PartName[]));
+    if (!rev.patch || rev.patch.fields.garment && rev.patch.fields.garment !== prevSpec.garment) {
+      // A different garment: its spec is read afresh, keeping what the change didn't touch.
+      store().setBusy("spec", true);
+      const { spec, warning } = await requestSpec(rev.brief, parts);
+      if (warning) store().setError(warning);
+      else store().setSpec(mergeSpec(prevSpec, spec, rev.changed ?? [], rev.keepColors, Object.keys(parts) as PartName[]));
+    } else {
+      store().setSpec(applyPatch(prevSpec, rev.patch, rev.brief, Object.keys(parts) as PartName[]));
+    }
   } catch (e) {
     store().setError(message(e));
   } finally {
@@ -63,6 +92,12 @@ async function change_design(change: string): Promise<void> {
     store().setBusy("spec", false);
     store().endStep();
   }
+}
+
+/** For a "longer" ask, the taller drawing is closer; for a shorter one, the shorter. */
+function closer(a: number | null, b: number | null, length?: string): boolean {
+  if (a == null || b == null || !length) return false;
+  return /ankle|maxi|floor|full|midi/.test(length) ? a > b : a < b;
 }
 
 function recolor(part: PartName, color: string): void {

@@ -6,6 +6,7 @@
 import { COMMAND_MODEL, REVISE_MODEL, revise, routeCommand } from "../../server/routes/command.ts";
 import { TOOL_META, type Call, type CommandState } from "./tools.ts";
 import type { Spec } from "../contract.ts";
+import { applyPatch } from "./surgical";
 import { mergeSpec, specFacts } from "./merge.ts";
 import { motifRequest } from "./tools.ts";
 
@@ -56,7 +57,7 @@ export const CASES: Case[] = [
   c("en", S.shirt, "make it real", { name: "render" }),
   c("en", S.shirt, "make the factory pack for a factory in Portugal", { name: "open_pack", args: { language: "pt" } }),
   c("en", S.shirt, "remove the pocket piece", { name: "remove_piece", args: { id: "pocket" } }),
-  c("en", S.shirt, "add a pocket", { name: "add_piece", args: { type: "pocket" } }),
+  c("en", S.shirt, "add a pocket", { name: "change_design" }),   // drawn too (planFixups), not only cut
   c("en", S.shirt, "neck 41", { name: "set_measurement", args: { name: "neck", cm: 41 } }),
   c("en", S.shirt, "a black wool coat with peak lapels", { name: "new_design" }),
   c("en", S.shirt, "short sleeves and size S", cd, { name: "set_size", args: { size: "S" } }),
@@ -208,7 +209,7 @@ const DRIFTS: Drift[] = [
     name: "pocketless linen shirt -> spread collar keeps pocket none, short sleeves, red sleeves",
     prev: base, brief: "White linen shirt, mandarin collar, short sleeves",
     request: "a white linen shirt with mandarin collar and short sleeves, front view, laid flat", change: "spread collar",
-    mustChange: ["collar"], mustKeep: ["pocket", "sleeve"], requestHas: [/no (chest )?pockets?|without (a )?(chest )?pocket|pocketless/i, /short.sleeve/i],
+    mustChange: ["collar"], mustKeep: ["pocket", "sleeve"], requestHas: [/spread collar/i, /short sleeves/i, /^a white linen shirt/i],
     drifted: { collar: "spread", pocket: "chest", sleeve: "long", cuff: "barrel-2", colors: { body: "#ffffff", pocket: "#ffffff" } },
     expect: (s) => s.collar === "spread" && s.pocket === "none" && s.sleeve === "short" && s.cuff === "none" && s.colors.sleeve === "#c8102e" && !s.colors.pocket,
   },
@@ -236,7 +237,8 @@ async function runDrifts() {
   let pass = 0;
   for (const d of DRIFTS) {
     const r = await revise({ brief: d.brief, request: d.request, change: d.change, garment: d.prev.garment, spec: specFacts(d.prev) });
-    const merged = mergeSpec(d.prev, { ...d.prev, ...d.drifted, brief: r.brief } as Spec, r.changed, r.keepColors, ["body", "collar", "sleeve"]);
+    // The spec is patched on the asked fields only (the drifted redraw can't leak in any more).
+    const merged = applyPatch(d.prev, r.patch, r.brief, ["body", "collar", "sleeve"]);
     const problems = [
       ...d.mustChange.filter((f) => !r.changed.includes(f)).map((f) => `changed misses ${f}`),
       ...d.mustKeep.filter((f) => r.changed.includes(f)).map((f) => `changed wrongly has ${f}`),

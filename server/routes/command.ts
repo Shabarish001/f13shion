@@ -2,9 +2,11 @@
 //   POST /api/command { text, state }  -> { calls: [{ name, args }], reply?, model, ms, dropped? }
 //        Gemini tool calling: one sentence -> a plan of edit and UI tool calls (src/voice/tools.ts), run visibly by
 //        src/agent/runner.ts. state carries the screen and the selection. say can't claim actions (honestSay).
-//   POST /api/command/revise { brief, request?, change, garment? } -> { brief, request, keepColors, model, ms }
-//        For change_design: rewrites the full brief and the full F13 drawing request with the change folded in
-//        (F13 has no memory, so every redraw sends the whole request).
+//   POST /api/command/revise { brief, request?, change, garment?, spec? }
+//        -> { brief, request, retryRequest, patch, changed, keepColors, want, model, ms }
+//        For change_design, surgically: the model names only the phrases to replace or add and the spec fields to set
+//        (src/voice/surgical.ts applies them, every other word stays); lengths get F13's concrete wording. F13 has no
+//        memory, so every redraw still sends the whole request.
 // Models (measured, see src/voice/check.ts): COMMAND_MODEL for the live router, REVISE_MODEL for the rewrite that
 // runs while the user is already waiting 10-30 s on F13. Both switchable by env var.
 import { Router } from "express";
@@ -14,6 +16,10 @@ import path from "node:path";
 import { ai, FAST } from "../ai.ts";
 import { CANNOT, claimsAction, fixHomophones, honestSay, planFixups, TOOL_DEFS, validateCalls, type Call, type CommandState } from "../../src/voice/tools.ts";
 import { detectLang } from "../../src/assistant/lang.ts";
+import type { Garment } from "../../src/contract.ts";
+import { applyEdits, lengthWords, setLength, toPatch, type SpecPatch } from "../../src/voice/surgical.ts";
+import type { EditWant } from "../../src/sketch/fidelity.ts";
+import { briefToRequest } from "../../src/sketch/request.ts";
 
 // "model@effort". Measured 28 Nov 2026 on src/voice/check.ts (60 commands x2, en/de/es, 7 garments):
 //   gemini-3.5-flash-lite@low  99%  p50 648 ms  p90 846 ms   <- pick (best that stays well under 1.5 s)
@@ -171,6 +177,15 @@ export async function routeCommand(text: string, state: unknown, model = COMMAND
   return out;
 }
 
+/** The route's answer: cached (cache/edit/), then today's validation and homophone rules. Shared with the checks. */
+export async function routeCached(text: string, state: CommandState | undefined) {
+  const key = routeKey(text, state, COMMAND_MODEL);
+  const alias = { v: key.v, model: key.model, text: key.text, garment: key.garment, screen: key.screen };
+  const answer = (await cached("route", key, () => routeCommand(text, state), (k, v) => routeNear(key, k, v as RouteOut), alias)) as RouteOut & { cached?: boolean };
+  // A cached answer still goes through today's validation and homophone rules.
+  return { ...answer, calls: planFixups(text, honestSay(fixHomophones(text, validateCalls(answer.calls as { name: string; args: unknown }[]).calls), detectLang(text, "en"))), ms: answer.cached ? 0 : answer.ms };
+}
+
 router.post("/command", async (req, res) => {
   const { text, state } = (req.body ?? {}) as { text?: unknown; state?: CommandState };
   if (typeof text !== "string" || !text.trim()) {
@@ -178,11 +193,8 @@ router.post("/command", async (req, res) => {
     return;
   }
   try {
-    const key = routeKey(text, state, COMMAND_MODEL);
-    const alias = { v: key.v, model: key.model, text: key.text, garment: key.garment, screen: key.screen };
-    const answer = (await cached("route", key, () => routeCommand(text, state), (k, v) => routeNear(key, k, v as RouteOut), alias)) as RouteOut & { cached?: boolean };
-    // A cached answer still goes through today's validation and homophone rules.
-    const out = { ...answer, calls: planFixups(text, honestSay(fixHomophones(text, validateCalls(answer.calls as { name: string; args: unknown }[]).calls), detectLang(text, "en"))), ms: answer.cached ? 0 : answer.ms };
+    const out = await routeCached(text, state);
+    const answer = out;
     if (out.dropped.length) console.warn("[command] dropped", out.dropped);
     console.log(`[command] ${out.model}${answer.cached ? " (cached)" : ""} ${out.ms} ms ${JSON.stringify(text)} -> ${out.calls.map((c) => c.name).join(", ") || "(reply)"}`);
     res.json(out);
@@ -192,40 +204,60 @@ router.post("/command", async (req, res) => {
   }
 });
 
-const REVISE_SYSTEM = `You revise a garment design after an edit. You get the garment, the current brief, the current
-design facts (spec), the current drawing request sent to a vector drawing model (no memory: it must get the whole
-description every time) and the change.
+const REVISE_SYSTEM = `You apply ONE design change to a garment, surgically: change exactly what the user asked, fully, and
+nothing else. You get the garment, the current brief, the current design facts (spec), the current drawing request
+(sent word for word to a vector drawing model) and the change. Never rewrite the request or the brief: name only the
+phrases to replace or add; the app copies every other word unchanged.
 Return JSON:
-- brief: the full new brief, same language and style as the current one, with the change folded in and anything it
-  contradicts removed (a mandarin collar replaces a button-down collar; "no pocket" removes the pocket).
-- request: the full new drawing request in English: the garment type (exactly the given garment, unless the change
-  turns it into another one), colour, fabric and details, ending in "front view, laid flat". Keep every detail the
-  change does not touch. State absences and choices from the spec explicitly so the drawing model does not invent
-  them: pocket "none" -> "no pockets", sleeve "short" -> "short sleeves", sleeve "none" -> "sleeveless", cuff "none"
-  on a long sleeve -> "plain sleeve hems", collar "none" -> name the neckline. Fix mistakes in the current request: a
-  dress is never a "dress shirt", trousers are never a shirt, and say "men's" or "women's" only if the brief does.
-- changed: the spec fields the change touches, from: garment, collar, pocket, cuff, sleeve, fit, fabric, or a
-  feature key (neckline, length, silhouette, closure, waist, rise, leg, lapel, hood, ...). Only what the user asked
-  for, plus what it directly forces (a mandarin collar -> ["collar"]; "make it sleeveless" -> ["sleeve", "cuff"]).
-- keepColors: false if the change is about colour, fabric or print, else true.`;
+- edits: find/replace on the drawing request. find = an exact phrase copied from the request (case and punctuation as
+  there), replace = its new wording in English ("" deletes it). find "" = add replace as a new phrase. Replace a phrase
+  the change contradicts (a mandarin collar replaces "button-down collar"; "short sleeves" replaces "long sleeves"),
+  else add. Say where a new detail sits: "a high slit on the left side seam, open from the hem to the knee",
+  "two patch pockets stitched onto the front", "a black collar". Never write "no X" or "without X": delete the phrase
+  instead (removing pockets = replace the pocket phrase with "a clean plain front").
+  LENGTH changes: do not write the length words; the app writes them. Delete every phrase of the request about the
+  garment's length (not the sleeves'), and set features.length.
+- briefEdits: the same find/replace on the brief, in the brief's language and style ("" find = append).
+- set: the spec fields the change sets, as { field, value }, only what the user asked for plus what it directly forces
+  ("make it sleeveless" -> sleeve none and cuff none). Fields: garment, collar, pocket, cuff, sleeve, fit, fabric, or a
+  feature key (length, slit, neckline, silhouette, closure, waist, rise, leg, lapel, hood, pleats, hem, pocket_style,
+  straps, detail, print, ...). Values from the vocabulary: length mini|knee|midi|ankle|maxi|cropped|hip|thigh;
+  slit left|right|front|back (the wearer's side); pocket_style patch|welt|flap|...; value "none" removes a feature.
+- colors: parts the change recolours, { part, hex } (part from the spec's parts, or "all"); [] otherwise.
+- keepColors: false only if the change is about colour, fabric or print.`;
 
 const REVISE_SCHEMA = {
   type: "object",
   properties: {
-    brief: { type: "string" }, request: { type: "string" },
-    changed: { type: "array", items: { type: "string" } }, keepColors: { type: "boolean" },
+    edits: { type: "array", items: { type: "object", properties: { find: { type: "string" }, replace: { type: "string" } }, required: ["find", "replace"], additionalProperties: false } },
+    briefEdits: { type: "array", items: { type: "object", properties: { find: { type: "string" }, replace: { type: "string" } }, required: ["find", "replace"], additionalProperties: false } },
+    set: { type: "array", items: { type: "object", properties: { field: { type: "string" }, value: { type: "string" } }, required: ["field", "value"], additionalProperties: false } },
+    colors: { type: "array", items: { type: "object", properties: { part: { type: "string" }, hex: { type: "string" } }, required: ["part", "hex"], additionalProperties: false } },
+    keepColors: { type: "boolean" },
   },
-  required: ["brief", "request", "changed", "keepColors"],
+  required: ["edits", "briefEdits", "set", "colors", "keepColors"],
   additionalProperties: false,
 };
 
-export interface Revision { brief: string; request: string; changed: string[]; keepColors: boolean; model: string; ms: number }
+export interface Revision {
+  brief: string; request: string;
+  /** Stronger wording of the same request, drawn once when the first drawing misses the asked length. */
+  retryRequest: string | null;
+  patch: SpecPatch; changed: string[]; keepColors: boolean;
+  /** What the drawing must show (src/sketch/fidelity.ts checkEdit). */
+  want: EditWant;
+  /** The phrases the model replaced or added in the request (for logs and the fidelity check). */
+  edits: { find: string; replace: string }[];
+  model: string; ms: number;
+}
 
-/** Fold a change into the full brief and the full F13 request. Shared by the route and the check script. */
+/** Apply one change to the brief, the F13 request and the spec, as a minimal diff. Shared by the route and the checks. */
 export async function revise(
   i: { brief?: string; request?: string; change: string; garment?: string; spec?: unknown }, model = REVISE_MODEL,
 ): Promise<Revision> {
   const started = Date.now();
+  const garment = (i.garment ?? "shirt") as Garment;
+  const request0 = i.request?.trim() || briefToRequest(i.brief ?? "");
   const r = await ai().chat.completions.create({
     model: model.split("@")[0],
     reasoning_effort: (model.split("@")[1] as typeof FAST.reasoning_effort | undefined) ?? FAST.reasoning_effort,
@@ -233,13 +265,41 @@ export async function revise(
     response_format: { type: "json_schema", json_schema: { name: "revision", strict: true, schema: REVISE_SCHEMA } },
     messages: [
       { role: "system", content: REVISE_SYSTEM },
-      { role: "user", content: JSON.stringify({ garment: i.garment ?? "shirt", brief: i.brief ?? "", spec: i.spec ?? null, request: i.request || null, change: i.change.trim() }) },
+      { role: "user", content: JSON.stringify({ garment, brief: i.brief ?? "", spec: i.spec ?? null, request: request0, change: i.change.trim() }) },
     ],
   });
   const out = JSON.parse(r.choices[0]?.message?.content ?? "{}");
-  if (typeof out.brief !== "string" || typeof out.request !== "string" || !out.request.trim()) throw new Error("bad revision");
-  const changed = Array.isArray(out.changed) ? out.changed.filter((x: unknown): x is string => typeof x === "string").map((x: string) => x.toLowerCase()) : [];
-  return { brief: out.brief.trim(), request: out.request.trim(), changed, keepColors: out.keepColors !== false, model, ms: Date.now() - started };
+  if (!Array.isArray(out.edits) || !Array.isArray(out.set)) throw new Error("bad revision");
+  const { patch, dropped } = toPatch(garment, out.set, out.colors ?? []);
+  if (dropped.length) console.warn("[command/revise] dropped spec values", dropped);
+  const g = patch.fields.garment ?? garment;
+  let request = applyEdits(request0, out.edits).text;
+  let retryRequest: string | null = null;
+  const length = patch.features.length;
+  if (length) {
+    const words = lengthWords(g, length), strong = lengthWords(g, length, true);
+    if (words) { retryRequest = strong ? setLength(request, strong, g) : null; request = setLength(request, words, g); }
+  }
+  const brief = applyEdits(i.brief ?? "", out.briefEdits ?? []).text.replace(/,\s*(front|back) view.*$/i, "");
+  const changed = [...Object.keys(patch.fields), ...Object.keys(patch.features), ...(Object.keys(patch.colors).length ? ["colors"] : [])];
+  const want: EditWant = {
+    ...(length ? { length } : {}),
+    ...(patch.features.slit ? { slit: patch.features.slit } : {}),
+    ...((patch.fields.pocket && patch.fields.pocket !== "none") || (patch.features.pocket_style && patch.features.pocket_style !== null) ? { pockets: true } : {}),
+  };
+  return { brief: brief || i.brief || "", request, retryRequest: retryRequest !== request ? retryRequest : null, patch, changed, keepColors: out.keepColors !== false, want, edits: out.edits, model, ms: Date.now() - started };
+}
+
+/** Bump when src/voice/surgical.ts writes requests differently (the cached revision holds the final request). */
+const WORDING_VERSION = "length-in-noun-v1";
+
+/** revise(), cached in cache/edit/ by what the drawing depends on: the current request and brief plus the change
+ *  (spec facts are hints only). Shared by the route and the fidelity check. */
+export async function reviseCached(input: { brief: string; request: string; change: string; garment?: string; spec?: unknown }) {
+  const key = { v: sha1(REVISE_SYSTEM + JSON.stringify(REVISE_SCHEMA) + WORDING_VERSION), model: REVISE_MODEL, garment: input.garment,
+    brief: input.brief, request: input.request, change: norm(input.change) };
+  const hit = await cached("revise", key, () => revise(input));
+  return hit.cached ? { ...hit, ms: 0 } : hit;
 }
 
 router.post("/command/revise", async (req, res) => {
@@ -253,12 +313,8 @@ router.post("/command/revise", async (req, res) => {
       brief: typeof brief === "string" ? brief : "", request: typeof request === "string" ? request : "",
       change, garment: typeof garment === "string" ? garment : undefined, spec,
     };
-    // Keyed by what the drawing depends on: the current request and brief plus the change (spec facts are hints only).
-    const key = { v: sha1(REVISE_SYSTEM + JSON.stringify(REVISE_SCHEMA)), model: REVISE_MODEL, garment: input.garment,
-      brief: input.brief, request: input.request, change: norm(change) };
-    const hit = await cached("revise", key, () => revise(input));
-    const out = hit.cached ? { ...hit, ms: 0 } : hit;
-    console.log(`[command/revise] ${out.model}${out.cached ? " (cached)" : ""} ${out.ms} ms ${JSON.stringify(change)} -> ${JSON.stringify(out.request)} changed=${out.changed.join(",")}`);
+    const out = await reviseCached(input);
+    console.log(`[command/revise] ${out.model}${out.cached ? " (cached)" : ""} ${out.ms} ms ${JSON.stringify(change)} -> ${JSON.stringify(out.request)} set=${JSON.stringify(out.patch)}`);
     res.json(out);
   } catch (e) {
     console.error("[command/revise]", e);

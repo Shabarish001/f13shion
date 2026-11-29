@@ -75,6 +75,8 @@ export interface GarmentOptions {
   rise: "low" | "mid" | "high";
   closure: "none" | "buttons" | "zip" | "double" | "back-zip" | "wrap";
   hood: boolean;
+  /** A slit at the hem of a skirt or dress: on the wearer's left or right side seam, or centre back / front. */
+  slit: "left" | "right" | "front" | "back" | null;
 }
 
 const has = (t: string, re: RegExp) => re.test(t.toLowerCase());
@@ -112,6 +114,7 @@ export function garmentOptions(spec: Partial<Spec>): GarmentOptions {
     cuff: spec.cuff ?? "none", collar: spec.collar ?? "none", pocket: spec.pocket ?? "none",
     neckline: necklineOf(f.neckline), length, silhouette, leg, rise, closure,
     hood: g === "hoodie" ? !/none|no|without/.test(hoodT) : /yes|hood/.test(hoodT) && (g === "jacket" || g === "coat"),
+    slit: (g === "skirt" || g === "dress") && /^(left|right|front|back)$/.test(f.slit ?? "") ? (f.slit as GarmentOptions["slit"]) : null,
   };
 }
 
@@ -773,7 +776,52 @@ export function buildGarment(spec: Partial<Spec>, m: M, opts: { darts?: boolean 
       note: `Short tie (${shortT} cm): sew its open end into the right side seam at the waist, to tie with the long one at the left hip.` });
   }
 
-  return { pieces: toPieces(B, (pattern) => [...B.pieces.values()].filter((p) => p.pattern === pattern).length * (CUT[pattern] ?? 1)), seams: B.seams };
+  const pieces = toPieces(B, (pattern) => [...B.pieces.values()].filter((p) => p.pattern === pattern).length * (CUT[pattern] ?? 1));
+  if (withSkirt && o.slit) markSlit(pieces, B.seams, o.slit);
+  return { pieces, seams: B.seams };
+}
+
+/** A slit: the seam it opens is sewn from the waist down to a notch, the rest is left open to the hem. Only the
+ *  pieces on that seam change (a notch each); a centre-front slit on a front cut on the fold is a notch on the fold. */
+function markSlit(pieces: Piece[], seams: Seam[], side: "left" | "right" | "front" | "back") {
+  const seam = seams.find((x) => x.id === (side === "back" ? "skirt_centre_back" : side === "front" ? "skirt_closure" : `skirt_side_${side}`));
+  const byId = new Map(pieces.map((p) => [p.id, p]));
+  const hemDrop = (p: Piece) => p.bbox[3] - p.bbox[1];
+  if (seam && "start" in seam.a && seam.b) {
+    const len = Math.round(Math.min(Math.max(seam.a.lengthCm * 0.45, 15), 50));
+    for (const sd of [seam.a, seam.b]) {
+      const p = byId.get(sd.piece);
+      if (!p) continue;
+      const at = pointAlong(p.outline, sd.start, sd.end, sd.dir, sd.lengthCm - len);
+      if (at) p.notches = [...p.notches, at];
+    }
+    seam.note = `${seam.note ? `${seam.note} ` : ""}Slit: sew from the waist down to the notch, leave the last ${len} cm open to the hem; press the allowances open and topstitch round the opening.`;
+    return;
+  }
+  // Front cut on the fold: notch the fold line, the slit is cut and faced there.
+  const front = byId.get("skirt_front");
+  if (side === "front" && front) {
+    const len = Math.round(Math.min(Math.max(hemDrop(front) * 0.4, 15), 50));
+    front.notches = [...front.notches, [0, Math.round((front.bbox[3] - len) * 10) / 10]];
+    seams.push({ id: "slit_front", type: "seam", order: 11, a: { piece: "skirt_front", placeOn: "skirt_front", at: [0, front.bbox[3] - len] },
+      note: `Centre-front slit: cut ${len} cm up from the hem on the fold, face the opening and topstitch.` });
+  }
+}
+
+/** The outline point `d` cm along the walk start -> end (stepping dir, wrapping). */
+function pointAlong(outline: [number, number][], start: number, end: number, dir: 1 | -1, d: number): [number, number] | null {
+  const n = outline.length;
+  let acc = 0;
+  for (let i = start; i !== end; i = (i + dir + n) % n) {
+    const a = outline[i], b = outline[(i + dir + n) % n];
+    const l = dist(a, b);
+    if (acc + l >= d) {
+      const t = l ? (d - acc) / l : 0;
+      return [Math.round((a[0] + (b[0] - a[0]) * t) * 10) / 10, Math.round((a[1] + (b[1] - a[1]) * t) * 10) / 10];
+    }
+    acc += l;
+  }
+  return null;
 }
 
 // ---------------- pieces shared by several garments ----------------

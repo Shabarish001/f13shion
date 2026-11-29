@@ -36,6 +36,10 @@ The same steps run automatically, with the internet off, in `npm run check:demo`
 | 13 | Chip **make it maxi length** | "A design change redraws the whole garment and keeps everything else." | Maxi-length dress, still V-neck and three-quarter sleeves |
 | 14 | **Comment** on the skirt: *Add a high slit on the left side* | | V2 with a slit, next to V1 |
 | 15 | Start page, **Grauer Hoodie** | "German in, design out." | Grey hoodie with kangaroo pocket and drawstrings |
+| 16 | Start page, type *Navy pleated school skirt*, **Draw it** | | Navy knife-pleated skirt |
+| 17 | Type *make it ankle length* | "An edit changes exactly what I asked, and nothing else." | Long, narrow pleated skirt; only `length` changes in the recipe, only the skirt pieces in the pattern |
+| 18 | Type *add a slit on the left side* | | A slit on the left; the pattern notches the left side seam only (front and left back) |
+| 19 | Type *make it knee length*, then *add two patch pockets* | | Knee length with the slit kept; two pockets added to the drawing, the recipe and the pattern |
 
 ## If something goes wrong
 

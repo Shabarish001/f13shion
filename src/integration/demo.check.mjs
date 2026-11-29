@@ -22,6 +22,7 @@ const DEAD = "http://127.0.0.1:9";   // nothing listens here: the offline "inter
 const OXFORD = "Light blue oxford shirt, button-down collar, chest pocket";
 const DRESS = "Emerald silk wrap dress, V-neck, midi length, three-quarter sleeves";
 const HOODIE = "Grauer Hoodie mit Kängurutasche und Kordelzug";
+const SKIRT = "Navy pleated school skirt";
 
 // ---------- servers ----------
 const kids = [];
@@ -203,6 +204,48 @@ async function copilot(text, check, { popup = false } = {}) {
 }
 const path_join = (...a) => path.join(...a);
 
+/** A new design typed on the start page (not a card). */
+async function typedDesign(brief) {
+  await page.goto(`${URL}/`);
+  await page.waitForFunction(() => !!window.__store, null, { timeout: 30_000 });
+  const t0 = Date.now();
+  await page.fill("#gl-brief", brief);
+  await page.press("#gl-brief", "Enter");
+  await page.waitForFunction((b) => window.__store.getState().brief === b && !!window.__store.getState().sketch?.svg, brief, { timeout: 180_000 }).catch(() => {});
+  await settle();
+  const s = await S(), err = await appError();
+  ok(s.sketch && !err && !s.error, `design "${brief}" typed and drawn in ${((Date.now() - t0) / 1000).toFixed(1)} s${err ? ` · error: ${err}` : ""}${s.error ? ` · ${s.error}` : ""}`);
+  await shot(brief.replace(/\W+/g, "-").toLowerCase());
+}
+
+/** Spec paths that differ (the same rule as specDiff in src/voice/surgical.ts). */
+function specPaths(a, b) {
+  const out = [];
+  for (const k of ["garment", "collar", "pocket", "cuff", "sleeve", "fit", "fabric"]) if (a[k] !== b[k]) out.push(k);
+  for (const g of ["features", "colors"]) for (const k of new Set([...Object.keys(a[g]), ...Object.keys(b[g])])) if (a[g][k] !== b[g][k]) out.push(`${g}.${k}`);
+  return out;
+}
+
+/** An edit typed to the co-pilot that must change exactly `specRe` in the spec and `piecesRe` in the pattern. */
+async function surgical(text, check, specRe, piecesRe) {
+  const before = await S();
+  const v0 = await page.evaluate(() => window.__store.getState().version);
+  const t0 = Date.now();
+  const box = (await page.locator("#gl-reply").count()) ? "#gl-reply" : "#gl-ask";
+  await page.fill(box, text);
+  await page.press(box, "Enter");
+  await page.waitForTimeout(800);
+  await settle(300_000);
+  const after = await S();
+  const changed = await page.evaluate((v0) => { const s = window.__store.getState(); return s.version > v0 ? s.changedPieceIds : []; }, v0);
+  const diff = specPaths(before.spec, after.spec);
+  const err = (await appError()) ?? after.error;
+  const extraSpec = diff.filter((p) => !specRe.test(p)), extraPieces = changed.filter((id) => !piecesRe.test(id));
+  const good = !err && check(after) && diff.some((p) => specRe.test(p)) && !extraSpec.length && changed.length > 0 && !extraPieces.length;
+  ok(good, `fidelity "${text}" (${((Date.now() - t0) / 1000).toFixed(1)} s) · spec ${diff.join(", ") || "-"} · pieces ${changed.join(", ") || "-"}${extraSpec.length || extraPieces.length ? ` · NOT ASKED: ${[...extraSpec, ...extraPieces].join(", ")}` : ""}${err ? ` · error: ${err}` : ""}`);
+  await shot(`fidelity-${text.replace(/\W+/g, "-").toLowerCase()}`);
+}
+
 try {
   // 1. Oxford shirt and the edit chips
   await design(OXFORD, "Oxford shirt");
@@ -366,6 +409,14 @@ try {
   // 8. The German hoodie
   await design(HOODIE, "Grauer Hoodie");
 
+  // 9. Edit fidelity (docs/proof/fidelity): each edit changes exactly what was asked, in the drawing, the recipe
+  //    and the pattern (only the pieces that field shapes, so the 3D re-wraps only those).
+  await typedDesign(SKIRT);
+  await surgical("make it ankle length", (a) => a.spec.features.length === "ankle" && /maxi/.test(a.request), /^features\.length$/, /^skirt_(front|back)/);
+  await surgical("add a slit on the left side", (a) => a.spec.features.slit === "left" && /slit/i.test(a.request), /^features\.slit$/, /^skirt_(front|back_left)$/);
+  await surgical("make it knee length", (a) => a.spec.features.length === "knee" && /slit/i.test(a.request), /^features\.length$/, /^skirt_(front|back)/);
+  await surgical("add two patch pockets", (a) => a.spec.pocket !== "none", /^(pocket|features\.pocket_style|colors\.pocket)$/, /^pocket_(left|right)$/);
+
   ok(pageErrors.length === 0, `no page errors${pageErrors.length ? `: ${pageErrors.join(" | ").slice(0, 400)}` : ""}`);
   ok(consoleErrors.length === 0, `no console errors${consoleErrors.length ? `: ${[...new Set(consoleErrors)].join(" | ").slice(0, 600)}` : ""}`);
 } catch (e) {
@@ -374,6 +425,27 @@ try {
 }
 
 await browser.close();
+
+// 10. The edit fidelity check without a browser (src/integration/fidelity.check.ts): the same router -> revise ->
+//     F13 -> check -> spec patch -> pattern path, with exact spec and piece diffs, on a skirt and a shirt.
+{
+  const t0 = Date.now();
+  const net = ONLINE ? {} : { HTTPS_PROXY: DEAD, HTTP_PROXY: DEAD, https_proxy: DEAD, http_proxy: DEAD, NO_PROXY: "localhost,127.0.0.1" };
+  const out = await new Promise((resolve) => {
+    const p = spawn(process.execPath, ["--import", "tsx", "--env-file-if-exists=.env", "src/integration/fidelity.check.ts"], {
+      env: { ...process.env, CACHE_ONLY: ONLINE ? "0" : "1", NODE_USE_ENV_PROXY: "1", NODE_NO_WARNINGS: "1", OUT: path.join(OUT, "fidelity"), ...net },
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+    let text = "";
+    p.stdout.on("data", (d) => { text += d; });
+    p.stderr.on("data", (d) => { text += d; });
+    p.on("close", (code) => resolve({ code, text }));
+  });
+  const lines = out.text.split("\n").filter((l) => /^(PASS|FAIL)/.test(l));
+  for (const l of lines) console.log(`     ${l}`);
+  ok(out.code === 0, `fidelity check: ${lines.filter((l) => l.startsWith("PASS")).length}/${lines.length} edits exact (${((Date.now() - t0) / 1000).toFixed(1)} s)${out.code ? `\n${out.text.split("\n").filter((l) => /FAIL|^\s{5}\S/.test(l)).join("\n").slice(0, 1500)}` : ""}`);
+}
+
 console.log(failed ? `\n${failed} of ${n} step(s) failed · screenshots in ${OUT}` : `\nall ${n} steps passed ${ONLINE ? "online" : "OFFLINE"} · screenshots in ${OUT}`);
 stopAll();
 process.exit(failed ? 1 : 0);
