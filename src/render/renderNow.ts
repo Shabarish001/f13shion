@@ -6,6 +6,7 @@ import { create } from "zustand";
 import type { Spec } from "../contract";
 import { store } from "../store";
 import { canDrape } from "../three/sync";
+import { colorName } from "../spec/colors";
 import mockRenderUrl from "../../mocks/render.png";
 
 export type RenderSource = "astra" | "gemini" | "f13" | "mock";
@@ -26,13 +27,14 @@ const PART_LABEL: Record<string, string> = { body: "body", sleeve: "sleeves", cu
 
 /** Prompt from the spec: garment, fabric, colours, prints, details, then the photo instruction. */
 export function renderPrompt(spec: Spec): string {
+  // a part with an F13 print shows the print's own ground (a skin brings its own), not the colour it had before
   const colours = Object.entries(spec.colors ?? {})
-    .filter(([, c]) => c)
+    .filter(([part, c]) => c && spec.prints?.[part as keyof typeof spec.prints]?.type !== "f13")
     .map(([part, c]) => `${PART_LABEL[part] ?? part} ${c}`)
     .join(", ");
   const prints = Object.entries(spec.prints ?? {})
     .filter(([, p]) => p)
-    .map(([part, p]) => p!.type === "f13" ? `${PART_LABEL[part] ?? part} in a small ${p!.motif ?? "patterned"} print` : `${PART_LABEL[part] ?? part} in ${p!.type} (${p!.colors.join(" and ")}, ${p!.widthCm} cm)`)
+    .map(([part, p]) => p!.type === "f13" ? `${PART_LABEL[part] ?? part} in an all-over ${p!.motif ?? "patterned"} print${p!.colors[0] ? ` on a ${colorName(p!.colors[0])} ground` : ""}, replacing any earlier colour` : `${PART_LABEL[part] ?? part} in ${p!.type} (${p!.colors.join(" and ")}, ${p!.widthCm} cm)`)
     .join(", ");
   const details = [
     spec.collar !== "none" && `${spec.collar} collar`,
