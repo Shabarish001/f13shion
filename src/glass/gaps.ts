@@ -12,7 +12,6 @@ export const GAPS: Gap[] = [
   { id: "front-back", screen: "start", what: "Draw front + back in one go", owner: "Sketch", note: "The back view is drawn only when you open it (Back button on the sketch)." },
   { id: "piece-dims", screen: "pattern", what: "Per-piece dimensions (sleeve length, cap height, cuff width)", owner: "B", note: "The inspector edits body measurements (chest, sleeve, …), not the selected piece's own dimensions." },
   { id: "photoreal-auto", screen: "pattern", what: "Photoreal look updates on every change", owner: "C", note: "The photoreal image is made only when you press Render." },
-  { id: "wire", screen: "studio", what: "Wireframe shading", owner: "C", note: "Fabric and strain (fit map) exist; wireframe view does not." },
   { id: "trims-stitch", screen: "studio", what: "Trims and Stitch tabs", owner: "C + B", note: "Only fabric properties exist; buttons, zips and stitch types are not editable." },
   { id: "gizmo", screen: "studio", what: "Axis gizmo", owner: "C", note: "Drag to turn; no axis widget." },
 ];

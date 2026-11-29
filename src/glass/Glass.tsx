@@ -13,6 +13,11 @@ import { seamName } from "../pattern/editor/seamNames";
 import { capEase, capEaseText, easeFor } from "../pattern/measure";
 import { saLabel } from "../pattern/allowance";
 import { ThreeDPanel } from "../app/ThreeDPanel";
+import { current3D } from "../three/Shirt3D";
+import { useSewing } from "../three/sewingView";
+import { measureSeamGap } from "../three/report";
+import { edits, usePatternEdits } from "../pattern/edits";
+import { undoLatest } from "../voice/router";
 import { ClientReview } from "../ar/ClientReview";
 import { useAudience } from "../ar/audience";
 import { FitReport } from "../ar/FitReport";
@@ -29,7 +34,7 @@ import { describeSpec, describeSpecParts } from "../spec/describe";
 import { colorName } from "../spec/colors";
 import { DESIGNS, EDITS, Conflicts } from "../app/DesignPanel";
 import { setSketchUi, useSketchUi } from "../sketch/state";
-import { usePhysics, setPhysics } from "../three/physics";
+import { currentCloth, usePhysics, setPhysics } from "../three/physics";
 import { physicsOf, weaveOf } from "../three/fabric";
 import { useView3D } from "../three/viewOptions";
 import { useBody, type BodyChoice } from "../three/body";
@@ -207,7 +212,9 @@ function Header({ route, onGaps, gapCount }: { route: Route; onGaps(): void; gap
   const brief = useStore((s) => s.brief);
   const spec = useStore((s) => s.spec);
   const size = useStore((s) => s.measurements.size);
-  const canUndo = useStore((s) => s.history.length > 0);
+  const storeCanUndo = useStore((s) => s.history.length > 0);
+  const patCanUndo = usePatternEdits((e) => e.past.length > 0);
+  const canUndo = storeCanUndo || patCanUndo;
   const muted = useSpeaker((s) => s.muted);
   const packing = usePacking((p) => p.on);
   const setPacking = (on: boolean) => usePacking.setState({ on });
@@ -239,7 +246,7 @@ function Header({ route, onGaps, gapCount }: { route: Route; onGaps(): void; gap
         {brief && <span className="gl-design" title={`${brief}\n${describeSpec(spec)}`}>{shortName}{nv > 1 ? ` · V${cur ?? nv}` : ""}{route !== "sketch" ? ` · ${size}` : ""}</span>}
       </div>
       <div className="gl-head-r">
-        <button type="button" className="gl-hbtn gl-hbtn--icon" data-agent="undo" disabled={!canUndo} onClick={() => useStore.getState().undo()} aria-label="Undo" title="Undo the last change"><UndoIcon /></button>
+        <button type="button" className="gl-hbtn gl-hbtn--icon" data-agent="undo" disabled={!canUndo} onClick={() => undoLatest()} aria-label="Undo" title="Undo the last change"><UndoIcon /></button>
         <button type="button" className="gl-hbtn gl-hbtn--icon" aria-pressed={!muted} onClick={() => { unlockAudio(); useSpeaker.getState().setMuted(!muted); }}
           aria-label={muted ? "Voice off" : "Voice on"} title={muted ? "Talk-back is off: click to hear the answers" : "Talk-back is on: the app answers out loud"}><SpeakerIcon off={muted} /></button>
         <button type="button" className="gl-hbtn gl-hbtn--inv" data-agent="pack" data-busy={packing || undefined} disabled={!brief || packing} onClick={pack}
@@ -453,7 +460,9 @@ function TryChips() {
   const sleeve = useStore((s) => s.spec.sleeve);
   const busy = useStore((s) => s.busy.sketch || s.busy.spec);
   const agentBusy = useAgent((s) => s.busy);
-  const canUndo = useStore((s) => s.history.length > 0);
+  const storeCanUndo = useStore((s) => s.history.length > 0);
+  const patCanUndo = usePatternEdits((e) => e.past.length > 0);
+  const canUndo = storeCanUndo || patCanUndo;
   const tried = useTried();
   const used = tried.brief === brief ? tried.used : [];
   if (!brief) return null;
@@ -764,9 +773,21 @@ function SplitHandle({ grid }: { grid: React.RefObject<HTMLDivElement | null> })
 const ExpandIcon = ({ out }: { out: boolean }) => <svg aria-hidden width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
   {out ? <path d="M9 3H3v6M15 3h6v6M9 21H3v-6M15 21h6v-6" /> : <path d="M3 9h6V3M21 9h-6V3M3 15h6v6M21 15h-6v6" />}</svg>;
 
+function SeamReadout() {
+  const sewId = useSewing((s) => s.hoveredId ?? s.selectedId);
+  const seams = useStore((s) => s.seams);
+  usePhysics();
+  const seam = sewId ? seams.find((x) => x.id === sewId) : null;
+  if (!seam) return null;
+  const view = current3D();
+  const gap = view ? measureSeamGap(view, currentCloth(), seam) : null;
+  return <span> · {seamName(seam).toUpperCase()}{gap ? ` · GAP ${gap.meanCm.toFixed(1)} CM (MAX ${gap.maxCm.toFixed(1)})` : ` · #${seam.order}`}</span>;
+}
+
 function StudioScreen() {
   const physics = usePhysics();
   const fitMap = useView3D((v) => v.fitMap);
+  const wireframe = useView3D((v) => v.wireframe);
   const [more, setMore] = useState(false);
   const c3 = useC3((s) => s.mode);
   const pat = useRef<HTMLDivElement>(null);
@@ -802,7 +823,8 @@ function StudioScreen() {
           </div>
           <div role="group" aria-label="Shading" className="gl-seg">
             <button type="button" className="gl-btn" data-agent="shade-strain" aria-pressed={fitMap} onClick={() => useView3D.setState({ fitMap: true })}>STRAIN</button>
-            <button type="button" className="gl-btn" data-agent="shade-fabric" aria-pressed={!fitMap} onClick={() => useView3D.setState({ fitMap: false })}>FABRIC</button>
+            <button type="button" className="gl-btn" data-agent="shade-fabric" aria-pressed={!fitMap && !wireframe} onClick={() => useView3D.setState({ fitMap: false, wireframe: false })}>FABRIC</button>
+            <button type="button" className="gl-btn" data-agent="shade-wire" aria-pressed={wireframe} onClick={() => useView3D.setState({ wireframe: !wireframe })} title="Show or hide the 3D mesh">WIRE</button>
             <button type="button" className="gl-btn" aria-expanded={more} onClick={() => setMore((m) => !m)} title="Size compare, pose, runway, graphics, view on your phone">MORE</button>
           </div>
           <div role="group" aria-label="Comment" className="gl-seg"><CommentToggle /></div>
@@ -819,7 +841,7 @@ function StudioScreen() {
         <div className="gl-toolbar"><StageBar /></div>
         <div className="gl-3d-body" data-agent-keep={c3 || undefined}><SimProgress /><ThreeDPanel fill chrome={more ? "glass-more" : "glass"} /></div>
         <Comments3D />
-        <div className="gl-foot gl-sim-foot gl-mono"><span>{physics.info || "—"}</span></div>
+        <div className="gl-foot gl-sim-foot gl-mono"><span>{physics.info || "—"}</span><SeamReadout /></div>
         <div className="gl-foot"><SwatchTray /></div>
       </section>
       <section className={`gl-panel gl-2d${imm && !layout.pattern ? " is-closed" : ""}`} aria-label="2D pattern window" aria-hidden={imm && !layout.pattern ? true : undefined}>
@@ -890,6 +912,18 @@ export function GlassApp() {
   useEffect(() => installNarrator(), []);
   useEffect(() => installAutosave(), []);
   useScreenGestures();
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || e.altKey || !(e.metaKey || e.ctrlKey) || useRoute.getState().route === "start") return;
+      const t = e.target as Element | null;
+      if (t?.closest?.("input, textarea, select, [contenteditable]")) return;
+      const k = e.key.toLowerCase();
+      if (k === "z") { e.preventDefault(); if (e.shiftKey) edits().redo(); else undoLatest(); }
+      else if (k === "y") { e.preventDefault(); edits().redo(); }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
   useEffect(() => { setSketchUi({ partClick: "select" }); }, []);   // the design opens with Select: a part lights up everywhere
   useEffect(() => { void liveAvailable(); }, []);
   useEffect(() => {

@@ -8,7 +8,7 @@ import { useStore } from "../../store";
 import { currentExtras, generateEdited, hasPattern } from "../actions";
 import { edits, falloff, hasEdits, mirrorIndex, pairOf, sideBetween, usePatternEdits } from "../edits";
 import { walk, type Pt } from "../engine/geometry";
-import { computeLayout, layoutProblems, shelfPack, type Placement } from "../engine/layout";
+import { computeLayout, hasNap, layoutProblems, shelfPack, type Placement } from "../engine/layout";
 import { isSide, seamIssues, type SeamIssue } from "../engine/seamCheck";
 import { exportDxf, exportMarkerSvg, exportPieceSvg } from "../export";
 import { cutLine, edgeSa, grainArrow, maxSa, notchSlit, seamSegments } from "../allowance";
@@ -18,6 +18,8 @@ import { drawPieceTexture, pieceLook, svgAspect, svgDataUrl } from "../texture";
 import { analyse, applyDeltas, type DeltaSet, type SeamChange, bendSpan, densify, smoothSpan, type Span, fullMove, moveCorner, moveProblem, moveSpan, seamChanges, seamEnds, shapeProblem, snap, type Shape } from "../smart";
 import { seamName } from "./seamNames";
 import { Sewing2D } from "../../three/Sewing2D";   // "Sewing" toggle: CLO-style numbered seam connectors (3D cloth)
+import { useSewing } from "../../three/sewingView";
+import { undoLatest } from "../../voice/router";
 import "./editor.css";
 
 type Mode = "pieces" | "fabric";
@@ -72,6 +74,17 @@ export function PatternEditor() {
   const [gather, setGather] = useState(false);
   const [hoverSeam, setHoverSeam] = useState<string | null>(null);
   const [selSeam, setSelSeam] = useState<string | null>(null);
+  const sewSel = useSewing((s) => s.selectedId);
+  useEffect(() => { setSelSeam((cur) => (cur === sewSel ? cur : sewSel)); }, [sewSel]);
+  useEffect(() => () => { if (useSewing.getState().hoveredId) useSewing.setState({ hoveredId: null }); }, []);
+  const pickSeam = (id: string | null) => {
+    setSelSeam(id);
+    if (useSewing.getState().selectedId !== id) useSewing.setState({ selectedId: id });
+  };
+  const hoverSeamBoth = (id: string | null) => {
+    setHoverSeam(id);
+    if (useSewing.getState().hoveredId !== id) useSewing.setState({ hoveredId: id });
+  };
   const [join, setJoin] = useState<PointPick[] | null>(null);
   const [graphicSel, setGraphicSel] = useState<{ pieceId: string; id: string } | null>(null);
   const [gDrag, setGDrag] = useState<{ pieceId: string; id: string; x: number; y: number; ox: number; oy: number } | null>(null);
@@ -126,7 +139,7 @@ export function PatternEditor() {
     return p ? p.bbox[2] + maxSa(p) + pl.dx : 0;
   }));
   const offset = useMemo(() => new Map(board.placements.map((pl) => [pl.pieceId, pl])), [board]);
-  const marker = useMemo(() => computeLayout(pieces, fabricW, ed.moves), [pieces, fabricW, ed.moves]);
+  const marker = useMemo(() => computeLayout(pieces, fabricW, ed.moves, { allowFlip: !hasNap(spec.fabric, spec.prints) }), [pieces, fabricW, ed.moves, spec.fabric, spec.prints]);
   const problems = useMemo(() => layoutProblems(marker, pieces), [marker, pieces]);
   const placed = mode === "pieces" ? board.placements : marker.placements;
 
@@ -199,7 +212,7 @@ export function PatternEditor() {
     ? { x: -4, y: -4, w: boardW + 8, h: board.height + 8 }
     : { x: -6, y: -14, w: fabricW + 12, h: marker.lengthCm + 20 };
   const view = userView ?? content;
-  useEffect(() => { setUserView(null); setHoverSeam(null); }, [mode]);   // seam lines unmount without a pointerleave
+  useEffect(() => { setUserView(null); hoverSeamBoth(null); }, [mode]);   // seam lines unmount without a pointerleave
 
   // Handle sizes are set in screen pixels, so they stay grabbable at any zoom.
   useEffect(() => {
@@ -240,12 +253,12 @@ export function PatternEditor() {
     const onKey = (e: KeyboardEvent) => {
       const typing = e.target instanceof HTMLElement && (e.target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName));
       if (e.key === "Escape") {
-        setJoin(null); setSelSeam(null); setSelEdge(null); setPDrag(null); setGDrag(null); setMDrag(null); setGraphicSel(null); setSDrag(null); setActiveKey(null); setRuler(null); setDartMode(false);
+        setJoin(null); pickSeam(null); setSelEdge(null); setPDrag(null); setGDrag(null); setMDrag(null); setGraphicSel(null); setSDrag(null); setActiveKey(null); setRuler(null); setDartMode(false);
         return;
       }
-      if (typing) return;
+      if (typing || e.defaultPrevented) return;
       const mod = e.ctrlKey || e.metaKey;
-      if (mod && e.key.toLowerCase() === "z") { e.preventDefault(); if (e.shiftKey) edits().redo(); else edits().undo(); return; }
+      if (mod && e.key.toLowerCase() === "z") { e.preventDefault(); if (e.shiftKey) edits().redo(); else undoLatest(); return; }
       if (mod && e.key.toLowerCase() === "y") { e.preventDefault(); edits().redo(); return; }
       if ((e.key === "Delete" || e.key === "Backspace") && !mod) { if (deleteRef.current()) e.preventDefault(); return; }
       const arrows: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
@@ -263,13 +276,13 @@ export function PatternEditor() {
   useEffect(() => { if (selEdge && selEdge.pieceId !== selectedId) setSelEdge(null); }, [selectedId, selEdge]);
 
   // Forget a selected seam that no longer exists (unpicked, or gone with a removed piece).
-  useEffect(() => { if (selSeam && !seams.some((s) => s.id === selSeam)) setSelSeam(null); }, [seams, selSeam]);
+  useEffect(() => { if (selSeam && !seams.some((s) => s.id === selSeam)) pickSeam(null); }, [seams, selSeam]);
 
   const toSvg = (e: { clientX: number; clientY: number }) => {
     const ctm = svgRef.current?.getScreenCTM();
     return ctm ? new DOMPoint(e.clientX, e.clientY).matrixTransform(ctm.inverse()) : new DOMPoint();
   };
-  const clearSelection = () => { selectPiece(null); setGraphicSel(null); setSelSeam(null); };
+  const clearSelection = () => { selectPiece(null); setGraphicSel(null); pickSeam(null); };
 
   // Background drag pans; a click without movement clears the selection.
   const onBgDown = (e: RPointerEvent<SVGRectElement>) => {
@@ -297,7 +310,7 @@ export function PatternEditor() {
     const p = toSvg(e);
     setGDrag({ pieceId, id: g.id, x: g.x, y: g.y, ox: p.x - g.x, oy: p.y - g.y });
     setGraphicSel({ pieceId, id: g.id });
-    setSelSeam(null);
+    pickSeam(null);
     selectPiece(pieceId);
   };
   const onGraphicMove = (e: RPointerEvent<SVGImageElement>) => {
@@ -347,7 +360,7 @@ export function PatternEditor() {
     const a = byId.get(picks[0].pieceId)!, b = byId.get(picks[2].pieceId)!;
     const id = edits().addJoin(a, picks[0].i, picks[1].i, b, picks[2].i, picks[3].i);
     setJoin(null);
-    setSelSeam(id);
+    pickSeam(id);
   };
 
   // Smart handles: corners, edge middles (bend) and whole edges. Written once on release, if the shape is valid.
@@ -393,7 +406,7 @@ export function PatternEditor() {
       const at = sp.idx[Math.floor(sp.idx.length / 2)];
       const n = byId.get(drag.pieceId)!.outline.length;
       const hit = seams.find((s) => [s.a, s.b].some((x) => isSide(x) && x.piece === drag.pieceId && walk(n, x.start, x.end, x.dir).includes(at)));
-      setSelSeam(hit ? hit.id : null); setActiveKey(null);
+      pickSeam(hit ? hit.id : null); setActiveKey(null);
       setSelEdge({ pieceId: drag.pieceId, k: drag.k });
     }
   };
@@ -661,7 +674,7 @@ export function PatternEditor() {
             : `${(marker.lengthCm / 100).toFixed(2)} m of ${fabricW} cm fabric, ${Math.round(marker.usage * 100)}% used`}
         </span>
         {issues.length > 0 && (
-          <button className="pe-warn" onClick={() => { setMode("pieces"); setSelSeam(issues[0].seamId); }}>
+          <button className="pe-warn" onClick={() => { setMode("pieces"); pickSeam(issues[0].seamId); }}>
             {issues.length === 1 ? "1 seam doesn't match" : `${issues.length} seams don't match`}
           </button>
         )}
@@ -729,47 +742,50 @@ export function PatternEditor() {
           const moving = mDrag && mDrag.key === pl.key;
           const dx = gather ? centre.x - (x0 + x1) / 2 : moving ? mDrag.dx0 + mDrag.dx : pl.dx;
           const dy = gather ? centre.y - (y0 + y1) / 2 : moving ? mDrag.dy0 + mDrag.dy : pl.dy;
+          const flipped = mode === "fabric" && pl.rot === 180;
           const cls = ["pe-piece", (p.id === selectedId || litIds.includes(p.id)) && "is-selected", !first && "is-copy", moving && "is-moving",
             mode === "fabric" && problems.has(pl.key) && "is-problem"].filter(Boolean).join(" ");
           return (
             <g key={first ? p.id : pl.key} className={cls} style={{ transform: `translate(${dx}px, ${dy}px)` }}
               tabIndex={first ? 0 : -1} aria-label={p.name}
-              onClick={() => { if (!join) { selectPiece(p.id); setGraphicSel(null); setSelSeam(null); } }}
+              onClick={() => { if (!join) { selectPiece(p.id); setGraphicSel(null); pickSeam(null); } }}
               onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); selectPiece(p.id); } }}
               onPointerDown={(e) => onPieceDown(e, pl)} onPointerMove={onPieceMove} onPointerUp={onPieceUp}>
-              <path d={pathOf(cutLine({ ...p, outline }))} className="pe-allow" strokeWidth={0.1} />
-              <path d={pathOf(cutLine({ ...p, outline }))} className="pe-cut" />
-              <image href={textures.get(p.id)} x={x0} y={y0} width={x1 - x0} height={y1 - y0} preserveAspectRatio="none" clipPath={`url(#pe-clip-${p.id})`} />
-              {(() => {
-                const t = f13Tiles.get(p.id);
-                if (!t) return null;
-                const pid = `${t.key}-${first ? p.id : pl.key}`.replace(/[^\w-]/g, "_");
-                return (
-                  <g className="pe-f13-print" data-motif="f13">
-                    <pattern id={pid} patternUnits="userSpaceOnUse" x={0} y={0} width={t.w} height={t.h}>
-                      <image href={t.url} width={t.w} height={t.h} preserveAspectRatio="none" />
-                    </pattern>
-                    <rect x={x0} y={y0} width={x1 - x0} height={y1 - y0} fill={`url(#${pid})`} clipPath={`url(#pe-clip-${p.id})`} />
-                  </g>
-                );
-              })()}
-              <path d={pathOf(outline)} className="pe-sew" />
-              {grainArrow(p).map((l, i) => <polyline key={`g${i}`} points={l.map(([x, y]) => `${x},${y}`).join(" ")} className="pe-grain" />)}
-              {p.notches.map((nt, i) => { const [[ax, ay], [bx, by]] = notchSlit({ ...p, outline }, nt); return <line key={i} x1={ax} y1={ay} x2={bx} y2={by} className="pe-notch" />; })}
-              <Marks marks={marks.get(p.id) ?? []} />
-              {p.graphics.map((g) => {
-                const live = gDrag && gDrag.id === g.id ? gDrag : g;
-                const w = g.widthCm, h = w / svgAspect(g.svg);
-                return (
-                  <image key={g.id} href={svgDataUrl(g.svg)} x={live.x - w / 2} y={live.y - h / 2} width={w} height={h}
-                    transform={`rotate(${g.rotateDeg} ${live.x} ${live.y})`}
-                    tabIndex={mode === "pieces" ? 0 : -1} role="button" aria-label={`Graphic on ${p.name}`}
-                    className={"pe-graphic" + (graphicSel?.id === g.id ? " is-selected" : "")}
-                    onPointerDown={(e) => onGraphicDown(e, p.id, g)} onPointerMove={onGraphicMove} onPointerUp={onGraphicUp}
-                    onKeyDown={(e) => { if (mode === "pieces" && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); e.stopPropagation(); setGraphicSel({ pieceId: p.id, id: g.id }); setSelSeam(null); selectPiece(p.id); } }}
-                    onClick={(e) => e.stopPropagation()} />
-                );
-              })}
+              <g transform={flipped ? `rotate(180 ${(x0 + x1) / 2} ${(y0 + y1) / 2})` : undefined}>
+                <path d={pathOf(cutLine({ ...p, outline }))} className="pe-allow" strokeWidth={0.1} />
+                <path d={pathOf(cutLine({ ...p, outline }))} className="pe-cut" />
+                <image href={textures.get(p.id)} x={x0} y={y0} width={x1 - x0} height={y1 - y0} preserveAspectRatio="none" clipPath={`url(#pe-clip-${p.id})`} />
+                {(() => {
+                  const t = f13Tiles.get(p.id);
+                  if (!t) return null;
+                  const pid = `${t.key}-${first ? p.id : pl.key}`.replace(/[^\w-]/g, "_");
+                  return (
+                    <g className="pe-f13-print" data-motif="f13">
+                      <pattern id={pid} patternUnits="userSpaceOnUse" x={0} y={0} width={t.w} height={t.h}>
+                        <image href={t.url} width={t.w} height={t.h} preserveAspectRatio="none" />
+                      </pattern>
+                      <rect x={x0} y={y0} width={x1 - x0} height={y1 - y0} fill={`url(#${pid})`} clipPath={`url(#pe-clip-${p.id})`} />
+                    </g>
+                  );
+                })()}
+                <path d={pathOf(outline)} className="pe-sew" />
+                {grainArrow(p).map((l, i) => <polyline key={`g${i}`} points={l.map(([x, y]) => `${x},${y}`).join(" ")} className="pe-grain" />)}
+                {p.notches.map((nt, i) => { const [[ax, ay], [bx, by]] = notchSlit({ ...p, outline }, nt); return <line key={i} x1={ax} y1={ay} x2={bx} y2={by} className="pe-notch" />; })}
+                <Marks marks={marks.get(p.id) ?? []} />
+                {p.graphics.map((g) => {
+                  const live = gDrag && gDrag.id === g.id ? gDrag : g;
+                  const w = g.widthCm, h = w / svgAspect(g.svg);
+                  return (
+                    <image key={g.id} href={svgDataUrl(g.svg)} x={live.x - w / 2} y={live.y - h / 2} width={w} height={h}
+                      transform={`rotate(${g.rotateDeg} ${live.x} ${live.y})`}
+                      tabIndex={mode === "pieces" ? 0 : -1} role="button" aria-label={`Graphic on ${p.name}`}
+                      className={"pe-graphic" + (graphicSel?.id === g.id ? " is-selected" : "")}
+                      onPointerDown={(e) => onGraphicDown(e, p.id, g)} onPointerMove={onGraphicMove} onPointerUp={onGraphicUp}
+                      onKeyDown={(e) => { if (mode === "pieces" && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); e.stopPropagation(); setGraphicSel({ pieceId: p.id, id: g.id }); pickSeam(null); selectPiece(p.id); } }}
+                      onClick={(e) => e.stopPropagation()} />
+                  );
+                })}
+              </g>
               <text x={(x0 + x1) / 2} y={(y0 + y1) / 2} fontSize={fs} className="pe-label">{p.name}</text>
             </g>
           );
@@ -785,9 +801,9 @@ export function PatternEditor() {
           return (
             <g key={`${s.id}-${k}`} className={"pe-seam" + (on ? " is-lit" : "") + (bad ? " is-bad" : "") + (s.type === "closure" ? " is-closure" : "")}
               tabIndex={k === 0 ? 0 : -1} role="button" aria-label={`${seamName(s)}, step ${s.order}`}
-              onPointerEnter={() => setHoverSeam(s.id)} onPointerLeave={() => setHoverSeam(null)}
-              onKeyDown={(e) => { if (!join && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); e.stopPropagation(); setSelSeam(s.id); selectPiece(side.piece); setGraphicSel(null); } }}
-              onClick={(e) => { e.stopPropagation(); if (join) return; setSelSeam(s.id); selectPiece(side.piece); setGraphicSel(null); }}>
+              onPointerEnter={() => hoverSeamBoth(s.id)} onPointerLeave={() => hoverSeamBoth(null)}
+              onKeyDown={(e) => { if (!join && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); e.stopPropagation(); pickSeam(s.id); selectPiece(side.piece); setGraphicSel(null); } }}
+              onClick={(e) => { e.stopPropagation(); if (join) return; pickSeam(s.id); selectPiece(side.piece); setGraphicSel(null); }}>
               <polyline points={pts.map(([x, y]) => `${x + o.dx},${y + o.dy}`).join(" ")} className="pe-seam-hit" />
               <polyline points={pts.map(([x, y]) => `${x + o.dx},${y + o.dy}`).join(" ")} className="pe-seam-line" />
               {(on || bad) && <circle cx={pts[0][0] + o.dx} cy={pts[0][1] + o.dy} r={0.5} className="pe-seam-start" />}
@@ -824,7 +840,7 @@ export function PatternEditor() {
                     e.preventDefault(); e.stopPropagation();
                     const at = sp.idx[Math.floor(sp.idx.length / 2)];
                     const hit = seams.find((s) => [s.a, s.b].some((x) => isSide(x) && x.piece === selected.id && walk(live.length, x.start, x.end, x.dir).includes(at)));
-                    setSelSeam(hit ? hit.id : null); setActiveKey(null);
+                    pickSeam(hit ? hit.id : null); setActiveKey(null);
                     setSelEdge({ pieceId: selected.id, k: sp.k });
                   }}
                   onDoubleClick={(e) => addPointAt(e, selected.id)} />
@@ -1030,7 +1046,7 @@ export function PatternEditor() {
             )}
             <span className="pe-actions">
               <button className="pe-ghost" onClick={() => download(`${selected.id}_${size}.svg`, exportPieceSvg(selected.id, size))}>Download at 1:1</button>
-              {mode === "pieces" && <button className="pe-ghost" onClick={() => { setJoin([]); setSelSeam(null); }}>Join two edges</button>}
+              {mode === "pieces" && <button className="pe-ghost" onClick={() => { setJoin([]); pickSeam(null); }}>Join two edges</button>}
               {pieceEdited && <button className="pe-ghost" onClick={() => ed.resetPiece(pieces, selected.id)}>Reset shape</button>}
               {REMOVABLE.test(selected.id) && <button className="pe-ghost" onClick={() => remove_piece(selected.id)}>Remove piece</button>}
             </span>

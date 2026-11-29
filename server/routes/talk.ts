@@ -21,7 +21,8 @@ import { transcribeBuffer } from "./transcribe.ts";
 import { confirmation, STOP_TALK, UNDO_ONLY, type Act } from "../../src/assistant/confirm.ts";
 import { planSentence } from "../../src/agent/words.ts";
 import { detectLang, type Lang } from "../../src/assistant/lang.ts";
-import type { Call } from "../../src/voice/tools.ts";
+import type { PartName } from "../../src/contract.ts";
+import { fabricOnlyPlan, motifPrintPlan, type Call } from "../../src/voice/tools.ts";
 
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 20 * 1024 * 1024 } });
 
@@ -49,7 +50,7 @@ export function registerTalk(router: Router) {
     const started = Date.now();
     const file = req.file;
     if (!file || file.size < 1000) { res.status(400).json({ error: "No audio received." }); return; }
-    let state: { canUndo?: boolean } | null = null;
+    let state: { canUndo?: boolean; parts?: PartName[] } | null = null;
     try { state = JSON.parse(String(req.body?.state ?? "null")); } catch { /* none */ }
     const hasDesign = req.body?.hasDesign === "1";
     const hint = (["en", "de", "es", "pt"].includes(req.body?.lang) ? req.body.lang : "en") as Lang;
@@ -71,8 +72,11 @@ export function registerTalk(router: Router) {
 
       const lang = detectLang(text, hint);
       let calls: Call[], reply: string | undefined, model: string, routeMs: number;
-      if (UNDO_ONLY.test(text)) {
-        calls = [{ name: "undo", args: { steps: 1 } }]; model = "local"; routeMs = 0;
+      const local = UNDO_ONLY.test(text)
+        ? ([{ name: "undo", args: { steps: 1 } }] as Call[])
+        : (motifPrintPlan(text, state?.parts ? { parts: state.parts } : undefined) ?? fabricOnlyPlan(text));
+      if (local) {
+        calls = local; model = "local"; routeMs = 0;
       } else {
         const out = await routeCommand(text, state);
         calls = out.calls; reply = out.reply; model = out.model; routeMs = out.ms;

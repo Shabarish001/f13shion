@@ -9,6 +9,7 @@ import { setPartPrint } from "../sketch/actions";
 import { putF13Print } from "../pattern/printTile";
 import { bodyOf } from "../pattern/engine";
 import { describeCall, fabricOnlyPlan, motifPrintPlan, type Call, type CommandState, type Screen } from "./tools";
+import { edits, usePatternEdits } from "../pattern/edits";
 import { planning, runPlan } from "../agent/runner";
 import { agent } from "../agent/state";
 import { usePhysics } from "../three/physics";
@@ -71,7 +72,7 @@ export function summarize(): CommandState {
       collar: s.spec.collar, pocket: s.spec.pocket, cuff: s.spec.cuff, sleeve: s.spec.sleeve, fit: s.spec.fit,
       fabric: s.spec.fabric, colors: s.spec.colors, prints: Object.keys(s.spec.prints), features: s.spec.features,
     },
-    canUndo: s.history.length > 0,
+    canUndo: s.history.length > 0 || usePatternEdits.getState().past.length > 0,
   };
 }
 
@@ -123,6 +124,16 @@ type Hooks = { dispatch?: (c: Call) => Promise<string | null | undefined>; route
 const hooks: Hooks = {};
 export function provideHooks(h: Hooks) { Object.assign(hooks, h); }
 
+/** Undo whichever happened most recently: a pattern hand edit or a store/design step. */
+export function undoLatest(): boolean {
+  const pSeq = usePatternEdits.getState().past.at(-1)?.seq ?? -1;
+  const sSeq = store().history.at(-1)?.seq ?? -1;
+  if (pSeq < 0 && sSeq < 0) return false;
+  if (pSeq > sSeq) edits().undo();
+  else store().undo();
+  return true;
+}
+
 /** Run one command on the store. Returns the owner's name when the action is still a stub. */
 export async function dispatch(c: Call): Promise<string | null> {
   if (hooks.dispatch) { const r = await hooks.dispatch(c); if (r !== undefined) return r; }
@@ -142,7 +153,7 @@ export async function dispatch(c: Call): Promise<string | null> {
       }
       return null;
     case "undo":
-      for (let i = 0; i < c.args.steps; i++) store().undo();
+      for (let i = 0; i < c.args.steps; i++) undoLatest();
       return null;
     case "change_design": await s.change_design(c.args.change); return null;
     case "place_graphic": await s.place_graphic(c.args.prompt, c.args.pieceId); return null;
@@ -167,11 +178,11 @@ export async function runCalls(title: string, calls: Call[], t0 = performance.no
 
   const undos = sorted.filter((c) => c.name === "undo");
   const rest = sorted.filter((c) => c.name !== "undo");
-  const historyBefore = store().history.length;
+  const hadUndoBefore = store().history.length > 0 || usePatternEdits.getState().past.length > 0;
   store().setError(null);
 
   for (const u of undos) await dispatch(u);
-  const undoneNothing = undos.length > 0 && historyBefore === 0;
+  const undoneNothing = undos.length > 0 && !hadUndoBefore;
 
   store().beginStep(true);
   try {
