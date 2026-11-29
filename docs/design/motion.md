@@ -41,12 +41,16 @@ tab, which are mounted outside `.gl`, read them too); the rules in `src/glass/mo
 Reduced motion sets `--mo-dist` and `--mo-rise` to 0, shortens `--mo-d3`/`--mo-d4` to 160 ms and stops loops.
 
 ## What moves
-- **Entrance (every load).** On the light Glass ground a swarm of agent cursors builds the logo: one rides around and
-  draws the oval badge (the orb's outline, with its equator and meridians), the others each drag out a blue selection
-  box with its size tag and draw a letter of F13SHION into it. The letters fill with the brand gradient (plum → rose →
-  blue), a shine passes, then the ground dissolves top to bottom and the wordmark flies into the header logo (~4 s).
-  Letters rise and glow near the cursor; a click, key or wheel enters at once; reduced motion fades the finished
-  lockup in and out. Skipped under automation; `?intro` forces it, `?nointro` skips it. (`src/glass/motion/Intro.tsx`)
+- **Entrance (every load).** On the light Glass ground a swarm of agent cursors draws the logo: one rides around the
+  oval badge while it is drawn (the orb's outline, with its equator and meridians); each of the others takes a letter
+  of F13SHION and traces its real outline (taken from the Michroma glyph), its pen line following it in its colour.
+  The letters fill with the brand gradient (plum → rose → blue), a shine passes, then the ground dissolves top to
+  bottom and the wordmark flies into the header logo (~4 s). A boot-up sound plays along (Web Audio, no files: a pad
+  that opens, a rising pluck per letter, a sparkle with the shine, a warm chord as the site opens); it follows the
+  header's speaker (mute) button, and when the browser holds audio until a gesture, the first click plays the chord.
+  Letters rise and glow near the pointer; a click, key or wheel enters at once; reduced motion fades the finished
+  lockup in and out. Skipped under automation; `?intro` forces it, `?nointro` skips it.
+  (`src/glass/motion/Intro.tsx`, `bootSound.ts`, `intro.css`)
 - **Screens.** The new screen's panels slide 18 px from the side of the dot you went to (→ from the right,
   ← from the left, from the start page they rise), 320 ms soft, 40 ms apart. No exit animation: the old screen
   goes at once, so nothing waits. The dot pill's white thumb slides to the active dot and stretches on the way.
