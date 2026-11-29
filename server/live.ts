@@ -71,7 +71,12 @@ function readBody(req: IncomingMessage, limit: number): Promise<Buffer | null> {
 
 // ---------- change requests and votes: kept in memory; no key, no call to anyone ----------
 
-const GAP_MS = Number(process.env.LIVE_SUGGEST_SECONDS ?? 30) * 1000;    // one request per sender in this time
+const GAP_MS = Number(process.env.LIVE_SUGGEST_SECONDS ?? 5) * 1000;     // one request per phone in this time
+// A whole room shares one address on the venue wifi, so the pause is per phone; this caps what one address can send.
+const PER_MINUTE = Number(process.env.LIVE_SUGGEST_PER_MINUTE ?? 60);
+const recently = new Map<string, number[]>();   // address -> when it sent, the last minute
+/** The random name a phone gives itself. */
+const PHONE = /^[A-Za-z0-9-]{8,64}$/;
 const QUEUE_MAX = 50;
 const TEXT_MAX = 60;
 const VOTERS_MAX = 5000;
@@ -154,11 +159,16 @@ async function suggest(req: IncomingMessage, res: ServerResponse) {
   const text = typeof j.text === "string" ? tidy(j.text) : "";
   if (!text || [...text].length > TEXT_MAX) return reply(res, 400, { error: `send text (1-${TEXT_MAX} characters)` });
   if (offensive(text)) return reply(res, 422, { error: "words" });
-  const sender = senderOf(req), now = Date.now(), wait = (lastFrom.get(sender) ?? 0) + GAP_MS - now;
+  // per phone; a page that gives no name is known by its address
+  const address = senderOf(req), sender = typeof j.voter === "string" && PHONE.test(j.voter) ? `phone ${j.voter}` : address;
+  const now = Date.now(), wait = (lastFrom.get(sender) ?? 0) + GAP_MS - now;
   if (wait > 0) return reply(res, 429, { error: "wait", seconds: Math.ceil(wait / 1000) }, { "Retry-After": String(Math.ceil(wait / 1000)) });
-  if (waiting.length >= QUEUE_MAX) return reply(res, 429, { error: "full" }, { "Retry-After": "60" });
+  const lately = (recently.get(address) ?? []).filter((t) => now - t < 60_000);
+  if (waiting.length >= QUEUE_MAX || lately.length >= PER_MINUTE) return reply(res, 429, { error: "full" }, { "Retry-After": "60" });
   if (lastFrom.size > 5000) lastFrom.clear();
+  if (recently.size > 5000) recently.clear();
   lastFrom.set(sender, now);
+  recently.set(address, [...lately, now]);
   waiting.push({ id: `r${now.toString(36)}-${++asked}`, text, at: new Date(now).toISOString() });
   console.log(`[live] a client asks: "${text}" (${waiting.length} waiting)`);
   reply(res, 201, { ok: true, seconds: GAP_MS / 1000 });

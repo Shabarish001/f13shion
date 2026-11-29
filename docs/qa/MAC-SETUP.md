@@ -100,8 +100,37 @@ npm run live
 4. Their requests and votes arrive in the same tab: **Approve** or **Skip**.
 5. When you finish: Ctrl+C in terminal 3 and wait for `live.json published: off`.
 
-On venue Wi-Fi all phones share one address, so the relay takes one request every 30 s for the whole room.
-To raise it: `LIVE_SUGGEST_SECONDS=5 npm run live`.
+Each phone can send one request every 5 s, even when they all share the venue's Wi-Fi (to slow them down:
+`LIVE_SUGGEST_SECONDS=15 npm run live`).
+
+## 8. Before going on stage: the judges' phones
+
+The team hands its own phones to the judges, with the page already open and **LIVE**. Start 10 minutes early; the Mac and
+the phones need internet.
+
+**On the Mac**
+
+1. Plug it in, and keep it awake in a spare terminal: `caffeinate -dims`
+2. Start the app (step 6) and `npm run live` (step 7). Wait for `live.json published`.
+3. Open **3D studio** → **CLIENT REVIEW** → **Share** → **Go live**, then close the dialog.
+4. Leave the 3D studio on screen. A hidden or minimised window stops drawing, and the phones stop updating.
+
+**On each phone**
+
+5. Do Not Disturb on, auto-lock as long as it allows, brightness up.
+6. Scan the QR (`docs/ar/qr-demo.png`) or open <https://shabarish001.github.io/f13shion/ar/>.
+7. Wait for the red **LIVE** badge. It appears by itself, without reloading, a few seconds after the page learns the
+   address (GitHub Pages needs 1–2 minutes the first time). If it is still missing after 3 minutes, reload once.
+8. Leave the page at the top. Tapping a garment in the gallery below leaves the live view: tap **Live** to return.
+9. If a phone locks, unlock it: the page picks the show up again on its own.
+
+**Rehearse once**
+
+10. The panel's header must count the phones (`4 clients viewing`).
+11. On one phone send `make the sleeves short`. On the Mac: **CLIENT REVIEW** → **Approve**. The phones show it within
+    about 30 s. Then type `undo that` in the command bar to put the design back.
+12. If you restart `npm run live`, the requests and votes start empty and the phones follow the new address on their
+    own (give them a minute).
 
 ## If something fails
 

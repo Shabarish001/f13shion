@@ -570,7 +570,7 @@
           : ask("live.json?t=" + Date.now()).then(function (j) { return j.url && allowed(j.url) ? j.url : null; });
         found
           .then(function (url) {
-            if (!url) return 15000;
+            if (!url) return 5000;                       // not on air yet: look again soon
             return ask(url + "/live/version?c=" + voter).then(function (v) {
               live.url = url;
               live.failures = 0;
@@ -580,9 +580,10 @@
             });
           })
           .catch(function () {
-            if (live.url && ++live.failures < 3) return 2000;
+            // a locked screen drops requests: that is not the show ending, so nothing counts while hidden
+            if (live.url && (document.hidden || ++live.failures < 3)) return 2000;
             if (live.url) lose();
-            return 15000;
+            return 5000;
           })
           .then(function (wait) {
             asking = false;
@@ -599,7 +600,11 @@
         render();
       }
 
-      document.addEventListener("visibilitychange", function () { if (!document.hidden) tick(); });
+      // back from a locked screen, another app or a lost network: ask at once, with a clean count
+      function wake() { if (!document.hidden) { live.failures = 0; tick(); } }
+      document.addEventListener("visibilitychange", wake);
+      addEventListener("pageshow", wake);
+      addEventListener("online", wake);
 
       // ---------- the review room: vote, suggest a change, see what was approved ----------
 
@@ -756,7 +761,7 @@
         sending = true;
         tickDown();
         say("Sending…");
-        post("/live/suggest", { text: idea })
+        post("/live/suggest", { text: idea, voter: voter })
           .then(function (answer) {
             var status = answer[0], j = answer[1];
             if (status === 201) {
@@ -767,10 +772,10 @@
               $("idea").value = "";
               $("idea").blur();
               counter();
-              cool(j.seconds || 30);
+              cool(j.seconds || 5);
             } else if (status === 422) say("Let’s keep it friendly. Try other words.");
             else if (status === 429 && j.error === "full") { say("So many ideas right now! Try again in a minute."); cool(60); }
-            else if (status === 429) { say("Almost! Wait a moment, then send again."); cool(j.seconds || 30); }
+            else if (status === 429) { say("Almost! Wait a moment, then send again."); cool(j.seconds || 5); }
             else say("Could not send. Try again.");
           })
           .catch(function () { say("Could not send. Try again."); })
