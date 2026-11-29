@@ -15,7 +15,9 @@
   :root { --mo-d3: 160ms; --mo-d4: 160ms; --mo-dist: 0px; --mo-rise: 0px; --mo-stagger: 0ms; }
 }
 
+:root:has(.gl) { color-scheme: light; }
 .gl {
+  color-scheme: light;
   --bg: #e9ecf0;
   --fg: #0b0c0e; --ln: rgba(11, 12, 14, .30); --pn: rgba(255, 255, 255, .82); --solid: #f6f7f9;
   --inv: #0b0c0e; --invfg: #fff; --mu: #3b414c; --blur: blur(22px) saturate(170%);
@@ -121,8 +123,9 @@ kbd { font-family: var(--mono); border: 1px solid var(--ln); padding: 1px 6px; m
 .gl-start p { margin: 0; font-size: 17px; line-height: 1.55; max-width: 540px; color: var(--mu); }
 .gl-start-form { width: 100%; max-width: 760px; display: flex; flex-direction: column; gap: 14px; position: relative; z-index: 1; }
 .gl-sweepbox { position: relative; padding: 1px; overflow: hidden; background: var(--ln); box-shadow: var(--sh); }
-.gl-sweep { position: absolute; left: 50%; top: 50%; width: 1100px; height: 1100px; transform: translate(-50%, -50%);
-  background: conic-gradient(from 0deg, transparent 0 82%, var(--fg) 90%, transparent 98%); animation: gl-sweep 3.5s linear infinite; }
+.gl-sweep { position: absolute; left: 50%; top: 50%; width: 1100px; height: 1100px; transform: translate(-50%, -50%); opacity: 0; transition: opacity .25s ease;
+  background: conic-gradient(from 0deg, transparent 0 82%, var(--fg) 90%, transparent 98%); animation: gl-sweep 3.5s linear infinite paused; }
+.gl-start-form:focus-within .gl-sweep, .gl-start-form[data-busy] .gl-sweep { opacity: 1; animation-play-state: running; }
 @keyframes gl-sweep { to { transform: translate(-50%, -50%) rotate(360deg); } }
 .gl-sweep-in { position: relative; display: flex; align-items: center; height: 66px; background: var(--solid); }
 .gl-sweep-in input { flex: 1 1 auto; min-width: 0; height: 100%; padding: 0 22px; border: 0; background: transparent; font-size: 16px; outline-offset: -2px; }
@@ -243,7 +246,7 @@ kbd { font-family: var(--mono); border: 1px solid var(--ln); padding: 1px 6px; m
 .gl-gaps h3 { font-family: var(--mono); font-size: 11px; letter-spacing: .08em; text-transform: uppercase; margin: 16px 0 6px; border-bottom: 1px solid var(--ln); padding-bottom: 4px; }
 .gl-gaps p { color: var(--mu); margin: 8px 0 0; }
 .gl-gaps ul { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; }
-.gl-gaps li { opacity: .7; } .gl-gaps li.here { opacity: 1; }
+.gl-gaps li { opacity: .88; } .gl-gaps li.here { opacity: 1; }
 .gl-gaps li b { font-weight: 600; } .gl-gaps li .gl-mono { font-size: 10px; margin-left: 6px; color: var(--mu); }
 .gl-gaps li small { color: var(--mu); }
 .gl-drop { position: absolute; inset: 0; z-index: 30; display: flex; align-items: center; justify-content: center; background: rgba(233,236,240,.85);
@@ -416,7 +419,7 @@ body:has(.gl) .edit-toast-x, body:has(.gl) .edit-toast-action { border-radius: 0
 
 /* ===================== Brand pass (Luc, 29 Nov): shader ground, plum ink, floating squares with depth ===================== */
 .gl {
-  --fg: #1a1423; --inv: #1a1423; --invfg: #fff8f1; --mu: #5b4d5d; --ink-3: #7a6c78;
+  --fg: #1a1423; --inv: #1a1423; --invfg: #fff8f1; --mu: #5b4d5d; --ink-3: #5d505f;
   --ln: rgba(26,20,35,.18); --line: rgba(26,20,35,.10); --line-strong: rgba(26,20,35,.18);
   --pn: rgba(255,252,249,.88); --solid: #fffcf9; --surface: #fffdfb; --raised: #f6ece6;
   --edge: rgba(255,255,255,.62);
@@ -464,6 +467,7 @@ body:has(.gl) .edit-toast-x, body:has(.gl) .edit-toast-action { border-radius: 0
 .gl-card { border-color: var(--line) !important; }
 .gl-card-mark { font-size: 20px; }
 .gl-more { color: #fff8f1; }
+.gl-more summary { display: inline-block; padding: 4px 10px; background: rgba(26,20,35,.76); color: #fff8f1; }
 .gl-more .gl-btn { background: var(--pn); color: var(--fg); border-color: var(--edge) !important; }
 .gl-row-c .gl-btn { background: var(--pn); backdrop-filter: var(--blur); }
 .gl-orbbar:not(.gl-orbbar--dock) { border-color: var(--edge); box-shadow: 0 24px 60px -16px rgba(26,20,35,.6); }
@@ -509,13 +513,14 @@ body:has(.gl) .edit-toast { background: #1a1423; }
 
 /* ---------- one error surface: a toast bottom right (never over a toolbar) ---------- */
 .gl > .gl-error { position: fixed; z-index: 40; left: auto; top: auto; right: 26px; bottom: 80px; transform: none; max-width: min(420px, calc(100vw - 32px));
-  background: #1a1423; color: #fff8f1; border: 0; border-left: 3px solid #e0566a; padding: 12px 40px 12px 14px; font-size: 13px; line-height: 1.4;
+  background: #1a1423; color: #fff8f1; border: 1px solid rgba(224,86,106,.55); padding: 12px 40px 12px 30px; font-size: 13px; line-height: 1.4;
   box-shadow: 0 20px 50px -12px rgba(26,20,35,.5); animation: gl-toast-in .18s ease-out; }
+.gl > .gl-error::before { content: ""; position: absolute; left: 13px; top: 17px; width: 7px; height: 7px; background: #e0566a; }
 .gl > .gl-error button { color: #fff8f1; top: 6px; }
 @keyframes gl-toast-in { from { opacity: 0; transform: translateY(6px); } }
 @media (prefers-reduced-motion: reduce) { .gl > .gl-error { animation: none; } }
-/* an edit that failed already says so in its own toast: show one, not two */
-body:has(.edit-toast--error) .gl > .gl-error { display: none; }
+/* an edit or alert that already says why suppresses duplicate global error banner */
+body:has(.edit-toast--error, .ag-card[data-status="failed"], .gl-sk-empty[role="alert"]) .gl > .gl-error { display: none; }
 body:has(.gl) .edit-toasts { top: auto; bottom: 80px; right: 26px; }
 
 /* ---------- debug text only with ?dev ---------- */
@@ -578,9 +583,19 @@ body:has(.gl) .edit-toasts, .gl > .gl-error { bottom: 132px; }
 .gl-design { cursor: default; }
 @media (max-width: 1100px) { .gl > .gl-dots { position: fixed; } .gl { padding-bottom: 60px; } }
 @media (max-width: 760px) { body:has(.gl) .edit-toasts, .gl > .gl-error { bottom: 60px; } }
-@media (max-width: 1100px) {
+@media (max-width: 1380px) { .gl .gl-sketch:has(.vr-strip) .sk-bar { left: 42%; max-width: 36%; } }
+@media (max-width: 1180px) {
   .gl .gl-sketch .sk-bar { position: static; transform: none; max-width: none; flex-wrap: wrap; }
   .gl-sketch .gl-toolbar { height: auto; flex-wrap: wrap; }
+}
+@media (max-width: 760px) {
+  .gl-foot--dock { flex-wrap: wrap; height: auto; }
+  .gl-foot--dock > .gl-cta { width: 100%; justify-content: center; height: 42px; border-top: 1px solid var(--line); }
+}
+@media (pointer: coarse) {
+  .gl-dot { width: 32px; height: 38px; }
+  .gl-dots-arrow { width: 36px; height: 36px; }
+  .gl-btn--sm { min-height: 36px; }
 }
 
 /* ---------- studio: adjustable split ---------- */

@@ -96,7 +96,7 @@ function VoteBox() {
                 <li key={i} className={vote.winner === i ? "won" : ""}>
                   {option.image && <img src={option.image} alt="" />}
                   <div className="cr-bar">
-                    <i style={{ width: `${total ? (100 * vote.votes[i]) / total : 0}%` }} />
+                    <i style={{ transform: `scaleX(${total ? vote.votes[i] / total : 0})` }} />
                     <span>{vote.winner === i ? "✓ " : ""}{option.text}</span>
                     <b>{vote.votes[i]}</b>
                   </div>

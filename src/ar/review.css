@@ -23,7 +23,7 @@
 .cr-options li { display: flex; align-items: center; gap: 6px; }
 .cr-options img { width: 38px; height: 38px; object-fit: contain; background: #fff; border: 1px solid var(--line, #ddd); flex: 0 0 auto; }
 .cr-bar { position: relative; flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; min-height: 30px; padding: 2px 8px; border: 1px solid var(--line, #ddd); background: var(--surface, #fff); overflow: hidden; }
-.cr-bar i { position: absolute; left: 0; top: 0; bottom: 0; background: #d6dbe4; transition: width .5s var(--ease, ease-out); }
+.cr-bar i { position: absolute; inset: 0; transform-origin: left; background: #d6dbe4; transition: transform .5s var(--ease, ease-out); }
 .cr-bar span { position: relative; flex: 1; overflow-wrap: anywhere; }
 .cr-bar b { position: relative; font-variant-numeric: tabular-nums; }
 .cr-options li.won .cr-bar { border-color: var(--fg, var(--ink)); }

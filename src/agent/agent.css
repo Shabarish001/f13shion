@@ -34,7 +34,8 @@
 .ag-step-l { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ag-step-n { font-family: var(--mono); font-size: 11px; color: var(--mu); overflow-wrap: anywhere; }
 .ag-step-ms { font-family: var(--mono); font-size: 11px; color: var(--mu); flex: none; }
-.ag-step--pending { opacity: .55; }
+body:not(.gl-dev) .ag-step-ms { display: none; }
+.ag-step--pending { opacity: .78; }
 .ag-step--running .ag-step-i { animation: ag-spin 1s linear infinite; display: inline-block; }
 .ag-step--done .ag-step-i { color: #1a7f37; }
 .ag-step--failed .ag-step-i, .ag-step--failed .ag-step-n { color: var(--danger, #b00020); }
@@ -58,7 +59,7 @@
 }
 @keyframes ag-ring { 50% { box-shadow: 0 0 0 9px rgba(255,106,26,.08), 0 0 30px rgba(255,106,26,.25); } }
 .ag-spot-label {
-  position: absolute; left: -2px; bottom: 100%; margin-bottom: 4px; background: #ff6a1a; color: #fff; white-space: nowrap;
+  position: absolute; left: -2px; bottom: 100%; margin-bottom: 4px; background: #c44300; color: #fff; white-space: nowrap;
   font-family: var(--mono, monospace); font-size: 10.5px; letter-spacing: .04em; padding: 2px 6px; text-transform: uppercase;
 }
 .ag-cursor {
@@ -76,6 +77,6 @@
 }
 
 /* typed commands in the docked orb bar */
-.ag-ask { display: flex; flex: 1 1 220px; min-width: 160px; border-left: 1px solid var(--ln); }
+.ag-ask { display: flex; flex: 1 1 160px; min-width: 120px; border-left: 1px solid var(--ln); }
 .ag-ask input { flex: 1; min-width: 0; border: 0; background: transparent; padding: 0 12px; font: inherit; font-size: 13px; color: inherit; outline: none; }
 .ag-ask input:focus { background: rgba(255,255,255,.5); }
