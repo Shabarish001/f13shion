@@ -315,6 +315,8 @@ function skirtPanel(o0: SkirtSpec): HalfPiece {
 interface LegSpec {
   waistQ: number; hipQ: number; hipDepth: number; rise: number; length: number; kneeY: number | null;
   knee: number; hem: number; ext: number; back: boolean; crotchDrop: number; dart?: Dart;
+  fly?: number;          // front: a point this far down the centre front where the fly zip ends
+  pocket?: [number, number];   // side-seam pocket opening: notches this far below the waist (top, bottom)
 }
 
 /** Front or back trouser leg for the left side: centre front/back at x = 0, side seam at the right. */
@@ -330,12 +332,16 @@ function legPiece(o: LegSpec): HalfPiece {
   const crotch: Pt = [-o.ext, R];
   const crotchCurve = quad(crotch, [o.back ? 1 : 0, R], [o.back ? 1 : 0, o.hipDepth]);
   const dart = o.dart ? waistDart(cbWaist, [ws, 0], o.dart) : null;
-  const poly: Pt[] = [cbWaist, ...(dart ?? []), ...sideTop, ...sideLow, [xc + o.hem / 2, o.length], [xc - o.hem / 2, o.length], ...inLow, ...crotchCurve];
+  const fly: Pt[] = !o.back && o.fly && o.fly < o.hipDepth - 0.5 ? [[0, o.fly]] : [];
+  const poly: Pt[] = [cbWaist, ...(dart ?? []), ...sideTop, ...sideLow, [xc + o.hem / 2, o.length], [xc - o.hem / 2, o.length], ...inLow, ...crotchCurve, ...fly];
+  // pocket opening notches on the side seam, at the outline point nearest each depth
+  const onSide = (y: number): Pt => sideTop.reduce((a, b) => (Math.abs(b[1] - y) < Math.abs(a[1] - y) ? b : a));
+  const pocketNotches: Pt[] = o.pocket ? [onSide(o.pocket[0]), onSide(o.pocket[1])] : [];
   return {
-    poly, grain: "v", notches: o.kneeY !== null ? [[xc + o.knee / 2, o.kneeY]] : [],
+    poly, grain: "v", notches: [...(o.kneeY !== null ? [[xc + o.knee / 2, o.kneeY] as Pt] : []), ...pocketNotches],
     keys: { waist_c: cbWaist, waist_side: [ws, 0], hip_side: [hs, o.hipDepth], hem_side: [xc + o.hem / 2, o.length],
       hem_in: [xc - o.hem / 2, o.length], crotch, c_hip: [o.back ? 1 : 0, o.hipDepth],
-      ...(dart ? { dart_l: dart[0], dart_apex: dart[1], dart_r: dart[2] } : {}) },
+      ...(dart ? { dart_l: dart[0], dart_apex: dart[1], dart_r: dart[2] } : {}), ...(fly.length ? { fly_end: fly[0] } : {}) },
   };
 }
 
@@ -352,7 +358,7 @@ const EASE: Record<string, Record<Spec["fit"], number>> = {
   coat: { slim: 16, regular: 20, oversized: 30 },
 };
 
-const CUT: Record<string, number> = { collar: 2, collar_stand: 2, cuff: 2, hood: 1 };
+const CUT: Record<string, number> = { collar: 2, collar_stand: 2, cuff: 2, hood: 1, pocket_bag: 2 };
 
 export function buildGarment(spec: Partial<Spec>, m: M, opts: { darts?: boolean } = {}): { pieces: Piece[]; seams: Seam[] } {
   const darts = !!opts.darts;
@@ -674,10 +680,17 @@ export function buildGarment(spec: Partial<Spec>, m: M, opts: { darts?: boolean 
     const kneeY = shorts ? null : R + b.inseam * 0.45;
     // the back legs take a waist dart each (not a jumpsuit's: its legs hang from the bodice)
     const legDart: Dart | undefined = darts && g !== "jumpsuit" && hipQ - waistQ > 2 ? { w: Math.round(Math.min(2.5, (hipQ - waistQ) * 0.4) * 10) / 10, len: 11 } : undefined;
+    // a fly zip down the top of the centre front (not on a jumpsuit: it opens at the back or the front bodice), and
+    // side-seam pockets when the design has pockets or names side pockets
+    const withFly = g !== "jumpsuit";
+    const flyL = Math.round(Math.min(18, b.hipDepth - 2) * 10) / 10;
+    const sidePockets = g !== "jumpsuit" && (o.pocket !== "none" || /side/.test(Object.values(spec.features ?? {}).join(" ").toLowerCase()));
+    const opening: [number, number] = [3, 3 + Math.round(16 * scale * 10) / 10];
     const mk = (back: boolean, drop: number) => legPiece({
       waistQ, hipQ, hipDepth: b.hipDepth, rise: R, length: L, kneeY,
       knee: knee / 2 + (back ? 2 : -2), hem: (shorts ? (hipQ * 2 + (back ? eb : ef)) * 0.95 : hemRound) / 2 + (back ? 1 : -1) * (shorts ? 0 : 1),
       ext: back ? eb : ef, back, crotchDrop: drop, dart: back ? legDart : undefined,
+      fly: withFly && !back ? flyL : undefined, pocket: sidePockets ? opening : undefined,
     });
     const front = mk(false, 0);
     // lower the back crotch until the back inseam matches the front's
@@ -710,10 +723,54 @@ export function buildGarment(spec: Partial<Spec>, m: M, opts: { darts?: boolean 
       if (legDart) for (const s of SIDES) B.seam(`back_dart_${s}`, "seam", 3, S(`leg_back_${s}`, "dart_l", "dart_apex"), S(`leg_back_${s}`, "dart_r", "dart_apex"),
         "Back waist dart: fold on its centre line, sew from the waist to the point, press towards centre back.");
     }
+    if (withFly) {
+      // fly: a facing on the left front, a shield (folded) on the right, the zip between them on the centre front
+      const facing: HalfPiece = { poly: [[0, 0], [4, 0], [4, flyL - 2.5], [2, flyL], [0, flyL]], grain: "v", notches: [], keys: { top: [0, 0], end: [0, flyL] } };
+      const shield: HalfPiece = { poly: [[0, 0], [7, 0], [7, flyL], [3.5, flyL + 1.5], [0, flyL]], grain: "v", notches: [], keys: { top: [0, 0], end: [0, flyL] } };
+      B.add("fly_facing", "fly_facing", "center", facing, { drape: false });
+      B.add("fly_shield", "fly_shield", "center", shield, { drape: false });
+      B.seam("fly_facing", "seam", 6, S("fly_facing", "top", "end"), S("leg_front_left", "waist_c", "fly_end"),
+        "Fly facing to the left front's centre front, interfaced; topstitch the J-curve 3.5 cm in from the edge.");
+      B.seam("fly_shield", "seam", 6, S("fly_shield", "top", "end"), S("leg_front_right", "waist_c", "fly_end"),
+        "Fold the fly shield in half lengthwise and sew it behind the right front's centre front.");
+      B.seam("fly_zip", "closure", 9, S("fly_facing", "top", "end"), S("fly_shield", "top", "end"),
+        `Zipped: a ${Math.round(flyL - 1)} cm trouser zip, one tape on the fly facing, the other on the fly shield, before the crotch seam is closed below it.`);
+    }
+    if (sidePockets) {
+      // side-seam pockets: a bag (lining, two per side) and a facing (shell) behind the opening on the back leg
+      const h = opening[1] + 12;
+      const bag: HalfPiece = { poly: [[0, 0], [16, 0], [18, h - 8], ...quad([18, h - 8], [16, h + 1], [5, h]).slice(1), [0, opening[1] + 2]],
+        grain: "v", notches: [[0, opening[0]], [0, opening[1]]], keys: { top: [0, 0], open_end: [0, opening[1] + 2] } };
+      const fac: HalfPiece = { poly: [[0, 0], [6, 0], [6, opening[1] + 4], [0, opening[1] + 4]], grain: "v", notches: [], keys: { top: [0, 0], low: [0, opening[1] + 4] } };
+      for (const s of SIDES) {
+        const mirror = s === "left" ? {} : { mirrorAx: 9 };
+        B.add(`pocket_bag_${s}`, "pocket_bag", s, bag, { drape: false, ...mirror });
+        B.add(`pocket_facing_${s}`, "pocket_facing", s, fac, { drape: false, ...(s === "left" ? {} : { mirrorAx: 3 }) });
+        const [bs] = S(`pocket_bag_${s}`, "top", "open_end"), [fs] = S(`pocket_facing_${s}`, "top", "low");
+        B.seams.push({ id: `pocket_bag_${s}`, type: "seam", order: 6, a: bs,
+          note: `Side-seam pocket: sew one bag to the front leg's side seam edge between the notches (${opening[0]} to ${opening[1]} cm below the waist) and one, with the facing on it, to the back leg's; close the side seam above and below the opening, then the bag round its curve.` });
+        B.seams.push({ id: `pocket_facing_${s}`, type: "topstitch", order: 6, a: fs,
+          note: "Pocket facing: edge-stitch it onto the back pocket bag, so shell fabric shows in the opening." });
+      }
+    }
     if (o.pocket !== "none" && g !== "jumpsuit") {
       const LB = (s: LR): [string, (k: string) => string] => [`leg_back_${s}`, (k) => k];
       patchPair(B, LB, [3, 7], "Back patch pocket: topstitch on three sides.", scale);
     }
+  }
+
+  // a wrap dress ties at the waist: a long tie on the right front's wrap point that goes round through an opening in
+  // the left side seam, a short one on the left side seam; each cut 9 cm wide, folded to a 4 cm finish
+  if (g === "dress" && o.closure === "wrap") {
+    const tie = (len: number): HalfPiece => ({ poly: [[0, 0], [len, 0], [len, 9], [0, 9]], grain: "v", notches: [[len / 2, 0]], keys: { end_a: [0, 0], end_b: [0, 9] } });
+    const longT = Math.min(135, Math.round((b.waist * 0.9 + 60) * scale)), shortT = Math.round(60 * scale);   // fits across 150 cm fabric
+    B.add("tie_long", "tie", "right", tie(longT), { drape: false });
+    B.add("tie_short", "tie", "left", tie(shortT), { drape: false });
+    const [la] = S("tie_long", "end_a", "end_b"), [sa] = S("tie_short", "end_a", "end_b");
+    B.seams.push({ id: "tie_long", type: "seam", order: 8, a: la,
+      note: `Long tie (${longT} cm): fold, sew and turn it; sew its open end to the right front's wrap point at the waist. It wraps round through a 3 cm opening left in the left side seam at the waist.` });
+    B.seams.push({ id: "tie_short", type: "seam", order: 8, a: sa,
+      note: `Short tie (${shortT} cm): sew its open end into the right side seam at the waist, to tie with the long one at the left hip.` });
   }
 
   return { pieces: toPieces(B, (pattern) => [...B.pieces.values()].filter((p) => p.pattern === pattern).length * (CUT[pattern] ?? 1)), seams: B.seams };

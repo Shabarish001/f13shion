@@ -15,6 +15,8 @@ const PARTS_OF_PATTERN: Record<string, PartName[]> = {
   bodice_front: ["bodice", "body"], bodice_back: ["bodice", "body"], skirt_front: ["skirt", "body"], skirt_back: ["skirt", "body"],
   leg_front: ["leg", "body"], leg_back: ["leg", "body"], waistband: ["waistband", "belt", "body"], neckband: ["collar", "body"],
   hood: ["hood", "body"], facing: ["lapel", "body"],
+  fly_facing: ["leg", "body"], fly_shield: ["leg", "body"], pocket_facing: ["leg", "body"], pocket_bag: ["lining", "pocket", "body"],
+  tie: ["belt", "waistband", "body"],
 };
 const FALLBACK = "#f5f5f2";
 

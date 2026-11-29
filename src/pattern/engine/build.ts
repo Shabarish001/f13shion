@@ -13,7 +13,8 @@ export const NAME_EN: Record<string, string> = {
   // other garments (src/pattern/engine/garments.ts)
   bodice_front: "Bodice front", bodice_back: "Bodice back", skirt_front: "Skirt front", skirt_back: "Skirt back",
   waistband: "Waistband", neckband: "Neckband", hood: "Hood", facing: "Front facing", leg_front: "Front leg",
-  leg_back: "Back leg",
+  leg_back: "Back leg", fly_facing: "Fly facing", fly_shield: "Fly shield", pocket_bag: "Pocket bag", pocket_facing: "Pocket facing",
+  tie: "Tie",
 };
 const FOLD_X: Record<string, number> = { yoke: 0, back: -3, collar_stand: 0, collar: 0 };
 

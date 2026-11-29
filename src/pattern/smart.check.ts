@@ -188,6 +188,27 @@ console.log("darts:");
   check(trD.seams.some((x) => x.id === "back_dart_left") && seamIssues(trD.seams).length === 0, "trousers have back waist darts");
 }
 
+console.log("trouser fly and pockets, wrap ties:");
+{
+  const tr = generatePattern({ ...spec, garment: "trousers", pocket: "none", features: { rise: "high", leg: "wide", pocket_style: "side-seam" } }, meas);
+  const ids = tr.pieces.map((p) => p.id);
+  const zip = tr.seams.find((x) => x.id === "fly_zip");
+  check(ids.includes("fly_facing") && ids.includes("fly_shield") && zip?.type === "closure" && /^Zipped/.test(zip.note ?? ""),
+    `trousers: fly facing and shield, and a closure "${zip?.note?.slice(0, 40)}…" (the pack's BOM reads "Zipped")`);
+  check(["fly_facing", "fly_shield"].every((id) => tr.pieces.find((p) => p.id === id)!.drape === false) && seamIssues(tr.seams).length === 0,
+    "the fly pieces are pattern-only (the 3D leaves them out) and every seam matches");
+  check(ids.filter((id) => /^pocket_bag_/.test(id)).length === 2 && ids.filter((id) => /^pocket_facing_/.test(id)).length === 2
+    && tr.pieces.find((p) => p.id === "pocket_bag_left")!.cutInFabric === 4,
+    "side-seam pockets (pocket_style: side-seam): a bag pair and a facing each side, 4 bags cut");
+  check(tr.pieces.find((p) => p.id === "leg_front_left")!.notches.length >= 2, "the pocket opening is notched on the side seam");
+  const plain = generatePattern({ ...spec, garment: "trousers", pocket: "none", features: {} }, meas);
+  check(!plain.pieces.some((p) => /^pocket_bag/.test(p.id)) && plain.pieces.some((p) => p.id === "fly_facing"), "no pockets asked for: none, but still a fly");
+  const dr = generatePattern({ ...spec, garment: "dress", collar: "none", pocket: "none", features: { silhouette: "wrap", neckline: "v-neck", length: "midi" } }, meas);
+  const ties = dr.pieces.filter((p) => p.pattern === "tie");
+  check(ties.length === 2 && ties.every((p) => !p.drape && p.bbox[2] - p.bbox[0] <= 135) && dr.seams.some((x) => x.id === "tie_long" && /side seam/.test(x.note ?? "")),
+    `a wrap dress has its two ties (${ties.map((p) => p.bbox[2] - p.bbox[0]).join(" and ")} cm)`);
+}
+
 console.log("DXF (AAMA):");
 {
   const pat = s();

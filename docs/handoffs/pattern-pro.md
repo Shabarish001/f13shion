@@ -163,3 +163,26 @@ Working from `docs/critique/pattern.md`. Each round is a small commit on main; p
   grade rules are ~1.5–2 cm. The cap is solved from the armhole, which grows with chest/4. Worth a look.
 - Proof: `r8-after-nest-sleeve_left.jpg`, `r8-after-nest-full.jpg` (XS 38.6 → XL 56.9 cm wide), DXF of XS–XL =
   65 blocks, 214 kB.
+
+## Round 9: trouser fly and side-seam pockets, wrap-dress ties
+Answers items 1 and 3 of `docs/handoffs/pack-patterns.md` "For B" (closure, sewing order). The coat lining is not done.
+- **Fly** (trousers, shorts; not jumpsuit): the front leg gets a `fly_end` point on its centre front, 18 cm down
+  (hipDepth − 2 at most). New pattern-only pieces (`drape: false`, so the 3D skips them): `fly_facing` (4 cm,
+  J-curve) and `fly_shield` (7 cm, folded), sewn to the left and right front CF (`fly_facing`, `fly_shield`, order
+  6). They're joined by a **`fly_zip` closure, note "Zipped: a 17 cm trouser zip …"**, so the pack's BOM / sewing
+  order pick up the zip. The crotch seam and the legs' 3D are unchanged (the extra CF point is collinear).
+- **Side-seam pockets**: when `pocket !== "none"` or a feature mentions "side" (the demo trousers have
+  `pocket: "none", pocket_style: "side-seam"`). `pocket_bag_*` (lining, `CUT 2`, so 4 bags) and `pocket_facing_*`
+  (shell). The opening is notched on both legs' side seams (3 → 19 cm below the waist, scaled). One-sided seams carry
+  the sewing notes (`pocket_bag_*` seam, `pocket_facing_*` topstitch).
+- **Wrap-dress ties**: `tie_long` (waist × 0.9 + 60, max 135 cm so it fits across 150 cm fabric) and `tie_short`
+  (60 cm). Both cut 9 cm, folded to 4, pattern-only, with one-sided seams whose notes say where they go (the long one
+  through a 3 cm opening in the left side seam).
+- Names: `NAME_EN` (build.ts), colour parts (texture.ts: ties = belt, bags = lining), `seamNames.ts` (fly, pockets,
+  ties, darts).
+- Verified in the browser: the 3D of the trousers and the wrap dress shows every draped piece (no missing). Trousers
+  went from 5 to 11 pieces, marker 39% → 46%.
+- Pack check: 0/2 here, failing on **503s from cache-only misses for new pack fetches** (shirt), not on the pattern.
+  Worth a live run.
+- Proof: `r9-after-trousers-pattern.jpg`, `r9-after-fly_facing.jpg` (fly_facing 18/18, fly_zip 18/18),
+  `r9-after-dress-pattern.jpg`.
