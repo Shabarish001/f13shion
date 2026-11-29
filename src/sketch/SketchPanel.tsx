@@ -8,7 +8,7 @@ import type { PartName, Print, Sketch } from "../contract";
 import { store, useStore } from "../store";
 import { recolorPart, setPartPrint } from "./actions";
 import { drawBackView } from "./generate";
-import { withGraphics } from "./graphics";
+import { graphicView, withGraphics } from "./graphics";
 import { redrawImported } from "./import";
 import { PhotoSlider } from "./PhotoSlider";
 import { colorDistance, hexToRgb, patternId, patternSvg, rgbToHex, SWATCHES } from "./prints";
@@ -74,6 +74,17 @@ export function SketchPanel() {
   // Graphics placed on the pattern ("put a bee on the chest") show on the drawing too, on the matching part.
   const pieces = useStore((s) => s.pieces);
   const html = useMemo(() => (sketch ? sanitize(withGraphics(sketch, pieces, view)) : ""), [sketch, pieces, view]);
+  // A graphic just added where this view can't show it ("a flame on the back" while the front is up): switch views.
+  const seenGraphics = useRef<Set<string> | null>(null);
+  useEffect(() => {
+    const now = pieces.flatMap((p) => (p.graphics ?? []).map((g) => ({ id: g.id, view: graphicView(p) })));
+    const seen = seenGraphics.current;
+    seenGraphics.current = new Set(now.map((g) => g.id));
+    if (!seen) return;                                   // first render: nothing was "just added"
+    const added = now.filter((g) => !seen.has(g.id));
+    const want = added.at(-1)?.view;
+    if (want && want !== "both" && want !== view) setSketchUi({ view: want, backError: null });
+  }, [pieces, view]);
   const idToPart = useMemo(() => {
     const m = new Map<string, PartName>();
     for (const [part, ids] of Object.entries(sketch?.parts ?? {})) for (const id of ids ?? []) m.set(id, part as PartName);

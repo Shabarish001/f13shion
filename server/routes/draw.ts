@@ -8,7 +8,7 @@
 // Errors -> { error } with a human message; 422 from F13 becomes "F13 couldn't draw that...".
 import { Router } from "express";
 import { ai, FAST, MODELS } from "../ai.ts";
-import { cachedJson, draw, F13Error } from "../f13.ts";
+import { cachedJson, draw, F13Error, peekJson, type DrawOptions } from "../f13.ts";
 import type { Garment } from "../../src/contract.ts";
 import { briefToDescription, detectGarment, negatedParts, GARMENTS, requestFor, withClosure, withView, type View } from "../../src/sketch/request.ts";
 
@@ -116,6 +116,40 @@ export async function backRequest(frontRequest: string): Promise<{ request: stri
   }
 }
 
+// ---------- demo cache compatibility ----------
+// Demo mode (CACHE_ONLY=1) replays cache/. Drawings cached before the v3 describe prompt and the back rewrite are
+// keyed by the old request wording; when the new wording is not cached yet, replay the old one instead of failing.
+
+/** The request the pre-v3 code would have sent for this brief (from the old describe cache), or null. */
+async function legacyRequest(brief: string, view: View): Promise<string | null> {
+  const key = brief.trim().replace(/\s+/g, " ");
+  const d = await peekJson<Described>("describe", `${DESCRIBE_MODEL}\n${negatedParts(key).length ? NEGATION_KEY : ""}${key}`);
+  if (!d) return null;
+  return requestFor(withClosure(d.description, brief, d.garment), view);
+}
+
+/** draw(), and on a demo-mode cache miss the first of `fallbacks` that is cached. */
+async function drawOr(request: string, opts: Omit<DrawOptions, "request">, fallbacks: () => Promise<(string | null)[]>) {
+  // Until the demo is re-warmed with the new wording, demo mode replays the old wording first, so every later step
+  // (edits, the factory pack) finds the requests it was warmed with. Remove once cache/ holds the new wording.
+  if (process.env.CACHE_ONLY === "1" && !process.env.DEMO_NEW_WORDING) {
+    for (const alt of await fallbacks()) {
+      if (!alt || alt === request) continue;
+      try { return { r: await draw({ request: alt, ...opts }), request: alt }; } catch { /* not cached: try the new wording */ }
+    }
+  }
+  try {
+    return { r: await draw({ request, ...opts }), request };
+  } catch (e) {
+    if (!(e instanceof F13Error && e.code === "cache_miss")) throw e;
+    for (const alt of await fallbacks()) {
+      if (!alt || alt === request) continue;
+      try { return { r: await draw({ request: alt, ...opts }), request: alt }; } catch { /* next */ }
+    }
+    throw e;
+  }
+}
+
 /** Express handler body shared with tests: everything except HTTP. */
 export async function drawFromBody(body: Record<string, unknown>) {
   const view: View = body.view === "back" ? "back" : "front";
@@ -129,16 +163,16 @@ export async function drawFromBody(body: Record<string, unknown>) {
     // The back is drawn from its own request (only what shows from behind); `request` stays the front one, so a
     // client holding it can ask for either view again.
     const back = view === "back" ? await backRequest(withView(asked, "front")) : null;
-    const drawn = back ? back.request : body.view ? withView(asked, view) : asked;
-    const r = await draw({ request: drawn, ...opts });
+    const wanted = back ? back.request : body.view ? withView(asked, view) : asked;
+    const { r, request: drawn } = await drawOr(wanted, opts, async () => [back ? withView(asked, "back") : null]);
     return { svg: r.svg, png: r.png, cached: r.cached, ms: r.ms, request: drawn, garment: detectGarment(asked), ...(back ? { frontRequest: withView(asked, "front"), backMs: back.ms, backModel: back.model } : {}) };
   }
   if (typeof body.brief === "string" && body.brief.trim()) {
     const d = await describeBrief(body.brief);
     const description = withClosure(d.description, body.brief, d.garment);
     const front = requestFor(description, "front");
-    const request = view === "back" ? (await backRequest(front)).request : front;
-    const r = await draw({ request, ...opts });
+    const wanted = view === "back" ? (await backRequest(front)).request : front;
+    const { r, request } = await drawOr(wanted, opts, async () => [await legacyRequest(body.brief as string, view)]);
     return {
       svg: r.svg, png: r.png, cached: r.cached, ms: r.ms, request,
       description, garment: d.garment, describeMs: d.ms, describeModel: d.model,

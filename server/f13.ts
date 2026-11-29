@@ -76,6 +76,12 @@ async function writeCache(key: string, entry: CacheEntry) {
  * A small JSON cache next to the F13 answers, for other slow steps that should replay offline
  * (brief -> request rewrite, image -> description). Key: sha1 of `input`. File: cache/<dir>/<sha1>.json.
  */
+/** Read a cachedJson entry without computing it (null on a miss). */
+export async function peekJson<T>(dir: string, input: string): Promise<T | null> {
+  const file = path.join(CACHE_DIR, dir, `${createHash("sha1").update(input).digest("hex")}.json`);
+  try { return JSON.parse(await readFile(file, "utf8")).value as T; } catch { return null; }
+}
+
 export async function cachedJson<T>(dir: string, input: string, compute: () => Promise<T>): Promise<{ value: T; cached: boolean }> {
   const file = path.join(CACHE_DIR, dir, `${createHash("sha1").update(input).digest("hex")}.json`);
   try { return { value: JSON.parse(await readFile(file, "utf8")).value as T, cached: true }; } catch { /* miss */ }

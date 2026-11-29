@@ -16,6 +16,11 @@ const union = (bs: Box[]): Box | null => bs.length
 const isBack = (p: Pick<Piece, "pattern">) => /(^|_)back\b|yoke/.test(p.pattern);
 const isSleeve = (p: Pick<Piece, "pattern">) => /sleeve|cuff/.test(p.pattern);
 
+/** The view a piece's graphics show on. */
+export function graphicView(p: Pick<Piece, "pattern">): "front" | "back" | "both" {
+  return isSleeve(p) ? "both" : isBack(p) ? "back" : "front";
+}
+
 /** A graphic's own SVG made safe to nest: its ids renamed so they never look like the drawing's parts. */
 function nested(svg: string, gid: string, x: number, y: number, w: number, h: number): string {
   const inner = svg.replace(/<\?xml[^>]*>/, "").replace(/\bid="component-(\d+)"/g, `id="${gid}-$1"`).replace(/\bdata-component-id="[^"]*"/g, "");
