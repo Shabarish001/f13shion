@@ -75,7 +75,8 @@ export async function fitcheck(view: ShirtView, garments: [string, () => void][]
     const skin: THREE.Vector3[] = [];
     view.personObject?.traverse((o) => {
       const m = o as THREE.Mesh;
-      if (!m.isMesh || !/_skin$/.test((m.material as THREE.Material).name)) return;
+      // the skin and the base trousers worn under a top (they must not show through it either)
+      if (!m.isMesh || !(/_skin$/.test((m.material as THREE.Material).name) || m.name === "base_trousers")) return;
       const P = m.geometry.getAttribute("position");
       for (let i = 0; i < P.count; i += 2) skin.push(new THREE.Vector3(P.getX(i), P.getY(i), P.getZ(i)));
     });

@@ -37,7 +37,7 @@ export interface UpdateInput {
   /** Only the textures changed (colour, print). */
   texturesOnly?: boolean;
   /** The body the pattern is drafted for: the person is shaped to its chest, waist and hip. */
-  measurements?: { chest: number; neck?: number; waist?: number; hip?: number };
+  measurements?: { chest: number; neck?: number; waist?: number; hip?: number; shoulder?: number; backLength?: number; sleeve?: number; wrist?: number };
 }
 
 const HIGHLIGHT = new THREE.Color(0xff9a1f);
@@ -378,6 +378,23 @@ export class ShirtView {
     if (input.texturesOnly && this.lastInput) this.lastInput = { ...this.lastInput, pieces: input.pieces, spec: input.spec };
     if (!input.texturesOnly) {
       this.lastInput = input;
+      // the dress form follows the pattern's body (a dress is drafted on the women's chart: chest 90, shoulder 39,
+      // neck 35), so its shoulders and neck are the person's and not the men's M
+      const mm = input.measurements;
+      if (mm && mm.neck && mm.shoulder && mm.wrist && mm.backLength && mm.sleeve && !this.poseAnim) {
+        const next = { chest: mm.chest, neck: mm.neck, backLength: mm.backLength, shoulder: mm.shoulder, sleeve: mm.sleeve, wrist: mm.wrist };
+        const cur = this.measurementsM as Record<string, number>;
+        if (Object.entries(next).some(([k, v]) => cur[k] !== v)) {
+          this.measurementsM = next;
+          this.avatarGroup.removeFromParent();
+          this.avatarGroup.traverse((o) => { const m = o as THREE.Mesh; if (m.geometry) { m.geometry.dispose(); (m.material as THREE.Material).dispose(); } });
+          this.avatar = this.baseAvatar = makeAvatar(this.measurementsM, this.body, this.armDeg);
+          this.avatarGroup = avatarMesh(this.avatar);
+          this.avatarGroup.visible = !this.person;
+          this.stage.add(this.avatarGroup);
+          this.refreshPerson();
+        }
+      }
       // what the person wears under the garment (encargo 17), and how the skin is fitted
       const g = input.spec.garment ?? "shirt";
       const next: Outfit = {

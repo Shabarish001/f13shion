@@ -876,7 +876,7 @@ function shoeGeometry(pts: V3[]): THREE.BufferGeometry | null {
   const wMax = Math.max(...half);
   for (let u = 0; u <= NU; u++) if (!half[u]) { half[u] = wMax * 0.6; mid[u] = 0; }
   // height profile (cm): collar 7.5 at the heel, instep 6.5, a low toe box
-  const height = (f: number) => f < 0.3 ? 7.5 - f * 2 : f < 0.62 ? 6.9 - (f - 0.3) * 9.5 : Math.max(2.2, 3.85 - (f - 0.62) * 2.6);
+  const height = (f: number) => f < 0.3 ? 7.2 - f * 2.5 : f < 0.6 ? 6.45 - (f - 0.3) * 9 : Math.max(1.7, 3.75 - (f - 0.6) * 5);
   const pos: number[] = [], col: number[] = [], idx: number[] = [];
   for (let u = 0; u <= NU; u++) {
     const f = u / NU, tc = t0 + L * f;
@@ -886,12 +886,15 @@ function shoeGeometry(pts: V3[]): THREE.BufferGeometry | null {
     const cx = mx + ax * tc + px * mid[u], cz = mz + az * tc + pz * mid[u];
     for (let v = 0; v < NV; v++) {
       const th = (2 * Math.PI * v) / NV, c = Math.cos(th), sn = Math.sin(th);
-      const ex = Math.sign(c) * Math.abs(c) ** 0.55, ey = Math.sign(sn) * Math.abs(sn) ** 0.7;   // a rounded box
-      const y = Math.max(0.05, h / 2 + (h / 2) * ey);
-      const sole = y < 1.3, ww = w * (sole ? 1.04 : 1);
+      const ex = Math.sign(c) * Math.abs(c) ** 0.7, ey = Math.sign(sn) * Math.abs(sn) ** (sn < 0 ? 0.35 : 0.9);   // a flat sole, a rounded upper
+      // the toe springs up a little off the floor, as a worn shoe's does
+      const spring = f > 0.85 ? ((f - 0.85) / 0.15) ** 2 * 0.9 : 0;
+      const y = Math.max(0.05, h / 2 + (h / 2) * ey) + spring * (1 - (ey + 1) / 2);
+      const sole = y < 1.4 + spring, ww = w * (sole ? 1.04 : 1);
       pos.push(cx + px * ex * ww, y, cz + pz * ex * ww);
       // white leather sneakers (linear colours): off-white uppers, a light grey rubber sole with a thin darker welt line
-      col.push(...(y < 0.35 ? [0.32, 0.32, 0.31] : sole ? (y > 1.05 ? [0.42, 0.42, 0.41] : [0.62, 0.62, 0.6]) : [0.8, 0.79, 0.76]));
+      // a gum-grey outsole, a white midsole with a thin darker welt line, off-white leather uppers
+      col.push(...(sn < -0.75 ? [0.09, 0.085, 0.08] : sn < -0.3 ? [0.6, 0.6, 0.58] : sn < -0.2 ? [0.16, 0.16, 0.15] : [0.84, 0.83, 0.8]));
     }
   }
   for (let u = 0; u < NU; u++)
