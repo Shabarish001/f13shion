@@ -91,7 +91,9 @@ function routeNear(now: ReturnType<typeof routeKey>, saved: unknown, value: Rout
   if ((value.calls ?? []).some((c) => c.name === "set_measurement") && JSON.stringify(k.measurements) !== JSON.stringify(now.measurements)) return false;
   const ids = new Set(now.pieceIds);
   return (value.calls ?? []).every((c) => {
-    const pieceId = (c.args as { pieceId?: unknown } | undefined)?.pieceId;
+    // place_graphic names its piece in pieceId, remove_piece in id.
+    const a = c.args as { pieceId?: unknown; id?: unknown } | undefined;
+    const pieceId = c.name === "remove_piece" ? a?.id : a?.pieceId;
     return typeof pieceId !== "string" || ids.has(pieceId);
   });
 }
