@@ -41,18 +41,24 @@ export function KeysPill() {
     : f === "checking" || g === "checking" ? "wait"
     : f === "missing" || f === "rejected" || g === "missing" || g === "rejected" ? (demo ? "warn" : "bad")
     : demo ? "warn" : "bad";
-  const text = f === "ok" && g === "ok" ? `Live${demo ? " · demo cache" : ""}`
-    : f === "rejected" ? `F13 key rejected (expired or wrong) — get a new one${g !== "ok" ? ` · Gemini ${WORD[g]}` : ""}${demo ? " · demo cache" : ""}`
-    : f === g ? `F13 + Gemini ${WORD[f]}${demo ? " · demo cache" : ""}`
-    : `F13 ${WORD[f]} · Gemini ${WORD[g]}${demo ? " · demo cache" : ""}`;
+  // Short on purpose (the header is tight): the full story is in the tooltip.
+  const text = f === "ok" && g === "ok" ? "Live"
+    : demo ? "Demo cache"
+    : f === "rejected" ? "F13 key rejected"
+    : g === "rejected" ? "Gemini key rejected"
+    : f === "missing" ? "No F13 key"
+    : g === "missing" ? "No Gemini key"
+    : f === "checking" || g === "checking" ? "Checking…"
+    : f === g ? `Offline` : `F13 ${WORD[f]} · Gemini ${WORD[g]}`;
   const title = [
     `F13: ${f}${h?.live?.detail?.espresso ? ` (${h.live.detail.espresso})` : ""}`,
     `Gemini: ${g}${h?.live?.detail?.gemini ? ` (${h.live.detail.gemini})` : ""}`,
+    f === "rejected" ? "The F13 key is expired or wrong: get a new one." : "",
     demo ? "Demo mode: saved drawings and answers only." : "",
     "Click to check again.",
   ].filter(Boolean).join("\n");
   return (
-    <button type="button" className={`gl-keys gl-keys--${tone}`} onClick={recheck} disabled={busy} title={title} aria-label={`Service status: ${text}. Check again`}>
+    <button type="button" className={`gl-keys gl-keys--${tone}`} onClick={recheck} disabled={busy} title={title} aria-label={`Service status: ${text}. F13 ${WORD[f]}, Gemini ${WORD[g]}. Check again`}>
       <span className="gl-keys-dot" aria-hidden="true" />{busy ? "Checking…" : text}
     </button>
   );

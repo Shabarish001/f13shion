@@ -2,7 +2,7 @@
 // flow tabs, and the floating orb bar. Every control is wired to the real app (store, Sketch, B's pattern
 // editor, C's 3D, the voice assistant, the factory pack). What the design shows but the app cannot do yet is
 // drawn as a dashed "not built" control and listed under "Missing" (gaps.ts). Owned by A (orchestrator).
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { create } from "zustand";
 import { useStore } from "../store";
 import { SketchPanel } from "../sketch/SketchPanel";
@@ -96,6 +96,9 @@ const PACK_LANGUAGES: [string, string][] = [
   ["bn", "বাংলা"], ["hi", "हिन्दी"], ["en", "English"], ["de", "Deutsch"], ["fr", "Français"], ["pl", "Polski"],
 ];
 
+const UndoIcon = () => <svg aria-hidden width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M9 14 4 9l5-5" /><path d="M4 9h10a6 6 0 0 1 0 12h-3" /></svg>;
+const SpeakerIcon = ({ off }: { off: boolean }) => <svg aria-hidden width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M4 9h4l5-4v14l-5-4H4z" />{off ? <path d="m17 9 5 6m0-6-5 6" /> : <path d="M17 8a5 5 0 0 1 0 8M19.5 5.5a8.5 8.5 0 0 1 0 13" />}</svg>;
+
 function Header({ route, onGaps, gapCount }: { route: Route; onGaps(): void; gapCount: number }) {
   const brief = useStore((s) => s.brief);
   const spec = useStore((s) => s.spec);
@@ -124,38 +127,46 @@ function Header({ route, onGaps, gapCount }: { route: Route; onGaps(): void; gap
         ))}
       </nav>
       <div className="gl-head-r">
-        <button type="button" className="gl-hbtn" disabled={!canUndo} onClick={() => useStore.getState().undo()} title="Undo the last change">Undo</button>
-        <button type="button" className="gl-hbtn" aria-pressed={!muted} onClick={() => { unlockAudio(); useSpeaker.getState().setMuted(!muted); }}
-          title={muted ? "Talk-back is off" : "Talk-back is on: the app answers out loud"}>{muted ? "Voice off" : "Voice on"}</button>
-        <select className="gl-hsel" value={lang} onChange={(e) => setLang(e.target.value)} aria-label="Factory language">
-          {PACK_LANGUAGES.map(([c, n]) => <option key={c} value={c}>{n}</option>)}
-        </select>
-        <button type="button" className="gl-hbtn gl-hbtn--inv" disabled={!brief || packing} onClick={pack}>{packing ? "Opening…" : "Factory pack"}</button>
+        <button type="button" className="gl-hbtn gl-hbtn--icon" disabled={!canUndo} onClick={() => useStore.getState().undo()} aria-label="Undo" title="Undo the last change"><UndoIcon /></button>
+        <button type="button" className="gl-hbtn gl-hbtn--icon" aria-pressed={!muted} onClick={() => { unlockAudio(); useSpeaker.getState().setMuted(!muted); }}
+          aria-label={muted ? "Voice off" : "Voice on"} title={muted ? "Talk-back is off: click to hear the answers" : "Talk-back is on: the app answers out loud"}><SpeakerIcon off={muted} /></button>
+        <span className="gl-pack">
+          <select className="gl-hsel" value={lang} onChange={(e) => setLang(e.target.value)} aria-label="Factory language" title="Language of the factory pack">
+            {PACK_LANGUAGES.map(([c, n]) => <option key={c} value={c}>{n}</option>)}
+          </select>
+          <button type="button" className="gl-hbtn gl-hbtn--inv" disabled={!brief || packing} onClick={pack}
+            title={brief ? "Open the tech pack for the factory in a new tab" : "Start a design first"}>{packing ? "Opening…" : "Factory pack"}</button>
+        </span>
         <KeysPill />
-        <button type="button" className="gl-hbtn gl-hbtn--gap" onClick={onGaps} title="What the design shows that is not built yet">Missing · {gapCount}</button>
+        <button type="button" className="gl-hbtn gl-hbtn--gap" onClick={onGaps} aria-expanded={undefined} title="What the design shows that is not built yet">Missing {gapCount}</button>
         <NotBuilt id="projects" className="gl-hbtn">Projects</NotBuilt>
-        <a className="gl-hbtn" href="/classic" title="The previous all-in-one test layout">Classic</a>
       </div>
     </header>
   );
 }
 
 // ---------- orb bar (push-to-talk for every screen, hands-free toggle, last line said) ----------
-function OrbBar({ route, mic, press, release, meter }: { route: Route; mic: string; press(): void; release(): void; meter: React.RefObject<HTMLButtonElement | null> }) {
+// Floating on the start page; docked into the footer of the main panel on the other screens, so it never covers work.
+interface Mic { mic: string; press(): void; release(): void; meter: React.RefObject<HTMLButtonElement | null> }
+const MicCtx = createContext<Mic | null>(null);
+
+function OrbBar({ docked = false, hint }: { docked?: boolean; hint?: string }) {
+  const { mic, press, release, meter } = useContext(MicCtx)!;
+  const route = useRoute((r) => r.route);
   const mode = useOrbMode(mic);
   const phase = useTalk((s) => s.phase);
   const speaking = useSpeaker((s) => s.speaking);
   const last = useChat((s) => s.lines[s.lines.length - 1]);
   const stage = useSketchUi((s) => s.stage);
   const text = mic === "recording" ? "Listening… let go when you are done."
-    : stage ?? (last ? last.text : route === "start" ? "Hold SPACE and tell me what to make." : "Hold SPACE and tell me what to change.");
+    : stage ?? hint ?? (last ? last.text : route === "start" ? "Hold SPACE and tell me what to make." : "Hold SPACE and tell me what to change.");
   return (
-    <div className={`gl-orbbar gl-orbbar--${route}`}>
-      <button type="button" ref={meter} className="gl-orbbar-orb" aria-label="Hold to talk"
+    <div className={`gl-orbbar${docked ? " gl-orbbar--dock" : ""}`}>
+      <button type="button" ref={meter} className="gl-orbbar-orb" aria-label="Hold to talk" title="Hold to talk (or hold SPACE)"
         onPointerDown={(e) => { e.preventDefault(); unlockAudio(); press(); }} onPointerUp={release} onPointerLeave={() => mic !== "idle" && release()}>
-        <Orb mode={mode} />
+        <Orb mode={mode} size={docked ? 30 : 40} />
       </button>
-      <span className="gl-orbbar-text" role="status" aria-live="polite">
+      <span className="gl-orbbar-text" role="status" aria-live="polite" title={text}>
         {text.includes("SPACE") ? <>Hold <kbd>SPACE</kbd> {text.split("SPACE ")[1]}</> : text}
       </span>
       <button type="button" className="gl-orbbar-btn" aria-pressed={phase !== "off"} onClick={() => { unlockAudio(); void toggleTalk(); }}
@@ -220,6 +231,7 @@ function Start({ mic, press, release }: { mic: string; press(): void; release():
         <summary>More designs</summary>
         <div className="gl-chips">{DESIGNS.map((d) => <button key={d} type="button" className="gl-btn" disabled={busy} onClick={() => start(d)}>{d}</button>)}</div>
       </details>
+      <OrbBar />
     </main>
   );
 }
@@ -274,12 +286,13 @@ function SketchScreen() {
             <button type="button" className="gl-btn" aria-pressed={mode === "comment"} aria-keyshortcuts="C" disabled={!hasSketch} title="Click a part and leave a comment: F13 draws a new version with it (C)" onClick={() => setMode(mode === "comment" ? "select" : "comment")}>Comment</button>
             <button type="button" className="gl-btn" aria-pressed={mode === "select" && partClick === "recolour"} aria-keyshortcuts="V" title="Click a part of the drawing to select it and recolour it or give it a print (V)" onClick={() => { setMode("select"); setSketchUi({ partClick: "recolour" }); }}>Recolour</button>
           </div>
+          <span className="gl-label gl-tool-hint">{mode === "comment" ? "Click a part to comment" : partClick === "recolour" ? "Click a part to recolour it" : "Click a part: it lights up in the pattern and 3D"}</span>
           <VersionStrip />
         </div>
         <div className="gl-sketch-body vr-host" ref={body}><SketchPanel /><PinLayer root={body} /><VersionStage /></div>
-        <div className="gl-foot">
-          <span className="gl-label">{mode === "comment" ? "Click a part to pin a comment · F13 redraws the whole garment with it as a new version" : `Click a part to select it in the pattern and 3D${partClick === "recolour" ? " and recolour it" : ""} · press C to comment on a part · front/back and SVG download are in the sketch bar`}</span>
-          <button type="button" className="gl-cta" onClick={() => go("pattern")}>Continue to pattern <Arrow /></button>
+        <div className="gl-foot gl-foot--dock">
+          <OrbBar docked />
+          <button type="button" className="gl-cta" disabled={!hasSketch} onClick={() => go("pattern")}>Continue to pattern <Arrow /></button>
         </div>
       </section>
     </div>
@@ -409,9 +422,10 @@ function PatternStats() {
   const seams = useStore((s) => s.seams.length);
   const layout = useStore((s) => s.layout);
   return (
-    <div className="gl-foot gl-mono">
-      <span>{pieces} PIECES</span><span>{seams} SEAMS</span>
-      {layout && <><span>{(layout.lengthCm / 100).toFixed(2)} M · {layout.fabricWidthCm} CM FABRIC</span><span>{Math.round(layout.usage * (layout.usage <= 1 ? 100 : 1))}% USED</span></>}
+    <div className="gl-foot gl-foot--dock">
+      <span className="gl-stats gl-mono"><span>{pieces} PIECES</span><span>{seams} SEAMS</span>
+        {layout && <><span>{(layout.lengthCm / 100).toFixed(2)} M · {layout.fabricWidthCm} CM FABRIC</span><span>{Math.round(layout.usage * (layout.usage <= 1 ? 100 : 1))}% USED</span></>}</span>
+      <OrbBar docked />
     </div>
   );
 }
@@ -496,7 +510,7 @@ function StudioScreen() {
       <section className="gl-panel gl-2d" aria-label="2D pattern window">
         <div className="gl-toolbar"><span className="gl-label">2D · CM · click a piece: it highlights in 3D</span></div>
         <div className="gl-pat-body"><PatternEditor /></div>
-        <div className="gl-foot"><NotBuilt id="segment" className="gl-btn--sm">SEGMENT · CAP ↔ ARMHOLE</NotBuilt></div>
+        <div className="gl-foot gl-foot--dock"><OrbBar docked /><NotBuilt id="segment" className="gl-btn--sm">SEGMENT</NotBuilt></div>
       </section>
       <StudioProps />
     </div>
@@ -511,7 +525,8 @@ function GapsPanel({ route, onClose }: { route: Route; onClose(): void }) {
   return (
     <div className="gl-gaps" role="dialog" aria-label="Not built yet">
       <div className="gl-gaps-head"><h2>Not built yet · {GAPS.length}</h2><button type="button" className="gl-btn" onClick={onClose}>Close</button></div>
-      <p>In the Glass design but not in the app. Dashed controls on each screen are these. Bold = on this screen.</p>
+      <p>In the Glass design but not in the app. Dashed controls on each screen are these. Bold = on this screen.
+        The old all-in-one test layout is at <a href="/classic">/classic</a>.</p>
       {order.map((s) => (
         <section key={s}>
           <h3>{title[s]}</h3>
@@ -548,16 +563,17 @@ export function GlassApp() {
     else void submitText(t);
   }, meter);
   return (
+    <MicCtx.Provider value={{ mic, press, release, meter }}>
     <div className={`gl gl--${route}`}>
       <Header route={route} onGaps={() => setGapsOpen((o) => !o)} gapCount={GAPS.length} />
       {route === "start" && <Start mic={mic} press={press} release={release} />}
       {route === "sketch" && <SketchScreen />}
       {route === "pattern" && <PatternScreen />}
       {route === "studio" && <StudioScreen />}
-      <OrbBar route={route} mic={mic} press={press} release={release} meter={meter} />
       {gapsOpen && <GapsPanel route={route} onClose={() => setGapsOpen(false)} />}
       {dragging && <div className="gl-drop">Drop the drawing to start a design</div>}
       {error && <div className="gl-error" role="alert">{error}<button type="button" onClick={() => useStore.getState().setError(null)} aria-label="Dismiss">×</button></div>}
     </div>
+    </MicCtx.Provider>
   );
 }

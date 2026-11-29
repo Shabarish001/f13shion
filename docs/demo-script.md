@@ -8,11 +8,11 @@ The same steps run automatically, with the internet off, in `npm run check:demo`
 1. Start the app in demo mode: `CACHE_ONLY=1 npm run dev`, then open http://localhost:5173.
    With `CACHE_ONLY=1`, every drawing, AI answer and pack section comes from `cache/`. Nothing needs the
    network, and nothing new can be drawn.
-2. Check the pill in the header, left of **Missing**:
+2. Check the pill in the header, left of **Missing** (hover it for the details of each key):
    - **Live** (green): F13 and Gemini both answer. The live app works too.
-   - **F13 + Gemini offline · demo cache** (amber): no network, but the demo still works from the cache.
-   - **key rejected** or **no key** (red, outside demo mode): fix `.env` before going live. Click the pill to check
-     again.
+   - **Demo cache** (amber): demo mode without a working key or network, but the demo still works from the cache.
+   - **F13 key rejected**, **No F13 key** (or the same for Gemini) (red, outside demo mode): fix `.env` before going
+     live. Click the pill to check again.
 3. Run `npm run check:demo` once (about 2 minutes). Every step must say PASS.
 
 ## The script (about 4 minutes)
