@@ -428,6 +428,20 @@ try {
   // 7c. A motif print on the whole dress, said the way Luc said it in the 3D studio
   await copilot("add flower print please", ({ s }) => ["skirt", "bodice"].every((p) => s.spec.prints[p]?.type === "f13"));
 
+  // 7d. Placement as a designer means it (docs/proof/placement): Luc's sentences on a fresh dress. Where, how many,
+  //     how big, and "bigger" that shows; a print on only part of the skirt.
+  await design(DRESS, "Wrap dress");
+  {
+    const G = () => page.evaluate(() => window.__store.getState().pieces.flatMap((p) => p.graphics.map((g) => ({ piece: p.id, pattern: p.pattern, x: g.x, y: g.y, w: g.widthCm, bottom: (g.y - p.bbox[1]) / (p.bbox[3] - p.bbox[1]) }))));
+    await copilot("I want two flowers in the bottom left corner of the dress", ({ plan }) => /two flowers/i.test(plan.steps.map((x) => x.note).join(" ")));
+    const two = await G();
+    ok(two.length === 2 && two.every((g) => /skirt/.test(g.pattern) && g.bottom > 0.75 && g.x < 0 && g.w >= 7), `two flowers at the bottom left of the skirt (viewer's left = wearer's right, x < 0): ${two.map((g) => `${g.piece} (${g.x}, ${g.y}) ${g.w} cm`).join("; ")}`);
+    await copilot("make them bigger", () => true);
+    const big = await G();
+    ok(big.length === 2 && big.every((g, i) => g.w >= two[i].w * 1.4), `"make them bigger" grows both ×1.5: ${two.map((g) => g.w).join("/")} → ${big.map((g) => g.w).join("/")} cm`);
+    await copilot("Make the bottom half of the skirt flower-printed", ({ s }) => s.spec.prints.skirt?.type === "f13" && s.spec.prints.skirt.zone?.y0 === 0.5 && !s.spec.prints.bodice);
+  }
+
   // 8. The German hoodie
   await design(HOODIE, "Grauer Hoodie");
 

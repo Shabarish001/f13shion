@@ -1,0 +1,38 @@
+{
+ "input": {
+  "v": 1,
+  "model": "gemini-4-argon",
+  "lang": "tr",
+  "strings": [
+   "Zipper foot, 301 lockstitch, 6 mm from the teeth; invisible zip with the invisible-zip foot",
+   "Thread",
+   "100% spun polyester, Tex 27 (ticket 120), colour matched to the main fabric; topstitching Tex 40",
+   "Needles: spun polyester Tex 27; loopers: textured polyester Tex 18, colour matched",
+   "Trims and labels",
+   "Trim",
+   "Size and type",
+   "Placement",
+   "18L (11.5 mm), 4-hole, 2 mm thick; collar points 14L (9 mm)",
+   "32L (20 mm) front, 24L (15 mm) inside and sleeve, 4-hole or shank"
+  ],
+  "steps": []
+ },
+ "value": {
+  "strings": [
+   "Fermuar ayağı, 301 düz dikiş, dişlerden 6 mm; gizli fermuar ayağı ile gizli fermuar",
+   "İplik",
+   "%100 kesik elyaf polyester, Tex 27 (no 120), ana kumaşla ton sür ton; çima/gaze Tex 40",
+   "İğneler: kesik elyaf polyester Tex 27; lüperler: tekstüre polyester Tex 18, ton sür ton",
+   "Aksesuarlar ve etiketler",
+   "Aksesuar",
+   "Boy ve tip",
+   "Yerleşim",
+   "18L (11.5 mm), 4 delikli, 2 mm kalınlık; yaka uçları 14L (9 mm) API",
+   "Ön 32L (20 mm), iç ve kol 24L (15 mm), 4 delikli veya ayaklı"
+  ],
+  "steps": [],
+  "complete": true
+ },
+ "ms": 13201,
+ "savedAt": "2026-11-29T08:51:49.464Z"
+}

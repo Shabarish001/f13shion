@@ -5,6 +5,7 @@ import { provideHooks } from "../voice/router";
 import { STOP_PLAN } from "../voice/router";
 import type { Call } from "../voice/tools";
 import { graphicCommand, type GraphicOp } from "./intent";
+import { placementPlan } from "./plan";
 import { dispatchGraphic, resolveGraphic, runRegion } from "./ops";
 import { region, setRegion } from "./state";
 import { useVersions } from "../versions/store";
@@ -15,7 +16,7 @@ export function opCall(op: GraphicOp, target: string | null): Call {
   const t = target ?? undefined;
   switch (op.op) {
     case "resize": return { name: "resize_graphic", args: { target: t, factor: op.factor, widthCm: op.widthCm } };
-    case "move": return { name: "move_graphic", args: { target: t, dx: op.dx, dy: op.dy, to: op.to, centre: op.centre } };
+    case "move": return { name: "move_graphic", args: { target: t, dx: op.dx, dy: op.dy, to: op.to, centre: op.centre, steps: op.steps } };
     case "rotate": return { name: "rotate_graphic", args: { target: t, deg: op.deg, absolute: op.absolute } };
     case "remove": return { name: "remove_graphic", args: { target: t } };
   }
@@ -25,7 +26,9 @@ export function opCall(op: GraphicOp, target: string | null): Call {
 export function graphicPlan(text: string): Call[] | null {
   if (!resolveGraphic(null)) return null;
   const { labels, selected, last } = region();
-  const cmd = graphicCommand(text, [...new Set(Object.values(labels))], Boolean(selected || last));
+  // after a reload the labels are gone: the motifs' own words still name them ("flower")
+  const named = [...new Set(Object.values(labels))];
+  const cmd = graphicCommand(text, named.length ? named : ["logo", "flower", "bee", "star", "heart", "graphic"], Boolean(selected || last) || /\b(them|they|those|these)\b/i.test(text));
   if (!cmd) return null;
   // name the graphic it acts on ("Resize logo"), so the card and the voice say what moves
   const hit = resolveGraphic(cmd.target);
@@ -43,7 +46,8 @@ export function installRegion() {
       if (STOP_PLAN.test(text) || UNDO.test(text)) return false;
       const draft = region().draft;
       if (draft) { await runRegion(text, draft, source === "voice" ? "voice" : "text"); return true; }
-      const calls = graphicPlan(text);
+      // a new motif somewhere named or a print on part of the garment, before "move them right"-style edits
+      const calls = placementPlan(text) ?? graphicPlan(text);
       if (!calls) return false;
       const { runPlan } = await import("../agent/runner");
       await runPlan(`“${text}”`, calls, { source, routeMs: 0, model: "local" });

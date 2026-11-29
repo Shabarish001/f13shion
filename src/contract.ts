@@ -13,6 +13,11 @@
 //       ("navy floral print on the collar"); it shows only on that part's pieces, in the sketch, 2D and 3D.
 // v2.4: Piece.edgeSaCm (optional): seam allowance per outline segment (segment i = outline[i] -> outline[i+1]),
 //       e.g. a 3 cm hem on a skirt. Absent = seamAllowanceCm everywhere. Cut line: src/pattern/allowance.ts cutLine().
+// v2.5: Print.zone (optional): the print covers only part of each of that part's pieces ("the bottom half of the
+//       skirt", "a border along the hem", "only the left side", "fading up from the hem"). Absent = all over, as
+//       before. Every surface reads it through src/pattern/look.ts zoneRect / zoneFade: the sketch fill, the 2D
+//       pattern, the 3D texture and the factory pack.
+// v2.5: Graphic.clip (optional): a graphic cut by its piece's outline (an engineered placement artwork).
 
 export type Size = "XS" | "S" | "M" | "L" | "XL";
 export type Garment =
@@ -36,6 +41,17 @@ export interface Print {
   widthCm: number;           // stripe width / dot size; "f13": the tile's width on the fabric
   svg?: string;              // v2.4, "f13" only: F13's seamless repeat tile
   motif?: string;            // v2.4, "f13" only: what was asked for, e.g. "navy floral"
+  zone?: PrintZone;          // v2.5: only part of each piece (absent = all over)
+}
+
+/** v2.5: where on each of its part's pieces a print goes. */
+export interface PrintZone {
+  /** The band, as fractions of the piece's height: 0 = its top edge, 1 = its hem. The print covers y0..y1. */
+  y0: number; y1: number;
+  /** One side of the centre line only, the WEARER's side ("left" = +x in piece cm). Absent = both sides. */
+  side?: "left" | "right";
+  /** The print thins out going up (from y1 towards y0) or down. Absent = even. */
+  fade?: "up" | "down";
 }
 
 export interface Spec {
@@ -73,6 +89,9 @@ export interface Graphic {
   x: number; y: number;      // centre, in piece coordinates (cm)
   widthCm: number;
   rotateDeg: number;
+  /** v2.5: cut by the piece's outline, so it may run off the edges (a large engineered placement artwork:
+   *  "flowers blooming up from the bottom left"). Absent = kept whole inside the piece, off the seams. */
+  clip?: boolean;
 }
 
 export interface Piece {

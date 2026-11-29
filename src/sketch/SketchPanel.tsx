@@ -142,7 +142,8 @@ export function SketchPanel() {
       const avg = rgbs.length ? rgbToHex([0, 1, 2].map((i) => rgbs.reduce((s, c) => s + c[i], 0) / rgbs.length)) : null;
       const want = !specBusy ? colors[part] : undefined;
       const recolor = want && (!avg || colorDistance(want, avg) > RECOLOR_THRESHOLD) ? want : null;
-      const fill = prints[part] ? `url(#${patternId(part)})` : recolor;
+      // a zoned print (contract v2.5) keeps the part's colour; the print goes on top, only in its zone (below)
+      const fill = prints[part] && !prints[part]!.zone ? `url(#${patternId(part)})` : recolor;
       const shownColor = recolor ?? avg;
       if (shownColor) nowShown[part] = shownColor;
       for (const el of shapes) {
@@ -166,6 +167,78 @@ export function SketchPanel() {
     }
 
     setShown((prev) => (JSON.stringify(prev) === JSON.stringify(nowShown) ? prev : nowShown));
+
+    // Zoned prints: the part's shapes as a clip, the print's pattern over the zone's box (side, band, fade).
+    svg.querySelector("g#f13-zone-prints")?.remove();
+    const zoned = (Object.entries(prints) as [PartName, Print][]).filter(([part, p]) => p?.zone && sketch.parts[part]?.length && !hidden.includes(part));
+    if (zoned.length) {
+      const NS = "http://www.w3.org/2000/svg";
+      const layer = document.createElementNS(NS, "g");
+      layer.id = "f13-zone-prints";
+      layer.setAttribute("pointer-events", "none");
+      const defs2 = document.createElementNS(NS, "defs");
+      layer.appendChild(defs2);
+      for (const [part, p] of zoned) {
+        const groups = (sketch.parts[part] ?? []).map((id) => svg.querySelector<SVGGElement>(`#${CSS.escape(id)}`)).filter((g): g is SVGGElement => !!g && g.style.display !== "none");
+        if (!groups.length) continue;
+        let bb: DOMRect[] = [];
+        try { bb = groups.map((g) => g.getBBox()); } catch { continue; }
+        const x0 = Math.min(...bb.map((b) => b.x)), y0 = Math.min(...bb.map((b) => b.y));
+        const x1 = Math.max(...bb.map((b) => b.x + b.width)), y1 = Math.max(...bb.map((b) => b.y + b.height));
+        const z = p.zone!;
+        let lx = x0, rx = x1;
+        if (z.side && part !== "sleeve" && part !== "cuff") {
+          // wearer's left = the viewer's right on the front view, the viewer's left on the back view
+          const viewerRight = (z.side === "left") === (view !== "back");
+          const mid = (x0 + x1) / 2;
+          if (viewerRight) lx = mid; else rx = mid;
+        }
+        const ty0 = y0 + (y1 - y0) * z.y0, ty1 = y0 + (y1 - y0) * z.y1;
+        const clip = document.createElementNS(NS, "clipPath");
+        clip.id = `f13-zone-clip-${part}`;
+        for (const g of groups) for (const el of g.querySelectorAll<SVGElement>(SHAPES)) {
+          if (el.getAttribute("data-orig-fill") === "none") continue;
+          const c = el.cloneNode(false) as SVGElement;
+          c.removeAttribute("id");
+          const tr = el.getAttribute("transform");
+          if (tr) c.setAttribute("transform", tr);
+          clip.appendChild(c);
+        }
+        defs2.appendChild(clip);
+        const rect = document.createElementNS(NS, "rect");
+        rect.setAttribute("x", String(lx)); rect.setAttribute("y", String(ty0));
+        rect.setAttribute("width", String(Math.max(0, rx - lx))); rect.setAttribute("height", String(Math.max(0, ty1 - ty0)));
+        rect.setAttribute("fill", `url(#${patternId(part)})`);
+        if (z.fade) {
+          const grad = document.createElementNS(NS, "linearGradient");
+          grad.id = `f13-zone-fade-${part}`;
+          grad.setAttribute("gradientUnits", "userSpaceOnUse");
+          grad.setAttribute("x1", "0"); grad.setAttribute("x2", "0"); grad.setAttribute("y1", String(ty0)); grad.setAttribute("y2", String(ty1));
+          const up = z.fade === "up";
+          for (const [o, a] of [[0, up ? 0 : 1], [0.5, 0.9], [1, up ? 1 : 0]] as const) {
+            const st = document.createElementNS(NS, "stop");
+            st.setAttribute("offset", String(o)); st.setAttribute("stop-color", "#fff"); st.setAttribute("stop-opacity", String(a));
+            grad.appendChild(st);
+          }
+          defs2.appendChild(grad);
+          const mask = document.createElementNS(NS, "mask");
+          mask.id = `f13-zone-mask-${part}`;
+          mask.setAttribute("maskUnits", "userSpaceOnUse");
+          const mr = rect.cloneNode() as SVGElement;
+          mr.setAttribute("fill", `url(#${grad.id})`);
+          mask.appendChild(mr);
+          defs2.appendChild(mask);
+          rect.setAttribute("mask", `url(#${mask.id})`);
+        }
+        const g = document.createElementNS(NS, "g");
+        g.setAttribute("clip-path", `url(#${clip.id})`);
+        g.setAttribute("data-zone-part", part);
+        g.appendChild(rect);
+        layer.appendChild(g);
+      }
+      const placed = svg.querySelector('g[data-graphics="placed"]');
+      if (placed) svg.insertBefore(layer, placed); else svg.appendChild(layer);
+    }
 
     // Ruled out: removed (sleeves, collar...) or painted over in the fabric colour (buttons, pockets: F13 cuts
     // holes for them into the part underneath, so removing them would leave white dots).

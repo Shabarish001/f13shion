@@ -20,7 +20,11 @@ const pathOf = (p: Piece, dx = 0, dy = 0) => "M" + p.outline.map(([x, y]) => `${
 /** Printable tile: fits inside A4 (186 × 269 mm) and Letter (192 × 251 mm) with the pack's page margins. */
 export const TILE = { w: 17, h: 23 };
 
-export interface PieceLabels { name: string; cut: string; size: string; sa: string; grain: string; note?: string }
+export interface PieceLabels {
+  name: string; cut: string; size: string; sa: string; grain: string; note?: string;
+  /** contract v2.5: a print on only part of this piece: the zone (piece cm) and its words ("flower print, bottom 50 %") */
+  printZone?: { rect: [number, number, number, number]; label: string };
+}
 
 function inside(o: [number, number][], x: number, y: number) {
   let c = false;
@@ -44,6 +48,17 @@ export function labelAt(p: Piece): [number, number] {
   return p.grain === "vertical" ? [cx - Math.min(w * 0.2, 4) + fs * 0.8, cy - fs] : [cx, cy - Math.min(h * 0.2, 2)];
 }
 
+/** A zoned print's area on the piece (contract v2.5): hatched, framed and labelled, so the factory knows where it goes. */
+function zoneArt(l: PieceLabels, dx: number, dy: number): string {
+  if (!l.printZone) return "";
+  const [x0, y0, x1, y1] = l.printZone.rect;
+  const id = `zh-${Math.round((x0 + dx) * 10)}-${Math.round((y0 + dy) * 10)}`;
+  const fs = Math.max(0.7, Math.min(1.2, (x1 - x0) / 25));
+  return `<pattern id="${id}" patternUnits="userSpaceOnUse" width="1.2" height="1.2" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="1.2" stroke="#c2185b" stroke-width="0.08" opacity="0.5"/></pattern>` +
+    `<rect x="${f(x0 + dx)}" y="${f(y0 + dy)}" width="${f(x1 - x0)}" height="${f(y1 - y0)}" fill="url(#${id})" stroke="#c2185b" stroke-width="0.08" stroke-dasharray="0.6 0.3"/>` +
+    `<text x="${f(x0 + dx + 0.6)}" y="${f(y0 + dy + fs * 1.3)}" font-size="${f(fs)}" fill="#c2185b" ${FONT}>${esc(l.printZone.label)}</text>`;
+}
+
 /** One piece at true scale, offset by (dx, dy). */
 export function pieceArt(p: Piece, marks: ReturnType<typeof marksOf>, l: PieceLabels, dx = 0, dy = 0): string {
   const d = pathOf(p, dx, dy);
@@ -57,9 +72,12 @@ export function pieceArt(p: Piece, marks: ReturnType<typeof marksOf>, l: PieceLa
     marksSvg(marks.get(p.id) ?? [], dx, dy),
     ...p.graphics.map((g) => {
       const gw = g.widthCm, gh = gw / svgAspect(g.svg);
-      return `<image href="${esc(svgDataUrl(g.svg))}" x="${f(g.x + dx - gw / 2)}" y="${f(g.y + dy - gh / 2)}" width="${f(gw)}" height="${f(gh)}" ` +
+      const img = `<image href="${esc(svgDataUrl(g.svg))}" x="${f(g.x + dx - gw / 2)}" y="${f(g.y + dy - gh / 2)}" width="${f(gw)}" height="${f(gh)}" ` +
         `transform="rotate(${g.rotateDeg} ${f(g.x + dx)} ${f(g.y + dy)})"/>`;
+      // contract v2.5: an engineered artwork is cut by the sewing line
+      return g.clip ? `<clipPath id="clip-${esc(p.id)}-${esc(g.id)}"><path d="${d}"/></clipPath><g clip-path="url(#clip-${esc(p.id)}-${esc(g.id)})">${img}</g>` : img;
     }),
+    zoneArt(l, dx, dy),
   ];
   // notches: a 1 cm cut across the cut line, square to the edge
   // the slit is B's (notchSlit: from the cut line in, at that edge's own allowance); drawn 0.4 cm past the cut line

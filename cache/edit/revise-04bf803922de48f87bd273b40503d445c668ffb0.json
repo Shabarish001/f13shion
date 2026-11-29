@@ -1,0 +1,37 @@
+{
+ "kind": "revise",
+ "key": {
+  "v": "f86e8d8aea083e2587e55772299272a8ba9eccc6",
+  "model": "gemini-3.8-flash",
+  "garment": "skirt",
+  "brief": "Grey school knee-length skirt with a left side slit",
+  "request": "a grey school knee-length skirt, the hem just below the knee, featuring a slit along the left side seam, front view, laid flat",
+  "change": "box pleats"
+ },
+ "value": {
+  "brief": "Grey school knee-length skirt with box pleats",
+  "request": "a grey school knee-length skirt, the hem just below the knee, featuring a slit along the left side seam, featuring structured box pleats around the skirt, front view, laid flat",
+  "retryRequest": null,
+  "patch": {
+   "fields": {},
+   "features": {
+    "pleats": "box"
+   },
+   "colors": {}
+  },
+  "changed": [
+   "pleats"
+  ],
+  "keepColors": true,
+  "want": {},
+  "edits": [
+   {
+    "find": "",
+    "replace": "featuring structured box pleats around the skirt"
+   }
+  ],
+  "model": "gemini-3.8-flash",
+  "ms": 2703
+ },
+ "savedAt": "2026-11-29T08:52:37.381Z"
+}

@@ -384,7 +384,10 @@ async function executePlan(title: string, calls: Call[], opts: RunOpts = {}): Pr
       if (desc?.note) after.push(desc.note);
       const sim = results.find((r) => r.name === "simulate" && r.ok && (r.data as { status?: string } | undefined)?.status === "settled");
       if (sim) after.push(pick(lang, ["It's settled.", "Es hat sich gesetzt.", "Ya se asentó."]));
-      const slow = results.filter((r) => r.ok && ["change_design", "place_graphic", "comment"].includes(r.name));
+      // placements and part-only prints say exactly what went where ("Two flowers, 10–12 cm, at the bottom left of the skirt")
+      const told = results.filter((r) => r.ok && r.note && (r.name === "place_graphic" || (r.name === "set_print" && / print on the /.test(r.note))));
+      for (const r of told) after.push(r.note!.replace(/[.\s]*$/, "."));
+      const slow = results.filter((r) => r.ok && ["change_design", "place_graphic", "comment"].includes(r.name) && !told.includes(r));
       if (slow.length) after.push(pick(lang, ["Done, the new drawing is in.", "Fertig, die neue Zeichnung ist da.", "Listo, el nuevo dibujo está."]));
     }
     if (after.length) void speak(after.join(" "));

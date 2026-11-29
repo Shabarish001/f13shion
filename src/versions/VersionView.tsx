@@ -135,7 +135,7 @@ export function VersionSvg({ sketch, spec, pin, label }: { sketch: Sketch; spec?
         const avg = rgbs.length ? rgbToHex([0, 1, 2].map((i) => rgbs.reduce((s, c) => s + c[i], 0) / rgbs.length)) : null;
         const want = spec.colors?.[part];
         const recolor = want && (!avg || colorDistance(want, avg) > VER_RECOLOR_THRESHOLD) ? want : null;
-        const fill = spec.prints?.[part] ? `url(#${uid}-${patternId(part)})` : recolor;
+        const fill = spec.prints?.[part] && !spec.prints[part]!.zone ? `url(#${uid}-${patternId(part)})` : recolor;
         for (const el of shapes) {
           const orig = el.getAttribute("data-orig-fill");
           if (fill && orig !== "none") el.setAttribute("fill", fill);

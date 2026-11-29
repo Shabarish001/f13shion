@@ -142,6 +142,8 @@ export function phrase(a: Act, lang: Lang): string {
       const type = String(args.type ?? "none");
       const motif = String(args.motif ?? "");
       const pr = type === "motif" ? L(lang, [`${motif} print`, `${motif}-Muster`, `estampado ${motif}`, `estampa ${motif}`]) : L(lang, PRINT[type] ?? same(type));
+      // a print on only part of the garment (src/region/spot.ts zones): never "all over"
+      if (typeof args.zone === "string" && args.zone) return L(lang, [`${cap(pr)}, only where you said.`, `${cap(pr)}, nur dort.`, `${cap(pr)}, solo ahí.`, `${cap(pr)}, só ali.`]);
       if (part === "all") {
         return type === "none"
           ? L(lang, ["No print.", "Kein Muster mehr.", "Sin estampado.", "Sem estampa."])

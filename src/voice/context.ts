@@ -245,7 +245,8 @@ export function turnFromCalls(text: string, calls: Call[], o: { where?: string; 
       case "place_graphic": {
         const label = canonicalMotif(c.args.prompt).replace(/"/g, "");
         turn.pieceId = c.args.pieceId;
-        turn.where ??= name(c.args.pieceId);
+        // a place said in words (src/region/spot.ts: "bottom left corner of the dress") has no pieceId
+        turn.where ??= c.args.pieceId ? name(c.args.pieceId) : c.args.where ?? "the garment";
         turn.graphic = { label, prompt: c.args.prompt, x: c.args.x, y: c.args.y, widthCm: c.args.widthCm };
         const missing = missingElements(text, c.args.prompt);
         turn.missing = missing.length ? missing : undefined;

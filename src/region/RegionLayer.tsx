@@ -258,7 +258,7 @@ function GraphicHits({ sketch, pieces, view, geom, selected }: {
           : <button key={g.id} type="button" className="rg-hit" data-testid="graphic-hit" data-graphic={g.id}
               aria-label={`${graphicLabel(g.id)} on the ${p.name.toLowerCase()}, ${cm(g.widthCm)} wide: select to move or resize`}
               style={{ left: c.x - w / 2, top: c.y - h / 2, width: w, height: h, transform: `rotate(${box!.rot}deg)` }}
-              onClick={(e) => { e.stopPropagation(); setRegion({ selected: { pieceId: p.id, graphicId: g.id }, last: g.id }); }} />;
+              onClick={(e) => { e.stopPropagation(); setRegion({ selected: { pieceId: p.id, graphicId: g.id }, last: g.id, picked: g.id }); }} />;
       })}
     </>
   );

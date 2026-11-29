@@ -8,7 +8,7 @@ import { PALETTE } from "../spec/colors";
 export type Placement = "chest" | "left chest" | "right chest" | "back" | "left sleeve" | "right sleeve" | "pocket";
 export type GraphicOp =
   | { op: "resize"; factor?: number; widthCm?: number }
-  | { op: "move"; dx?: number; dy?: number; to?: Placement; centre?: boolean }
+  | { op: "move"; dx?: number; dy?: number; to?: Placement; centre?: boolean; steps?: boolean }
   | { op: "rotate"; deg: number; absolute?: boolean }
   | { op: "remove" };
 
@@ -32,12 +32,12 @@ function length(t: string): number | null {
 
 // Words that point at a graphic. "it" only counts when the caller says a graphic is in play.
 const GRAPHIC_NOUN = /\b(logo|logos|graphic|graphics|motif|motiv|emblem|badge|patch|print|embroidery|stickerei|bordado|gr[aá]fico|lettering|text|schriftzug|aufdruck|dibujo|icon)\b/i;
-const IT = /\b(it|that|this one|es|ihn|das|lo|la|eso)\b/i;
+const IT = /\b(it|that|this one|them|they|those|these|both|es|ihn|das|sie|lo|la|los|las|eso)\b/i;
 
 const BIGGER = /\b(bigger|larger|enlarge|grow|scale up|größer|grösser|vergrößer\w*|gross|más grande|mas grande|agrand\w*|ampl[ií]a\w*)\b/i;
 const SMALLER = /\b(smaller|shrink|reduce|scale down|tinier|kleiner|verkleiner\w*|más pequeñ[oa]|mas pequeñ[oa]|más chic[oa]|reduc\w*|achic\w*)\b/i;
 const A_BIT = /\b(a (little|bit|touch)|slightly|a tad|etwas|ein (bisschen|wenig)|leicht|un poco|ligeramente)\b/i;
-const A_LOT = /\b(much|a lot|way|lots|viel|deutlich|mucho|bastante)\b/i;
+const A_LOT = /\b(much|a lot|way|lots|far|viel|deutlich|mucho|bastante)\b/i;
 const DOUBLE = /\b(twice|double|2x|two times|doppelt|zweimal|el doble|dos veces)\b/i;
 const HALF = /\b(half|halb|halbe|la mitad|mitad)\b/i;
 const PCT = /(\d+)\s*%\s*(bigger|larger|smaller|größer|kleiner|más grande|más pequeño)/i;
@@ -117,8 +117,9 @@ export function graphicCommand(text: string, labels: string[], inPlay: boolean):
 
   const anyDir = dirs.up || dirs.down || ((dirs.left || dirs.right) && !place);
   if (anyDir && (MOVE.test(t) || bare || refers)) {
-    const d = len ?? (A_BIT.test(t) ? 1 : 2);
-    ops.push({ op: "move", dx: dirs.left ? -d : dirs.right ? d : 0, dy: dirs.up ? -d : dirs.down ? d : 0 });
+    // no distance said: a step sized to the piece (src/region/ops.ts), half a step for "a bit", two for "a lot"
+    const d = len ?? (A_BIT.test(t) ? 0.5 : A_LOT.test(t) ? 2 : 1);
+    ops.push({ op: "move", dx: dirs.left ? -d : dirs.right ? d : 0, dy: dirs.up ? -d : dirs.down ? d : 0, ...(len == null ? { steps: true } : {}) });
   }
 
   // size
@@ -126,8 +127,9 @@ export function graphicCommand(text: string, labels: string[], inPlay: boolean):
   if (pct) ops.push({ op: "resize", factor: /smaller|kleiner|pequeño/i.test(pct[2]) ? 1 - +pct[1] / 100 : 1 + +pct[1] / 100 });
   else if (DOUBLE.test(t)) ops.push({ op: "resize", factor: 2 });
   else if (HALF.test(t)) ops.push({ op: "resize", factor: 0.5 });
-  else if (BIGGER.test(t)) ops.push({ op: "resize", factor: A_BIT.test(t) ? 1.12 : A_LOT.test(t) ? 1.6 : 1.25 });
-  else if (SMALLER.test(t)) ops.push({ op: "resize", factor: A_BIT.test(t) ? 0.88 : A_LOT.test(t) ? 0.6 : 0.8 });
+  // "bigger" has to show: x1.5 (a bit x1.2, much x2); "smaller" the inverse
+  else if (BIGGER.test(t)) ops.push({ op: "resize", factor: A_BIT.test(t) ? 1.2 : A_LOT.test(t) ? 2 : 1.5 });
+  else if (SMALLER.test(t)) ops.push({ op: "resize", factor: A_BIT.test(t) ? 0.83 : A_LOT.test(t) ? 0.5 : 0.67 });
   else if (len != null && !anyDir && (WIDE.test(t) || SET_SIZE.test(t) || bare)) ops.push({ op: "resize", widthCm: len });
 
   return ops.length ? { target: label, ops } : null;

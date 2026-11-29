@@ -105,7 +105,12 @@ function segment(a: Act, lang: Lang): string {
       const c = typeof g.change === "string" ? g.change.trim().replace(/[.!]+$/, "") : "";
       return L(lang, [c ? `a redraw with ${c}` : "a redraw", "eine neue Zeichnung", "un nuevo dibujo", "um novo desenho"]);
     }
-    case "place_graphic": return L(lang, [`a ${canonicalMotif(String(g.prompt ?? ""))}`, "ein Motiv", "un motivo", "um motivo"]);
+    case "place_graphic": {
+      if (g.artwork) return L(lang, ["a placement artwork", "ein Platzierungsmotiv", "un estampado colocado", "uma estampa localizada"]);
+      const n = Number(g.count ?? 1), m = canonicalMotif(String(g.prompt ?? ""));
+      const many = n > 1 ? `${["", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"][n] ?? n} ${/s$/.test(m) ? m : /y$/.test(m) ? m.replace(/y$/, "ies") : `${m}s`}` : `a ${m}`;
+      return L(lang, [many, n > 1 ? `${n} Motive` : "ein Motiv", n > 1 ? `${n} motivos` : "un motivo", n > 1 ? `${n} motivos` : "um motivo"]);
+    }
     case "resize_graphic": case "move_graphic": case "rotate_graphic": case "remove_graphic": {
       const t = String(g.target ?? "") || L(lang, ["graphic", "Motiv", "motivo", "motivo"]);
       return L(lang, [`the ${t}`, `das ${t}`, `el ${t}`, `o ${t}`]);
@@ -186,21 +191,29 @@ export function stepLabel(a: Act): string {
     case "describe_screen": return "Look at the screen";
     case "say": case "reply": return String(g.message ?? "");
     case "change_design": return `Redraw · ${String(g.change ?? "")}`;
-    case "place_graphic": return `Add ${canonicalMotif(String(g.prompt ?? ""))} → ${humanPiece(String(g.pieceId ?? ""))}`;
+    case "place_graphic": {
+      if (g.artwork) return `Placement artwork · ${String(g.prompt ?? "")}`.slice(0, 90);
+      const n = Number(g.count ?? 1);
+      const m = canonicalMotif(String(g.prompt ?? ""));
+      const where = typeof g.where === "string" && g.where ? "where you said" : humanPiece(String(g.pieceId ?? ""));
+      return `Add ${n > 1 ? `${n} × ` : ""}${m} → ${where}`;
+    }
     case "set_size": return `Size ${g.size}`;
     case "set_measurement": return `${String(g.name)} ${g.cm} cm`;
     case "recolor": return `${g.part === "all" ? "All" : cap(part(g.part, "en"))} ${String(g.colorName || g.color)}`;
     case "set_print": {
       const m = String(g.motif || "motif").trim();
       const what = g.type === "motif" ? (/\bprint$/i.test(m) ? m : `${m} print`) : String(g.type);
+      if (typeof g.zone === "string" && g.zone) return `${what} · only ${g.zone.replace(/^(make|put|add|give|print)\s+/i, "").replace(/^only\s+/i, "").slice(0, 60)}`;
       return `${what} on ${g.part === "all" ? "all" : part(g.part, "en")}`;
     }
     case "undo": return Number(g.steps ?? 1) > 1 ? `Undo ${g.steps} steps` : "Undo";
     case "add_piece": return `Add ${String(g.type)}`;
-    case "resize_graphic": return `Resize ${String(g.target || "graphic")} → ${g.widthCm ? `${g.widthCm} cm wide` : `×${Number(g.factor ?? 1.25).toFixed(2).replace(/0$/, "")}`}`;
+    case "resize_graphic": return `Resize ${String(g.target || "graphic")} → ${g.widthCm ? `${g.widthCm} cm wide` : `×${Number(g.factor ?? 1.5).toFixed(2).replace(/\.?0+$/, "")}`}`;
     case "move_graphic": {
       const r = g.region as { pieceId?: string } | undefined;
-      const how = r ? `to the box (${humanPiece(String(r.pieceId))})` : g.to ? `to the ${g.to}` : [g.centre && "centre", g.dy && `${Number(g.dy) < 0 ? "up" : "down"} ${Math.abs(Number(g.dy))} cm`, g.dx && `${Number(g.dx) < 0 ? "left" : "right"} ${Math.abs(Number(g.dx))} cm`].filter(Boolean).join(", ");
+      const unit = (v: unknown) => (g.steps ? (Math.abs(Number(v)) === 1 ? "" : ` ×${Math.abs(Number(v))}`) : ` ${Math.abs(Number(v))} cm`);
+      const how = r ? `to the box (${humanPiece(String(r.pieceId))})` : g.to ? `to the ${g.to}` : [g.centre && "centre", g.dy && `${Number(g.dy) < 0 ? "up" : "down"}${unit(g.dy)}`, g.dx && `${Number(g.dx) < 0 ? "left" : "right"}${unit(g.dx)}`].filter(Boolean).join(", ");
       return `Move ${String(g.target || "graphic")} ${how}`;
     }
     case "rotate_graphic": return `Turn ${String(g.target || "graphic")} ${g.absolute ? "to " : ""}${g.deg}°`;

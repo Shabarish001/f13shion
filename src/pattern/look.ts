@@ -58,3 +58,34 @@ export function svgDataUrl(svg: string): string {
   const withNs = /xmlns=/.test(svg) ? svg : svg.replace(/<svg\b/i, '<svg xmlns="http://www.w3.org/2000/svg"');
   return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(withNs);
 }
+
+// ---- v2.5 print zones (contract Print.zone): one rule for every surface ----
+
+/** The part of a piece a zoned print covers, in piece cm [x0, y0, x1, y1], or null when it covers none of it.
+ *  Sleeves and cuffs have no centre line: a one-side zone covers the whole piece on that side, none on the other. */
+export function zoneRect(piece: Pick<Piece, "bbox" | "pattern" | "side">, zone: Print["zone"]): [number, number, number, number] | null {
+  const [x0, y0, x1, y1] = piece.bbox;
+  if (!zone) return [x0, y0, x1, y1];
+  const h = y1 - y0;
+  const a = Math.max(0, Math.min(1, zone.y0)), b = Math.max(0, Math.min(1, zone.y1));
+  if (b <= a) return null;
+  let lx = x0, rx = x1;
+  if (zone.side) {
+    if (/sleeve|cuff/.test(piece.pattern) || x0 >= 0 || x1 <= 0) {
+      // a piece wholly on one side of the centre (sleeves by their side; a left back by its x)
+      const onSide = /sleeve|cuff/.test(piece.pattern) ? piece.side : x0 >= 0 ? "left" : "right";
+      if (onSide !== zone.side && onSide !== "center") return null;
+    } else if (zone.side === "left") lx = 0;
+    else rx = 0;
+  }
+  return [lx, y0 + h * a, rx, y0 + h * b];
+}
+
+/** Opacity of a fading zone at height y (piece cm): 1 at the dense end, ~0 at the thin end. 1 when it doesn't fade. */
+export function zoneFade(piece: Pick<Piece, "bbox">, zone: Print["zone"], y: number): number {
+  if (!zone?.fade) return 1;
+  const [, y0, , y1] = piece.bbox;
+  const a = y0 + (y1 - y0) * zone.y0, b = y0 + (y1 - y0) * zone.y1;
+  const t = Math.max(0, Math.min(1, (y - a) / (b - a || 1)));
+  return zone.fade === "up" ? t : 1 - t;
+}

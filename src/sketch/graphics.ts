@@ -155,7 +155,13 @@ export function graphicsOverlay(sketch: Draw, pieces: Piece[], view: "front" | "
       const h = w / svgAspect(g.svg);
       const svg = nested(g.svg, `graphic-${g.id}`, cx - w / 2, cy - h / 2, w, h);
       const rot = f.dir * (g.rotateDeg || 0);
-      out.push(`<g data-graphic-id="${g.id}" data-piece-id="${p.id}"${rot ? ` transform="rotate(${rot.toFixed(1)} ${cx.toFixed(1)} ${cy.toFixed(1)})"` : ""}>${svg}</g>`);
+      const one = `<g data-graphic-id="${g.id}" data-piece-id="${p.id}"${rot ? ` transform="rotate(${rot.toFixed(1)} ${cx.toFixed(1)} ${cy.toFixed(1)})"` : ""}>${svg}</g>`;
+      if (g.clip && p.outline.length >= 3 && f.kind === "body") {
+        // v2.5: an engineered artwork is cut by the piece's outline, as drawn on this view
+        const pts = p.outline.map(([x, y]) => { const q = f.toSvg({ x, y, widthCm: 0 }); return `${q.cx.toFixed(1)},${q.cy.toFixed(1)}`; }).join(" ");
+        const cid = `graphic-clip-${g.id}-${view}`;
+        out.push(`<clipPath id="${cid}"><polygon points="${pts}"/></clipPath><g clip-path="url(#${cid})">${one}</g>`);
+      } else out.push(one);
     }
   }
   return out.length ? `<g data-graphics="placed">${out.join("")}</g>` : "";

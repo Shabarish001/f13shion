@@ -116,51 +116,93 @@ function placketBand(p: Piece): [number, number] | null {
 
 export interface Fitted { x: number; y: number; widthCm: number; moved: number; shrunk: boolean }
 
-/** Keep a graphic (centre x, y, width, height = width / aspect, rotation) inside its piece: SEAM_MARGIN off every
- *  seam and clear of a shirt's placket. Moves it the least it can; shrinks it only when it can't fit anywhere near. */
-export function fit(p: Piece, g: { x: number; y: number; widthCm: number; aspect?: number; rotateDeg?: number }, margin = SEAM_MARGIN): Fitted {
+/** Can a graphic (centre, width, height = width / aspect, rotation) sit here: inside the piece, `margin` off every seam,
+ *  clear of a shirt's placket. */
+export function fitsAt(p: Piece, cx: number, cy: number, w: number, aspect = 1, rotateDeg = 0, margin = SEAM_MARGIN): boolean {
   const poly = p.outline as Pt[];
-  const aspect = g.aspect && g.aspect > 0 ? g.aspect : 1;
-  const rad = ((g.rotateDeg ?? 0) * Math.PI) / 180;
+  const rad = (rotateDeg * Math.PI) / 180;
   const band = placketBand(p);
-  const ok = (cx: number, cy: number, w: number) => {
-    const h = w / aspect;
-    // the rotated box's own outline points (corners and edge midpoints)
-    const pts: Pt[] = [];
-    for (const [u, v] of [[-1, -1], [1, -1], [1, 1], [-1, 1], [0, -1], [1, 0], [0, 1], [-1, 0]]) {
-      const lx = (u * w) / 2, ly = (v * h) / 2;
-      pts.push([cx + lx * Math.cos(rad) - ly * Math.sin(rad), cy + lx * Math.sin(rad) + ly * Math.cos(rad)]);
+  const h = w / (aspect > 0 ? aspect : 1);
+  // the rotated box's own outline points (corners and edge midpoints)
+  const pts: Pt[] = [];
+  for (const [u, v] of [[-1, -1], [1, -1], [1, 1], [-1, 1], [0, -1], [1, 0], [0, 1], [-1, 0]]) {
+    const lx = (u * w) / 2, ly = (v * h) / 2;
+    pts.push([cx + lx * Math.cos(rad) - ly * Math.sin(rad), cy + lx * Math.sin(rad) + ly * Math.cos(rad)]);
+  }
+  if (poly.length >= 3 && !pts.every((q) => inPoly(q, poly) && distToPoly(q, poly) >= margin)) return false;
+  if (poly.length < 3) {
+    const [x0, y0, x1, y1] = p.bbox;
+    if (!pts.every((q) => q[0] >= x0 + margin && q[0] <= x1 - margin && q[1] >= y0 + margin && q[1] <= y1 - margin)) return false;
+  }
+  if (band && pts.some((q) => q[0] > band[0] && q[0] < band[1])) return false;
+  return true;
+}
+
+/** The spot nearest (x, y) where a graphic of width w fits on the piece, or null when it fits nowhere at that size.
+ *  Rings of 0.5 cm out to 3 cm first (the usual case: a nudge off a seam), then a 1 cm grid over the whole piece,
+ *  then rings round the best grid spot to land on the closest place, not on the grid. */
+function nearestFit(p: Piece, x: number, y: number, w: number, aspect: number, rot: number, margin: number): Pt | null {
+  const ok = (cx: number, cy: number) => fitsAt(p, cx, cy, w, aspect, rot, margin);
+  if (ok(x, y)) return [x, y];
+  const rings = (ax: number, ay: number, rMax: number, step: number): Pt | null => {
+    for (let r = step; r <= rMax + 1e-9; r += step) {
+      const n = Math.max(8, Math.round((2 * Math.PI * r) / step));
+      let best: Pt | null = null, bd = Infinity;
+      for (let i = 0; i < n; i++) {
+        const a = (i / n) * 2 * Math.PI, cx = ax + r * Math.cos(a), cy = ay + r * Math.sin(a);
+        if (!ok(cx, cy)) continue;
+        const d = Math.hypot(cx - x, cy - y);
+        if (d < bd) { bd = d; best = [cx, cy]; }
+      }
+      if (best) return best;
     }
-    if (poly.length >= 3 && !pts.every((q) => inPoly(q, poly) && distToPoly(q, poly) >= margin)) return false;
-    if (poly.length < 3) {
-      const [x0, y0, x1, y1] = p.bbox;
-      if (!pts.every((q) => q[0] >= x0 + margin && q[0] <= x1 - margin && q[1] >= y0 + margin && q[1] <= y1 - margin)) return false;
-    }
-    if (band && pts.some((q) => q[0] > band[0] && q[0] < band[1])) return false;
-    return true;
+    return null;
   };
+  const near = rings(x, y, 3, 0.5);
+  if (near) return near;
+  const [x0, y0, x1, y1] = p.bbox;
+  let best: Pt | null = null, bd = Infinity;
+  for (let gy = y0; gy <= y1; gy += 1) for (let gx = x0; gx <= x1; gx += 1) {
+    const d = Math.hypot(gx - x, gy - y);
+    if (d < bd && ok(gx, gy)) { bd = d; best = [gx, gy]; }
+  }
+  if (!best) return null;
+  // pull the grid spot back towards the wanted one as far as it still fits
+  let [bx, by] = best;
+  for (let t = 0.5; t > 0.01; t /= 2) {
+    const cx = bx + (x - bx) * t, cy = by + (y - by) * t;
+    if (ok(cx, cy)) { bx = cx; by = cy; }
+  }
+  return [bx, by];
+}
+
+/** Keep a graphic (centre x, y, width, height = width / aspect, rotation) inside its piece: SEAM_MARGIN off every
+ *  seam and clear of a shirt's placket. It keeps its size and moves to the nearest spot where it fits (a drag past
+ *  the hem stops at the hem); it shrinks only when it fits nowhere on the piece at that size, and says so. */
+export function fit(p: Piece, g: { x: number; y: number; widthCm: number; aspect?: number; rotateDeg?: number }, margin = SEAM_MARGIN): Fitted {
+  const aspect = g.aspect && g.aspect > 0 ? g.aspect : 1;
+  const rot = g.rotateDeg ?? 0;
   const r1 = (v: number) => Math.round(v * 10) / 10;
   let w = Math.max(1, g.widthCm);
   let shrunk = false;
-  for (let tries = 0; tries < 30; tries++) {
-    if (ok(g.x, g.y, w)) return { x: r1(g.x), y: r1(g.y), widthCm: r1(w), moved: 0, shrunk };
-    // the nearest spot that fits, in rings of 0.5 cm out to 3 cm; further than that, it shrinks instead (the user
-    // put it there: it should stay about there)
-    for (let r = 0.5; r <= (tries < 12 ? 3 : 12); r += 0.5) {
-      const n = Math.max(8, Math.round((2 * Math.PI * r) / 0.5));
-      let found: Pt | null = null;
-      for (let i = 0; i < n && !found; i++) {
-        const a = (i / n) * 2 * Math.PI;
-        const cx = g.x + r * Math.cos(a), cy = g.y + r * Math.sin(a);
-        if (ok(cx, cy, w)) found = [cx, cy];
-      }
-      if (found) return { x: r1(found[0]), y: r1(found[1]), widthCm: r1(w), moved: r, shrunk };
-    }
-    w *= 0.9;
+  for (let tries = 0; tries < 40 && w >= 1; tries++) {
+    const at = nearestFit(p, g.x, g.y, w, aspect, rot, margin);
+    if (at) return { x: r1(at[0]), y: r1(at[1]), widthCm: r1(w), moved: r1(Math.hypot(at[0] - g.x, at[1] - g.y)), shrunk };
+    w *= 0.92;
     shrunk = true;
-    if (w < 1) break;
   }
   return { x: r1(g.x), y: r1(g.y), widthCm: r1(Math.max(1, w)), moved: 0, shrunk };
+}
+
+/** The x range of a piece's outline at height y (piece cm), or null above or below it. */
+export function spanAt(p: Piece, y: number): [number, number] | null {
+  const poly = p.outline as Pt[];
+  const xs: number[] = [];
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const [ax, ay] = poly[j], [bx, by] = poly[i];
+    if ((ay > y) !== (by > y)) xs.push(ax + ((y - ay) * (bx - ax)) / (by - ay || 1e-9));
+  }
+  return xs.length >= 2 ? [Math.min(...xs), Math.max(...xs)] : null;
 }
 
 /** The horizontal centre of a piece's own area (a shirt front: between the placket and the side seam). */

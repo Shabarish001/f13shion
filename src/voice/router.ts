@@ -162,7 +162,7 @@ export async function dispatch(c: Call): Promise<string | null> {
       for (let i = 0; i < c.args.steps; i++) undoLatest();
       return null;
     case "change_design": await s.change_design(c.args.change); return null;
-    case "place_graphic": await s.place_graphic(c.args.prompt, c.args.pieceId); return null;
+    case "place_graphic": await s.place_graphic(c.args.prompt, c.args.pieceId ?? ""); return null;
     case "factory_pack": if (stubbed("factory_pack")) return "Factory pack"; await s.factory_pack(c.args.language); return null;
     case "set_size": if (stubbed("set_size")) return "B"; s.set_size(c.args.size as Size); return null;
     case "set_measurement": if (stubbed("set_measurement")) return "B"; s.set_measurement(c.args.name as CoreMeasurement, c.args.cm); return null;

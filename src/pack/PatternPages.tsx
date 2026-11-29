@@ -7,6 +7,8 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { Piece, Size } from "../contract";
 import { generateEdited } from "../pattern/actions";
+import { pieceLook, zoneRect } from "../pattern/look";
+import { zoneWords } from "../region/spot";
 import { edgeSa, maxSa } from "../pattern/allowance";
 import { hasNap } from "../pattern/engine/layout";
 import {
@@ -337,8 +339,9 @@ export function PatternSheets({ input, t, baseSize, style }: { input: PackInput;
         (fused.has(p.id) ? ` · ${t("pw:fusible")} × ${fusingCount(p, pieces) + (pair ? fusingCount(pair, pieces) : 0)}` : ""),
       size: `${t("pw:size")} ${baseSize}`, sa: `${t("pw:saIncl")}: ${saText(p, t)}`, grain: t("pw:grain"),
       note: pair ? t("pw:mirror") : undefined,
+      printZone: printZoneOf(p, input.spec),
     })]));
-  }, [printed, pieces, marks, t, baseSize, numberOf, fused]);
+  }, [printed, pieces, marks, t, baseSize, numberOf, fused, input.spec]);
   const names = useMemo(() => new Map(printed.map(({ p, pair }) => [p.id, `${numberOf(p, pair)}. ${pair ? sideless(t(`piece:${p.id}`)) : t(`piece:${p.id}`)}`])), [printed, t, numberOf]);
   const map = useMemo(() => mapSvg(plan, printed.map((x) => x.p), names), [plan, printed, names]);
   const caption = `${style} · ${t("pw:size")} ${baseSize}`;
@@ -377,6 +380,14 @@ export function PatternSheets({ input, t, baseSize, style }: { input: PackInput;
 
 /** The name without its side: "Front (left)" -> "Front", in any language that puts the side in brackets. */
 const sideless = (name: string) => name.replace(/\s*[(（][^)）]*[)）]\s*$/, "").trim() || name;
+
+/** contract v2.5: the zone a part-only print takes on this piece, for the pattern sheet. */
+function printZoneOf(p: Piece, spec: PackInput["spec"]): { rect: [number, number, number, number]; label: string } | undefined {
+  const pr = pieceLook(p, spec).print;
+  if (!pr?.zone) return undefined;
+  const rect = zoneRect(p, pr.zone);
+  return rect ? { rect, label: `${pr.motif ?? pr.type} print · ${zoneWords(pr.zone)}` } : undefined;
+}
 
 /** The pieces to print: each left piece whose right twin has the same size stands for both. */
 function printedPieces(pieces: Piece[], marks: ReturnType<typeof marksOf>): { p: Piece; pair: Piece | null }[] {

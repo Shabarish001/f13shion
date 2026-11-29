@@ -5,7 +5,7 @@ import type { Graphic, PartName, Piece, Print, Spec } from "../contract";
 import { store } from "../store";
 
 export { FALLBACK, partOf, partsOf, pieceLook, printedParts, svgAspect, svgDataUrl } from "./look";
-import { partsOf, pieceLook, svgAspect, svgDataUrl } from "./look";
+import { partsOf, pieceLook, svgAspect, svgDataUrl, zoneRect } from "./look";
 
 /** Piece ids that show a sketch part: recolouring the sleeve in the sketch recolours these. */
 export const partToPieces = (part: PartName, pieces: Piece[] = store().pieces): string[] =>
@@ -85,11 +85,43 @@ function drawPrint(g: CanvasRenderingContext2D, print: Print, piece: Piece, px: 
   }
 }
 
+/** A print, restricted to its zone (contract v2.5): clipped to the band / side, faded with an alpha ramp. */
+function drawZoned(g: CanvasRenderingContext2D, print: Print, piece: Piece, px: number) {
+  if (!print.zone) { drawPrint(g, print, piece, px); return; }
+  const r = zoneRect(piece, print.zone);
+  if (!r) return;
+  const [x0, y0] = piece.bbox;
+  const W = g.canvas.width, H = g.canvas.height;
+  const layer = document.createElement("canvas");
+  layer.width = W; layer.height = H;
+  const l = layer.getContext("2d")!;
+  drawPrint(l, print, piece, px);
+  l.globalCompositeOperation = "destination-in";
+  const rx = (r[0] - x0) * px, ry = (r[1] - y0) * px, rw = (r[2] - r[0]) * px, rh = (r[3] - r[1]) * px;
+  if (print.zone.fade) {
+    const grad = l.createLinearGradient(0, ry, 0, ry + rh);
+    const up = print.zone.fade === "up";
+    grad.addColorStop(0, `rgba(0,0,0,${up ? 0 : 1})`);
+    grad.addColorStop(0.5, "rgba(0,0,0,0.9)");
+    grad.addColorStop(1, `rgba(0,0,0,${up ? 1 : 0})`);
+    l.fillStyle = grad;
+  } else l.fillStyle = "#000";
+  l.fillRect(rx, ry, rw, rh);
+  g.drawImage(layer, 0, 0);
+}
+
 function drawGraphic(g: CanvasRenderingContext2D, gr: Graphic, piece: Piece, px: number) {
   const img = image(gr.svg, piece.id);
   if (!img) return;
   const w = gr.widthCm * px, h = w / svgAspect(gr.svg);
   g.save();
+  if (gr.clip && piece.outline.length >= 3) {
+    // v2.5: an engineered artwork is cut by the piece's own outline
+    g.beginPath();
+    piece.outline.forEach(([x, y], i) => (i ? g.lineTo : g.moveTo).call(g, (x - piece.bbox[0]) * px, (y - piece.bbox[1]) * px));
+    g.closePath();
+    g.clip();
+  }
   g.translate((gr.x - piece.bbox[0]) * px, (gr.y - piece.bbox[1]) * px);
   g.rotate((gr.rotateDeg * Math.PI) / 180);
   g.drawImage(img, -w / 2, -h / 2, w, h);
@@ -121,7 +153,7 @@ export function drawPieceTexture(piece: Piece, spec: Spec, pxPerCm = 10): HTMLCa
   const { color, print } = pieceLook(piece, spec);
   g.fillStyle = color;
   g.fillRect(0, 0, c.width, c.height);
-  if (print) drawPrint(g, print, piece, pxPerCm);
+  if (print) drawZoned(g, print, piece, pxPerCm);
   for (const gr of piece.graphics) drawGraphic(g, gr, piece, pxPerCm);
   return c;
 }
@@ -134,7 +166,7 @@ export function pieceTexture(pieceId: string, pxPerCm = 10): HTMLCanvasElement {
   const look = pieceLook(piece, s.spec);
   // an F13 tile is ~0.4 MB of SVG: the key holds its fingerprint, not the tile
   const lookKey = look.print?.svg ? { ...look, print: { ...look.print, svg: fingerprint(look.print.svg) } } : look;
-  const key = JSON.stringify([piece.bbox, piece.grain, lookKey, piece.graphics.map((g) => [g.id, g.x, g.y, g.widthCm, g.rotateDeg])]);
+  const key = JSON.stringify([piece.bbox, piece.grain, lookKey, piece.graphics.map((g) => [g.id, g.x, g.y, g.widthCm, g.rotateDeg, g.clip ? 1 : 0])]);
   const ck = `${pieceId}@${pxPerCm}`;
   const hit = cache.get(ck);
   if (hit && hit.key === key) return hit.canvas;

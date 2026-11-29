@@ -40,8 +40,12 @@ interface RegionUi {
   selected: { pieceId: string; graphicId: string } | null;
   labels: Record<string, string>;
   last: string | null;
+  /** graphic id -> the id of the placement it came in ("two flowers": both share one), so "make them bigger" acts on all */
+  groups: Record<string, string>;
+  /** the graphic the user clicked (its handles): commands then act on it alone, not on its group */
+  picked: string | null;
 }
 
-export const useRegion = create<RegionUi>()(() => ({ mode: "off", draft: null, regions: [], open: null, selected: null, labels: {}, last: null }));
+export const useRegion = create<RegionUi>()(() => ({ mode: "off", draft: null, regions: [], open: null, selected: null, labels: {}, last: null, groups: {}, picked: null }));
 export const region = () => useRegion.getState();
 export const setRegion = (p: Partial<RegionUi>) => useRegion.setState(p);

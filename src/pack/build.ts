@@ -4,6 +4,7 @@
 //   translates drawing labels, not chart or flowchart text)
 import { PATTERN_GARMENTS, type Layout, type Measurements, type Piece, type Seam, type Size } from "../contract";
 import { briefToRequest } from "../sketch/generate";
+import { zoneWords } from "../region/spot";
 import { closureOf } from "../pattern/engine/draft";
 import { bodyOf } from "../pattern/engine/garments";
 import { computeLayout, copiesOf, hasNap } from "../pattern/engine/layout";
@@ -154,7 +155,18 @@ export function packModel(input: PackInput): PackModel {
     if (!pr) continue;
     specRows.push({
       labelKey: "prints",
-      valueKey: val(`print-${part}`, pr.type === "f13" ? `${cap(part)}: ${pr.motif ?? "F13"} print (F13 vector repeat, ${pr.widthCm} cm)` : `${cap(part)}: ${pr.type}, ${pr.widthCm} cm, ${pr.colors.join(" / ")}`),
+      valueKey: val(`print-${part}`, (pr.type === "f13" ? `${cap(part)}: ${pr.motif ?? "F13"} print (F13 vector repeat, ${pr.widthCm} cm)` : `${cap(part)}: ${pr.type}, ${pr.widthCm} cm, ${pr.colors.join(" / ")}`)
+        + (pr.zone ? ` · ${zoneWords(pr.zone)} only` : "")),
+    });
+  }
+
+  // placed graphics and engineered artworks: where each one goes on its piece, in cm, for the print / embroidery room
+  for (const p of input.pieces ?? []) for (const g of p.graphics ?? []) {
+    const r1 = (v: number) => Math.round(v * 10) / 10;
+    const across = g.x === 0 ? "on the centre line" : `${r1(Math.abs(g.x))} cm ${g.x > 0 ? "to the wearer's left of" : "to the wearer's right of"} the centre line`;
+    specRows.push({
+      labelKey: w.add("graphics", "Graphics"),
+      valueKey: val(`graphic-${g.id}`, `${p.name}: ${g.clip ? "placement artwork (cut by the piece edge)" : "motif"} ${r1(g.widthCm)} cm wide, centre ${r1(g.y - p.bbox[1])} cm down, ${/sleeve|cuff/.test(p.pattern) ? "centred on the sleeve" : across}${g.rotateDeg ? `, turned ${Math.round(g.rotateDeg)}°` : ""}`),
     });
   }
 

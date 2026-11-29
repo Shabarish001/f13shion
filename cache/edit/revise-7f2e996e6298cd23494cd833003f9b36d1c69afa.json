@@ -1,0 +1,42 @@
+{
+ "kind": "revise",
+ "key": {
+  "v": "f86e8d8aea083e2587e55772299272a8ba9eccc6",
+  "model": "gemini-3.8-flash",
+  "garment": "skirt",
+  "brief": "Grey school knee-length skirt with box pleats",
+  "request": "a grey school knee-length skirt, the hem just below the knee, featuring a slit along the left side seam, featuring structured box pleats around the skirt, front view, laid flat",
+  "change": "add two patch pockets"
+ },
+ "value": {
+  "brief": "Grey school knee-length skirt with box pleats, with two patch pockets",
+  "request": "a grey school knee-length skirt, the hem just below the knee, featuring a slit along the left side seam, featuring structured box pleats around the skirt, two patch pockets stitched onto the front, front view, laid flat",
+  "retryRequest": null,
+  "patch": {
+   "fields": {
+    "pocket": "two-flap"
+   },
+   "features": {
+    "pocket_style": "patch"
+   },
+   "colors": {}
+  },
+  "changed": [
+   "pocket",
+   "pocket_style"
+  ],
+  "keepColors": true,
+  "want": {
+   "pockets": true
+  },
+  "edits": [
+   {
+    "find": "",
+    "replace": "two patch pockets stitched onto the front"
+   }
+  ],
+  "model": "gemini-3.8-flash",
+  "ms": 2395
+ },
+ "savedAt": "2026-11-29T08:52:52.865Z"
+}

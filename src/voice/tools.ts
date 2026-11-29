@@ -31,14 +31,19 @@ export const ArgSchemas = {
   // "motif" (contract v2.4 print type "f13"): F13 draws a seamless repeat tile of `motif` (flowers, leopard, stars…),
   // on one part or the whole garment. In TOOL_DEFS too, so the router and Gemini Live can offer it (Luc, 29 Nov:
   // "add flower print please" was answered "I can add stripes, checks, or dots, but not floral prints").
-  set_print: z.object({ part: z.enum([...PARTS, "all"]), type: z.enum(["stripes", "check", "dots", "none", "motif"]), motif: z.string().min(1).max(60).optional() }),
+  set_print: z.object({ part: z.enum([...PARTS, "all"]), type: z.enum(["stripes", "check", "dots", "none", "motif"]), motif: z.string().min(1).max(60).optional(),
+    // v2.5: only part of the garment, in the user's words ("bottom half of the skirt", "border along the hem", "left side", "fading up from the hem")
+    zone: z.string().max(120).optional() }),
   // x, y, widthCm (cm on the piece): from a box drawn on the sketch (src/region). Not in TOOL_DEFS: the model never sends them.
-  place_graphic: z.object({ prompt: z.string().min(1), pieceId: z.string().min(1), x: z.number().optional(), y: z.number().optional(), widthCm: z.number().positive().max(80).optional() }),
+  // where / count / size (src/region/spot.ts): "bottom left of the dress", 2, "small" -> that many, there, that big.
+  // artwork: one large engineered placement artwork ("flowers blooming up from the bottom left") instead of a motif.
+  place_graphic: z.object({ prompt: z.string().min(1), pieceId: z.string().min(1).optional(), x: z.number().optional(), y: z.number().optional(), widthCm: z.number().positive().max(80).optional(),
+    where: z.string().max(120).optional(), count: z.number().int().min(1).max(20).optional(), size: z.enum(["tiny", "small", "medium", "large", "huge"]).optional(), artwork: z.boolean().optional() }),
   // ---- graphics already placed (src/region): "make the logo bigger", "8 cm wide", "move it up 2 cm", "remove the bee".
   // target: a graphic's label ("logo", "bee") or id; empty = the selected or last placed one. dx/dy are cm on screen
   // (+dx = viewer's right, +dy = down). Planned locally (src/region/intent.ts), so not in TOOL_DEFS either.
   resize_graphic: z.object({ target: z.string().optional(), factor: z.number().positive().max(10).optional(), widthCm: z.number().positive().max(80).optional() }),
-  move_graphic: z.object({ target: z.string().optional(), dx: z.number().min(-80).max(80).optional(), dy: z.number().min(-80).max(80).optional(),
+  move_graphic: z.object({ target: z.string().optional(), dx: z.number().min(-80).max(80).optional(), dy: z.number().min(-80).max(80).optional(), steps: z.boolean().optional(),
     to: z.enum(["chest", "left chest", "right chest", "back", "left sleeve", "right sleeve", "pocket"]).optional(), centre: z.boolean().optional(),
     region: z.object({ pieceId: z.string(), x: z.number(), y: z.number(), widthCm: z.number().positive().optional() }).optional() }),
   rotate_graphic: z.object({ target: z.string().optional(), deg: z.number().min(-360).max(360), absolute: z.boolean().optional() }),
@@ -114,17 +119,26 @@ export const TOOL_DEFS: { name: ToolName; description: string; parameters: Recor
       part: str("Part name, or 'all' for the whole garment.", { enum: [...PARTS, "all"] }),
       type: str("Print type.", { enum: ["stripes", "check", "dots", "motif", "none"] }),
       motif: str("For type 'motif' only: what the print shows, in English, e.g. 'flower', 'red rose', 'leopard'."),
+      zone: str("Only when the print covers PART of the garment: the user's words for where, e.g. 'bottom half of the skirt', " +
+        "'border along the hem', 'left side', 'fading up from the hem', 'top third'. Omit for an all-over print."),
     }, ["part", "type"]),
   },
   {
     name: "place_graphic",
     description:
-      "Put a motif, logo, embroidery or graphic on a pattern piece (\"put a bee on the chest\"). Pick pieceId from " +
-      "state.pieceIds: chest/front -> front_left, back -> back, sleeve -> sleeve_left, pocket -> pocket.",
+      "Put one or more motifs, a logo, embroidery or a graphic on the garment (\"put a bee on the chest\", \"two flowers in " +
+      "the bottom left corner of the dress\", \"scatter stars across the skirt\"). Copy the user's place words into `where` " +
+      "and the number into `count`; the app finds the exact spot on the drawing. pieceId only when no place is said " +
+      "(chest/front -> front_left, back -> back, sleeve -> sleeve_left). artwork: true for one large engineered placement " +
+      "artwork (\"flowers blooming up from the bottom left\", \"a placement print on the front\").",
     parameters: obj({
-      prompt: str("What to draw, in English, e.g. 'a small embroidered bee'."),
-      pieceId: str("One of state.pieceIds."),
-    }),
+      prompt: str("What to draw, in English, singular, e.g. 'flower', 'small embroidered bee', 'cluster of blooming roses'."),
+      where: str("The user's words for where, in English, e.g. 'bottom left corner of the dress', 'left hip', 'along the hem', 'scattered across the skirt'."),
+      count: { type: "integer", description: "How many (\"two flowers\" -> 2). Omit for one." },
+      size: str("Size word if said.", { enum: ["tiny", "small", "medium", "large", "huge"] }),
+      artwork: { type: "boolean", description: "One large engineered placement artwork instead of a small motif." },
+      pieceId: str("One of state.pieceIds, only when no place is said."),
+    }, ["prompt"]),
   },
   {
     name: "set_size",
@@ -399,7 +413,7 @@ export function describeCall(c: Call): string {
     case "set_print": return `set_print · ${c.args.part} ${c.args.type}`;
     case "set_measurement": return `set_measurement · ${c.args.name} ${c.args.cm} cm`;
     case "change_design": return `change_design · ${c.args.change}`;
-    case "place_graphic": return `place_graphic · ${c.args.prompt} → ${c.args.pieceId}`;
+    case "place_graphic": return `place_graphic · ${c.args.count && c.args.count > 1 ? `${c.args.count} × ` : ""}${c.args.prompt} → ${c.args.where ?? c.args.pieceId ?? "default spot"}`;
     case "undo": return c.args.steps > 1 ? `undo · ${c.args.steps} steps` : "undo";
     case "reply": case "say": return "say";
     case "navigate": return `navigate · ${c.args.screen}`;
@@ -530,6 +544,16 @@ export function motifRequest(prompt: string): string {
   if (logo?.[1] && colourWord(logo[1])) return `a simple round ${logo[1]} logo badge with the letters "F13" in the middle, flat vector, centred, plain background`;
   if (canonicalMotif(prompt) === "logo") return `a simple round logo badge with the letters "F13" in the middle, flat vector, centred, plain background`;
   return `a small embroidered ${canonicalMotif(prompt)}, flat vector, centred, plain background`;
+}
+
+/** The F13 request for one large engineered placement artwork ("flowers blooming up from the bottom left"): the
+ *  user's own words for the picture, drawn alone on a clear ground so it can be cut by the piece edge. Deterministic. */
+export function artworkRequest(prompt: string): string {
+  const what = prompt.trim().replace(/[.!?]+$/, "")
+    .replace(/\b(on|onto|across|over)\s+(the\s+)?(dress|shirt|skirt|garment|front|back|bodice|top)\b.*$/i, "")
+    .replace(/\b(placement print|engineered print|artwork)\s+(of|with)\s+/i, "")
+    .replace(/\s+/g, " ").trim() || "a cluster of blooming flowers";
+  return `a large engineered placement print for a garment: ${what}, flat vector illustration, rich detail, no background, no frame, no garment`;
 }
 
 // ---- local plans shared by browser router and checks ----

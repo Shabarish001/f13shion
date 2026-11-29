@@ -1,0 +1,46 @@
+{
+ "kind": "route",
+ "key": {
+  "v": "535888d46ca4d09df204975a51fa63b7e1e64175",
+  "model": "gemini-3.5-flash-lite@low",
+  "text": "make them cropped",
+  "garment": "trousers",
+  "parts": [
+   "body",
+   "leg",
+   "placket",
+   "pocket",
+   "waistband"
+  ],
+  "pieceIds": [
+   "fly_facing",
+   "fly_shield",
+   "leg_back_left",
+   "leg_back_right",
+   "leg_front_left",
+   "leg_front_right",
+   "pocket_bag_left",
+   "pocket_bag_right",
+   "pocket_facing_left",
+   "pocket_facing_right",
+   "waistband"
+  ],
+  "size": "M",
+  "measurements": {},
+  "screen": "sketch"
+ },
+ "value": {
+  "calls": [
+   {
+    "name": "change_design",
+    "args": {
+     "change": "cropped length"
+    }
+   }
+  ],
+  "dropped": [],
+  "model": "gemini-3.5-flash-lite@low",
+  "ms": 672
+ },
+ "savedAt": "2026-11-29T08:52:57.821Z"
+}

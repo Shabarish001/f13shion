@@ -3,7 +3,7 @@
 // to change its sewing order or direction or to unpick it, join two edges into a new seam, drag graphics.
 // Fabric view: drag pieces to rearrange the cutting layout. "Make pattern" rebuilds and lays the pieces out.
 import { useEffect, useMemo, useRef, useState, type MouseEvent as RMouseEvent, type PointerEvent as RPointerEvent, type ReactNode } from "react";
-import type { Graphic, Piece, Seam, SeamSide, Size } from "../../contract";
+import type { Graphic, Piece, Print, Seam, SeamSide, Size } from "../../contract";
 import { useStore } from "../../store";
 import { currentExtras, generateEdited, hasPattern } from "../actions";
 import { edits, falloff, hasEdits, mirrorIndex, pairOf, sideBetween, usePatternEdits } from "../edits";
@@ -15,6 +15,7 @@ import { cutLine, edgeSa, grainArrow, maxSa, notchSlit, seamSegments } from "../
 import { pieceMarks, type Mark } from "../marks";
 import { alongOutline, capEase, capEaseText, easeText, seamPair } from "../measure";
 import { drawPieceTexture, pieceLook, svgAspect, svgDataUrl } from "../texture";
+import { zoneRect } from "../look";
 import { analyse, applyDeltas, type DeltaSet, type SeamChange, bendSpan, densify, smoothSpan, type Span, fullMove, moveCorner, moveProblem, moveSpan, seamChanges, seamEnds, shapeProblem, snap, type Shape } from "../smart";
 import { seamName } from "./seamNames";
 import { Sewing2D } from "../../three/Sewing2D";   // "Sewing" toggle: CLO-style numbered seam connectors (3D cloth)
@@ -197,13 +198,13 @@ export function PatternEditor() {
 
   // F13 prints are tiled as vector on top of the fill, so they stay sharp at any zoom: one tile per print.
   const f13Tiles = useMemo(() => {
-    const out = new Map<string, { url: string; w: number; h: number; key: string }>();
+    const out = new Map<string, { url: string; w: number; h: number; key: string; zone?: Print["zone"] }>();
     const keys = new Map<string, string>();
     for (const p of pieces) {
       const pr = pieceLook(p, spec).print;
       if (pr?.type !== "f13" || !pr.svg) continue;
       if (!keys.has(pr.svg)) keys.set(pr.svg, `pe-f13-${keys.size}`);
-      out.set(p.id, { url: svgDataUrl(pr.svg), w: pr.widthCm, h: pr.widthCm / svgAspect(pr.svg), key: keys.get(pr.svg)! });
+      out.set(p.id, { url: svgDataUrl(pr.svg), w: pr.widthCm, h: pr.widthCm / svgAspect(pr.svg), key: keys.get(pr.svg)!, zone: pr.zone });
     }
     return out;
   }, [pieces, spec.colors, spec.prints]);
@@ -764,7 +765,27 @@ export function PatternEditor() {
                       <pattern id={pid} patternUnits="userSpaceOnUse" x={0} y={0} width={t.w} height={t.h}>
                         <image href={t.url} width={t.w} height={t.h} preserveAspectRatio="none" />
                       </pattern>
-                      <rect x={x0} y={y0} width={x1 - x0} height={y1 - y0} fill={`url(#${pid})`} clipPath={`url(#pe-clip-${p.id})`} />
+                      {(() => {
+                        // contract v2.5: a zoned print covers only its band / side, and may fade
+                        const r = zoneRect(p, t.zone);
+                        if (!r) return null;
+                        const fade = t.zone?.fade;
+                        return (
+                          <>
+                            {fade && (
+                              <linearGradient id={`${pid}-fade`} gradientUnits="userSpaceOnUse" x1={0} y1={r[1]} x2={0} y2={r[3]}>
+                                <stop offset="0" stopColor="#fff" stopOpacity={fade === "up" ? 0 : 1} />
+                                <stop offset={0.5} stopColor="#fff" stopOpacity={0.9} />
+                                <stop offset="1" stopColor="#fff" stopOpacity={fade === "up" ? 1 : 0} />
+                              </linearGradient>
+                            )}
+                            {fade && <mask id={`${pid}-mask`} maskUnits="userSpaceOnUse" x={r[0]} y={r[1]} width={r[2] - r[0]} height={r[3] - r[1]}><rect x={r[0]} y={r[1]} width={r[2] - r[0]} height={r[3] - r[1]} fill={`url(#${pid}-fade)`} /></mask>}
+                            <g clipPath={`url(#pe-clip-${p.id})`}>
+                              <rect x={r[0]} y={r[1]} width={r[2] - r[0]} height={r[3] - r[1]} fill={`url(#${pid})`} mask={fade ? `url(#${pid}-mask)` : undefined} />
+                            </g>
+                          </>
+                        );
+                      })()}
                     </g>
                   );
                 })()}
@@ -775,7 +796,7 @@ export function PatternEditor() {
                 {p.graphics.map((g) => {
                   const live = gDrag && gDrag.id === g.id ? gDrag : g;
                   const w = g.widthCm, h = w / svgAspect(g.svg);
-                  return (
+                  const img = (
                     <image key={g.id} href={svgDataUrl(g.svg)} x={live.x - w / 2} y={live.y - h / 2} width={w} height={h}
                       transform={`rotate(${g.rotateDeg} ${live.x} ${live.y})`}
                       tabIndex={mode === "pieces" ? 0 : -1} role="button" aria-label={`Graphic on ${p.name}`}
@@ -784,6 +805,8 @@ export function PatternEditor() {
                       onKeyDown={(e) => { if (mode === "pieces" && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); e.stopPropagation(); setGraphicSel({ pieceId: p.id, id: g.id }); pickSeam(null); selectPiece(p.id); } }}
                       onClick={(e) => e.stopPropagation()} />
                   );
+                  // contract v2.5: an engineered artwork is cut by the piece's outline
+                  return g.clip ? <g key={g.id} clipPath={`url(#pe-clip-${p.id})`}>{img}</g> : img;
                 })}
               </g>
               <text x={(x0 + x1) / 2} y={(y0 + y1) / 2} fontSize={fs} className="pe-label">{p.name}</text>

@@ -20,6 +20,7 @@ import { CANNOT, claimsAction, fixHomophones, honestSay, motifPrintPlan, planFix
 import { detectLang } from "../../src/assistant/lang.ts";
 import type { Garment } from "../../src/contract.ts";
 import { guardParts } from "../../src/voice/partGuard.ts";
+import { placementPlan } from "../../src/region/plan.ts";
 import { applyEdits, keepUnnamed, lengthWords, setLength, toPatch, type SpecPatch } from "../../src/voice/surgical.ts";
 import type { EditWant } from "../../src/sketch/fidelity.ts";
 import { briefToRequest } from "../../src/sketch/request.ts";
@@ -56,6 +57,12 @@ Rules:
   Manschetten/puños -> cuff, Tasche/bolsillo -> pocket, Kapuze/capucha -> hood, Bein/pernera -> leg, Rock/falda -> skirt.
 - Colours: always a hex that matches the colour named; colorName is the English name.
 - Design or construction changes go to change_design with the change in English.
+- Motifs, logos and graphics: place_graphic with the user's place words in \`where\` ("bottom left corner of the dress",
+  "left hip", "along the hem", "scattered across the skirt") and the number in \`count\`; never guess a pieceId when a
+  place is said. One large picture growing from a corner or edge ("flowers blooming up from the bottom left", "a
+  placement print on the front") -> place_graphic with artwork true.
+- A print on only part of the garment ("the bottom half of the skirt flower-printed", "a floral border along the hem",
+  "print only the left side", "flowers fading up from the hem") -> set_print part all, type motif, zone = those words.
 - Relative measurements use state.measurements ("2 cm longer sleeves" with sleeve 64 -> 66).
 - new_design only when the text clearly describes a different garment from scratch (a new garment type or a full
   description such as "a red silk dress with puff sleeves"), not when it edits the current one.
@@ -170,6 +177,10 @@ export async function routeCommand(text: string, state: unknown, model = COMMAND
   const st = (state ?? {}) as Partial<CommandState>;
   // A motif print ("add flower print please", "navy floral print on the collar") needs no model: the same local plan
   // the browser uses, so hands-free Talk (/api/talk) gets it too.
+  // Placements ("two flowers in the bottom left corner of the dress") and prints on part of the garment ("the bottom
+  // half of the skirt flower-printed"): src/region/plan.ts, the same local plan the browser runs.
+  const placed = placementPlan(text);
+  if (placed) return { calls: guardParts(placed, text, st).calls, dropped: [], model: "local", ms: Date.now() - started };
   const printPlan = motifPrintPlan(text, { parts: (st.parts ?? []) as CommandState["parts"] });
   if (printPlan) return { calls: guardParts(printPlan, text, st).calls, dropped: [], model: "local", ms: Date.now() - started };
   // A clear follow-up of the last edit ("add flames" after a skull on the chest, "make it bigger", "on the hem too").

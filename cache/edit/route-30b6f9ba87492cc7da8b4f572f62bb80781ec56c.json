@@ -1,0 +1,48 @@
+{
+ "kind": "route",
+ "key": {
+  "v": "535888d46ca4d09df204975a51fa63b7e1e64175",
+  "model": "gemini-3.5-flash-lite@low",
+  "text": "add a slit on the left side",
+  "garment": "skirt",
+  "parts": [
+   "skirt",
+   "waistband"
+  ],
+  "pieceIds": [
+   "skirt_back_left",
+   "skirt_back_right",
+   "skirt_front",
+   "waistband"
+  ],
+  "size": "M",
+  "measurements": {
+   "chest": 90,
+   "waist": 72,
+   "hip": 98,
+   "neck": 35,
+   "backLength": 72,
+   "shoulder": 39,
+   "sleeve": 60,
+   "wrist": 16,
+   "hipDepth": 20.5,
+   "rise": 26.5,
+   "inseam": 79
+  },
+  "screen": "sketch"
+ },
+ "value": {
+  "calls": [
+   {
+    "name": "change_design",
+    "args": {
+     "change": "slit on the left side"
+    }
+   }
+  ],
+  "dropped": [],
+  "model": "gemini-3.5-flash-lite@low",
+  "ms": 836
+ },
+ "savedAt": "2026-11-29T08:52:10.647Z"
+}
