@@ -8,7 +8,7 @@
 // runs while the user is already waiting 10-30 s on F13. Both switchable by env var.
 import { Router } from "express";
 import { createHash } from "node:crypto";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { ai, FAST } from "../ai.ts";
 import { fixHomophones, TOOL_DEFS, validateCalls, type Call, type CommandState } from "../../src/voice/tools.ts";
@@ -51,12 +51,22 @@ const EDIT_CACHE_DIR = path.resolve(import.meta.dirname, "../../cache/edit");
 const sha1 = (x: unknown) => createHash("sha1").update(typeof x === "string" ? x : JSON.stringify(x)).digest("hex");
 const norm = (t: string) => t.trim().replace(/\s+/g, " ").toLowerCase();
 
-async function cached<T extends object>(kind: string, key: unknown, make: () => Promise<T>): Promise<T & { cached?: boolean }> {
+async function cached<T extends object>(kind: string, key: unknown, make: () => Promise<T>, near?: (savedKey: unknown, saved: T) => boolean): Promise<T & { cached?: boolean }> {
   if (process.env.EDIT_CACHE === "0") return (await make()) as T & { cached?: boolean };
   const file = path.join(EDIT_CACHE_DIR, `${kind}-${sha1(key)}.json`);
   try {
     return { ...(JSON.parse(await readFile(file, "utf8")).value as T), cached: true };
   } catch { /* miss */ }
+  if (near) {
+    // Exact miss: reuse an answer saved for the same sentence under slightly different state (e.g. B's size chart
+    // or piece list changed since the demo was warmed), when the caller says it still fits.
+    try {
+      for (const f of (await readdir(EDIT_CACHE_DIR)).filter((n) => n.startsWith(`${kind}-`))) {
+        const saved = JSON.parse(await readFile(path.join(EDIT_CACHE_DIR, f), "utf8")) as { key: unknown; value: T };
+        if (near(saved.key, saved.value)) return { ...saved.value, cached: true };
+      }
+    } catch { /* no cache dir */ }
+  }
   const value = await make();
   await mkdir(EDIT_CACHE_DIR, { recursive: true });
   await writeFile(file, JSON.stringify({ kind, key, value, savedAt: new Date().toISOString() }, null, 1));
@@ -70,6 +80,20 @@ function routeKey(text: string, state: CommandState | undefined, model: string) 
     v: sha1(SYSTEM + JSON.stringify(TOOL_DEFS)), model, text: norm(text), garment: s.garment,
     parts: [...(s.parts ?? [])].sort(), pieceIds: [...(s.pieceIds ?? [])].sort(), size: s.size, measurements: s.measurements,
   };
+}
+
+/** A saved route answer still fits when only measurements / piece list moved, and every piece it names still exists. */
+function routeNear(now: ReturnType<typeof routeKey>, saved: unknown, value: RouteOut): boolean {
+  const k = saved as Partial<ReturnType<typeof routeKey>>;
+  if (k.v !== now.v || k.model !== now.model || k.text !== now.text || k.garment !== now.garment || k.size !== now.size) return false;
+  if (JSON.stringify(k.parts ?? []) !== JSON.stringify(now.parts)) return false;
+  // Relative sizes ("2 cm longer sleeves") are computed from the measurements: only reuse them unchanged.
+  if ((value.calls ?? []).some((c) => c.name === "set_measurement") && JSON.stringify(k.measurements) !== JSON.stringify(now.measurements)) return false;
+  const ids = new Set(now.pieceIds);
+  return (value.calls ?? []).every((c) => {
+    const pieceId = (c.args as { pieceId?: unknown } | undefined)?.pieceId;
+    return typeof pieceId !== "string" || ids.has(pieceId);
+  });
 }
 
 /** text + state -> validated tool calls. Shared by the route and src/voice/check.ts. */
@@ -109,7 +133,8 @@ router.post("/command", async (req, res) => {
     return;
   }
   try {
-    const answer = (await cached("route", routeKey(text, state, COMMAND_MODEL), () => routeCommand(text, state))) as RouteOut & { cached?: boolean };
+    const key = routeKey(text, state, COMMAND_MODEL);
+    const answer = (await cached("route", key, () => routeCommand(text, state), (k, v) => routeNear(key, k, v as RouteOut))) as RouteOut & { cached?: boolean };
     // A cached answer still goes through today's validation and homophone rules.
     const out = { ...answer, calls: fixHomophones(text, validateCalls(answer.calls as { name: string; args: unknown }[]).calls), ms: answer.cached ? 0 : answer.ms };
     if (out.dropped.length) console.warn("[command] dropped", out.dropped);
