@@ -170,6 +170,24 @@ try {
   await chip("add stripes in navy", (b, a) => Object.keys(a.spec.prints).length > 0);
   await chip("undo that", (b, a) => Object.keys(a.spec.prints).length === 0 && a.history === b.history - 1);
 
+  // 1b. Part link: click the collar on the drawing -> the collar piece is selected (pattern and 3D follow)
+  {
+    const pt = await page.evaluate(() => {
+      const gs = [...document.querySelectorAll('.sk-host g[data-part="collar"]')].map((g) => g.getBoundingClientRect()).filter((r) => r.width * r.height > 0);
+      const r = gs.sort((a, b) => b.width * b.height - a.width * a.height)[0];
+      return r ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : null;
+    });
+    if (ok(!!pt, "part link: the collar is a clickable part of the drawing")) {
+      await page.mouse.click(pt.x, pt.y);
+      await page.waitForTimeout(600);
+      const sel = (await S()).selected;
+      ok(/^collar/.test(sel ?? ""), `part link: clicking the collar selects the collar piece (${sel})`);
+      await shot("part-link-collar");
+      await page.keyboard.press("Escape");
+      await page.waitForTimeout(300);
+    }
+  }
+
   // 2. Drawing <-> photo slider
   const slider = page.getByTestId("photo-slider");
   if (await slider.count()) {

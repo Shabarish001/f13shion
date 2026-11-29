@@ -25,6 +25,7 @@ The same steps run automatically, with the internet off, in `npm run check:demo`
 | 4 | Chip **put a bee on the chest** | "F13 draws the motif, and it goes onto the pattern piece." | A bee on the left front |
 | 5 | Chip **add stripes in navy** | | Navy stripes everywhere |
 | 6 | Chip **undo that** (or the **Undo** button) | "Every step can be undone." | The stripes are gone; the bee and colours stay |
+| 6b | Click the **collar** on the drawing | "Click a part, and it lights up everywhere." | The collar is outlined; its pattern piece is selected, so the pattern and 3D highlight it too |
 | 7 | Drag the **drawing ↔ photo** slider on the sketch to the photo side | "The drawing lines up with a real photo." | Photo of the same shirt |
 | 8 | **Comment** mode, click the collar, type *Points a little longer*, Enter | "Designers comment; F13 redraws a new version." | V1 and V2 side by side, pin 1 on the collar |
 | 9 | Second page dot at the bottom (or →): **Design & pattern**, size **L**, click a piece | "The exact sewing pattern, in centimetres." | The pattern in size L, the clicked piece selected |
