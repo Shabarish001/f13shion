@@ -40,3 +40,23 @@ Working from `docs/critique/pattern.md`. Each round is a small commit on main; p
   rejected, trousers are back on the men's chart, and a waist can be typed there too. The "chest + 2" check now
   accepts area growth: a women's blouse hem is hip-wide, so its bbox doesn't widen.
 - Proof: `r3-before-waist.jpg` ("Unknown measurement "waist"", men's 104 chest on the dress) vs `r3-after-waist.jpg`.
+
+## Round 4: measuring
+- New `src/pattern/measure.ts` (pure): `seamPair`, `easeText` ("Sleeve (left) +0.5 cm ease" / "lengths match"),
+  `easeFor(seam, pieceId)`, `capEase(pieceId, seams)` (armhole seams, split back / front), `capEaseText`,
+  `alongOutline(outline, i, j)`. Checked in `smart.check.ts`.
+- `PatternEditor.tsx`:
+  - Hovering an edge of the selected piece always shows its length. The bend dot sat on the edge's midpoint and
+    swallowed the hover; it now sets `hoverSpan` too. That was the "hover length unreliable" from the review.
+  - Hovering or choosing a seam writes both sides' lengths on the board, at each side's middle, with "(+0.5)" on the
+    longer side.
+  - The seam info / editor rows always print the signed ease. The selected piece row shows the cap ease
+    ("cap +1.0 cm ease (back +0.5, front +0.5)").
+  - **Ruler** button in the bar: click two points (snaps to outline points within 8 px). It shows the straight
+    distance, across/down, and the length along the outline when both points are on one piece. Esc or Done stops.
+- `Glass.tsx` inspector: SEWS TO names the seam ("Front (left) · sleeve cap to front, left", so no more sleeve "sewing to
+  itself"), shows this piece's ± ease per seam, and a CAP EASE line. The "Ease per seam" NotBuilt stub and its
+  `gaps.ts` entry are gone.
+- `glass.css`: `.gl .pe-len` is dark ink with a mat halo. It was white on the light Glass mat, so lengths were invisible.
+- Proof: `r4-after-hover-seam.jpg` (edge length), `r4-after-seam-labels.jpg` (26.2 vs 26.7 (+0.5)),
+  `r4-after-ruler.jpg` (47.9 cm straight, 55.6 cm along the cap = armhole 54.6 + 1.0).

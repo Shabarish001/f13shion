@@ -12,6 +12,7 @@ import { computeLayout, layoutProblems, shelfPack, type Placement } from "../eng
 import { isSide, seamIssues, type SeamIssue } from "../engine/seamCheck";
 import { exportMarkerSvg, exportPieceSvg } from "../export";
 import { pieceMarks, type Mark } from "../marks";
+import { alongOutline, capEase, capEaseText, easeText, seamPair } from "../measure";
 import { drawPieceTexture, svgAspect, svgDataUrl } from "../texture";
 import { analyse, applyDeltas, type DeltaSet, type SeamChange, bendSpan, fullMove, moveCorner, moveProblem, moveSpan, seamChanges, seamEnds, snap, type Shape } from "../smart";
 import { seamName } from "./seamNames";
@@ -20,6 +21,8 @@ import "./editor.css";
 type Mode = "pieces" | "fabric";
 type Box = { x: number; y: number; w: number; h: number };
 type PointPick = { pieceId: string; i: number };
+/** A ruler end: a point on the board (cm), and the outline point it snapped to, if any. */
+type RulerPt = { p: Pt; pieceId?: string; i?: number };
 /** A smart drag: a corner (k = key number), the middle of an edge (bend) or a whole edge (k = span number). */
 type SmartDrag = { pieceId: string; kind: "corner" | "bend" | "edge"; k: number; sx: number; sy: number; dx: number; dy: number; shift: boolean; alt: boolean };
 const SNAP_CM = 0.5, FINE_CM = 0.1;
@@ -73,6 +76,9 @@ export function PatternEditor() {
   const [allPoints, setAllPoints] = useState(false);
   const [refused, setRefused] = useState<string | null>(null);
   const [userView, setUserView] = useState<Box | null>(null);
+  // Ruler: two clicks on the board (snapping to outline points) give the distance, and the length along the outline
+  // when both points are on the same piece.
+  const [ruler, setRuler] = useState<{ a: RulerPt | null; b: RulerPt | null; cur: Pt | null } | null>(null);
   const [, setResize] = useState(0);
   const svgRef = useRef<SVGSVGElement>(null);
   const panRef = useRef<{ x: number; y: number; view: Box } | null>(null);
@@ -191,7 +197,7 @@ export function PatternEditor() {
     const onKey = (e: KeyboardEvent) => {
       const typing = e.target instanceof HTMLElement && (e.target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName));
       if (e.key === "Escape") {
-        setJoin(null); setSelSeam(null); setPDrag(null); setGDrag(null); setMDrag(null); setGraphicSel(null); setSDrag(null); setActiveKey(null);
+        setJoin(null); setSelSeam(null); setPDrag(null); setGDrag(null); setMDrag(null); setGraphicSel(null); setSDrag(null); setActiveKey(null); setRuler(null);
         return;
       }
       if (typing) return;
@@ -373,6 +379,32 @@ export function PatternEditor() {
   const selGraphic = graphicSel ? byId.get(graphicSel.pieceId)?.graphics.find((g) => g.id === graphicSel.id) ?? null : null;
   const pieceEdited = !!selected && (!!ed.points[selected.id] || !!(ed.symmetric && pairOf(selected, pieces) && ed.points[pairOf(selected, pieces)!.id]));
   const handleR = 4 * cmPerPx;
+  const nameOf = (id: string) => byId.get(id)?.name ?? id;
+
+  // Ruler: snap to the nearest outline point (any piece, as placed on the board) within 8 px, else the raw point.
+  const rulerSnap = (e: { clientX: number; clientY: number }): RulerPt => {
+    const q = toSvg(e);
+    let best: RulerPt = { p: [q.x, q.y] }, bd = 8 * cmPerPx;
+    for (const p of pieces) {
+      const o = offset.get(p.id);
+      if (!o) continue;
+      shape(p).forEach(([x, y], i) => {
+        const d = Math.hypot(x + o.dx - q.x, y + o.dy - q.y);
+        if (d < bd) { bd = d; best = { p: [x + o.dx, y + o.dy], pieceId: p.id, i }; }
+      });
+    }
+    return best;
+  };
+  const onRulerDown = (e: RPointerEvent<SVGRectElement>) => {
+    const pt = rulerSnap(e);
+    setRuler((r) => (!r || !r.a || r.b ? { a: pt, b: null, cur: pt.p } : { ...r, b: pt }));
+  };
+  const onRulerMove = (e: RPointerEvent<SVGRectElement>) => { const pt = rulerSnap(e); setRuler((r) => (r && r.a && !r.b ? { ...r, cur: pt.p } : r)); };
+  const rulerEnd = ruler?.b?.p ?? ruler?.cur ?? null;
+  const rulerDist = ruler?.a && rulerEnd ? Math.hypot(rulerEnd[0] - ruler.a.p[0], rulerEnd[1] - ruler.a.p[1]) : null;
+  const rulerAlong = ruler?.a?.pieceId && ruler.b?.pieceId === ruler.a.pieceId && byId.get(ruler.a.pieceId)
+    ? alongOutline(shape(byId.get(ruler.a.pieceId)!), ruler.a.i!, ruler.b.i!) : null;
+  const labelSeam = mode === "pieces" && !ruler ? hovered ?? chosen : null;   // its two lengths are written on the board
   const centre = { x: content.x + content.w / 2, y: content.y + content.h / 2 };
 
   // Partly picked edges while joining, drawn in thread colour.
@@ -421,6 +453,8 @@ export function PatternEditor() {
           <button disabled={!ed.future.length} onClick={() => ed.redo()} title="Redo (Ctrl+Shift+Z)">Redo</button>
         </span>
         {hasEdits(ed) && <button className="pe-ghost" onClick={() => ed.resetAll()}>Clear hand edits</button>}
+        {mode === "pieces" && <button className="pe-ghost" aria-pressed={!!ruler} title="Measure: click two points (Esc to stop)"
+          onClick={() => { setRuler(ruler ? null : { a: null, b: null, cur: null }); setJoin(null); }}>Ruler</button>}
         {userView && <button className="pe-ghost" onClick={() => setUserView(null)}>Fit</button>}
       </div>
       {issues.length > 0 && hasEdits(ed) && (
@@ -435,7 +469,7 @@ export function PatternEditor() {
         </div>
       )}
 
-      <svg ref={svgRef} className={"pe-mat" + (join ? " is-joining" : "")} viewBox={`${view.x} ${view.y} ${view.w} ${view.h}`}
+      <svg ref={svgRef} className={"pe-mat" + (join ? " is-joining" : "") + (ruler ? " is-measuring" : "")} viewBox={`${view.x} ${view.y} ${view.w} ${view.h}`}
         preserveAspectRatio="xMidYMid meet" role="img" aria-label={`Sewing pattern, size ${size}`}>
         <defs>
           <pattern id="pe-cm" width="1" height="1" patternUnits="userSpaceOnUse"><path d="M1 0H0V1" className="pe-grid-minor" /></pattern>
@@ -542,6 +576,7 @@ export function PatternEditor() {
                 return (
                   <circle key={`b${sp.k}`} cx={sp.mid[0] + off[0]} cy={sp.mid[1] + off[1]} r={hs * 0.75}
                     className={"pe-bend" + (dragging("bend", sp.k) ? " is-active" : "")}
+                    onPointerEnter={() => setHoverSpan(sp.k)} onPointerLeave={() => setHoverSpan(null)}
                     onPointerDown={(e) => onSmartDown(e, selected.id, "bend", sp.k)} onPointerMove={onSmartMove} onPointerUp={onSmartUp} />
                 );
               })}
@@ -583,10 +618,50 @@ export function PatternEditor() {
             </g>
           );
         })}
+
+        {labelSeam && [labelSeam.a, labelSeam.b].filter(isSide).map((side, k) => {   // the hovered or chosen seam's lengths
+          const p = byId.get(side.piece), o = offset.get(side.piece);
+          const pair = seamPair(labelSeam);
+          if (!p || !o) return null;
+          const pts = sidePoints(shape(p), side);
+          const [mx, my] = pts[Math.floor(pts.length / 2)];
+          const extra = pair && Math.abs(pair.diff) >= 0.05 && (k === 1) === pair.diff > 0 ? ` (+${fmt(Math.abs(pair.diff))})` : "";
+          const fsz = 13 * cmPerPx;
+          return <text key={`sl${k}`} x={mx + o.dx} y={my + o.dy - fsz * 1.2} fontSize={fsz} className="pe-len">{fmt(side.lengthCm)} cm{extra}</text>;
+        })}
+
+        {ruler && (
+          <g className="pe-ruler">
+            <rect x={-2000} y={-2000} width={4000} height={4000} className="pe-ruler-hit" onPointerDown={onRulerDown} onPointerMove={onRulerMove} />
+            {ruler.a && rulerEnd && (() => {
+              const [ax, ay] = ruler.a.p, [bx, by] = rulerEnd, fsz = 13 * cmPerPx;
+              return (
+                <>
+                  <line x1={ax} y1={ay} x2={bx} y2={by} strokeWidth={2 * cmPerPx} />
+                  <circle cx={ax} cy={ay} r={4 * cmPerPx} />
+                  {ruler.b && <circle cx={bx} cy={by} r={4 * cmPerPx} />}
+                  <text x={(ax + bx) / 2} y={(ay + by) / 2 - fsz} fontSize={fsz} className="pe-len">
+                    {fmt(rulerDist ?? 0)} cm{rulerAlong !== null ? ` · ${fmt(rulerAlong)} cm along the edge` : ""}
+                  </text>
+                </>
+              );
+            })()}
+          </g>
+        )}
       </svg>
 
       <div className="pe-info" aria-live="polite">
-        {join ? (
+        {ruler ? (
+          <div className="pe-row">
+            <strong>Ruler</strong>
+            {ruler.a && rulerDist !== null && rulerEnd ? <>
+              <span>{fmt(rulerDist)} cm straight ({fmt(Math.abs(rulerEnd[0] - ruler.a.p[0]))} across, {fmt(Math.abs(rulerEnd[1] - ruler.a.p[1]))} down)</span>
+              {rulerAlong !== null && <span>{fmt(rulerAlong)} cm along the {nameOf(ruler.a.pieceId!).toLowerCase()} outline</span>}
+            </> : <span>Click the first point.</span>}
+            <span className="pe-hint">{ruler.b ? "Click again to measure something else." : ruler.a ? "Click the second point." : "Points snap to the outlines."} Esc stops.</span>
+            <button className="pe-ghost" onClick={() => setRuler(null)}>Done</button>
+          </div>
+        ) : join ? (
           <div className="pe-row">
             <strong>Join two edges</strong>
             <span>{JOIN_STEPS[join.length]}</span>
@@ -627,6 +702,7 @@ export function PatternEditor() {
           <div className="pe-row">
             <strong>{selected.name}</strong>
             <span>Cut {selected.cutInFabric}, {selected.grain} grain, {fmt(selected.areaCm2)} cm²</span>
+            {(() => { const c = capEase(selected.id, seams); return c ? <span className="pe-good">{capEaseText(c)}</span> : null; })()}
             {mode === "pieces" && <span className="pe-hint">{allPoints
               ? "Drag any point; nearby points follow. Shift moves one point."
               : activeKey ? "Arrow keys nudge the chosen corner by 0.5 cm (Alt: 1 mm)."
@@ -677,7 +753,11 @@ function Marks({ marks }: { marks: Mark[] }) {
 function lengths(seam: Seam, byId: Map<string, Piece>) {
   const sides = [seam.a, seam.b].filter(isSide);
   if (sides.length !== 2) return null;
-  return <span>{byId.get(sides[0].piece)?.name} {fmt(sides[0].lengthCm)} cm to {byId.get(sides[1].piece)?.name} {fmt(sides[1].lengthCm)} cm</span>;
+  const ease = easeText(seam, (id) => byId.get(id)?.name ?? id);
+  return <>
+    <span>{byId.get(sides[0].piece)?.name} {fmt(sides[0].lengthCm)} cm to {byId.get(sides[1].piece)?.name} {fmt(sides[1].lengthCm)} cm</span>
+    {ease && <span className={ease === "lengths match" ? "pe-good" : "pe-note"}>{ease}</span>}
+  </>;
 }
 
 /** One seam a smart move lengthens or shortens: whether the other side follows, or how far apart they end up. */

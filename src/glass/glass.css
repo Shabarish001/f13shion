@@ -300,6 +300,7 @@ body:has(.gl) .edit-toast-x, body:has(.gl) .edit-toast-action { border-radius: 0
 /* B's pattern editor: the Glass light grid instead of the green mat */
 .gl .pe { --pe-mat: #f4f6f8; --pe-mat-line: rgba(11,12,14,.06); --pe-mat-line-major: rgba(11,12,14,.16); --pe-paper: #ffffff;
   --pe-ink: #0b0c0e; --pe-chalk: #ffffff; --pe-thread: #e0a400; --pe-muted: var(--mu); height: 100%; gap: 0; }
+.gl .pe-len { fill: var(--pe-ink); stroke: var(--pe-mat); stroke-width: 0.35; }   /* lengths: dark on the light mat */
 .gl .pe-bar { padding: 8px 12px; gap: 6px 10px; border-bottom: 1px solid var(--line); font-size: 12px; }
 .gl .pe-size { display: none; }
 .gl .pe-stat { font-family: var(--mono); font-size: 11px; letter-spacing: .04em; }

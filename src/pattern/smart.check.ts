@@ -4,6 +4,7 @@ import type { Measurements, Spec } from "../contract";
 import { applyEdits, edits } from "./edits";
 import { generatePattern } from "./engine";
 import { seamIssues } from "./engine/seamCheck";
+import { alongOutline, capEase, capEaseText, easeText } from "./measure";
 import { analyse, applyDeltas, fullMove, moveCorner, moveProblem, moveSpan, bendSpan, seamEnds } from "./smart";
 
 let failed = 0;
@@ -89,6 +90,21 @@ const n1 = piece("sleeve_left").notches;
 check(n1.some((x, i) => x[0] !== n0[i][0] || x[1] !== n0[i][1]), "notches on a curved edge move with it");
 edits().resetAll();
 check(edits().past.length > 0, "clearing all edits can itself be undone");
+
+console.log("measuring:");
+{
+  const c = capEase("sleeve_left", s().seams);
+  check(!!c && Math.abs(c.total - 1) < 0.06 && Math.abs(c.back - 0.5) < 0.06 && Math.abs(c.front - 0.5) < 0.06, `sleeve: ${c && capEaseText(c)}`);
+  check(capEase("front_left", s().seams)!.total < -0.4, "the front sees the same seam from the other side (its armhole is shorter)");
+  check(capEase("yoke", s().seams) !== null && capEase("collar", s().seams) === null, "a piece without armhole seams has no cap ease");
+  const nm = (id: string) => piece(id).name;
+  const front = s().seams.find((x) => x.id === "armhole_front_left")!, side = s().seams.find((x) => x.id === "side_left")!;
+  check(easeText(front, nm) === "Sleeve (left) +0.5 cm ease", `armhole front: "${easeText(front, nm)}"`);
+  check(easeText(side, nm) === "lengths match", `side seam: "${easeText(side, nm)}"`);
+  const cuff = piece("cuff_left").outline;   // a 6.5 cm tall rectangle: corner 0 to corner 2 the short way is width + height
+  const w = cuff[1][0] - cuff[0][0];
+  check(Math.abs(alongOutline(cuff, 0, 2) - (w + 6.5)) < 0.01 && alongOutline(cuff, 0, 1) === w, `ruler along the cuff outline: ${alongOutline(cuff, 0, 2).toFixed(1)} cm`);
+}
 
 console.log(failed ? `${failed} failed` : "all smart checks pass");
 process.exit(failed ? 1 : 0);

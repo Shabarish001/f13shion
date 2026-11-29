@@ -8,6 +8,8 @@ import { useStore } from "../store";
 import { SketchPanel } from "../sketch/SketchPanel";
 import { PatternEditor } from "../pattern/editor/PatternEditor";
 import { chartOf } from "../pattern/engine";
+import { seamName } from "../pattern/editor/seamNames";
+import { capEase, capEaseText, easeFor } from "../pattern/measure";
 import { ThreeDPanel } from "../app/ThreeDPanel";
 import { ClientReview } from "../ar/ClientReview";
 import { ChatLog } from "../assistant/Assistant";
@@ -378,11 +380,13 @@ function Inspector() {
             {mine.length ? mine.map((s) => {
               const other = "piece" in s.a && s.a.piece === piece.id ? s.b?.piece : ("piece" in s.a ? s.a.piece : undefined);
               const len = "lengthCm" in s.a ? s.a.lengthCm : undefined;
-              return <div key={s.id}><span>{other ? name(other) : s.type}</span><span className="gl-mono">{len ? `${len.toFixed(1)} CM` : s.type.toUpperCase()} · #{s.order}</span></div>;
+              const ease = easeFor(s, piece.id);   // this piece's side minus the other side
+              const label = other && other !== piece.id ? `${name(other)} · ${seamName(s).toLowerCase()}` : seamName(s);
+              return <div key={s.id}><span>{label}</span><span className="gl-mono">{len ? `${len.toFixed(1)} CM` : s.type.toUpperCase()}{ease !== null && Math.abs(ease) >= 0.05 ? ` · ${ease > 0 ? "+" : "−"}${Math.abs(ease).toFixed(1)}` : ""} · #{s.order}</span></div>;
             }) : <div><span>No seams listed</span></div>}
           </div>
+          {(() => { const c = capEase(piece.id, seams); return c ? <div className="gl-label">{capEaseText(c).toUpperCase()}</div> : null; })()}
           <NotBuilt id="piece-dims" className="gl-btn--sm">Edit this piece's dimensions</NotBuilt>
-          <NotBuilt id="seam-ease" className="gl-btn--sm">Ease per seam</NotBuilt>
         </>
       ) : <div className="gl-insp-head"><h2>Measurements</h2><span className="gl-mono">PICK A PIECE</span></div>}
       <div className="gl-label">BODY · SIZE {m.size}</div>

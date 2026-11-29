@@ -76,5 +76,41 @@ else if (scenario.startsWith("waist:")) {
   console.log(JSON.stringify(st, null, 1));
   await shot("waist");
 }
+else if (scenario === "measure") {
+  await select("sleeve_left");
+  const cs = await page.$$eval(".pe-smart .pe-corner", (rs) => rs.map((r) => { const b = r.getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2]; }));
+  const top = cs.reduce((a, b) => (b[1] < a[1] ? b : a)), fu = cs.reduce((a, b) => (b[0] > a[0] ? b : a));
+  // hover the middle of each edge of the selected piece: the edge's length is written next to it
+  const mids = await page.$$eval(".pe-smart .pe-edge", (es) => es.map((e) => {
+    const L = e.getTotalLength(), p = e.getPointAtLength(L / 2), m = e.getScreenCTM();
+    const q = new DOMPoint(p.x, p.y).matrixTransform(m); return [q.x, q.y];
+  }));
+  const lens = [];
+  for (const [x, y] of mids) {
+    await page.mouse.move(x, y); await page.waitForTimeout(80);
+    lens.push(await page.$eval(".pe-smart .pe-len", (e) => e.textContent).catch(() => "—"));
+  }
+  console.log("edge lengths on hover:", lens.join(" | "));
+  await page.mouse.move(mids[1][0], mids[1][1]); await page.waitForTimeout(100);
+  await shot("hover-seam");
+  await page.getByRole("button", { name: "Ruler" }).click();
+  const bu = cs.reduce((a, b) => (b[0] < a[0] ? b : a));
+  await page.mouse.click(bu[0], bu[1]); await page.mouse.move(fu[0], fu[1]); await page.mouse.click(fu[0], fu[1]);
+  await page.waitForTimeout(300);
+  console.log("ruler:", (await page.$eval(".pe-info", (e) => e.innerText)).replace(/\s+/g, " "));
+  await shot("ruler");
+  await page.keyboard.press("Escape"); await select(null);
+  const hits = await page.$$eval(".pe-seam-hit", (es) => es.map((e) => {
+    const L = e.getTotalLength(), p = e.getPointAtLength(L * 0.4), m = e.getScreenCTM();
+    const q = new DOMPoint(p.x, p.y).matrixTransform(m); return [q.x, q.y];
+  }));
+  for (const [x, y] of hits) {
+    await page.mouse.move(x, y); await page.waitForTimeout(60);
+    if (/cap to front/i.test(await page.$eval(".pe-info", (e) => e.innerText))) break;
+  }
+  console.log("seam hover:", (await page.$eval(".pe-info", (e) => e.innerText)).replace(/\s+/g, " "));
+  console.log("labels:", await page.$$eval("svg.pe-mat > text.pe-len", (ts) => ts.map((t) => t.textContent).join(" | ")));
+  await shot("seam-labels");
+}
 if (errors.length) console.log("page errors:", errors);
 await browser.close();
