@@ -19,7 +19,7 @@
 // overrides the endpoint (tests point it at a mock). Voice: SAY_VOICE, the same as /api/say.
 // Tools: the co-pilot's full set (src/voice/tools.ts, minus say: Live speaks for itself). The browser runs them through
 // the same visible runner as typed and spoken commands (src/agent/runner.ts) and answers with the real results.
-import { FOLLOWUP_RULES } from "../../src/voice/context.ts";
+import { FOLLOWUP_RULES, LOOK_RULES } from "../../src/voice/context.ts";
 import type http from "node:http";
 import type { Duplex } from "node:stream";
 import { Router } from "express";
@@ -93,6 +93,7 @@ request is unclear, ask one short question. Notes that start with "[app]" come f
 them naturally and briefly.
 Follow-ups refer to the last edit (yours in this call, or one in the design's "recent" list):
 ${FOLLOWUP_RULES}
+${LOOK_RULES}
 Current design: ${JSON.stringify(state ?? {})}`;
 }
 

@@ -43,6 +43,9 @@ export function registerCamera(view: ShirtView): () => void {
   };
 }
 
+/** The 3D view on screen, or null (src/agent/look.ts reads the camera and the hovered piece). */
+export const liveView = (): ShirtView | null => (current?.renderer.domElement.isConnected ? current : null);
+
 function openView(): ShirtView {
   if (!current?.renderer.domElement.isConnected) throw new Error("The 3D view is not open");
   return current;

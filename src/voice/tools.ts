@@ -6,7 +6,7 @@
 //   say: an answer or a question back. It can never claim an action: only tools act, and the app reports results.
 // Legacy names still accepted (old cache entries): reply -> say, factory_pack -> open_pack.
 import { z } from "zod";
-import type { Turn } from "./context";
+import type { Look, Turn } from "./context";
 import type { Commands, PartName, Size, StoreState } from "../contract";
 import { colorsNamedIn, PALETTE } from "../spec/colors";
 const PALETTE_EN: Record<string, string> = Object.fromEntries(PALETTE.map((c) => [c.hex, c.en.toLowerCase()]));
@@ -275,6 +275,8 @@ export interface CommandState {
   canUndo: boolean;
   /** The last few edit turns, oldest first (src/voice/memory.ts records them, src/voice/context.ts reads them). */
   recent?: Turn[];
+  /** Where the user looks and points (src/agent/look.ts): targets "here", "this" and edits that name no place. */
+  look?: Look;
 }
 
 /** Old names (cached answers, the Commands contract) -> the tool the co-pilot uses now. */

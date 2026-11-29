@@ -18,6 +18,7 @@ import { useSketchUi } from "../sketch/state";
 import { toast } from "./toast";
 import { create } from "zustand";
 import { recentTurns } from "./memory";
+import { lookNow } from "../agent/look";
 
 export type RouteResult = "handled" | "new-design";
 
@@ -76,6 +77,8 @@ export function summarize(): CommandState {
     canUndo: s.history.length > 0 || usePatternEdits.getState().past.length > 0,
     // the edit memory: follow-ups ("add flames", "bigger", "on the hem too") resolve against it
     ...(recentTurns().length ? { recent: recentTurns() } : {}),
+    // where the user looks and points: "here", "this" and edits that name no place aim there
+    look: lookNow(),
   };
 }
 

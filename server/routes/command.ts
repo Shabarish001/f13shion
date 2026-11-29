@@ -23,7 +23,8 @@ import { guardParts } from "../../src/voice/partGuard.ts";
 import { applyEdits, keepUnnamed, lengthWords, setLength, toPatch, type SpecPatch } from "../../src/voice/surgical.ts";
 import type { EditWant } from "../../src/sketch/fidelity.ts";
 import { briefToRequest } from "../../src/sketch/request.ts";
-import { FOLLOWUP_RULES, followUpPlan, isFollowUp, keepLocal, recentKey, recentLines, type Turn } from "../../src/voice/context.ts";
+import { keepScreen } from "../../src/agent/stay.ts";
+import { aimAtLook, aimsAtLook, coarseLook, FOLLOWUP_RULES, followUpPlan, isFollowUp, keepLocal, LOOK_RULES, recentKey, recentLines, type Look, type Turn } from "../../src/voice/context.ts";
 
 // "model@effort". Measured 28 Nov 2026 on src/voice/check.ts (60 commands x2, en/de/es, 7 garments):
 //   gemini-3.5-flash-lite@low  99%  p50 648 ms  p90 846 ms   <- pick (best that stays well under 1.5 s)
@@ -136,17 +137,21 @@ function routeKey(text: string, state: CommandState | undefined, model: string) 
     // The edit memory only counts for a follow-up ("add flames", "bigger", "on the hem too"): a sentence that stands
     // alone keeps its old key, so the offline demo cache still hits.
     ...(followsUp(text, s.recent) ? { recent: sha1(recentKey(s.recent!)), fv: sha1(FOLLOWUP_RULES) } : {}),
+    // where the user looks: coarse fields only, and only for sentences it aims (src/voice/context.ts aimsAtLook)
+    ...(lookFor(text, s.look) ? { look: lookFor(text, s.look), lv: sha1(LOOK_RULES) } : {}),
   };
 }
 
 /** The recent turns go to the model (and into the cache key) only when the sentence continues them. */
 const followsUp = (text: string, recent: Turn[] | undefined) => Boolean(recent?.length) && isFollowUp(text);
+/** Where the user looks counts only for "here" / "this" / an edit that names no place, and only when it would change the target. */
+const lookFor = (text: string, look: Look | undefined) => (aimsAtLook(text) ? coarseLook(look) : null);
 
 /** A saved route answer still fits when only measurements / piece list moved, and every piece it names still exists. */
 function routeNear(now: ReturnType<typeof routeKey>, saved: unknown, value: RouteOut): boolean {
   const k = saved as Partial<ReturnType<typeof routeKey>>;
   if (k.v !== now.v || k.model !== now.model || k.text !== now.text || k.garment !== now.garment || k.size !== now.size) return false;
-  if (k.recent !== now.recent || k.fv !== now.fv) return false;
+  if (k.recent !== now.recent || k.fv !== now.fv || JSON.stringify(k.look) !== JSON.stringify(now.look)) return false;
   if (JSON.stringify(k.parts ?? []) !== JSON.stringify(now.parts)) return false;
   // Relative sizes ("2 cm longer sleeves") are computed from the measurements: only reuse them unchanged.
   if ((value.calls ?? []).some((c) => c.name === "set_measurement") && JSON.stringify(k.measurements) !== JSON.stringify(now.measurements)) return false;
@@ -170,8 +175,9 @@ export async function routeCommand(text: string, state: unknown, model = COMMAND
   // A clear follow-up of the last edit ("add flames" after a skull on the chest, "make it bigger", "on the hem too").
   const follow = followUpPlan(text, st.recent, st);
   if (follow) return { calls: guardParts(follow, text, st).calls, dropped: [], model: "local", ms: Date.now() - started };
-  const { recent, ...plainState } = (state ?? {}) as Partial<CommandState>;
+  const { recent, look, ...plainState } = (state ?? {}) as Partial<CommandState>;
   const withMemory = followsUp(text, recent);
+  const looked = lookFor(text, look);
   // "model@effort" picks a reasoning effort (check script); the default is FAST ("none").
   const [name, effort] = model.split("@");
   const r = await ai().chat.completions.create({
@@ -180,13 +186,14 @@ export async function routeCommand(text: string, state: unknown, model = COMMAND
     temperature: 0,
     tool_choice: "required",
     tools,
-    messages: withMemory ? [
-      { role: "system", content: SYSTEM },
-      { role: "system", content: FOLLOWUP_RULES },
-      { role: "user", content: `state: ${JSON.stringify(plainState)}\n\nrecent:\n${recentLines(recent!)}\n\ntext: ${text.trim()}` },
-    ] : [
-      { role: "system", content: SYSTEM },
-      { role: "user", content: `state: ${JSON.stringify(state == null ? {} : plainState)}\n\ntext: ${text.trim()}` },
+    messages: [
+      { role: "system" as const, content: SYSTEM },
+      ...(withMemory ? [{ role: "system" as const, content: FOLLOWUP_RULES }] : []),
+      ...(looked ? [{ role: "system" as const, content: LOOK_RULES }] : []),
+      { role: "user" as const, content: `state: ${JSON.stringify(state == null ? {} : plainState)}`
+        + (withMemory ? `\n\nrecent:\n${recentLines(recent!)}` : "")
+        + (looked ? `\n\nlook: ${JSON.stringify(looked)}` : "")
+        + `\n\ntext: ${text.trim()}` },
     ],
   }, { timeout: 10_000, maxRetries: 0 });
   const msg = r.choices[0]?.message;
@@ -198,7 +205,7 @@ export async function routeCommand(text: string, state: unknown, model = COMMAND
   });
   const { calls: validated, dropped } = validateCalls(raw);
   // A part the garment doesn't have: an honest answer at once (src/voice/partGuard.ts). Here too for /api/talk.
-  const calls = guardParts(keepLocal(text, planFixups(text, honestSay(fixHomophones(text, validated), detectLang(text, "en"))), recent), text, st).calls;
+  const calls = guardParts(aimAtLook(text, keepScreen(text, keepLocal(text, planFixups(text, honestSay(fixHomophones(text, validated), detectLang(text, "en"))), recent), st.screen), look, st), text, st).calls;
   const out: RouteOut = { calls, dropped, model, ms: Date.now() - started };
   if (!calls.length) {
     const said = msg?.content?.trim();
@@ -213,10 +220,10 @@ export async function routeCached(text: string, state: CommandState | undefined)
   const follow = followUpPlan(text, state?.recent, state ?? {});
   if (follow) return { calls: guardParts(follow, text, state).calls, dropped: [], model: "local", ms: 0, cached: false };
   const key = routeKey(text, state, COMMAND_MODEL);
-  const alias = { v: key.v, model: key.model, text: key.text, garment: key.garment, screen: key.screen, ...(key.recent ? { recent: key.recent } : {}) };
+  const alias = { v: key.v, model: key.model, text: key.text, garment: key.garment, screen: key.screen, ...(key.recent ? { recent: key.recent } : {}), ...(key.look ? { look: key.look } : {}) };
   const answer = (await cached("route", key, () => routeCommand(text, state), (k, v) => routeNear(key, k, v as RouteOut), alias)) as RouteOut & { cached?: boolean };
   // A cached answer still goes through today's validation and homophone rules.
-  const calls = keepLocal(text, planFixups(text, honestSay(fixHomophones(text, validateCalls(answer.calls as { name: string; args: unknown }[]).calls), detectLang(text, "en"))), state?.recent);
+  const calls = aimAtLook(text, keepScreen(text, keepLocal(text, planFixups(text, honestSay(fixHomophones(text, validateCalls(answer.calls as { name: string; args: unknown }[]).calls), detectLang(text, "en"))), state?.recent), state?.screen), state?.look, state ?? {});
   // A part the garment doesn't have: an honest answer at once, no F13 call (src/voice/partGuard.ts).
   const guarded = guardParts(calls, text, state);
   return { ...answer, calls: guarded.calls, ms: answer.cached ? 0 : answer.ms };

@@ -6,7 +6,8 @@
 // state.recent through routeCached (server/routes/command.ts) and asserts the target and the tool.
 import { routeCached } from "../../server/routes/command.ts";
 import { describeCall, motifRequest, type Call, type CommandState } from "./tools.ts";
-import { turnFromCalls, isFollowUp, type Turn } from "./context.ts";
+import { turnFromCalls, isFollowUp, viewOfAzimuth, type Turn } from "./context.ts";
+import { keepScreen, screenFor } from "../agent/stay.ts";
 import { regionCommand } from "../region/intent.ts";
 
 const HOODIE_PARTS = ["body", "cuff", "hem", "hood", "pocket", "sleeve"];
@@ -111,6 +112,58 @@ for (const s of SCENARIOS) {
     if (t) recent.push(t);
   }
 }
+// ---- where the user looks (state.look, src/agent/look.ts): "here", "this" and edits that name no place aim there ----
+const LOOKS: { name: string; text: string; st: CommandState; check: Check }[] = [
+  { name: "3D back view", text: "put a big logo", st: { ...HOODIE(), screen: "studio", look: { screen: "studio", view: "back", facing: ["body", "hood"] } },
+    check: want("place_graphic", (a) => a.pieceId === "back" && /logo/.test(String(a.prompt)), "place_graphic logo on back") },
+  { name: "sketch, hovering the left sleeve", text: "make this red", st: { ...HOODIE(), look: { screen: "sketch", view: "front", pointing: { part: "sleeve", side: "left", how: "hover" } } },
+    check: all(want("recolor", (a) => a.part === "sleeve", "recolor sleeve"), (c) => has(c, "recolor", (a) => a.part === "all") ? "recoloured everything" : null) },
+  { name: "3D, clicked the right sleeve", text: "add a star here", st: { ...SHIRT(), screen: "studio", look: { screen: "studio", view: "front-right", pointing: { part: "sleeve", side: "right", pieceId: "sleeve_right", how: "click" } } },
+    check: want("place_graphic", (a) => a.pieceId === "sleeve_right" && /star/.test(String(a.prompt)), "place_graphic star on sleeve_right") },
+  { name: "pattern, back piece selected", text: "put the logo on this piece", st: { ...SHIRT(), screen: "pattern", look: { screen: "pattern", piece: "back" } },
+    check: want("place_graphic", (a) => a.pieceId === "back", "place_graphic on back") },
+  { name: "explicit place beats the look", text: "put a bee on the chest", st: { ...HOODIE(), screen: "studio", look: { screen: "studio", view: "back" } },
+    check: want("place_graphic", (a) => a.pieceId === "front", "place_graphic on front (the text says chest)") },
+];
+for (const l of LOOKS) {
+  total++;
+  const out = await routeCached(l.text, l.st);
+  const line = `look · ${l.name} · "${l.text}" -> ${out.calls.map(describeCall).join(" + ") || out.reply} [${out.model}${(out as { cached?: boolean }).cached ? ", cached" : ""}]`;
+  const why = l.check(out.calls);
+  if (why) fail.push(`${line}: ${why}`); else { pass++; console.log(`   ✓ ${line}`); }
+}
+for (const [deg, v] of [[0, "front"], [180, "back"], [-170, "back"], [90, "left"], [-90, "right"], [40, "front-left"], [-140, "back-right"], [380, "front"]] as const) {
+  total++;
+  if (viewOfAzimuth(deg) === v) pass++; else fail.push(`viewOfAzimuth(${deg}) = ${viewOfAzimuth(deg)}, want ${v}`);
+}
+
+// ---- an edit sent from the studio or the pattern never changes the route (src/agent/stay.ts) ----
+const edits: Call[] = [
+  { name: "change_design", args: { change: "make the collar wider" } }, { name: "comment", args: { part: "collar", text: "too wide" } },
+  { name: "recolor", args: { part: "sleeve", color: "#ff0000", colorName: "red" } }, { name: "set_print", args: { part: "all", type: "motif", motif: "flower" } },
+  { name: "place_graphic", args: { prompt: "logo", pieceId: "back" } }, { name: "resize_graphic", args: { factor: 1.25 } },
+  { name: "use_version", args: { n: 1 } }, { name: "undo", args: { steps: 1 } }, { name: "set_size", args: { size: "L" } },
+] as Call[];
+for (const from of ["studio", "pattern"] as const) for (const c of edits) {
+  total++;
+  const to = screenFor(c, from);
+  if (to === null) pass++; else fail.push(`${c.name} from /${from} navigates to /${to}`);
+}
+for (const [c, from, want] of [
+  [{ name: "set_size", args: { size: "L" } }, "sketch", "pattern"], [{ name: "compare_versions", args: { a: 1, b: 2 } }, "studio", "sketch"],
+  [{ name: "simulate", args: { on: true } }, "pattern", "studio"], [{ name: "change_design", args: { change: "x" } }, "start", "sketch"],
+] as [Call, "sketch" | "studio" | "pattern" | "start", string][]) {
+  total++;
+  if (screenFor(c, from) === want) pass++; else fail.push(`${c.name} from /${from}: ${screenFor(c, from)}, want /${want}`);
+}
+{
+  total++;
+  const kept = keepScreen("make the collar wider", [{ name: "navigate", args: { screen: "sketch" } }, { name: "change_design", args: { change: "wider collar" } }] as Call[], "studio");
+  if (kept.some((c) => c.name === "navigate")) fail.push("keepScreen kept a navigate the user didn't ask for on /studio"); else pass++;
+  total++;
+  if (keepScreen("show me the sketch", [{ name: "navigate", args: { screen: "sketch" } }] as Call[], "studio").length === 1) pass++; else fail.push("keepScreen dropped an asked-for navigate");
+}
+
 // standalone sentences keep their old cache key (the offline demo): never follow-ups
 for (const t of ["make the sleeves red and size L", "make the collar black", "put a bee on the chest", "add stripes in navy", "show me the pattern",
   "make it size L and show me in 3D", "make it maxi length", "make the collar navy", "add flower print please", "make it ankle length",

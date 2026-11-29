@@ -3,6 +3,7 @@
 // show here too. Toolbar: front/back view, zoom to fit, download SVG. When F13 sent a photo of the drawing,
 // PhotoSlider wipes or fades from one to the other. After an import the user's original sits small in the corner.
 import DOMPurify from "dompurify";
+import { noteSketchHover } from "../agent/look";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { PartName, Print, Sketch } from "../contract";
 import { store, useStore } from "../store";
@@ -304,7 +305,12 @@ export function SketchPanel() {
             ref={host}
             className={`sketch sk-host${busy ? " is-drawing" : ""}${ghost ? " is-replaced" : ""}`}
             data-testid="sketch"
-            onMouseMove={(e) => setHover(partAt(e.target))}
+            onMouseMove={(e) => {
+              const part = partAt(e.target);
+              setHover(part);
+              const r = host.current?.getBoundingClientRect();
+              noteSketchHover(part, r && r.width ? (e.clientX - r.left) / r.width : undefined);   // the co-pilot's "this" (src/agent/look.ts)
+            }}
             onMouseLeave={() => setHover(null)}
             onClick={(e) => {
               const part = partAt(e.target);

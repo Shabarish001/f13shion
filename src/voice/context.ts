@@ -28,6 +28,8 @@ export interface Turn {
   ok: boolean;
   /** Elements the user asked for that the edit did not deliver ("flames"): a follow-up can complete them. */
   missing?: string[];
+  /** Where the user was looking when they said it (coarse, src/agent/look.ts). */
+  look?: Look;
 }
 
 export const RECENT_MAX = 8;
@@ -80,13 +82,14 @@ export function recentLines(recent: Turn[]): string {
   return recent.slice(-RECENT_MAX).map((r, i) => {
     const where = r.graphic ? `graphic "${r.graphic.label}" on ${r.where ?? r.pieceId}` : r.where ?? (r.part ? `part ${r.part}` : "");
     const missing = r.missing?.length ? ` · NOT delivered yet: ${r.missing.join(", ")}` : "";
-    return `${i + 1}. "${r.text}"${where ? ` -> target ${where}` : ""} -> ${r.calls.map(describeCall).join(" + ") || "(no edit)"} -> ${r.ok ? r.result : `failed: ${r.result}`}${missing}`;
+    const look = r.look ? ` (looking at ${[r.look.screen, r.look.view, r.look.pointing?.part && `${r.look.pointing.side ?? ""} ${r.look.pointing.part}`.trim()].filter(Boolean).join(", ")})` : "";
+    return `${i + 1}. "${r.text}"${look}${where ? ` -> target ${where}` : ""} -> ${r.calls.map(describeCall).join(" + ") || "(no edit)"} -> ${r.ok ? r.result : `failed: ${r.result}`}${missing}`;
   }).join("\n");
 }
 
 /** What a follow-up's answer depends on: the turns' words, targets and tools. Not coordinates or notes (they vary). */
 export function recentKey(recent: Turn[]) {
-  return recent.slice(-RECENT_MAX).map((r) => ({ t: r.text.trim().toLowerCase(), w: r.where, p: r.part, g: r.graphic?.label, c: r.calls.map(describeCall), m: r.missing, ok: r.ok }));
+  return recent.slice(-RECENT_MAX).map((r) => ({ t: r.text.trim().toLowerCase(), w: r.where, p: r.part, g: r.graphic?.label, c: r.calls.map(describeCall), m: r.missing, ok: r.ok, l: r.look ? [r.look.screen, r.look.view, r.look.pointing?.part, r.look.pointing?.side] : undefined }));
 }
 
 export const FOLLOWUP_RULES = `Recent edits (oldest first) are listed under "recent". The new text may continue them:
@@ -269,3 +272,103 @@ export function turnFromCalls(text: string, calls: Call[], o: { where?: string; 
   turn.result = (notes.join("; ") || "removed graphic").slice(0, 200);
   return turn;
 }
+
+// ---------- where the user is looking (src/agent/look.ts fills state.look) ----------
+/** What the user looks at or points to, coarse: the screen, the side of the garment in view, the part pointed at. */
+export interface Look {
+  screen?: "start" | "sketch" | "pattern" | "studio";
+  /** The side in view: the 3D camera (from its azimuth, the wearer's left/right) or the sketch's front/back. */
+  view?: "front" | "back" | "left" | "right" | "front-left" | "front-right" | "back-left" | "back-right";
+  /** Under the cursor (or hovered a moment ago), else last clicked: a part, its side, and on the 3D/pattern the piece. */
+  pointing?: { part?: PartName; side?: "left" | "right"; pieceId?: string; how: "hover" | "click" };
+  /** 3D: the parts that face the camera. */
+  facing?: PartName[];
+  /** Sketch: the box drawn and waiting ("chest"). */
+  region?: string;
+  /** Pattern: the selected piece. */
+  piece?: string;
+}
+
+const DEICTIC = /\b(here|this|these|that one|there|this (part|piece|area|side|spot)|right here|hier|das hier|dies(e[nrs]?)?|da|aquí|aqui|esto|esta|este|ahí|ahi)\b/i;
+const PLACING = /\b(add|put|place|stick|embroider|print|give|draw|make|paint|colou?r|turn|füg|setz|mach|pon|añad|haz|pinta)\w*\b/i;
+/** A sentence whose target is "what I'm looking at": deictic, or a placing edit that names no place. */
+export function aimsAtLook(text: string): boolean {
+  const t = text.trim();
+  if (DEICTIC.test(t)) return true;
+  if (PLACEWORD.test(t) || WHOLE.test(t)) return false;
+  return PLACING.test(t) && /\b(logo|graphic|motif|patch|badge|emblem|embroidery|text|word|letters?|bee|star|heart|flower|skull|flame|sun|moon|anchor|smiley)\b/i.test(t);
+}
+
+/** The look worth sending: only what would change a target (the sketch's front, nothing pointed, is the default). */
+export function coarseLook(look: Look | undefined): Look | null {
+  if (!look) return null;
+  const out: Look = {};
+  if (look.pointing && (look.pointing.part || look.pointing.pieceId)) out.pointing = look.pointing;
+  if (look.region) out.region = look.region;
+  if (look.view && look.view !== "front") out.view = look.view;
+  if (look.screen === "pattern" && look.piece) out.piece = look.piece;
+  if (!Object.keys(out).length) return null;
+  return { screen: look.screen, ...out };
+}
+
+export const LOOK_RULES = `"look" says where the user is looking: the screen, the side of the garment in view (3D camera or
+sketch view), the part or piece under the cursor or last clicked, the parts facing the camera, a drawn box.
+With no explicit placement, "here", "this", "there" and bare edits ("add a logo", "make this red") target what the user
+points at; failing that, the side in view (looking at the back + "add a logo" -> a back piece). The pointed part beats
+the default. An explicit placement in the text always wins.`;
+
+const SIDE_VIEW: Record<string, "left" | "right" | undefined> = { left: "left", right: "right", "front-left": "left", "front-right": "right", "back-left": "left", "back-right": "right" };
+
+/** The piece the look points at, on this garment: the pointed piece, the pointed part's piece on its side, else the side in view. */
+export function lookPiece(look: Look, pieceIds: string[]): string | null {
+  const find = (re: RegExp) => pieceIds.find((id) => re.test(id)) ?? null;
+  const p = look.pointing;
+  if (p?.pieceId && pieceIds.includes(p.pieceId)) return p.pieceId;
+  if (look.screen === "pattern" && look.piece && pieceIds.includes(look.piece)) return look.piece;
+  const back = /^back/.test(look.view ?? "");
+  if (p?.part) {
+    const side = p.side ?? SIDE_VIEW[look.view ?? ""];
+    const base = p.part === "body" ? (back ? "back" : "front") : p.part === "bodice" ? (back ? "bodice_back" : "bodice_front") : p.part;
+    return (side && find(new RegExp(`^${base}_${side}$`))) || find(new RegExp(`^${base}$`)) || find(new RegExp(`^${base}`));
+  }
+  if (back) return find(/^back$/) ?? find(/^bodice_back$/) ?? find(/back/);
+  const side = SIDE_VIEW[look.view ?? ""];
+  if (look.view === "left" || look.view === "right") return find(new RegExp(`^sleeve_${side}$`));
+  return null;
+}
+
+/** The part the look points at, or null. */
+export function lookPart(look: Look, parts: string[] = []): PartName | null {
+  const p = look.pointing?.part;
+  if (p && (!parts.length || parts.includes(p))) return p;
+  return null;
+}
+
+/**
+ * Aim a plan at what the user looks at, when the sentence names no place ("put a big logo" while the 3D shows the
+ * back -> the back; "make this red" over the left sleeve -> the sleeve). An explicit place in the text always wins.
+ */
+export function aimAtLook(text: string, calls: Call[], look: Look | undefined, state: { parts?: string[]; pieceIds?: string[] } = {}): Call[] {
+  const l = coarseLook(look);
+  if (!l || !aimsAtLook(text) || PLACEWORD.test(text.replace(DEICTIC, " ")) || WHOLE.test(text)) return calls;
+  const piece = lookPiece(l, state.pieceIds ?? []);
+  const part = lookPart(l, state.parts ?? []);
+  const deictic = DEICTIC.test(text);
+  return calls.map((c): Call => {
+    if (c.name === "place_graphic" && piece && c.args.x == null) return { ...c, args: { ...c.args, pieceId: piece } };
+    if ((c.name === "recolor" || c.name === "set_print") && part && deictic) return { ...c, args: { ...c.args, part } } as Call;
+    return c;
+  });
+}
+
+/** The side of the body the camera sees, from its azimuth relative to the body's turn (0 = front, + = wearer's left). */
+export function viewOfAzimuth(deg: number): NonNullable<Look["view"]> {
+  const a = ((deg % 360) + 540) % 360 - 180;
+  const abs = Math.abs(a), side = a > 0 ? "left" : "right";
+  if (abs <= 22.5) return "front";
+  if (abs >= 157.5) return "back";
+  if (abs < 67.5) return `front-${side}` as NonNullable<Look["view"]>;
+  if (abs > 112.5) return `back-${side}` as NonNullable<Look["view"]>;
+  return side;
+}
+

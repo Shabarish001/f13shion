@@ -6,7 +6,8 @@ import { create } from "zustand";
 import { store, useStore } from "../store";
 import { region } from "../region/state";
 import type { Call } from "./tools";
-import { RECENT_MAX, turnFromCalls, type Turn } from "./context";
+import { coarseLook, RECENT_MAX, turnFromCalls, type Turn } from "./context";
+import { lookNow } from "../agent/look";
 
 export const useMemory = create<{ turns: Turn[] }>()(() => ({ turns: [] }));
 export const recentTurns = (): Turn[] => useMemory.getState().turns;
@@ -43,6 +44,8 @@ export function remember(title: string, calls: Call[], results: { name: string; 
   const target = calls.find((c) => /_graphic$/.test(c.name) && c.name !== "place_graphic") as { args: { target?: string } } | undefined;
   const turn = turnFromCalls(text, calls, { where: m?.[2], ok, pieceName, lastGraphic: target ? graphicNamed(target.args.target) : undefined });
   if (!turn) return;
+  const look = coarseLook(lookNow()) ?? { screen: lookNow().screen };
+  turn.look = look;
   // the real spot and size of a graphic just placed (a box gives one; a plain "on the chest" gets the default)
   if (turn.graphic && turn.pieceId && calls.some((c) => c.name === "place_graphic")) {
     const placed = graphicNamed(turn.graphic.label);
