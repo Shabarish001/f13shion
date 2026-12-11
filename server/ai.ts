@@ -18,6 +18,8 @@
 // moment. Live-loop calls take the best model that meets their time target; one-off or already-slow steps
 // (import, factory pack, checks) take the strongest model. Add a MODELS entry per task if it needs its own.
 import OpenAI from "openai";
+import { providerFetch, retryLimit } from "./provider.ts";
+import { UsageCall, responseUsage, truncated, type Task, type Modality } from "./usage.ts";
 import type {
   ChatCompletion, ChatCompletionCreateParamsNonStreaming, ChatCompletionMessageParam,
 } from "openai/resources/chat/completions";
@@ -67,31 +69,47 @@ export const MISSING_KEY =
   "No Gemini key: put your key in .env as GEMINI_API_KEY=... and restart `npm run dev`.";
 
 export async function geminiFetch<T = any>(
-  path: string, body: unknown, opts: { timeout?: number; maxRetries?: number; signal?: AbortSignal } = {},
+  path: string, body: any, opts: { timeout?: number; maxRetries?: number; signal?: AbortSignal; task?: Task; account?: UsageCall } = {},
 ): Promise<T> {
   if (!geminiConfigured()) throw new GeminiError(MISSING_KEY, 401, "NO_KEY");
-  const tries = 1 + (opts.maxRetries ?? 1);
-  let last: unknown;
-  for (let i = 0; i < tries; i++) {
-    if (i > 0) await new Promise((r) => setTimeout(r, 400 * i));
-    try {
-      const signal = opts.signal ?? AbortSignal.timeout(opts.timeout ?? 30_000);
-      const r = await fetch(`${GEMINI_BASE}/models/${path}`, {
-        method: "POST", signal,
-        headers: { "Content-Type": "application/json", ...geminiAuthHeaders() },
-        body: JSON.stringify(body),
-      });
-      const j: any = await r.json().catch(() => ({}));
-      if (r.ok) return j as T;
-      const err = new GeminiError(`${r.status} ${j?.error?.status ?? ""}: ${j?.error?.message ?? r.statusText}`, r.status, j?.error?.status);
-      if (r.status !== 429 && r.status < 500) throw err;   // 4xx (except 429) won't get better on retry
-      last = err;
-    } catch (e) {
-      if (e instanceof GeminiError && e.status !== 429 && e.status < 500) throw e;
-      last = e;
-    }
-  }
-  throw last instanceof Error ? last : new Error(String(last));
+  const image = body?.generationConfig?.responseModalities?.includes("IMAGE");
+  const account = opts.account ?? new UsageCall("gemini", path.split(":")[0], opts.task ?? (image ? "cover" : "general"), image ? "image" : "text", body);
+  body = budgetBody(body, account);
+  const signal = opts.signal
+    ? AbortSignal.any([opts.signal, AbortSignal.timeout(opts.timeout ?? 30_000)])
+    : AbortSignal.timeout(opts.timeout ?? 30_000);
+  const r = await providerFetch("gemini", `${GEMINI_BASE}/models/${path}`, {
+    method: "POST", signal,
+    headers: { "Content-Type": "application/json", ...geminiAuthHeaders() },
+    body: JSON.stringify(body),
+  }, { maxRetries: opts.maxRetries, account });
+  let j: any;
+  try { j = await r.json(); } catch (error) { responseUsage(r)?.finish(undefined, undefined, "invalid_response", r.status); throw error; }
+  const cut = j.candidates?.some((c: any) => c.finishReason === "MAX_TOKENS");
+  responseUsage(r)?.finish(j.usageMetadata, j.candidates?.[0]?.content, cut ? "truncated" : r.ok ? "success" : "http_error", r.status);
+  responseUsage(r)?.validate();
+  if (cut) throw truncated();
+  if (r.ok) return j as T;
+  throw new GeminiError(`${r.status} ${j?.error?.status ?? ""}: ${j?.error?.message ?? r.statusText}`, r.status, j?.error?.status);
+}
+
+function budgetBody(body: any, account: UsageCall) {
+  const cap = account.budget.outputTokens;
+  if (!cap) return body;
+  const current = body.generationConfig?.maxOutputTokens;
+  const maxOutputTokens = typeof current === "number" && current > 0 ? Math.min(current, cap) : cap;
+  account.budget.outputTokens = maxOutputTokens;
+  return { ...body, generationConfig: { ...body.generationConfig, maxOutputTokens } };
+}
+function taskFor(p: ChatCompletionCreateParamsNonStreaming): Task {
+  if (p.tools?.length) return "command";
+  const name = (p.response_format as any)?.json_schema?.name;
+  const tasks: Record<string, Task> = { garment_spec: "spec", revision: "revision", drawing_request: "describe", back_request: "back", front_request: "front", garment: "import", pack_text: "pack_text", pack_notes: "pack_notes" };
+  return tasks[name] ?? (modalityFor(p) === "audio" ? "transcribe" : "general");
+}
+function modalityFor(p: ChatCompletionCreateParamsNonStreaming): Modality {
+  const types = (p.messages as any[]).flatMap(m => Array.isArray(m.content) ? m.content.map((c: any) => c.type) : []);
+  return types.includes("input_audio") ? "audio" : types.includes("image_url") ? "image" : "text";
 }
 
 // ---- reasoning_effort -> thinkingConfig ----
@@ -213,11 +231,9 @@ function fromGemini(model: string, j: any): ChatCompletion {
       finish_reason: calls.length ? "tool_calls" : FINISH[cand?.finishReason] ?? "stop",
       message: { role: "assistant", content: text || (calls.length ? null : ""), refusal: null, ...(calls.length ? { tool_calls: calls } : {}) },
     }],
-    usage: {
-      prompt_tokens: j.usageMetadata?.promptTokenCount ?? 0,
-      completion_tokens: j.usageMetadata?.candidatesTokenCount ?? 0,
-      total_tokens: j.usageMetadata?.totalTokenCount ?? 0,
-    },
+    ...(Number.isInteger(j.usageMetadata?.promptTokenCount) && Number.isInteger(j.usageMetadata?.candidatesTokenCount) && Number.isInteger(j.usageMetadata?.totalTokenCount) ? { usage: {
+      prompt_tokens: j.usageMetadata.promptTokenCount, completion_tokens: j.usageMetadata.candidatesTokenCount, total_tokens: j.usageMetadata.totalTokenCount,
+    } } : {}),
   } as ChatCompletion;
 }
 
@@ -226,14 +242,16 @@ async function createNative(
 ): Promise<ChatCompletion> {
   if ((p as any).stream) throw new Error("ai(): streaming is not supported");
   const body = toGemini(p);
+  const account = new UsageCall("gemini", p.model, taskFor(p), modalityFor(p), body);
+  const accountedOpts = { ...opts, account };
   const effort = (p as any).reasoning_effort as Effort | undefined;
-  if (!effort) return fromGemini(p.model, await geminiFetch(`${p.model}:generateContent`, body, opts));
+  if (!effort) return fromGemini(p.model, await geminiFetch(`${p.model}:generateContent`, body, accountedOpts));
   const key = `${p.model}|${effort}`;
   const ladder = accepted.has(key) ? [accepted.get(key)!] : LADDER[effort] ?? [];
   let last: unknown;
   for (const thinkingConfig of ladder) {
     try {
-      const j = await geminiFetch(`${p.model}:generateContent`, { ...body, generationConfig: { ...body.generationConfig, thinkingConfig } }, opts);
+      const j = await geminiFetch(`${p.model}:generateContent`, { ...body, generationConfig: { ...body.generationConfig, thinkingConfig } }, accountedOpts);
       accepted.set(key, thinkingConfig);
       return fromGemini(p.model, j);
     } catch (e) {
@@ -249,9 +267,32 @@ let client: OpenAI | null = null;
 /** The shared AI client. OpenAI-SDK-shaped; only chat.completions.create is supported. */
 export function ai(): OpenAI {
   if (process.env.AI_TRANSPORT === "openai-compat") {
-    return (client ??= new OpenAI({
-      apiKey: geminiKey(), baseURL: process.env.AI_BASE_URL ?? GEMINI_OPENAI_BASE, timeout: 30_000, maxRetries: 1,
-    }));
+    if (!client) {
+      const sdk = new OpenAI({
+        apiKey: geminiKey(), baseURL: process.env.AI_BASE_URL ?? GEMINI_OPENAI_BASE, timeout: 30_000,
+        maxRetries: retryLimit("gemini"),
+        // The SDK retains its own bounded retry/backoff; do not multiply it by transport retries.
+        fetch: (url, init) => providerFetch("gemini", url, init, { maxRetries: 0 }),
+      });
+      client = { chat: { completions: { create: async (params: ChatCompletionCreateParamsNonStreaming, opts: { maxRetries?: number } = {}) => {
+        const account = new UsageCall("gemini", params.model, taskFor(params), modalityFor(params), params);
+        const cap = account.budget.outputTokens;
+        account.budget.outputTokens = cap ? Math.min(params.max_completion_tokens ?? params.max_tokens ?? cap, cap) : 0;
+        const request = !cap ? params : params.max_completion_tokens !== undefined
+          ? { ...params, max_completion_tokens: account.budget.outputTokens }
+          : { ...params, max_tokens: account.budget.outputTokens };
+        // Per-call fetch avoids shared mutable context between concurrent SDK calls.
+        const tracked = sdk.withOptions({ fetch: (url, init) => providerFetch("gemini", url, init, { maxRetries: 0, account }) });
+        let result;
+        try { result = await tracked.chat.completions.create(request, { ...opts, maxRetries: retryLimit("gemini", opts.maxRetries) }); }
+        catch (error) { account.failLatest(typeof (error as any)?.status === "number" ? (error as any).status : null); throw error; }
+        // SDK responses don't retain the Response symbol. The attempt belongs exclusively to this call.
+        account.finishLatest(result.usage, result.choices[0]?.message, result.choices.some(c => c.finish_reason === "length") ? "truncated" : "success");
+        if (result.choices.some(c => c.finish_reason === "length")) throw truncated();
+        return result;
+      } } } } as unknown as OpenAI;
+    }
+    return client;
   }
   return (client ??= { chat: { completions: { create: createNative } } } as unknown as OpenAI);
 }

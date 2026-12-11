@@ -16,6 +16,7 @@
 import type { Router } from "express";
 import multer from "multer";
 import { routeCommand } from "./command.ts";
+import { InferenceControlError, inferenceErrorTag } from "../usage.ts";
 import { skinFix } from "../../src/spec/skins.ts";
 import { speech, voiceOf } from "./say.ts";
 import { transcribeBuffer } from "./transcribe.ts";
@@ -33,6 +34,7 @@ async function transcribeLocal(wav: Buffer): Promise<{ text: string; error?: str
     const { text } = await transcribeBuffer(wav, "speech.wav", "audio/wav");
     return { text: text.trim() };
   } catch (e) {
+    if (e instanceof InferenceControlError) throw e;
     return { text: "", error: e instanceof Error ? e.message : "Transcription failed." };
   }
 }
@@ -96,11 +98,12 @@ export function registerTalk(router: Router) {
         announce(true);
         for (let i = 0; i < out.pcm.length; i += 96_000) send({ t: "audio", pcm: out.pcm.subarray(i, i + 96_000).toString("base64") });
       }
-      console.log(`[talk] ${ms()} ms ${JSON.stringify(text)} -> ${calls.map((c) => c.name).join(", ") || "(reply)"} · said ${out.cached ? "from cache" : "streamed"}`);
+      console.log(`[talk] ${ms()} ms -> ${calls.map((c) => c.name).join(", ") || "(reply)"} · said ${out.cached ? "from cache" : "streamed"}`);
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
-      console.warn(`[talk] failed after ${ms()} ms: ${msg}`);
-      send({ t: "error", error: /command|route/i.test(msg) ? "The command router is not answering right now." : "Something went wrong with that turn. Try again." });
+      console.warn(`[talk] failed after ${ms()} ms: ${inferenceErrorTag(e)}`);
+      send(e instanceof InferenceControlError ? { t: "error", error: e.message, code: e.code }
+        : { t: "error", error: /command|route/i.test(msg) ? "The command router is not answering right now." : "Something went wrong with that turn. Try again." });
     } finally {
       send({ t: "end", ms: ms() });
       res.end();

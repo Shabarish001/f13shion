@@ -1,7 +1,7 @@
 // The one F13 Espresso client for the whole project. Every F13 call goes through draw().
-// - queue: starts spaced 550 ms (F13 allows 2 per second per key); after a 429, ~1 per second for 30 s
-// - retries: 429 waits Retry-After (up to 6 times); 502 generation_failed up to 6 more tries with backoff;
-//   other 502, 504 and network errors at most 3 tries
+// - bounded provider queue and active requests; starts spaced 550 ms by default
+// - 429/5xx/network retries: one total retry allowance (default 6), exponential jitter + Retry-After
+// - a 429 pauses queued starts and slows future starts to ~1 per second for 30 s by default
 // - 300 s timeout
 // - cache/<sha1 of the full request body>.json, served on a repeat; CACHE_ONLY=1 serves only from it
 // Owned by the Sketch subchat. Server-side only: F13 has no browser access and the key lives in .env.
@@ -12,16 +12,12 @@ import https from "node:https";
 import path from "node:path";
 import tls from "node:tls";
 import { noteDraw } from "./liveCheck.ts";
+import { envInt, providerGate, retryDelay, retryLimit, retryable } from "./provider.ts";
+import { UsageCall, disposition, inferenceErrorTag } from "./usage.ts";
 
 export const F13_URL = "https://ls-espresso-openai-yezmxbhcwq-ew.a.run.app/v1/chat/completions";
 export const CACHE_DIR = path.resolve(import.meta.dirname, "../cache");
 
-const MIN_GAP_MS = 550;        // under 2 starts in any 1 s window (500 ms let a third slip in at the edge)
-const MAX_TRIES = 3;           // for 504 / network errors
-const MAX_FAILED = 6;          // 502 generation_failed ("The picture could not be made"): F13 under load, worth retrying
-const MAX_429 = 6;             // 429s only delay a request; they get their own, larger budget
-const SLOW_GAP_MS = 1100;      // after a 429: one start per ~second for a while
-const SLOW_FOR_MS = 30_000;
 const TIMEOUT_MS = 300_000;
 
 export interface DrawOptions {
@@ -112,9 +108,9 @@ const inflightJson = new Map<string, Promise<unknown>>();
 
 export async function cachedJson<T>(dir: string, input: string, compute: () => Promise<T>): Promise<{ value: T; cached: boolean }> {
   const file = path.join(CACHE_DIR, dir, `${createHash("sha1").update(input).digest("hex")}.json`);
-  try { return { value: JSON.parse(await readFile(file, "utf8")).value as T, cached: true }; } catch { /* miss */ }
+  try { const value = JSON.parse(await readFile(file, "utf8")).value as T; disposition(dir === "say" ? "speech" : dir, "cache_hit"); return { value, cached: true }; } catch { /* miss */ }
   const existing = inflightJson.get(file) as Promise<T> | undefined;
-  if (existing) return { value: await existing, cached: true };
+  if (existing) { disposition(dir === "say" ? "speech" : dir, "inflight_shared"); return { value: await existing, cached: true }; }
   const p = (async () => {
     const value = await compute();
     await trySave(`${dir} answer`, async () => {
@@ -129,17 +125,7 @@ export async function cachedJson<T>(dir: string, input: string, compute: () => P
 
 // ---------- rate-limited queue ----------
 
-let nextSlot = 0;
-/** Resolves when this caller may start a request: starts are spaced MIN_GAP_MS apart. */
-let slowUntil = 0;
-function slot(): Promise<void> {
-  const now = Date.now();
-  const at = Math.max(now, nextSlot);
-  nextSlot = at + (now < slowUntil ? SLOW_GAP_MS : MIN_GAP_MS);
-  return new Promise((r) => setTimeout(r, at - now));
-}
-/** After a 429, hold every queued start until the server says we may go again. */
-function holdUntil(t: number) { nextSlot = Math.max(nextSlot, t); slowUntil = Date.now() + SLOW_FOR_MS; }
+const gate = providerGate("f13");
 
 // ---------- HTTP (with HTTPS_PROXY tunnelling, since Node's fetch ignores it by default) ----------
 
@@ -183,6 +169,7 @@ function post(url: string, body: string, headers: Record<string, string>): Promi
       res.on("data", (c: Buffer) => chunks.push(c));
       res.on("end", () => resolve({ status: res.statusCode ?? 0, headers: res.headers, text: Buffer.concat(chunks).toString("utf8") }));
       res.on("error", reject);
+      res.on("aborted", () => reject(new F13Error("F13 response ended prematurely", 502, "body_error")));
     });
     req.on("timeout", () => req.destroy(new F13Error("F13 took longer than 300 s", 504, "timeout")));
     req.on("error", reject);
@@ -212,13 +199,13 @@ export async function draw(o: DrawOptions): Promise<DrawResult> {
   if (!o.photo) {
     const altKey = cacheKey(JSON.stringify(requestBody({ ...o, photo: true })));
     const alt = await readCache(altKey);
-    if (alt) return { svg: alt.svg, png: alt.png, cached: true, ms: 0, key: altKey };
+    if (alt) { disposition("draw", "cache_hit", "espresso", "f13"); return { svg: alt.svg, png: alt.png, cached: true, ms: 0, key: altKey }; }
   }
   const bodyJson = JSON.stringify(requestBody(o));
   const key = cacheKey(bodyJson);
   // The same request twice at once makes one F13 call.
   const running = inflight.get(key);
-  if (running) return running;
+  if (running) { disposition("draw", "inflight_shared", "espresso", "f13"); return running; }
   const p = drawUncached(bodyJson, key).finally(() => inflight.delete(key));
   inflight.set(key, p);
   return p;
@@ -227,7 +214,7 @@ export async function draw(o: DrawOptions): Promise<DrawResult> {
 async function drawUncached(bodyJson: string, key: string): Promise<DrawResult> {
   const t0 = Date.now();
   const hit = await readCache(key);
-  if (hit) return { svg: hit.svg, png: hit.png, cached: true, ms: Date.now() - t0, key };
+  if (hit) { disposition("draw", "cache_hit", "espresso", "f13"); return { svg: hit.svg, png: hit.png, cached: true, ms: Date.now() - t0, key }; }
   if (process.env.CACHE_ONLY === "1") {
     throw new F13Error("CACHE_ONLY=1 and this request is not in cache/", 503, "cache_miss");
   }
@@ -236,58 +223,63 @@ async function drawUncached(bodyJson: string, key: string): Promise<DrawResult> 
   if (!apiKey) throw new F13Error("ESPRESSO_API_KEY is not set in .env", 500, "no_key");
 
   let last: F13Error | null = null;
-  let rateLimited = 0;
-  let genFailed = 0;
-  for (let attempt = 1; attempt - rateLimited - genFailed <= MAX_TRIES && rateLimited <= MAX_429 && genFailed <= MAX_FAILED; attempt++) {
-    await slot();
+  const account = new UsageCall("f13", "espresso", "draw", "vector");
+  const retries = retryLimit("f13", undefined, 6);
+  for (let attempt = 0; attempt <= retries; attempt++) {
+    const release = await gate.acquire();
+    const usage = account.begin();
     const started = Date.now();
     let r: RawResponse;
     try {
       r = await post(F13_URL, bodyJson, { Authorization: `Bearer ${apiKey}` });
     } catch (e) {
       last = e instanceof F13Error ? e : new F13Error(`F13 unreachable: ${(e as Error).message}`, 502, "network");
-      console.warn(`[f13] try ${attempt}: ${last.message}`);
+      const cancelled = (e as Error)?.name === "AbortError" || (e as NodeJS.ErrnoException)?.code === "ABORT_ERR";
+      usage.finish(undefined, undefined, cancelled ? "cancelled" : last.code === "body_error" ? "body_error" : "transport_error", null);
+      console.warn(`[f13] try ${attempt}: ${inferenceErrorTag(last)}`);
+      gate.cooldown(retryDelay("f13", attempt));
+      release();
+      if (cancelled) throw last;
       continue;
     }
     const ms = Date.now() - started;
+    if (r.status !== 200) {
+      let reported: unknown;
+      try { const j = JSON.parse(r.text); reported = j?.usageMetadata ?? j?.usage; } catch { /* non-JSON provider error */ }
+      usage.finish(reported, undefined, "http_error", r.status);
+    }
+    if (retryable(r.status)) gate.cooldown(retryDelay("f13", attempt, String(r.headers["retry-after"] ?? "")),
+      r.status === 429 ? envInt("F13_SLOW_GAP_MS", 1100, 0, 60_000) : 0,
+      r.status === 429 ? envInt("F13_SLOW_FOR_MS", 30_000, 0, 300_000) : 0);
+    release();
 
     if (r.status === 200) {
       let j: { choices?: { message?: { content?: string } }[]; generated_image?: { image?: { b64_json?: string } } };
       try {
         j = JSON.parse(r.text);
       } catch {
+        usage.finish(undefined, undefined, "invalid_response", 200);
         noteDraw(502);
         throw new F13Error("F13 returned invalid JSON", 502, "bad_json");
       }
-      const svg: string | undefined = j.choices?.[0]?.message?.content;
-      if (!svg || !svg.includes("<svg")) {
+      const svg: string | undefined = j?.choices?.[0]?.message?.content;
+      const reported = (j as any)?.usageMetadata ?? (j as any)?.usage;
+      if (typeof svg !== "string" || !svg.includes("<svg")) {
+        usage.finish(reported, undefined, "invalid_response", 200);
         noteDraw(502);
         throw new F13Error("F13 answered without an SVG", 502, "no_svg");
       }
+      usage.finish(reported);
       const png: string | undefined = j.generated_image?.image?.b64_json;
       await writeCache(key, { body: JSON.parse(bodyJson), svg, png, ms, savedAt: new Date().toISOString() });
       noteDraw(200);
-      console.log(`[f13] ${key.slice(0, 8)} drawn in ${ms} ms (try ${attempt})`);
+      console.log(`[f13] drawn in ${ms} ms (try ${attempt})`);
       return { svg, png, cached: false, ms, key };
     }
 
     last = errorOf(r);
-    console.warn(`[f13] try ${attempt}: ${r.status} ${last.code ?? ""} ${last.message}`);
-    if (r.status === 429) {
-      rateLimited++;
-      const after = Number(r.headers["retry-after"]);
-      holdUntil(Date.now() + (Number.isFinite(after) && after > 0 ? after * 1000 : 1000));
-      continue;
-    }
-    if (r.status === 502 && last.code === "generation_failed") {
-      genFailed++;
-      await new Promise((res) => setTimeout(res, 2000 * genFailed));
-      continue;
-    }
-    if (r.status === 502 || r.status === 504) {
-      await new Promise((res) => setTimeout(res, 1000 * attempt));
-      continue;
-    }
+    console.warn(`[f13] try ${attempt}: ${r.status}`);
+    if (retryable(r.status)) continue;
     noteDraw(last.status);
     throw last;                 // 4xx and anything else: no retry
   }

@@ -15,6 +15,8 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { Router } from "express";
 import { GEMINI_BASE, geminiAuthHeaders } from "../ai.ts";
+import { providerFetch } from "../provider.ts";
+import { UsageCall, responseUsage, disposition, truncated, InferenceControlError } from "../usage.ts";
 import { CACHE_DIR, draw } from "../f13.ts";
 
 export const RENDER_MODEL = process.env.AI_MODEL_RENDER ?? "gemini-nano-banana-2.1";
@@ -38,7 +40,7 @@ router.post("/render", async (req, res) => {
 
   try {
     const hit = JSON.parse(await readFile(file, "utf8")) as Result;
-    return res.json({ ...hit, cached: true, ms: Date.now() - t0 });
+    disposition("render", "cache_hit"); return res.json({ ...hit, cached: true, ms: Date.now() - t0 });
   } catch { /* miss */ }
 
   let result: Result | null = null;
@@ -49,7 +51,7 @@ router.post("/render", async (req, res) => {
     // 2. Gemini
     if (image.startsWith("data:image/")) {
       try { result = { png: await gemini(image, prompt, Math.min(22_000, left())), source: "gemini" }; }
-      catch (e) { tried.push(`gemini: ${(e as Error).message}`); }
+      catch (e) { if (e instanceof InferenceControlError) { res.status(e.status).json({ error: e.message }); return; } tried.push(`gemini: ${(e as Error).message}`); }
     } else tried.push("gemini: no input image");
     // 3. F13 photo
     if (!result && left() > 2_000) {
@@ -77,7 +79,8 @@ router.post("/render", async (req, res) => {
 async function gemini(image: string, prompt: string, timeout: number): Promise<string> {
   const m = /^data:(image\/[a-z+]+);base64,(.*)$/s.exec(image);
   if (!m) throw new Error("input image is not a base64 data URL");
-  const r = await fetch(`${GEMINI_BASE}/interactions`, {
+  const account = new UsageCall("gemini", RENDER_MODEL, "render", "image");
+  const r = await providerFetch("gemini", `${GEMINI_BASE}/interactions`, {
     method: "POST",
     signal: AbortSignal.timeout(Math.max(1_000, timeout)),
     headers: { "Content-Type": "application/json", ...geminiAuthHeaders() },
@@ -89,8 +92,10 @@ async function gemini(image: string, prompt: string, timeout: number): Promise<s
       ],
       response_format: { type: "image", aspect_ratio: "3:4", mime_type: "image/jpeg" },   // the only one Gemini accepts
     }),
-  });
+  }, { maxRetries: 0, account });
   const j: unknown = await r.json().catch(() => ({}));
+  responseUsage(r)?.finish((j as any).usage ?? (j as any).usageMetadata, undefined, r.ok ? "success" : "http_error", r.status);
+  if ((j as any).status === "incomplete" || (j as any).candidates?.some((c: any) => c.finishReason === "MAX_TOKENS")) throw truncated();
   if (!r.ok) {
     const err = (j as { error?: { message?: string } })?.error?.message ?? r.statusText;
     throw new Error(`${r.status} ${err}`.slice(0, 200));

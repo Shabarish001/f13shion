@@ -8,6 +8,7 @@ import path from "node:path";
 import { Router } from "express";
 import { CACHE_DIR, cachedJson, trySave, alreadySaved } from "../f13.ts";
 import { FAST, MODELS, ai } from "../ai.ts";
+import { InferenceControlError, inferenceErrorTag } from "../usage.ts";
 import type { Sketch, Spec } from "../../src/contract.ts";
 import { ModelSpecSchema, PART_NAMES, SpecSchema, defaultSpec, modelJsonSchema, specConflicts, toSpec } from "../../src/spec/schema.ts";
 import { FEATURES, GARMENT_RULES } from "../../src/spec/vocab.ts";
@@ -138,11 +139,12 @@ export async function generateSpecServer(brief: string, parts: Sketch["parts"], 
       const spec = await askModel(brief, parts, model);
       return { spec, model, ms: Date.now() - t0, attempts: attempt };
     } catch (e) {
+      if (e instanceof InferenceControlError) return { spec: defaultSpec(brief), model, ms: Date.now() - t0, attempts: attempt, warning: e.message };
       lastErr = e;
-      console.warn(`[spec] attempt ${attempt} failed:`, e instanceof Error ? e.message.slice(0, 300) : e);
+      console.warn(`[spec] attempt ${attempt} failed:`, inferenceErrorTag(e));
     }
   }
-  console.warn("[spec] giving up:", lastErr);
+  console.warn("[spec] giving up:", inferenceErrorTag(lastErr));
   return {
     spec: defaultSpec(brief),
     model, ms: Date.now() - t0, attempts: 2,
@@ -194,7 +196,7 @@ async function specWithCacheInner(brief: string, parts: Sketch["parts"]) {
       if (ok.success) return { spec: ok.data, model: SPEC_MODEL, ms: Date.now() - t0, attempts: cached ? 0 : 1, cached };
       console.warn("[spec] cached spec no longer valid; asking live:", ok.error.issues[0]?.message);
     } catch (e) {
-      console.warn("[spec] offline miss and no live answer:", e instanceof Error ? e.message : e);
+      console.warn("[spec] offline miss and no live answer:", inferenceErrorTag(e));
       return {
         spec: defaultSpec(brief), model: SPEC_MODEL, ms: Date.now() - t0, attempts: 0, cached: false,
         warning: "This design isn't in the offline cache and the AI service can't be reached, so its details couldn't be read.",

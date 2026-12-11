@@ -16,6 +16,7 @@ import { createHash } from "node:crypto";
 import { mkdir, readdir, readFile, rename, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { ai, FAST } from "../ai.ts";
+import { compactSpec, disposition, InferenceControlError, inferenceErrorTag } from "../usage.ts";
 import { trySave, alreadySaved } from "../f13.ts";
 import { CANNOT, claimsAction, fixHomophones, honestSay, motifPrintPlan, planFixups, TOOL_DEFS, validateCalls, type Call, type CommandState } from "../../src/voice/tools.ts";
 import { detectLang } from "../../src/assistant/lang.ts";
@@ -88,32 +89,55 @@ export interface RouteOut { calls: Call[]; reply?: string; dropped: string[]; mo
 const EDIT_CACHE_DIR = path.resolve(import.meta.dirname, "../../cache/edit");
 const sha1 = (x: unknown) => createHash("sha1").update(typeof x === "string" ? x : JSON.stringify(x)).digest("hex");
 const norm = (t: string) => t.trim().replace(/\s+/g, " ").toLowerCase();
+const inflightEdits = new Map<string, Promise<object>>();
 
 /** `near`: reuse an answer saved for the same sentence under slightly different state when the caller says it fits.
  *  `alias`: a looser key (route: the text, garment and screen), saved with every answer; under CACHE_ONLY=1 an exact
  *  and near miss falls back to it, so the demo still answers when a replayed drawing indexed one part more or less. */
 async function cached<T extends object>(kind: string, key: unknown, make: () => Promise<T>, near?: (savedKey: unknown, saved: T) => boolean, alias?: unknown): Promise<T & { cached?: boolean }> {
   if (process.env.EDIT_CACHE === "0") return (await make()) as T & { cached?: boolean };
+  const id = `${kind}-${sha1(key)}`;
+  const running = inflightEdits.get(id);
+  if (running) { disposition(kind === "route" ? "command" : "revision", "inflight_shared"); return running as Promise<T & { cached?: boolean }>; }
+  // Share the lookup and generation, including the write, so duplicate requests neither scan the same
+  // directory nor call the model twice. Only pending work is retained; failures can be retried normally.
+  const pending = cachedOnce(kind, key, make, near, alias).finally(() => inflightEdits.delete(id));
+  inflightEdits.set(id, pending);
+  return pending;
+}
+
+async function cachedOnce<T extends object>(kind: string, key: unknown, make: () => Promise<T>, near?: (savedKey: unknown, saved: T) => boolean, alias?: unknown): Promise<T & { cached?: boolean }> {
   const file = path.join(EDIT_CACHE_DIR, `${kind}-${sha1(key)}.json`);
   const aliasFile = alias ? path.join(EDIT_CACHE_DIR, "alias", `${kind}-${sha1(alias)}.json`) : null;
   try {
-    return { ...(JSON.parse(await readFile(file, "utf8")).value as T), cached: true };
+    // Cache provenance is recorded separately from inference; historical token usage is never charged again.
+    const value = JSON.parse(await readFile(file, "utf8")).value as T;
+    disposition(kind === "route" ? "command" : "revision", "cache_hit");
+    return { ...value, cached: true };
   } catch { /* miss */ }
   if (near) {
     // Exact miss: reuse an answer saved for the same sentence under slightly different state (e.g. B's size chart
     // or piece list changed since the demo was warmed), when the caller says it still fits.
     try {
-      for (const f of (await readdir(EDIT_CACHE_DIR)).filter((n) => n.startsWith(`${kind}-`))) {
-        const saved = JSON.parse(await readFile(path.join(EDIT_CACHE_DIR, f), "utf8")) as { key: unknown; value: T };
-        if (near(saved.key, saved.value)) return { ...saved.value, cached: true };
+      const files = (await readdir(EDIT_CACHE_DIR)).filter((n) => n.startsWith(`${kind}-`));
+      // Independent disk reads overlap in bounded batches. Inspect results in the original order to keep
+      // the same first matching answer and the same behavior when an earlier file cannot be read/parsed.
+      for (let i = 0; i < files.length; i += 8) {
+        const batch = await Promise.allSettled(files.slice(i, i + 8).map(async (f) =>
+          JSON.parse(await readFile(path.join(EDIT_CACHE_DIR, f), "utf8")) as { key: unknown; value: T }));
+        for (const result of batch) {
+          if (result.status === "rejected") throw result.reason;
+          const saved = result.value;
+          if (near(saved.key, saved.value)) { disposition(kind === "route" ? "command" : "revision", "cache_hit"); return { ...saved.value, cached: true }; }
+        }
       }
     } catch { /* no cache dir */ }
   }
   if (process.env.CACHE_ONLY === "1") {
     if (aliasFile) {
-      try { return { ...(JSON.parse(await readFile(aliasFile, "utf8")).value as T), cached: true }; } catch { /* miss */ }
+      try { const value = JSON.parse(await readFile(aliasFile, "utf8")).value as T; disposition(kind === "route" ? "command" : "revision", "cache_hit"); return { ...value, cached: true }; } catch { /* miss */ }
     }
-    console.warn(`[command] ${kind} not in cache/edit under CACHE_ONLY: ${JSON.stringify(key).slice(0, 600)}`);
+    console.warn(`[command] ${kind} not in cache/edit under CACHE_ONLY`);
   }
   const value = await make();
   const rec = (k: unknown) => JSON.stringify({ kind, key: k, value, savedAt: new Date().toISOString() }, null, 1);
@@ -185,14 +209,14 @@ export async function routeCommand(text: string, state: unknown, model = COMMAND
   // half of the skirt flower-printed"): src/region/plan.ts, the same local plan the browser runs.
   // a change to the print on the garment ("make the print thicker"): the tile, never a redraw (src/voice/context.ts)
   const tweak = printTweakPlan(text, st, st.recent);
-  if (tweak) return { calls: tweak, dropped: [], model: "local", ms: Date.now() - started };
+  if (tweak) { disposition("command", "local"); return { calls: tweak, dropped: [], model: "local", ms: Date.now() - started }; }
   const placed = placementPlan(text);
-  if (placed) return { calls: guardParts(placed, text, st).calls, dropped: [], model: "local", ms: Date.now() - started };
+  if (placed) { disposition("command", "local"); return { calls: guardParts(placed, text, st).calls, dropped: [], model: "local", ms: Date.now() - started }; }
   const printPlan = motifPrintPlan(text, { parts: (st.parts ?? []) as CommandState["parts"] });
-  if (printPlan) return { calls: guardParts(skinFix(text, printPlan), text, st).calls, dropped: [], model: "local", ms: Date.now() - started };
+  if (printPlan) { disposition("command", "local"); return { calls: guardParts(skinFix(text, printPlan), text, st).calls, dropped: [], model: "local", ms: Date.now() - started }; }
   // A clear follow-up of the last edit ("add flames" after a skull on the chest, "make it bigger", "on the hem too").
   const follow = followUpPlan(text, st.recent, st);
-  if (follow) return { calls: guardParts(follow, text, st).calls, dropped: [], model: "local", ms: Date.now() - started };
+  if (follow) { disposition("command", "local"); return { calls: guardParts(follow, text, st).calls, dropped: [], model: "local", ms: Date.now() - started }; }
   const { recent, look, ...plainState } = (state ?? {}) as Partial<CommandState>;
   const withMemory = followsUp(text, recent);
   const looked = lookFor(text, look);
@@ -236,9 +260,9 @@ export async function routeCommand(text: string, state: unknown, model = COMMAND
 /** The route's answer: cached (cache/edit/), then today's validation and homophone rules. Shared with the checks. */
 export async function routeCached(text: string, state: CommandState | undefined) {
   const tweak = printTweakPlan(text, state ?? {}, state?.recent);
-  if (tweak) return { calls: tweak, dropped: [], model: "local", ms: 0, cached: false };
+  if (tweak) { disposition("command", "local"); return { calls: tweak, dropped: [], model: "local", ms: 0, cached: false }; }
   const follow = followUpPlan(text, state?.recent, state ?? {});
-  if (follow) return { calls: guardParts(follow, text, state).calls, dropped: [], model: "local", ms: 0, cached: false };
+  if (follow) { disposition("command", "local"); return { calls: guardParts(follow, text, state).calls, dropped: [], model: "local", ms: 0, cached: false }; }
   const key = routeKey(text, state, COMMAND_MODEL);
   const alias = { v: key.v, model: key.model, text: key.text, garment: key.garment, screen: key.screen, ...(key.recent ? { recent: key.recent } : {}), ...(key.look ? { look: key.look } : {}) };
   const answer = (await cached("route", key, () => routeCommand(text, state), (k, v) => routeNear(key, k, v as RouteOut), alias)) as RouteOut & { cached?: boolean };
@@ -258,11 +282,12 @@ router.post("/command", async (req, res) => {
   try {
     const out = await routeCached(text, state);
     const answer = out;
-    if (out.dropped.length) console.warn("[command] dropped", out.dropped);
-    console.log(`[command] ${out.model}${answer.cached ? " (cached)" : ""} ${out.ms} ms ${JSON.stringify(text)} -> ${out.calls.map((c) => c.name).join(", ") || "(reply)"}`);
+    if (out.dropped.length) console.warn("[command] dropped count", out.dropped.length);
+    console.log(`[command] ${out.model}${answer.cached ? " (cached)" : ""} ${out.ms} ms -> ${out.calls.map((c) => c.name).join(", ") || "(reply)"}`);
     res.json(out);
   } catch (e) {
-    console.error("[command]", e);
+    if (e instanceof InferenceControlError) { res.status(e.status).json({ error: e.message }); return; }
+    console.error("[command]", inferenceErrorTag(e));
     res.status(502).json({ error: "The command router is not answering right now. Try again, or use the buttons." });
   }
 });
@@ -328,16 +353,16 @@ export async function revise(
     response_format: { type: "json_schema", json_schema: { name: "revision", strict: true, schema: REVISE_SCHEMA } },
     messages: [
       { role: "system", content: REVISE_SYSTEM },
-      { role: "user", content: JSON.stringify({ garment, brief: i.brief ?? "", spec: i.spec ?? null, request: request0, change: i.change.trim() }) },
+      { role: "user", content: JSON.stringify({ garment, brief: i.brief ?? "", spec: compactSpec(i.spec) ?? null, request: request0, change: i.change.trim() }) },
     ],
   }, { timeout: 20_000, maxRetries: 0 });
   const out = JSON.parse(r.choices[0]?.message?.content ?? "{}");
   if (!Array.isArray(out.edits) || !Array.isArray(out.set)) throw new Error("bad revision");
   const { patch: asked, dropped } = toPatch(garment, out.set, out.colors ?? []);
-  if (dropped.length) console.warn("[command/revise] dropped spec values", dropped);
+  if (dropped.length) console.warn("[command/revise] dropped spec count", dropped.length);
   // never undo a detail the change doesn't name (the slit stays when the pleats change)
   const { patch, edits: keptEdits, kept } = keepUnnamed(i.change, out.edits, asked);
-  if (kept.length) console.warn("[command/revise] kept, not named by the change:", kept);
+  if (kept.length) console.warn("[command/revise] kept count:", kept.length);
   out.edits = keptEdits;
   const g = patch.fields.garment ?? garment;
   let request = applyEdits(request0, out.edits).text;
@@ -381,10 +406,11 @@ router.post("/command/revise", async (req, res) => {
       change, garment: typeof garment === "string" ? garment : undefined, spec,
     };
     const out = await reviseCached(input);
-    console.log(`[command/revise] ${out.model}${out.cached ? " (cached)" : ""} ${out.ms} ms ${JSON.stringify(change)} -> ${JSON.stringify(out.request)} set=${JSON.stringify(out.patch)}`);
+    console.log(`[command/revise] ${out.model}${out.cached ? " (cached)" : ""} ${out.ms} ms changed fields=${out.changed.length}`);
     res.json(out);
   } catch (e) {
-    console.error("[command/revise]", e);
+    if (e instanceof InferenceControlError) { res.status(e.status).json({ error: e.message }); return; }
+    console.error("[command/revise]", inferenceErrorTag(e));
     res.status(502).json({ error: "Couldn't work out the new design. Try saying the change another way." });
   }
 });

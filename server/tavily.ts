@@ -7,6 +7,7 @@ import { createHash } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { CACHE_DIR, trySave } from "./f13.ts";
+import { providerFetch } from "./provider.ts";
 
 export const TAVILY_URL = "https://api.tavily.com/search";
 const TIMEOUT_MS = 20_000;
@@ -58,12 +59,12 @@ export async function search(o: SearchOptions): Promise<SearchResult> {
 
   let res: Response;
   try {
-    res = await fetch(TAVILY_URL, {
+    res = await providerFetch("tavily", TAVILY_URL, {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${process.env.TAVILY_API_KEY}` },
       body: json,
       signal: AbortSignal.timeout(TIMEOUT_MS),
-    });
+    }, { maxRetries: 0 });
   } catch (e) {
     const timedOut = (e as Error).name === "TimeoutError";
     throw new TavilyError(timedOut ? "Tavily took longer than 20 s." : `Can't reach Tavily: ${(e as Error).message}`, 504);

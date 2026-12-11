@@ -28,6 +28,9 @@ import { ArgSchemas, TOOL_DEFS, type Call } from "../../src/voice/tools.ts";
 import { acceptWs, connectWs, WsHandshakeError, type WsConn } from "./live-ws.ts";
 import { GEMINI_SAY_VOICE, geminiVoiceOf } from "./say.ts";
 import { allowedOrigin } from "../origins.ts";
+import { envInt, providerFetch, providerGate, retryDelay, retryable } from "../provider.ts";
+import { visitorAllowance } from "../limit.ts";
+import { UsageCall, liveUsage } from "../usage.ts";
 
 export const LIVE_MODELS = [
   process.env.AI_MODEL_LIVE ?? "gemini-3.8-live",
@@ -41,7 +44,7 @@ export async function liveModelsFromApi(): Promise<{ models: string[]; error?: s
   const ttl = listed && !listed.error ? 30 * 60_000 : 30_000;
   if (listed && Date.now() - listed.at < ttl) return listed;
   try {
-    const r = await fetch(`${GEMINI_BASE}/models?pageSize=200`, { headers: geminiAuthHeaders(), signal: AbortSignal.timeout(4000) });
+    const r = await providerFetch("gemini", `${GEMINI_BASE}/models?pageSize=200`, { headers: geminiAuthHeaders(), signal: AbortSignal.timeout(4000) }, { maxRetries: 0 });
     const j = (await r.json()) as { models?: { name: string; supportedGenerationMethods?: string[] }[]; error?: { message?: string } };
     const all = (j.models ?? []).filter((m) => m.supportedGenerationMethods?.includes("bidiGenerateContent")).map((m) => m.name.replace(/^models\//, ""));
     // conversation models only (not transcribe / translate / robotics / world models)
@@ -179,9 +182,23 @@ const parse = (data: Buffer) => { try { return JSON.parse(data.toString("utf8"))
 export interface Upstream { conn: WsConn; model: string; ms: number }
 
 /** Open Live and wait for setupComplete, trying each model in turn. Rejects with every model's failure. */
-export async function openLive(setupFor: (model: string) => object, budgetMs = SETUP_MS): Promise<Upstream> {
+export async function openLive(setupFor: (model: string) => object, budgetMs = SETUP_MS, callerSignal?: AbortSignal): Promise<Upstream> {
+  const signal = callerSignal ? AbortSignal.any([callerSignal, AbortSignal.timeout(budgetMs)]) : AbortSignal.timeout(budgetMs);
+  const release = await providerGate("gemini_live").acquire(signal);
+  try {
+    const result = await openLiveAttempt(setupFor, budgetMs, signal);
+    if (signal.aborted) { result.conn.close(1000, "setup cancelled"); signal.throwIfAborted(); }
+    // The setup deadline ends here; the session's own lifetime/abort is controlled by its browser owner.
+    if (!result.conn.isOpen) throw new Error("Live closed during setup");
+    result.conn.once("close", release);
+    return result;
+  } catch (error) { release(); throw error; }
+}
+
+async function openLiveAttempt(setupFor: (model: string) => object, budgetMs: number, signal: AbortSignal): Promise<Upstream> {
   if (!geminiConfigured() && !process.env.LIVE_URL) throw new Error(MISSING_KEY);
   const errors: string[] = [];
+  const accounting = new Map<string, UsageCall>();
   const models = await liveModels();
   const deadline = Date.now() + budgetMs;
   let upgrade404 = 0;
@@ -191,22 +208,40 @@ export async function openLive(setupFor: (model: string) => object, budgetMs = S
     const stepBudget = Math.min(2000, left);
     const stepDeadline = Date.now() + stepBudget;
     const t0 = Date.now();
+    let conn: WsConn | null = null;
+    const account = accounting.get(model) ?? new UsageCall("gemini_live", model, "live", "live");
+    accounting.set(model, account);
+    const usage = account.begin();
     try {
-      const conn = await connectWs(LIVE_URL(), geminiAuthHeaders(), stepBudget);
+      signal.throwIfAborted();
+      conn = await connectWs(LIVE_URL(), geminiAuthHeaders(), stepBudget, signal);
+      const connected = conn;
       const ok = await new Promise<void>((resolve, reject) => {
-        const timer = setTimeout(() => { conn.close(1000, "setup timeout"); reject(new Error(`no setupComplete within ${stepBudget} ms`)); }, Math.max(200, stepDeadline - Date.now()));
+        const cleanup = () => { clearTimeout(timer); signal.removeEventListener("abort", onAbort); connected.off("message", onMsg); connected.off("close", onClose); };
+        const timer = setTimeout(() => { cleanup(); connected.close(1000, "setup timeout"); reject(new Error(`no setupComplete within ${stepBudget} ms`)); }, Math.max(1, stepDeadline - Date.now()));
         const onMsg = (data: Buffer) => {
           const j = parse(data);
-          if (j?.setupComplete) { clearTimeout(timer); conn.off("message", onMsg); conn.off("close", onClose); resolve(); }
+          if (j?.setupComplete) { cleanup(); resolve(); }
         };
-        const onClose = (code: number, reason: string) => { clearTimeout(timer); reject(new Error(`closed ${code}${reason ? ` ${reason}` : ""}`)); };
-        conn.on("message", onMsg);
-        conn.on("close", onClose);
-        conn.sendJson(setupFor(model));
+        const onClose = (code: number, reason: string) => { cleanup(); reject(new Error(`closed ${code}${reason ? ` ${reason}` : ""}`)); };
+        const onAbort = () => { cleanup(); connected.close(1000, "setup cancelled"); reject(signal.reason); };
+        connected.on("message", onMsg);
+        connected.on("close", onClose);
+        signal.addEventListener("abort", onAbort, { once: true });
+        try { connected.sendJson(setupFor(model)); } catch (e) { cleanup(); reject(e); }
       });
       void ok;
+      usage.finish(undefined, undefined, "session_open");
+      conn.once("close", () => usage.finish(undefined, undefined, "session_closed"));
       return { conn, model, ms: Date.now() - t0 };
     } catch (e) {
+      usage.finish(undefined, undefined, "setup_failed", e instanceof WsHandshakeError ? e.status : null);
+      conn?.close(1000, "setup failed");
+      if (signal.aborted) throw e;
+      if (e instanceof WsHandshakeError && retryable(e.status)) {
+        providerGate("gemini_live").cooldown(retryDelay("gemini_live", 0, e.retryAfter));
+        throw e; // Provider overload isn't a reason to hammer every model name.
+      }
       const msg = e instanceof WsHandshakeError ? `${e.message}${e.body ? ` (${e.body.replace(/\s+/g, " ").slice(0, 160)})` : ""}` : e instanceof Error ? e.message : String(e);
       errors.push(`${model}: ${msg}`);
       if (/upgrade answered 404/.test(msg)) upgrade404++;
@@ -243,22 +278,33 @@ const markDown = (error: string) => { probe = { at: Date.now(), result: { live: 
 
 // ---------------- browser session ----------------
 
-function session(browser: WsConn) {
+function session(browser: WsConn, release: () => void) {
   let up: WsConn | null = null;
   let started = false;
   let ending = false;
   const pending: Buffer[] = [];
+  let pendingBytes = 0;
+  const abort = new AbortController();
+  let idle: ReturnType<typeof setTimeout>;
+  const duration = setTimeout(() => end(4001, "session duration limit"), envInt("LIVE_MAX_DURATION_MS", 1_800_000, 1, 86_400_000));
+  const touch = () => { clearTimeout(idle); idle = setTimeout(() => end(4001, "session idle limit"), envInt("LIVE_IDLE_TIMEOUT_MS", 120_000, 1, 86_400_000)); };
   const end = (code: number, reason: string) => {
     if (ending) return;
     ending = true;
+    clearTimeout(idle); clearTimeout(duration); abort.abort(); pending.length = 0; pendingBytes = 0; release();
     if (up?.isOpen) up.close(1000, "browser done");
     if (browser.isOpen) browser.close(code, reason);
   };
+  touch();
 
   browser.on("message", async (data: Buffer, isText: boolean) => {
+    if (ending) return;
+    touch();
+    if (data.length > envInt("LIVE_MAX_MESSAGE_BYTES", 1_048_576, 1024, 33_554_432)) { end(4001, "message too large"); return; }
     if (!isText) {
       if (up?.isOpen) up.sendJson(audioIn(data));
-      else if (pending.length < 50) pending.push(data);    // mic audio before Live is ready: keep ~5 s
+      else if (pending.length < 50 && pendingBytes + data.length <= envInt("LIVE_MAX_PENDING_BYTES", 262_144, 1024, 33_554_432)) { pending.push(data); pendingBytes += data.length; }
+      else end(4001, "audio queue full");
       return;
     }
     const m = parse(data);
@@ -267,15 +313,17 @@ function session(browser: WsConn) {
       try {
         const lang = typeof m.lang === "string" && /^[a-z]{2,5}(?:-[A-Za-z0-9]{2,8})?$/.test(m.lang) ? m.lang : "en";
         const voice = geminiVoiceOf(m.voice);
-        const u = await openLive((model) => liveSetup(model, m.state, lang, voice));
+        const u = await openLive((model) => liveSetup(model, m.state, lang, voice), SETUP_MS, abort.signal);
         if (ending || !browser.isOpen) { u.conn.close(1000, "browser gone"); return; }
         up = u.conn;
         console.log(`[live] session on ${u.model} (setup ${u.ms} ms)`);
         browser.sendJson({ type: "ready", model: u.model, ms: u.ms });
         for (const p of pending.splice(0)) up.sendJson(audioIn(p));
+        pendingBytes = 0;
         up.on("message", (d: Buffer) => {
           const j = parse(d);
           if (!j) return;
+          if (j.usageMetadata) liveUsage(u.model, j.usageMetadata);
           for (const ev of fromLive(j)) {
             if (ev.type === "audio") browser.send(ev.pcm);
             else if (ev.type === "toolError") up?.sendJson({ toolResponse: { functionResponses: ev.responses } });
@@ -303,6 +351,14 @@ function session(browser: WsConn) {
   browser.on("close", () => end(1000, ""));
 }
 
+let sessions = 0;
+const sessionsByIp = new Map<string, number>();
+/** Same one-hop trust boundary as Express's trust proxy = 1. Configure the ingress to replace forwarded headers. */
+const liveVisitor = (req: http.IncomingMessage) => {
+  const forwarded = req.headers["x-forwarded-for"];
+  return (typeof forwarded === "string" ? forwarded.split(",").at(-1)?.trim() : undefined) || req.socket.remoteAddress || "?";
+};
+
 /** http "upgrade" handler: `server.on("upgrade", liveUpgrade)` in server/index.ts. Other paths are refused. */
 export function liveUpgrade(req: http.IncomingMessage, socket: Duplex, head: Buffer) {
   socket.on("error", () => {});
@@ -312,8 +368,24 @@ export function liveUpgrade(req: http.IncomingMessage, socket: Duplex, head: Buf
     socket.end("HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n");
     return;
   }
+  const who = liveVisitor(req);
+  const allowance = visitorAllowance(who);
+  if (!allowance.allowed || sessions >= envInt("LIVE_MAX_SESSIONS", 8, 1, 256) ||
+    (sessionsByIp.get(who) ?? 0) >= envInt("LIVE_MAX_SESSIONS_PER_IP", 2, 1, 256)) {
+    socket.end(`HTTP/1.1 429 Too Many Requests\r\nConnection: close\r\nRetry-After: ${Math.max(1, allowance.retryAfter)}\r\nContent-Length: 0\r\n\r\n`);
+    return;
+  }
   const ws = acceptWs(req, socket, head);
-  if (ws) session(ws);
+  if (ws) {
+    sessions++; sessionsByIp.set(who, (sessionsByIp.get(who) ?? 0) + 1);
+    let released = false;
+    const release = () => {
+      if (released) return; released = true;
+      sessions--; const n = (sessionsByIp.get(who) ?? 1) - 1;
+      if (n) sessionsByIp.set(who, n); else sessionsByIp.delete(who);
+    };
+    session(ws, release);
+  }
 }
 
 const router = Router();

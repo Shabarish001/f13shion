@@ -9,6 +9,7 @@ import http from "node:http";
 import net from "node:net";
 import type { Duplex } from "node:stream";
 import tls from "node:tls";
+import { envInt } from "../provider.ts";
 
 const GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
 const MAX_MESSAGE = 32 * 1024 * 1024;
@@ -67,6 +68,7 @@ export function decodeFrames(buf: Buffer): { frames: Frame[]; rest: Buffer } {
 export class WsConn extends EventEmitter {
   private buf: Buffer = Buffer.alloc(0);
   private parts: Buffer[] = [];
+  private partsBytes = 0;
   private partOp = 0;
   private closed = false;
   constructor(private sock: Duplex, private isClient: boolean, head?: Buffer) {
@@ -79,7 +81,12 @@ export class WsConn extends EventEmitter {
   }
   get isOpen() { return !this.closed; }
   private write(b: Buffer) {
-    if (this.sock.writable && !this.sock.writableEnded) this.sock.write(b);
+    if (this.sock.writable && !this.sock.writableEnded) {
+      if (this.sock.writableLength + b.length > envInt("LIVE_MAX_WRITE_BUFFER_BYTES", 2_097_152, 1024, 33_554_432)) {
+        this.sock.destroy(); this.finish(1009, "write buffer full"); return;
+      }
+      this.sock.write(b);
+    }
   }
   send(data: string | Buffer | Uint8Array) {
     if (this.closed) return;
@@ -99,12 +106,14 @@ export class WsConn extends EventEmitter {
   private finish(code: number, reason: string) {
     if (this.closed) return;
     this.closed = true;
+    this.buf = Buffer.alloc(0); this.parts = []; this.partsBytes = 0;
     this.emit("close", code, reason);
     this.sock.end();
   }
   private onData(d: Buffer) {
     if (this.closed) return;
     this.buf = this.buf.length ? Buffer.concat([this.buf, d]) : d;
+    if (this.buf.length > MAX_MESSAGE + 14) { this.close(1009, "receive buffer full"); return; }
     let frames: Frame[];
     try { ({ frames, rest: this.buf } = decodeFrames(this.buf)); } catch (e) { this.close(1009, (e as Error).message); return; }
     for (const f of frames) {
@@ -117,12 +126,14 @@ export class WsConn extends EventEmitter {
       }
       if (f.opcode === 9) { this.write(encodeFrame(10, f.payload, this.isClient)); continue; }
       if (f.opcode === 10) continue;
-      if (f.opcode === 1 || f.opcode === 2) { this.parts = [f.payload]; this.partOp = f.opcode; }
-      else if (f.opcode === 0) this.parts.push(f.payload);
+      if (f.opcode === 1 || f.opcode === 2) { this.parts = [f.payload]; this.partsBytes = f.payload.length; this.partOp = f.opcode; }
+      else if (f.opcode === 0) { this.parts.push(f.payload); this.partsBytes += f.payload.length; }
       else continue;
+      if (this.partsBytes > MAX_MESSAGE || this.parts.length > envInt("LIVE_MAX_FRAGMENTS", 1024, 1, 100_000)) { this.close(1009, "message too large"); return; }
       if (f.fin) {
         const data = this.parts.length === 1 ? this.parts[0] : Buffer.concat(this.parts);
         this.parts = [];
+        this.partsBytes = 0;
         this.emit("message", data, this.partOp === 1);
       }
     }
@@ -146,11 +157,12 @@ export function acceptWs(req: http.IncomingMessage, socket: Duplex, head: Buffer
 }
 
 export class WsHandshakeError extends Error {
-  constructor(message: string, public status: number, public body = "") { super(message); this.name = "WsHandshakeError"; }
+  constructor(message: string, public status: number, public body = "", public retryAfter?: string) { super(message); this.name = "WsHandshakeError"; }
 }
 
 /** Open a client WebSocket to `url` (wss:// or ws://). Rejects with WsHandshakeError on a non-101 answer. */
-export function connectWs(url: string, headers: Record<string, string> = {}, timeoutMs = 5000): Promise<WsConn> {
+export function connectWs(url: string, headers: Record<string, string> = {}, timeoutMs = 5000, signal?: AbortSignal): Promise<WsConn> {
+  if (signal?.aborted) return Promise.reject(signal.reason);
   const u = new URL(url);
   const secure = u.protocol === "wss:";
   const port = Number(u.port || (secure ? 443 : 80));
@@ -167,10 +179,13 @@ export function connectWs(url: string, headers: Record<string, string> = {}, tim
         clearTimeout(timer);
         (s ?? activeSock)?.destroy();
         proxyReq?.destroy();
+        signal?.removeEventListener("abort", abort);
         reject(e);
       }
     };
     const timer = setTimeout(() => fail(new Error(`WebSocket handshake timed out after ${timeoutMs} ms`)), timeoutMs);
+    const abort = () => fail(signal?.reason instanceof Error ? signal.reason : new Error("WebSocket aborted"));
+    signal?.addEventListener("abort", abort, { once: true });
 
     const handshake = (sock: Duplex) => {
       activeSock = sock;
@@ -191,9 +206,10 @@ export function connectWs(url: string, headers: Record<string, string> = {}, tim
         const accept = /sec-websocket-accept:\s*(\S+)/i.exec(head)?.[1];
         clearTimeout(timer);
         if (done) { sock.destroy(); return; }
-        if (status !== 101) return fail(new WsHandshakeError(`upgrade answered ${status || "garbage"}`, status, buf.subarray(end + 4).toString().slice(0, 300)), sock);
+        if (status !== 101) return fail(new WsHandshakeError(`upgrade answered ${status || "garbage"}`, status, buf.subarray(end + 4).toString().slice(0, 300), /\r\nretry-after:\s*([^\r\n]+)/i.exec(head)?.[1]), sock);
         if (accept !== acceptKey(key)) return fail(new WsHandshakeError("bad Sec-WebSocket-Accept", status), sock);
         done = true;
+        signal?.removeEventListener("abort", abort);
         resolve(new WsConn(sock, true, buf.subarray(end + 4)));
       };
       sock.on("data", onData);

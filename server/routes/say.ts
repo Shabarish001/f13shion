@@ -10,6 +10,8 @@
 // Models: SAY_MODEL (default gemini-3.8-flash-tts), SAY_VOICE (default Kore). Both switchable by env var.
 import { Router, type Response } from "express";
 import { GEMINI_BASE, geminiAuthHeaders, geminiConfigured, MISSING_KEY } from "../ai.ts";
+import { providerFetch, retryLimit } from "../provider.ts";
+import { UsageCall, responseUsage, truncated, InferenceControlError, inferenceErrorTag } from "../usage.ts";
 import { cachedJson } from "../f13.ts";
 import { registerTalk } from "./talk.ts";
 import { GRADIUM_VOICE, gradiumEnabled, gradiumSynthesize } from "../gradium.ts";
@@ -60,10 +62,11 @@ export async function synthesize(
     try {
       return await gradiumSynthesize(text, { voice: opts.voice, onFirst: opts.onFirst, onChunk: (pcm) => { sent = true; opts.onChunk?.(pcm); } });
     } catch (e) {
+      if (e instanceof InferenceControlError) throw e;
       const msg = e instanceof Error ? e.message : String(e);
       // Demo safety: Gradium failed before any audio went out -> say it with Gemini instead (same PCM format).
       if (!sent && geminiConfigured()) {
-        console.warn(`[say] gradium failed, falling back to Gemini: ${msg.slice(0, 200)}`);
+        console.warn(`[say] gradium failed, falling back to Gemini: ${inferenceErrorTag(e)}`);
         return synthesizeGemini(text, { ...opts, model: GEMINI_SAY_MODEL, voice: GEMINI_SAY_VOICE });
       }
       throw new SayError(/abort/i.test(msg) ? "Speech took too long." : msg, /abort/i.test(msg) ? 504 : /401|403/.test(msg) ? 503 : 502);
@@ -77,28 +80,35 @@ async function synthesizeGemini(
 ): Promise<Buffer> {
   if (!geminiConfigured()) throw new SayError(MISSING_KEY, 503);
   const model = opts.model ?? GEMINI_SAY_MODEL;
+  const account = new UsageCall("gemini", model, "speech", "audio");
   const body = JSON.stringify({
     contents: [{ parts: [{ text }] }],
     generationConfig: {
+      ...(account.budget.outputTokens ? { maxOutputTokens: account.budget.outputTokens } : {}),
       responseModalities: ["AUDIO"],
       speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: opts.voice ?? GEMINI_SAY_VOICE } } },
     },
   });
   let lastErr: unknown;
-  for (let attempt = 0; attempt < 2; attempt++) {
+  for (let attempt = 0; attempt <= retryLimit("gemini", undefined, 1); attempt++) {
     const started = Date.now();
     const ctrl = new AbortController();
     const total = setTimeout(() => ctrl.abort(), TOTAL_MS);
     let first = setTimeout(() => ctrl.abort(), FIRST_AUDIO_MS);
     let sent = 0;                        // chunks already passed to onChunk: a retry after audio started can't restart
     const parts: Buffer[] = [];
+    let response: Awaited<ReturnType<typeof fetch>> | undefined;
+    let usage: unknown;
+    let cut = false;
     try {
-      const r = await fetch(`${GEMINI_BASE}/models/${model}:streamGenerateContent?alt=sse`, {
+      const r = await providerFetch("gemini", `${GEMINI_BASE}/models/${model}:streamGenerateContent?alt=sse`, {
         method: "POST", signal: ctrl.signal, body,
         headers: { "Content-Type": "application/json", ...geminiAuthHeaders() },
-      });
+      }, { maxRetries: 0, account });
+      response = r;
       if (!r.ok || !r.body) {
         const j: any = await r.json().catch(() => ({}));
+        responseUsage(r)?.finish(j.usageMetadata, undefined, "http_error", r.status);
         const err = new SayError(`${r.status} ${j?.error?.message ?? r.statusText}`, r.status === 429 ? 503 : 502);
         if (r.status !== 429 && r.status < 500) throw Object.assign(err, { final: true });
         throw err;
@@ -114,6 +124,8 @@ async function synthesizeGemini(
           if (!line.startsWith("data:")) continue;
           let j: any;
           try { j = JSON.parse(line.slice(5)); } catch { continue; }
+          if (j.usageMetadata) usage = j.usageMetadata;
+          if (j.candidates?.some((c: any) => c.finishReason === "MAX_TOKENS")) cut = true;
           for (const p of j.candidates?.[0]?.content?.parts ?? []) {
             const data = p.inlineData?.data;
             if (!data) continue;
@@ -125,18 +137,22 @@ async function synthesizeGemini(
           }
         }
       }
+      responseUsage(r)?.finish(usage, undefined, cut ? "truncated" : "success", r.status);
+      responseUsage(r)?.validate();
+      if (cut) throw truncated();
       if (!parts.length) throw new SayError("Gemini sent no audio.");
       return Buffer.concat(parts);
     } catch (e) {
+      if (response) responseUsage(response)?.finish(usage, undefined, cut ? "truncated" : "incomplete_audio", response.status);
       lastErr = e;
-      if ((e as { final?: boolean }).final || sent > 0) break;
+      if (e instanceof InferenceControlError || (e as { final?: boolean }).final || sent > 0) break;
     } finally {
       clearTimeout(total);
       clearTimeout(first);
       first = undefined as unknown as NodeJS.Timeout;
     }
   }
-  if (lastErr instanceof SayError) throw lastErr;
+  if (lastErr instanceof SayError || lastErr instanceof InferenceControlError) throw lastErr;
   const msg = lastErr instanceof Error ? lastErr.message : String(lastErr);
   throw new SayError(/abort/i.test(msg) ? "Speech took too long." : msg, /abort/i.test(msg) ? 504 : 502);
 }
@@ -197,12 +213,13 @@ router.post("/say", async (req, res: Response) => {
     } else {
       res.end();
     }
-    console.log(`[say] ${out.model} ${Date.now() - started} ms ${JSON.stringify(t)}`);
+    console.log(`[say] ${out.model} ${Date.now() - started} ms`);
   } catch (e) {
     const status = e instanceof SayError ? e.status : 502;
     const msg = e instanceof Error ? e.message : String(e);
-    console.warn(`[say] failed after ${Date.now() - started} ms (${msg}) ${JSON.stringify(t)}`);
-    if (streaming) { res.end(); return; }   // audio already started: the client plays what it got
+    console.warn(`[say] failed after ${Date.now() - started} ms ${inferenceErrorTag(e)}`);
+    if (streaming) { if (e instanceof InferenceControlError) res.destroy(); else res.end(); return; }
+    if (e instanceof InferenceControlError) { res.status(e.status).json({ error: e.message, code: e.code }); return; }
     res.status(status).json({
       error: status === 404 ? "That phrase isn't in the speech cache." : status === 503 && /key/i.test(msg) ? msg : "Speech isn't available right now.",
       detail: msg.slice(0, 300),

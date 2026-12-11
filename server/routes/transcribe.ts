@@ -15,6 +15,7 @@
 import { Router } from "express";
 import multer from "multer";
 import { ai, MODELS } from "../ai.ts";
+import { InferenceControlError, inferenceErrorTag } from "../usage.ts";
 import { gradiumEnabled, gradiumTranscribe } from "../gradium.ts";
 
 const MODEL = process.env.AI_MODEL_TRANSCRIBE ?? MODELS.audio; // gemini-3.5-flash-lite
@@ -172,12 +173,12 @@ export function voicedMs(wav: Buffer): number | null {
 async function transcribeClip(audio: Audio, speechMs: number | null): Promise<{ text: string; via: string }> {
   const stopCommand = new AbortController();
   const commandAnswer = race(PARALLEL, (s) => command(audio, s), stopCommand.signal)
-    .catch((e) => { console.warn("[transcribe] command prompt failed:", e instanceof Error ? e.message : e); return null; });
+    .catch((e) => { console.warn("[transcribe] command prompt failed:", inferenceErrorTag(e)); return null; });
   let dictated: string;
   try {
     dictated = await race(PARALLEL, (s) => dictate(MODEL, audio, s));
   } catch (e) {
-    console.warn(`[transcribe] ${MODEL} failed:`, e instanceof Error ? e.message : e);
+    console.warn(`[transcribe] ${MODEL} failed:`, inferenceErrorTag(e));
     dictated = await race(PARALLEL, (s) => dictate(FALLBACK, audio, s)); // throws if this fails too
   }
   const short = words(dictated) <= SHORT_WORDS || (speechMs !== null && speechMs < SHORT_SPEECH_MS);
@@ -229,23 +230,24 @@ export async function transcribeBuffer(buf: Buffer, filename: string, mimeType: 
       const speechMs = voicedMs(buf);
       const text = speechMs === 0 ? "" : fixHomophones(await gradiumTranscribe(buf));
       const ms = Date.now() - started;
-      console.log(`[transcribe] gradium ${buf.length} B (${speechMs ?? "?"} ms voiced) in ${ms} ms: ${JSON.stringify(text)}`);
+      console.log(`[transcribe] gradium ${buf.length} B (${speechMs ?? "?"} ms voiced) in ${ms} ms`);
       return { text, model: "gradium-stt", ms };
     } catch (e) {
+      if (e instanceof InferenceControlError) throw e;
       // Demo safety: Gradium down or slow -> the Gemini transcription below, as before Gradium.
       const msg = e instanceof Error ? e.message : String(e);
-      console.warn(`[transcribe] gradium failed after ${Date.now() - started} ms, falling back to Gemini:`, msg.slice(0, 200));
+      console.warn(`[transcribe] gradium failed after ${Date.now() - started} ms, falling back to Gemini:`, inferenceErrorTag(e));
     }
   }
   try {
     const speechMs = format === "wav" ? voicedMs(buf) : null;
     const { text, via } = await transcribeClip({ data: buf.toString("base64"), format }, speechMs);
     const ms = Date.now() - started;
-    console.log(`[transcribe] ${via} ${buf.length} B (${speechMs ?? "?"} ms voiced) in ${ms} ms: ${JSON.stringify(text)}`);
+    console.log(`[transcribe] ${via} ${buf.length} B (${speechMs ?? "?"} ms voiced) in ${ms} ms`);
     return { text, model: via, ms };
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);
-    console.warn(`[transcribe] failed after ${Date.now() - started} ms:`, msg);
+    console.warn(`[transcribe] failed after ${Date.now() - started} ms:`, inferenceErrorTag(e));
     const timedOut = /timed? ?out|abort/i.test(msg);
     const noKey = /No Gemini key|API key not valid|PERMISSION_DENIED|UNAUTHENTICATED|401|403/i.test(msg);
     throw new TranscribeError(
@@ -269,6 +271,7 @@ router.post("/transcribe", upload.single("audio"), async (req, res) => {
   try {
     res.json(await transcribeBuffer(file.buffer, file.originalname, file.mimetype));
   } catch (e) {
+    if (e instanceof InferenceControlError) { res.status(e.status).json({ error: e.message, code: e.code }); return; }
     if (e instanceof TranscribeError) {
       res.status(e.status).json(e.detail ? { error: e.message, detail: e.detail } : { error: e.message });
       return;

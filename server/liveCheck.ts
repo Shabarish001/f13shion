@@ -9,6 +9,7 @@
 //   checking    first check still running
 import { F13_URL } from "./f13.ts";
 import { geminiConfigured, geminiFetch, GeminiError, MODELS } from "./ai.ts";
+import { providerFetch } from "./provider.ts";
 
 export type KeyState = "ok" | "missing" | "rejected" | "unreachable" | "error" | "checking";
 /** Real drawings (POST /api/draw, /api/import): the key check proves the key, not that F13 draws today. */
@@ -34,9 +35,10 @@ async function checkEspresso(): Promise<[KeyState, string]> {
   if (!key) return ["missing", "ESPRESSO_API_KEY is not set"];
   try {
     // GET /models: the API's own key check. It uses no drawing capacity and answers in under a second.
-    const r = await fetch(F13_URL.replace(/chat\/completions$/, "models"), {
+    const r = await providerFetch("f13", F13_URL.replace(/chat\/completions$/, "models"), {
       signal: AbortSignal.timeout(TIMEOUT_MS), headers: { Authorization: `Bearer ${key}` },
-    });
+    }, { maxRetries: 0 });
+    await r.body?.cancel();
     if (r.status === 401 || r.status === 403) return ["rejected", `F13 answered ${r.status}`];
     // 429 (busy) still proves the key was accepted.
     if (r.ok || r.status === 429) return ["ok", `F13 answered ${r.status}`];
@@ -52,7 +54,7 @@ async function checkGemini(): Promise<[KeyState, string]> {
     await geminiFetch(`${MODELS.fast}:generateContent`, {
       contents: [{ role: "user", parts: [{ text: "Say ok." }] }],
       generationConfig: { maxOutputTokens: 4 },
-    }, { timeout: TIMEOUT_MS, maxRetries: 0 });
+    }, { timeout: TIMEOUT_MS, maxRetries: 0, task: "health" });
     return ["ok", "Gemini answered"];
   } catch (e) {
     if (e instanceof GeminiError) {

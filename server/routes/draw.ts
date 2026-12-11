@@ -8,6 +8,7 @@
 // Errors -> { error } with a human message; 422 from F13 becomes "F13 couldn't draw that...".
 import { Router } from "express";
 import { ai, FAST, MODELS } from "../ai.ts";
+import { InferenceControlError, inferenceErrorTag } from "../usage.ts";
 import { cachedJson, draw, F13Error, peekJson, type DrawOptions } from "../f13.ts";
 import type { Garment } from "../../src/contract.ts";
 import { briefToDescription, detectGarment, negatedParts, GARMENTS, requestFor, withClosure, withView, type View } from "../../src/sketch/request.ts";
@@ -65,7 +66,8 @@ export async function describeBrief(brief: string): Promise<Described & { ms: nu
     });
     return { ...value, ms: Date.now() - t0, cached };
   } catch (e) {
-    console.warn(`[draw] describe fell back to the plain rewrite: ${(e as Error).message}`);
+    if (e instanceof InferenceControlError) throw e;
+    console.warn(`[draw] describe fell back to the plain rewrite: ${inferenceErrorTag(e)}`);
     return { garment: detectGarment(key), description: briefToDescription(key), model: "fallback", ms: Date.now() - t0, cached: false };
   }
 }
@@ -112,7 +114,8 @@ export async function backRequest(frontRequest: string): Promise<{ request: stri
     });
     return { request: requestFor(value, "back"), ms: Date.now() - t0, model: BACK_MODEL };
   } catch (e) {
-    console.warn(`[draw] back rewrite fell back to a view swap: ${(e as Error).message}`);
+    if (e instanceof InferenceControlError) throw e;
+    console.warn(`[draw] back rewrite fell back to a view swap: ${inferenceErrorTag(e)}`);
     return { request: withView(frontRequest, "back"), ms: Date.now() - t0, model: "fallback" };
   }
 }
@@ -148,7 +151,8 @@ export async function frontRequest(request: string): Promise<string> {
     });
     return requestFor(value, "front");
   } catch (e) {
-    console.warn(`[draw] front rewrite failed, drawing the request as given: ${(e as Error).message}`);
+    if (e instanceof InferenceControlError) throw e;
+    console.warn(`[draw] front rewrite failed, drawing the request as given: ${inferenceErrorTag(e)}`);
     return request;
   }
 }
@@ -216,6 +220,7 @@ export async function drawFromBody(body: Record<string, unknown>) {
 
 /** F13 / server errors -> HTTP status and a message a designer understands. */
 export function sendError(res: import("express").Response, e: unknown) {
+  if (e instanceof InferenceControlError) { res.status(e.status).json({ error: e.message, code: e.code }); return; }
   if (e instanceof F13Error) {
     if (e.status === 422) {
       res.status(422).json({ error: "F13 couldn't draw that. Try naming the garment, e.g. \"a red linen dress\".", code: e.code });
@@ -231,7 +236,7 @@ export function sendError(res: import("express").Response, e: unknown) {
     res.status(status).json({ error: message, code: e.code });
     return;
   }
-  console.error("[draw]", e);
+  console.error("[draw]", inferenceErrorTag(e));
   res.status(500).json({ error: "Drawing failed on the server." });
 }
 

@@ -4,6 +4,8 @@
 // Turned on by GRADIUM_API_KEY in .env (VOICE_PROVIDER=gemini forces the old Gemini path back).
 // Voice: GRADIUM_VOICE (any voice_id from Gradium Studio's Voice catalog).
 
+import { providerFetch } from "./provider.ts";
+import { UsageCall, responseUsage } from "./usage.ts";
 const BASE = process.env.GRADIUM_BASE ?? "https://api.gradium.ai/api";
 export const GRADIUM_VOICE = process.env.GRADIUM_VOICE ?? "YTpq7expH9539ERJ";
 const STT_TIMEOUT_MS = 5_000;   // then the caller falls back to Gemini
@@ -33,22 +35,44 @@ const KEYWORDS = [
 export async function gradiumTranscribe(wav: Buffer, language = process.env.GRADIUM_LANGUAGE ?? "any"): Promise<string> {
   const config = { language, keywords: { words: KEYWORDS, boost: 3 } };
   const url = `${BASE}/speech/asr?json_config=${encodeURIComponent(JSON.stringify(config))}`;
-  const r = await fetch(url, {
+  const account = new UsageCall("gradium", "gradium-asr", "transcribe", "audio");
+  const r = await providerFetch("gradium", url, {
     method: "POST",
     headers: { "x-api-key": key(), "Content-Type": "audio/wav" },
     body: new Uint8Array(wav),
     signal: AbortSignal.timeout(STT_TIMEOUT_MS),
-  });
+  }, { maxRetries: 0, account });
   const body = await r.text();
-  if (!r.ok) throw new Error(`Gradium STT ${r.status}: ${body.slice(0, 200)}`);
-  const parts: string[] = [];
-  for (const line of body.split("\n")) {
-    if (!line.trim()) continue;
-    let msg: { type?: string; text?: string; message?: string };
-    try { msg = JSON.parse(line); } catch { continue; }
-    if (msg.type === "error") throw new Error(`Gradium STT error: ${msg.message ?? line.slice(0, 200)}`);
-    if (msg.type === "text" && msg.text) parts.push(msg.text.trim());
+  const attempt = responseUsage(r);
+  let usage: any;
+  if (!r.ok) {
+    try { const j = JSON.parse(body); usage = j?.usageMetadata ?? j?.usage; } catch { /* error body may not be JSON */ }
+    attempt?.finish(usage, undefined, "http_error", r.status);
+    throw new Error(`Gradium STT ${r.status}: ${body.slice(0, 200)}`);
   }
+  const parts: string[] = [];
+  let outcome = "invalid_response";
+  try {
+    let messages = 0;
+    for (const line of body.split("\n")) {
+      if (!line.trim()) continue;
+      const msg = JSON.parse(line);
+      const reported = msg?.usageMetadata ?? msg?.usage;
+      if (reported && typeof reported === "object") usage = { ...usage, ...reported };
+      if (!msg || typeof msg !== "object" || Array.isArray(msg) || typeof msg.type !== "string") throw new Error("Gradium STT returned an invalid NDJSON message.");
+      messages++;
+      if (msg.type === "error") { outcome = "provider_error"; throw new Error("Gradium STT returned a provider error."); }
+      if (msg.type === "text") {
+        if (typeof msg.text !== "string") throw new Error("Gradium STT returned invalid transcript text.");
+        parts.push(msg.text.trim());
+      }
+    }
+    if (!messages) throw new Error("Gradium STT returned no NDJSON messages.");
+  } catch (error) {
+    attempt?.finish(usage, undefined, outcome, r.status);
+    throw error;
+  }
+  attempt?.finish(usage, undefined, "success", r.status);
   return parts.join(" ").replace(/\s+/g, " ").trim();
 }
 
@@ -60,14 +84,16 @@ export async function gradiumSynthesize(
   text: string,
   opts: { voice?: string; onChunk?: (pcm: Buffer) => void; onFirst?: (ms: number) => void } = {},
 ): Promise<Buffer> {
+  const account = new UsageCall("gradium", "gradium-tts", "speech", "audio");
   const started = Date.now();
   const ctrl = new AbortController();
   const total = setTimeout(() => ctrl.abort(), TTS_TOTAL_MS);
   const first = setTimeout(() => ctrl.abort(), TTS_FIRST_AUDIO_MS);
   const parts: Buffer[] = [];
+  let response: Response | undefined;
   let carry: Buffer | null = null; // keep 16-bit samples whole across network chunks
   try {
-    const r = await fetch(`${BASE}/post/speech/tts`, {
+    const r = await providerFetch("gradium", `${BASE}/post/speech/tts`, {
       method: "POST",
       signal: ctrl.signal,
       headers: { "x-api-key": key(), "Content-Type": "application/json" },
@@ -77,7 +103,8 @@ export async function gradiumSynthesize(
         output_format: "pcm_24000",
         only_audio: true,
       }),
-    });
+    }, { maxRetries: 0, account });
+    response = r;
     if (!r.ok || !r.body) throw new Error(`Gradium TTS ${r.status}: ${(await r.text().catch(() => "")).slice(0, 200)}`);
     for await (const chunk of r.body as unknown as AsyncIterable<Uint8Array>) {
       let buf = Buffer.from(chunk);
@@ -88,8 +115,17 @@ export async function gradiumSynthesize(
       parts.push(buf);
       opts.onChunk?.(buf);
     }
-    if (!parts.length) throw new Error("Gradium sent no audio.");
+    if (!parts.length || carry) throw new Error("Gradium sent incomplete audio.");
+    responseUsage(r)?.finish(undefined);
     return Buffer.concat(parts);
+  } catch (error) {
+    if (response) {
+      const attempt = responseUsage(response);
+      const previous = attempt?.event.outcome;
+      attempt?.finish(undefined, undefined, ctrl.signal.aborted ? "cancelled" : !response.ok ? "http_error"
+        : previous === "body_error" || previous === "cancelled" ? previous : "incomplete_audio", response.status);
+    }
+    throw error;
   } finally {
     clearTimeout(total);
     clearTimeout(first);

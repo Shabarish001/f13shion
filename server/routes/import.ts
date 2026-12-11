@@ -7,6 +7,7 @@ import { createHash } from "node:crypto";
 import { Router } from "express";
 import { ai, MODELS } from "../ai.ts";
 import { cachedJson, draw, F13Error } from "../f13.ts";
+import { InferenceControlError, inferenceErrorTag } from "../usage.ts";
 import type { Garment } from "../../src/contract.ts";
 import { GARMENTS, requestFor } from "../../src/sketch/request.ts";
 import { backRequest, sendError } from "./draw.ts";
@@ -63,7 +64,8 @@ async function readGarment(dataUrl: string): Promise<Vision> {
   try {
     return await ask(IMPORT_MODEL);
   } catch (e) {
-    console.warn(`[import] ${IMPORT_MODEL} failed (${(e as Error).message}); trying ${IMPORT_FALLBACK_MODEL}`);
+    if (e instanceof InferenceControlError) throw e;
+    console.warn(`[import] ${IMPORT_MODEL} failed (${inferenceErrorTag(e)}); trying ${IMPORT_FALLBACK_MODEL}`);
     return ask(IMPORT_FALLBACK_MODEL);
   }
 }

@@ -12,6 +12,7 @@ import path from "node:path";
 import { Router, type Response } from "express";
 import { draw, F13Error, CACHE_DIR, trySave, alreadySaved } from "../f13.ts";
 import { ai, geminiFetch } from "../ai.ts";
+import { compactSpec, disposition, InferenceControlError, inferenceErrorTag } from "../usage.ts";
 import { backRequest } from "./draw.ts";
 
 const router = Router();
@@ -46,11 +47,12 @@ const inflight = new Map<string, Promise<{ value: unknown; cached: boolean; ms: 
 function cachedJson<T>(input: unknown, run: () => Promise<T>, alias?: unknown): Promise<{ value: T; cached: boolean; ms: number }> {
   const key = createHash("sha1").update(JSON.stringify(input)).digest("hex");
   const running = inflight.get(key);
-  if (running) return running as Promise<{ value: T; cached: boolean; ms: number }>;
+  if (running) { disposition(packTask(input), "inflight_shared"); return running as Promise<{ value: T; cached: boolean; ms: number }>; }
   const p = cachedJsonOnce(key, input, run, alias).finally(() => inflight.delete(key));
   inflight.set(key, p);
   return p;
 }
+const packTask = (input: any) => input?.prompt ? "cover" : input?.design ? "pack_notes" : "pack_text";
 
 /** An alias file points at a cache file by its sha1 name. Stored as `cacheFile` (older files used `key`, which
  *  secret scanners read as an API key). */
@@ -76,7 +78,7 @@ async function cachedJsonOnce<T>(key: string, input: unknown, run: () => Promise
   const t0 = Date.now();
   try {
     const hit = JSON.parse(await readFile(file, "utf8"));
-    if (hit?.value?.complete !== false) return { value: hit.value as T, cached: true, ms: Date.now() - t0 };
+    if (hit?.value?.complete !== false) { disposition(packTask(input), "cache_hit"); return { value: hit.value as T, cached: true, ms: Date.now() - t0 }; }
   } catch { /* miss */ }
   if (process.env.CACHE_ONLY === "1") {
     if (alias !== undefined) {
@@ -84,7 +86,8 @@ async function cachedJsonOnce<T>(key: string, input: unknown, run: () => Promise
         const near = aliasTarget(JSON.parse(await readFile(aliasFile(alias), "utf8")));
         const hit = JSON.parse(await readFile(path.join(AI_CACHE, `${near}.json`), "utf8"));
         if (hit?.value?.complete !== false) {
-          console.warn(`[pack] CACHE_ONLY: exact miss, serving the cached answer for the same ${JSON.stringify(alias).slice(0, 80)}`);
+          disposition(packTask(input), "cache_hit");
+          console.warn("[pack] CACHE_ONLY: exact miss, serving the matching cached alias");
           return { value: hit.value as T, cached: true, ms: Date.now() - t0 };
         }
       } catch { /* no alias either */ }
@@ -135,8 +138,8 @@ async function askJson<T>(model: string, system: string, user: string, schema: R
   try {
     return await askJsonOnce<T>(model, system, user, schema, name);
   } catch (e) {
-    if (model === PACK_FALLBACK || e instanceof HttpError) throw e;
-    console.warn(`[pack] ${model} failed (${(e as Error).message}); asking ${PACK_FALLBACK}`);
+    if (model === PACK_FALLBACK || e instanceof HttpError || e instanceof InferenceControlError) throw e;
+    console.warn(`[pack] ${model} failed (${inferenceErrorTag(e)}); asking ${PACK_FALLBACK}`);
     return askJsonOnce<T>(PACK_FALLBACK, system, user, schema, name);
   }
 }
@@ -152,6 +155,7 @@ async function askJsonOnce<T>(model: string, system: string, user: string, schem
 }
 
 function fail(res: Response, e: unknown, what: string) {
+  if (e instanceof InferenceControlError) { res.status(e.status).json({ error: e.message }); return; }
   if (e instanceof HttpError) { res.status(e.status).json({ error: e.message }); return; }
   if (e instanceof F13Error) {
     const msg = e.status === 422 ? `F13 couldn't draw the ${what}.`
@@ -162,7 +166,7 @@ function fail(res: Response, e: unknown, what: string) {
     return;
   }
   const status = (e as { status?: number })?.status;
-  console.error(`[pack] ${what}:`, e);
+  console.error(`[pack] ${what}:`, inferenceErrorTag(e));
   res.status(status && status >= 400 && status < 600 ? status : 502)
     .json({ error: `The ${what} failed: ${(e as Error)?.message ?? "unknown error"}` });
 }
@@ -197,7 +201,7 @@ router.post("/pack/sketch", async (req, res) => {
     // a new back that F13 can't draw yet (down, or not in the demo cache): the back as drawn before
     const r = await draw({ request: wanted, labels: true, language }).catch((e) => {
       if (wanted === old) throw e;
-      console.warn(`[pack] back from its own request failed (${(e as Error).message}); using the view swap`);
+      console.warn(`[pack] back from its own request failed (${inferenceErrorTag(e)}); using the view swap`);
       return draw({ request: old, labels: true, language });
     });
     trace(r.key);
@@ -228,7 +232,7 @@ router.post("/pack/chart", async (req, res) => {
       try {
         const key = aliasTarget(JSON.parse(await readFile(chartAliasFile(alias), "utf8")));
         const hit = JSON.parse(await readFile(path.join(CACHE_DIR, `${key}.json`), "utf8"));
-        console.warn(`[pack] CACHE_ONLY: chart exact miss, serving the cached chart for ${JSON.stringify(alias).slice(0, 80)}`);
+        console.warn("[pack] CACHE_ONLY: chart exact miss, serving the matching cached alias");
         trace(key);
         res.json({ svg: hit.svg, cached: true, ms: 0 });
         return;
@@ -302,8 +306,12 @@ router.post("/pack/text", async (req, res) => {
           }
           return { out, ok };
         };
-        const sRes = j.strings?.length === strings.length ? { out: j.strings, ok: true } : await chunkList(strings, "strings");
-        const stRes = j.steps?.length === steps.length ? { out: j.steps, ok: true } : await chunkList(steps, "steps");
+        // Each list has its own prompt and preserves its own ordering/fallbacks. Repair the independent
+        // lists together; chunks within a list remain sequential rather than starting an unbounded burst.
+        const [sRes, stRes] = await Promise.all([
+          j.strings?.length === strings.length ? { out: j.strings, ok: true } : chunkList(strings, "strings"),
+          j.steps?.length === steps.length ? { out: j.steps, ok: true } : chunkList(steps, "steps"),
+        ]);
         j = { strings: sRes.out, steps: stRes.out };
         complete = sRes.ok && stRes.ok;
       }
@@ -343,7 +351,7 @@ router.post("/pack/notes", async (req, res) => {
   const design = {
     brief: String(spec.brief ?? "").slice(0, 600), garment: spec.garment, fit: spec.fit, fabric: spec.fabric,
     collar: spec.collar, cuff: spec.cuff, sleeve: spec.sleeve, pocket: spec.pocket,
-    colors: spec.colors, prints: spec.prints, features: spec.features,
+    colors: spec.colors, prints: compactSpec(spec).prints, features: spec.features,
   };
   const pattern = hasPattern ? {
     seamAllowanceCm: Array.isArray(seamAllowanceCm) ? seamAllowanceCm.slice(0, 8) : undefined,
